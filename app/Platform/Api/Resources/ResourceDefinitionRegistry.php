@@ -101,7 +101,7 @@ final class ResourceDefinitionRegistry
      */
     public function orderBy(array $resourceClasses): void
     {
-        $this->order = array_values($resourceClasses);
+        $this->order = $resourceClasses;
     }
 
     public function register(ResourceDefinition $definition): void

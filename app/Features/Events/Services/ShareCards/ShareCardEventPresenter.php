@@ -107,12 +107,8 @@ readonly class ShareCardEventPresenter
             return __($event->prayer_display_text);
         }
 
-        $prayerReference = $event->prayer_reference instanceof PrayerReference
-            ? $event->prayer_reference
-            : PrayerReference::tryFrom((string) $event->prayer_reference);
-        $prayerOffset = $event->prayer_offset instanceof PrayerOffset
-            ? $event->prayer_offset
-            : PrayerOffset::tryFrom((string) $event->prayer_offset);
+        $prayerReference = PrayerReference::tryFrom((string) $event->prayer_reference);
+        $prayerOffset = PrayerOffset::tryFrom((string) $event->prayer_offset);
         $prayerTime = EventPrayerTime::fromPrayerTiming($prayerReference, $prayerOffset);
 
         return $prayerTime instanceof EventPrayerTime ? $prayerTime->getLabel() : null;
@@ -251,7 +247,7 @@ readonly class ShareCardEventPresenter
 
         $institution = $event->relationLoaded('institution') ? $event->institution : null;
 
-        if ($institution !== null && method_exists($institution, 'getFirstMedia')) {
+        if ($institution !== null) {
             $candidates[] = [$institution->getFirstMedia('logo'), 'thumb'];
         }
 

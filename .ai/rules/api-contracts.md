@@ -6,10 +6,6 @@ paths:
 
 # Public API & Shared Contracts
 
-## Pure Immutable Boundary Shapes
-- All classes in `app/Features/*/Api/**` and `app/Shared/Contracts/**` must be `interface`, `enum`, or `final readonly class` value objects / DTOs.
-- NEVER expose Eloquent `Model`, `Builder`, `Collection`, `Request`, `Response`, or any `Illuminate\*` runtime type in public signatures or DTO properties. Use scalar/branded IDs, backed enums, `CarbonImmutable`, or immutable DTOs.
+Follow the package-managed `dune-development` skill for the canonical public API and ownership rules. Export exact intentionally shared classes; preserve native Laravel contracts, model relationships, builders, requests and responses when they are appropriate. Do not introduce DTOs, wrappers or indirection solely to satisfy static analysis.
 
-## Parse Once at the Boundary
-- Validate and parse external/untrusted payloads once at the transport or Host boundary into typed DTOs. Inside features, trust typed domain values—do not duplicate defensive null/array checks.
-- Public contracts may depend only on PHP built-ins, backed enums, `App\Shared\Contracts\*`, or another feature's `Api\*` types.
+Validate and parse untrusted payloads at the appropriate transport boundary. Preserve existing domain invariants, authorization and observable behavior. Public access to an exported class does not transfer write ownership.

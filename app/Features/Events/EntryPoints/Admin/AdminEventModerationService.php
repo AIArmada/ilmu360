@@ -52,11 +52,11 @@ final readonly class AdminEventModerationService implements AdminEventModeration
                         'reason_code' => null,
                         'note' => null,
                     ],
-                    'available_actions' => array_values(array_map(
+                    'available_actions' => array_map(
                         static fn (string $key, array $definition): array => ['key' => $key] + $definition,
                         array_keys($availableActions),
                         array_values($availableActions),
-                    )),
+                    ),
                     'fields' => [
                         [
                             'name' => 'action',

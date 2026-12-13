@@ -86,7 +86,7 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
         );
 
         return new SavedSearchExecutionResult(
-            items: array_values($items),
+            items: $items,
             page: $events->currentPage,
             perPage: $events->perPage,
             total: $events->total,

@@ -25,6 +25,10 @@ composer require rector/rector --dev
 
 Do not add compatibility packages or downgrade to a pre-Pest-5 toolchain.
 
+## Mandatory test verification
+
+Use `vendor/bin/dune tests` locally with all required isolated services available. CI uses `tests:discover`, `tests:shard`, and `tests:reconcile` to prove complete execution. TIA is a local iteration aid, not a replacement for the full gate.
+
 ## Test Impact Analysis
 
 TIA is configured in `tests/Pest.php` with `pest()->tia()->locally()`. It requires PCOV or Xdebug in coverage mode. Always use the repository `./pest` wrapper for TIA; it sets `XDEBUG_MODE=coverage` because Herd's normal PHP configuration keeps Xdebug disabled for site requests.
@@ -54,10 +58,10 @@ Use normal Pest tests for durable regression coverage. For browser behavior, the
 
 ## PHPStan and Rector plugins
 
-The Pest PHPStan extension is included by `phpstan.neon`. Run the repository analysis after PHP changes:
+The mandatory static profile is managed by Dune; no consumer PHPStan profile or custom morph-map analysis extension replaces it. Run the mandatory Dune gate after PHP changes:
 
 ```bash
-vendor/bin/phpstan analyse --ansi
+vendor/bin/dune check
 ```
 
 The Pest Rector set is registered in `rector.php` through `PestSetList::CODING_STYLE`. Inspect automated changes with a dry run before applying them:

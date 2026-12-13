@@ -71,10 +71,6 @@ final readonly class CreatePersonAction
 
             $person = Person::query()->create($attributes);
 
-            if (! $person instanceof Person) {
-                throw new RuntimeException('The registered person model must be the Directory person model.');
-            }
-
             if (! $person->exists) {
                 throw new RuntimeException('Person was not created.');
             }

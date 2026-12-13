@@ -32,6 +32,8 @@ class ApiDocumentationServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        Scramble::ignoreDefaultRoutes();
+
         $this->app->singleton(DocumentSchemaContributorRegistry::class, function (): DocumentSchemaContributorRegistry {
             $registry = new DocumentSchemaContributorRegistry;
 
@@ -55,8 +57,11 @@ class ApiDocumentationServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Scramble::ignoreDefaultRoutes();
         Scramble::registerExtension(ApiExceptionToResponseExtension::class);
+
+        if ($this->app->routesAreCached()) {
+            return;
+        }
 
         $apiDomain = app(ApiDocumentationUrlResolver::class)->apiDomain();
         $docsMiddleware = config('scramble.middleware', []);

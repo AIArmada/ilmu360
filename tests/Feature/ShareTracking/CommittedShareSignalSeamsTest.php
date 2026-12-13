@@ -9,32 +9,16 @@ use App\Features\ShareTracking\Models\ShareSignalReaderCursor;
 use App\Features\ShareTracking\Models\ShareSignalReaderSkip;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
-use App\Platform\FeatureCatalog;
 
 it('binds the committed-share signals api to its feature action', function (): void {
     expect(app(CommittedShareSignals::class))->toBeInstanceOf(DrainCommittedShareSignalsAction::class);
 });
 
-it('claims the three cohort and signal reader tables for the single drain action', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
+it('declares the ShareTracking feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/ShareTracking/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
-    $claims = [
-        'table:share_cohort_projections',
-        'table:share_signal_reader_cursors',
-        'table:share_signal_reader_skips',
-    ];
-
-    foreach ($claims as $claim) {
-        $writers = array_keys(array_filter(
-            $catalog['writes'],
-            static fn (array $resources): bool => in_array($claim, $resources, true),
-        ));
-
-        expect($manifest['owns'][$claim] ?? null)->toBe([DrainCommittedShareSignalsAction::class])
-            ->and($catalog['owners'][$claim] ?? null)->toBe('ShareTracking')
-            ->and($writers)->toBe([DrainCommittedShareSignalsAction::class]);
-    }
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'ShareTracking'])
+        ->and($manifest['owns'])->toContain(...['table:share_cohort_projections', 'table:share_signal_reader_cursors', 'table:share_signal_reader_skips']);
 });
 
 it('resolves the cohort and signal reader models through their morph aliases and literal tables', function (): void {

@@ -20,7 +20,7 @@ trait LogsMcpToolExecution
             'server' => $server,
             'tool' => $toolName,
             'request_id' => $request->id,
-            'argument_keys' => array_values(array_map(strval(...), array_keys($arguments))),
+            'argument_keys' => array_map(strval(...), array_keys($arguments)),
             'arguments' => $this->summarizeArguments($arguments),
         ]);
     }

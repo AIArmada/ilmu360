@@ -6,7 +6,9 @@ namespace App\Features\Events\Actions\Account;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventSubmission;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -18,14 +20,14 @@ final class DetachEventAccountOwnershipAction
 
     public function handle(string $accountId): void
     {
-        $user = Str::isUuid($accountId) ? EventModel::query('user')->find($accountId) : null;
+        $user = Str::isUuid($accountId) ? User::query()->find($accountId) : null;
 
         if (! $user instanceof Model) {
             return;
         }
 
         $userType = $user->getMorphClass();
-        $eventClass = EventModel::event();
+        $eventClass = Event::class;
         $config = OwnerScopeConfigFactory::forModelClass($eventClass);
 
         OwnerContext::withOwner($user, function () use ($eventClass, $userType, $accountId, $config): void {
@@ -45,7 +47,7 @@ final class DetachEventAccountOwnershipAction
             });
         });
 
-        EventModel::query('event_submission')
+        EventSubmission::query()
             ->where('submitter_type', $userType)
             ->where('submitter_id', $accountId)
             ->update(['submitter_type' => null, 'submitter_id' => null]);

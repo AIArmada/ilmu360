@@ -8,8 +8,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Identity\Api\AccountLifecycle;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
+use App\Shared\Auth\AccountEmailLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use LogicException;
+use RuntimeException;
 use Spatie\DeletedModels\Models\DeletedModel;
 
 trait HasUserRestoration
@@ -51,11 +54,36 @@ trait HasUserRestoration
 
         try {
             $result = OwnerContext::withOwner(null, function (): mixed {
-                $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first();
-
-                if ($this->exists) {
-                    $this->captureDeletedRelationsSnapshot();
+                if (! $this->exists) {
+                    return parent::delete();
                 }
+
+                $snapshot = $this->newQuery()->whereKey($this->getKeyForSaveQuery())->first(['email']);
+
+                if ($snapshot === null) {
+                    $this->exists = false;
+
+                    return null;
+                }
+
+                $email = AccountEmailLock::normalize($snapshot->getAttribute('email'));
+                AccountEmailLock::acquire($this->getConnection(), $email);
+
+                $current = $this->newQuery()->whereKey($this->getKeyForSaveQuery())->lockForUpdate()->first();
+
+                if ($current === null) {
+                    $this->exists = false;
+
+                    return null;
+                }
+
+                if (AccountEmailLock::normalize($current->getAttribute('email')) !== $email) {
+                    throw new RuntimeException('Account email changed during deletion. Retry the operation.');
+                }
+
+                $this->setRawAttributes($current->getAttributes(), true);
+                $this->unsetRelations();
+                $this->captureDeletedRelationsSnapshot();
 
                 return parent::delete();
             });
@@ -94,14 +122,18 @@ trait HasUserRestoration
 
     public static function restoreDeletedUser(mixed $key): self
     {
-        /** @var self $restoredUser */
-        $restoredUser = DB::transaction(static fn (): Model => self::restore($key, static function (Model $restoredModel, DeletedModel $deletedModel): void {
-            unset($deletedModel);
+        return DB::transaction(static function () use ($key): self {
+            /** @var self $restoredUser */
+            $restoredUser = self::restore($key, static function (Model $restoredModel, DeletedModel $deletedModel): void {
+                AccountEmailLock::acquire($restoredModel->getConnection(), AccountEmailLock::normalize($deletedModel->value('email')));
 
-            unset($restoredModel->deleted_relations_snapshot);
-        }));
+                unset($restoredModel->deleted_relations_snapshot);
+            });
 
-        return $restoredUser;
+            $restoredUser->deleteAuthenticationState();
+
+            return $restoredUser;
+        });
     }
 
     public static function afterRestoringModel(Model $restoredModel, DeletedModel $deletedModel): void
@@ -145,7 +177,15 @@ trait HasUserRestoration
         app(AccountSettingsStore::class)->revokeAllTokens((string) $this->getKey());
 
         DB::table('sessions')->where('user_id', $this->id)->delete();
-        DB::table('password_reset_tokens')->where('email', $this->email)->delete();
+        if (AccountEmailLock::normalize($this->email) !== null) {
+            $table = config('auth.passwords.users.table');
+
+            if (! is_string($table) || $table === '') {
+                throw new LogicException('The account password reset table is not configured.');
+            }
+
+            $this->getConnection()->table($table)->where('email', $this->email)->delete();
+        }
         DB::table('oauth_auth_codes')->where('user_id', $this->id)->delete();
         DB::table('oauth_device_codes')->where('user_id', $this->id)->delete();
 

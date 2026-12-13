@@ -7,7 +7,6 @@ namespace App\Features\ShareTracking\Actions\EffectReceipts;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use App\Features\Events\Api\TicketAffiliateReversals;
 use App\Features\ShareTracking\Api\EffectReceipts;
 use App\Features\ShareTracking\Api\EffectReceiptSnapshot;
@@ -99,9 +98,7 @@ final readonly class DispatchShareEffectReceiptsAction implements PendingShareEf
             }
 
             $status = $conversion->status;
-            $value = $status instanceof ConversionStatus
-                ? $status->getValue()
-                : (string) $status;
+            $value = $status->getValue();
 
             $correctionExists = $this->outcomeCorrections->hasForBusinessKeyUnderLock($locked->sourceId);
 

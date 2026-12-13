@@ -141,7 +141,7 @@ class SuggestUpdate extends Component implements HasActions, HasForms
             abort_unless($user->can('view', $this->entity), 403);
 
             $this->directEditMediaFields = array_values(array_filter(
-                $context['contract']['direct_edit_media_fields'] ?? [],
+                $context['contract']['direct_edit_media_fields'],
                 static fn (string $field): bool => $field !== '',
             ));
 

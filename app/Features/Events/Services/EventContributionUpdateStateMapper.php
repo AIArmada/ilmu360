@@ -170,9 +170,9 @@ class EventContributionUpdateStateMapper
             : null;
 
         if (is_array($resolved)) {
-            $state['resolved_start_clock'] = $resolved['clock'] ?? null;
-            $state['resolved_start_date'] = $resolved['date'] ?? null;
-            $state['resolved_start_instant'] = $resolved['starts_at'] ?? null;
+            $state['resolved_start_clock'] = $resolved['clock'];
+            $state['resolved_start_date'] = $resolved['date'];
+            $state['resolved_start_instant'] = $resolved['starts_at'];
         }
 
         return [$state, [
@@ -268,7 +268,7 @@ class EventContributionUpdateStateMapper
             'starts_at' => $event->starts_at?->toISOString(),
             'ends_at' => $event->ends_at?->toISOString(),
             'timezone' => $event->timezone,
-            'timing_mode' => $event->timing_mode instanceof BackedEnum ? $event->timing_mode->value : $event->timing_mode,
+            'timing_mode' => $event->timing_mode,
             'prayer_reference' => $event->prayer_reference,
             'prayer_offset' => $event->prayer_offset,
             'prayer_date' => self::currentPrayerMeta($event)['prayer_date'] ?? null,
@@ -276,7 +276,7 @@ class EventContributionUpdateStateMapper
 
         $record['institution_id'] = $event->institution_id;
         $record['venue_id'] = $event->default_venue_id;
-        $record['event_format'] = $event->delivery_mode instanceof BackedEnum ? $event->delivery_mode->value : $event->delivery_mode;
+        $record['event_format'] = $event->delivery_mode;
         $record['primary_organizer_id'] = $event->primaryOrganizerInvolvement?->involveable_id;
 
         if (array_key_exists('event_date', $state)) {

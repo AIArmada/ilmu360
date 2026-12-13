@@ -369,7 +369,7 @@ vendor/bin/pest --parallel --compact --filter='SubmitEventRateLimitTest|SpeakerC
 vendor/bin/pint --dirty --format agent
 
 # Static analysis
-vendor/bin/phpstan analyse --ansi
+vendor/bin/dune check
 ```
 
 ## 15.3 Current suite scale

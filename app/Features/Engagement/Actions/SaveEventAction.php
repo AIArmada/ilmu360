@@ -7,6 +7,7 @@ namespace App\Features\Engagement\Actions;
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Events\Platform\EventWriteGuard;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Shared\Auth\AccountActor;
@@ -36,6 +37,8 @@ final readonly class SaveEventAction
     public function handle(Model&Bookmarkable $event, Model&CanInteract&Authenticatable&AccountActor $user, ?Request $request = null): SaveEventResult
     {
         return DB::transaction(function () use ($event, $user, $request): SaveEventResult {
+            EventWriteGuard::findOrFail($event, lockForUpdate: true);
+
             $result = $this->engagement->bookmarkResult($user, $event);
             $bookmark = $result->record;
             $created = $result->created;

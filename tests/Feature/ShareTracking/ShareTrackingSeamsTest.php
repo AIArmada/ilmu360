@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Features\ShareTracking\Actions\BrowserSelection\LockBrowserSelectionAction;
-use App\Features\ShareTracking\Actions\CommittedSignals\DrainCommittedShareSignalsAction;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\FeatureServiceProvider as ShareTrackingServiceProvider;
@@ -14,11 +12,7 @@ use App\Features\ShareTracking\Models\ShareOutcomeCorrection;
 use App\Features\ShareTracking\Models\ShareSignalReaderCursor;
 use App\Features\ShareTracking\Models\ShareSignalReaderSkip;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
-use App\Features\ShareTracking\Persistence\DatabaseEffectReceipts;
-use App\Features\ShareTracking\Persistence\DatabaseOutcomeCorrections;
-use App\Features\ShareTracking\Persistence\DatabaseSourceAttributionReceipts;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
-use App\Platform\FeatureCatalog;
 use Illuminate\Support\Str;
 
 dataset('share tracking owned tables', [
@@ -31,41 +25,11 @@ dataset('share tracking owned tables', [
     'signal reader skips' => [ShareSignalReaderSkip::class, 'share_signal_reader_skips'],
 ]);
 
-it('claims the browser selection, source receipt, effect receipt, outcome correction and cohort/signal tables with their named writers', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
+it('declares the ShareTracking feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/ShareTracking/feature.json')), true, 512, JSON_THROW_ON_ERROR);
-    $providers = require base_path('bootstrap/providers.php');
 
-    expect($catalog['features'])->toHaveKey('ShareTracking')
-        ->and($manifest['schema'] ?? null)->toBe(1)
-        ->and($manifest['name'] ?? null)->toBe('ShareTracking')
-        ->and($manifest['owns'] ?? null)->toBe([
-            'table:share_browser_selections' => [LockBrowserSelectionAction::class],
-            'table:share_cohort_projections' => [DrainCommittedShareSignalsAction::class],
-            'table:share_effect_receipts' => [DatabaseEffectReceipts::class],
-            'table:share_outcome_corrections' => [DatabaseOutcomeCorrections::class],
-            'table:share_signal_reader_cursors' => [DrainCommittedShareSignalsAction::class],
-            'table:share_signal_reader_skips' => [DrainCommittedShareSignalsAction::class],
-            'table:share_source_attribution_receipts' => [DatabaseSourceAttributionReceipts::class],
-            'store:share-analytics-dashboard' => [App\Features\ShareTracking\Persistence\ShareAnalyticsDashboardCacheStore::class],
-            'store:share-committed-visit-hints' => [App\Features\ShareTracking\Persistence\CommittedVisitLookup::class],
-        ])
-        ->and($catalog['owners'])->toHaveKey('table:share_browser_selections')
-        ->and($catalog['owners']['table:share_browser_selections'])->toBe('ShareTracking')
-        ->and($catalog['owners'])->toHaveKey('table:share_cohort_projections')
-        ->and($catalog['owners']['table:share_cohort_projections'])->toBe('ShareTracking')
-        ->and($catalog['owners'])->toHaveKey('table:share_effect_receipts')
-        ->and($catalog['owners']['table:share_effect_receipts'])->toBe('ShareTracking')
-        ->and($catalog['owners'])->toHaveKey('table:share_outcome_corrections')
-        ->and($catalog['owners']['table:share_outcome_corrections'])->toBe('ShareTracking')
-        ->and($catalog['owners'])->toHaveKey('table:share_signal_reader_cursors')
-        ->and($catalog['owners']['table:share_signal_reader_cursors'])->toBe('ShareTracking')
-        ->and($catalog['owners'])->toHaveKey('table:share_signal_reader_skips')
-        ->and($catalog['owners']['table:share_signal_reader_skips'])->toBe('ShareTracking')
-        ->and($catalog['owners'])->toHaveKey('table:share_source_attribution_receipts')
-        ->and($catalog['owners']['table:share_source_attribution_receipts'])->toBe('ShareTracking')
-        ->and(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'ShareTracking'))->toHaveCount(9 + count($manifest['package_owned']))
-        ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'ShareTracking'])
+        ->and($manifest['owns'])->toBe(['store:share-analytics-dashboard', 'store:share-committed-visit-hints', 'table:share_browser_selections', 'table:share_cohort_projections', 'table:share_effect_receipts', 'table:share_outcome_corrections', 'table:share_signal_reader_cursors', 'table:share_signal_reader_skips', 'table:share_source_attribution_receipts'])
         ->and(app()->getLoadedProviders())->toHaveKey(ShareTrackingServiceProvider::class);
 });
 

@@ -7,11 +7,11 @@ namespace App\Features\Events\Actions\Authoring;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\AdminEventSaveResult;
 use App\Features\Events\Api\Enums\TimingMode;
+use App\Features\Events\Models\Event;
 use App\Features\Events\Support\AdminEventInputPreparer;
 use App\Features\Events\Support\AdminEventRelationsSynchronizer;
 use App\Features\Events\Support\AdminEventScheduleResolver;
 use App\Features\Events\Support\AdminEventTimeMapper;
-use App\Features\Events\Support\EventModel;
 use App\Features\Prayer\Api\PrayerOffset;
 
 /**
@@ -36,11 +36,11 @@ final readonly class PersistEventAuthoringAction
      */
     public function handle(array $data, ?string $eventId = null): AdminEventSaveResult
     {
-        return EventModel::new('event')->getConnection()->transaction(function () use ($data, $eventId): AdminEventSaveResult {
+        return (new Event)->getConnection()->transaction(function () use ($data, $eventId): AdminEventSaveResult {
             $creating = $eventId === null;
             $event = $creating
-                ? EventModel::new('event')
-                : EventModel::query('event')->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
+                ? (new Event)
+                : Event::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
             $input = $this->inputPreparer->prepare($data, $event, $creating);
             $state = $input['state'];
@@ -50,7 +50,7 @@ final readonly class PersistEventAuthoringAction
             $attributes = $this->inputPreparer->attributes($input, $event, $creating, $schedule['timezone'], $schedule['starts_at']);
 
             if ($creating) {
-                $event = EventModel::query('event')->create($attributes);
+                $event = Event::query()->create($attributes);
 
                 if (! $event->exists) {
                     throw new \RuntimeException('Event authoring creation was vetoed.');

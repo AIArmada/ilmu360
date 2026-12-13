@@ -311,3 +311,69 @@ it('deletes moderation reviews across batches without deleting unrelated reviews
     expect(ModerationReview::query()->forActionable($event->getMorphClass(), (string) $event->getKey())->count())->toBe(0);
     $this->assertModelExists($otherReview);
 });
+
+it('rolls back event deletion when an owned dependent vetoes deletion', function (string $model): void {
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
+    $submission = EventSubmission::factory()->create(['event_id' => $event->getKey()]);
+    $announcement = EventChangeAnnouncement::factory()->create(['event_id' => $event->getKey()]);
+    $mediaLink = MediaLink::factory()->create([
+        'mediable_type' => $event->getMorphClass(),
+        'mediable_id' => $event->getKey(),
+    ]);
+    $model::deleting(static fn (): bool => false);
+
+    expect(fn () => $event->delete())
+        ->toThrow(RuntimeException::class, 'deletion was vetoed')
+        ->and($event->fresh())->not->toBeNull()
+        ->and($submission->fresh())->not->toBeNull()
+        ->and($announcement->fresh())->not->toBeNull()
+        ->and($mediaLink->fresh())->not->toBeNull();
+})->with([EventSubmission::class, EventChangeAnnouncement::class, MediaLink::class]);
+
+it('rejects event deletion when a dependent is inserted behind the cleanup cursor', function (): void {
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
+    $eventId = (string) $event->getKey();
+    $firstId = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
+    $lateId = '00000000-0000-7000-8000-000000000001';
+    EventSubmission::factory()->create(['id' => $firstId, 'event_id' => $eventId]);
+    EventSubmission::deleting(static function (EventSubmission $submission) use ($firstId, $lateId, $eventId): void {
+        if ($submission->getKey() === $firstId) {
+            EventSubmission::factory()->createQuietly(['id' => $lateId, 'event_id' => $eventId]);
+        }
+    });
+
+    expect(fn () => $event->delete())
+        ->toThrow(RuntimeException::class, 'Event dependents remained after deletion cleanup.')
+        ->and(Event::query()->whereKey($eventId)->exists())->toBeTrue()
+        ->and(EventSubmission::query()->whereKey($firstId)->exists())->toBeTrue()
+        ->and(EventSubmission::query()->whereKey($lateId)->exists())->toBeFalse();
+});
+
+it('rejects event deletion when a dependent appears after the cascade sweep', function (): void {
+    $event = Event::factory()->create();
+    $user = User::factory()->create();
+    $registration = Registration::factory()->forRegistrant($user)->create(['event_id' => $event->getKey()]);
+    $inserted = false;
+
+    Registration::deleting(static function () use ($event, $user, &$inserted): void {
+        if ($inserted) {
+            return;
+        }
+
+        $inserted = true;
+
+        Bookmark::factory()->create([
+            'status' => 'active',
+            'bookmarker_type' => $user->getMorphClass(),
+            'bookmarker_id' => $user->getKey(),
+            'bookmarkable_type' => $event->getMorphClass(),
+            'bookmarkable_id' => $event->getKey(),
+        ]);
+    });
+
+    expect(fn () => $event->delete())
+        ->toThrow(RuntimeException::class, 'Event dependents remained after deletion cascade.')
+        ->and(Event::query()->whereKey($event->getKey())->exists())->toBeTrue()
+        ->and(Registration::query()->whereKey($registration->getKey())->exists())->toBeTrue()
+        ->and(Bookmark::query()->where('bookmarkable_id', $event->getKey())->exists())->toBeFalse();
+});

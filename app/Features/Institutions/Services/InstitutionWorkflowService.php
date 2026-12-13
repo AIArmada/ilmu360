@@ -184,10 +184,6 @@ final readonly class InstitutionWorkflowService implements InstitutionWorkflow
         $deleted = 0;
 
         foreach (Institution::query()->whereKey($institutionIds)->get() as $institution) {
-            if (! $institution instanceof Institution) {
-                throw new RuntimeException('The registered institution model must be the Directory institution model.');
-            }
-
             $this->deleteInstitution->handle($institution);
             $deleted++;
         }

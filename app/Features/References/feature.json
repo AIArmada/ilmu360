@@ -1,35 +1,18 @@
 {
-  "schema": 1,
-  "name": "References",
-  "owns": {
-    "store:reference-search": [
-      "App\\Features\\References\\Persistence\\ReferenceSearchCacheStore"
+    "schema": 1,
+    "name": "References",
+    "owns": [
+        "store:reference-homepage-stats",
+        "store:reference-listing-cache-version",
+        "store:reference-search",
+        "table:reference_contributors"
     ],
-    "table:references": [
-      "App\\Features\\References\\Actions\\ApplyReferenceContributionAction",
-      "App\\Features\\References\\Actions\\DeleteReferenceAction",
-      "App\\Features\\References\\Actions\\GenerateReferenceSlugAction",
-      "App\\Features\\References\\Actions\\DetachReferenceVerifierAction",
-      "App\\Features\\References\\Actions\\RestoreReferenceVerifierAction",
-      "App\\Features\\References\\Actions\\SaveReferenceAction"
-    ],
-    "table:reference_contributors": [
-      "App\\Features\\References\\Actions\\SyncReferenceContributorsAction"
-    ],
-    "store:reference-homepage-stats": [
-      "App\\Features\\References\\Persistence\\ReferenceHomepageStatsCacheStore"
-    ],
-    "store:reference-listing-cache-version": [
-      "App\\Features\\References\\Persistence\\ReferenceListingCacheVersionStore"
+    "exports": [
+        "EntryPoints/ApiDocumentation/ReferencesSchemasContributor.php",
+        "EntryPoints/Http/ReferenceDirectoryController.php",
+        "EntryPoints/Livewire/Pages/Show.php",
+        "Extensions/ReferenceMemberSubjectReader.php",
+        "FeatureServiceProvider.php",
+        "Models/Reference.php"
     ]
-  },
-  "aliases": {
-    "reference": "table:references",
-    "reference_contributor": "table:reference_contributors"
-  },
-  "extensions": {
-    "membership.subject-records": [
-      "App\\Features\\References\\Extensions\\ReferenceMemberSubjectReader"
-    ]
-  }
 }

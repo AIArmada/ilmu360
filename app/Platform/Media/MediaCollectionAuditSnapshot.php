@@ -45,7 +45,7 @@ final class MediaCollectionAuditSnapshot
     {
         $modelClass = Relation::getMorphedModel($modelType) ?? $modelType;
 
-        if (! is_string($modelClass) || ! class_exists($modelClass)) {
+        if (! class_exists($modelClass)) {
             return null;
         }
 

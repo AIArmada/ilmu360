@@ -84,7 +84,8 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
         $user = $this->user($accountId);
 
         $user->getConnection()->transaction(function () use ($user): void {
-            if (! $user->delete()) {
+            $deleted = $user->delete();
+            if ($deleted === false || ($deleted === null && User::query()->whereKey($user->getKey())->exists())) {
                 throw new RuntimeException('Account deletion was vetoed.');
             }
         });
@@ -115,13 +116,16 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function createToken(string $accountId, string $name): string
     {
-        $token = $this->user($accountId)->createToken($name);
+        return (new User)->getConnection()->transaction(function () use ($accountId, $name): string {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+            $token = $user->createToken($name);
 
-        if (! $token->accessToken->exists) {
-            throw new RuntimeException('Account token creation was vetoed.');
-        }
+            if (! $token->accessToken->exists) {
+                throw new RuntimeException('Account token creation was vetoed.');
+            }
 
-        return $token->plainTextToken;
+            return $token->plainTextToken;
+        });
     }
 
     public function revokeToken(string $accountId, int|string $tokenId): bool

@@ -138,8 +138,7 @@ final readonly class PrayerClock
     public static function isRowOnPrayerDay(array $timesUtc, string $date, string $timezone): bool
     {
         foreach ($timesUtc as $key => $instant) {
-            if (! $instant instanceof CarbonImmutable
-                || ! self::isOnPrayerDay($instant, $date, $timezone, $key === 'isha')) {
+            if (! self::isOnPrayerDay($instant, $date, $timezone, $key === 'isha')) {
                 return false;
             }
         }

@@ -28,7 +28,7 @@ final class SyncInstitutionVenuesAction
     public function __construct(private AddInstitutionVenueLinkAction $addLink) {}
 
     /**
-     * @param  list<array{venue_id: string, role: InstitutionVenueRole|string, is_primary?: bool}>  $links
+     * @param  array<array-key, mixed>  $links
      */
     public function handle(Model $institution, array $links): void
     {
@@ -81,7 +81,7 @@ final class SyncInstitutionVenuesAction
     }
 
     /**
-     * @param  list<array{venue_id: string, role: InstitutionVenueRole|string, is_primary?: bool}>  $links
+     * @param  array<array-key, mixed>  $links
      * @return list<array{venue_id: string, role: InstitutionVenueRole, is_primary: bool}>
      */
     private function normalizeLinks(array $links): array

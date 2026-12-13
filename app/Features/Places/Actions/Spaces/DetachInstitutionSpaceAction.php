@@ -21,7 +21,7 @@ final readonly class DetachInstitutionSpaceAction
     /** @param list<string> $institutionIds */
     public function handleMany(string $spaceId, array $institutionIds): void
     {
-        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => Str::isUuid($id))));
 
         if (! Str::isUuid($spaceId) || $institutionIds === []) {
             return;

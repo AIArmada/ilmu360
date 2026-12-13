@@ -7,9 +7,9 @@ use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
 use AIArmada\CommerceSupport\Support\StableModelOrder;
 use AIArmada\CommerceSupport\Support\UniqueSlug;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
+use App\Features\Events\Models\Event;
 use App\Features\Events\Support\AdminEventTimeMapper;
-use App\Features\Events\Support\EventModel;
-use App\Platform\Models\MorphModelResolver;
+use App\Features\Persons\Models\Person;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -33,7 +33,7 @@ class GenerateEventSlugAction
             return false;
         }
 
-        $events = EventModel::query('event')
+        $events = Event::query()
             ->where('events.title', $normalizedTitle)
             ->with(['persons:id,slug'])
             ->get();
@@ -49,12 +49,12 @@ class GenerateEventSlugAction
             return false;
         }
 
-        $personClass = MorphModelResolver::resolve('person');
+        $personClass = Person::class;
         $personIds = $personClass::query()
             ->where('name', $normalizedPersonName)
             ->pluck('id');
 
-        $titles = EventModel::query('event')
+        $titles = Event::query()
             ->where(function ($query) use ($normalizedPersonName, $personIds, $personClass): void {
                 $query->whereHas('persons', function ($personQuery) use ($normalizedPersonName): void {
                     $personQuery->where('persons.name', $normalizedPersonName);
@@ -79,9 +79,9 @@ class GenerateEventSlugAction
             return false;
         }
 
-        $personClass = MorphModelResolver::resolve('person');
+        $personClass = Person::class;
 
-        $titles = EventModel::query('event')
+        $titles = Event::query()
             ->where(function ($query) use ($normalizedPersonId, $personClass): void {
                 $query->whereHas('keyPeople', function ($keyPeopleQuery) use ($normalizedPersonId): void {
                     $keyPeopleQuery
@@ -117,7 +117,7 @@ class GenerateEventSlugAction
         $segments = $this->personSlugSegmentsForPersonIds(array_values($personIds));
 
         if ($segments === [] && $primaryOrganizerKind === 'person' && $primaryOrganizerId !== null) {
-            $primaryOrganizer = EventModel::query('person')->find($primaryOrganizerId);
+            $primaryOrganizer = Person::query()->find($primaryOrganizerId);
 
             if (! $primaryOrganizer instanceof Model) {
                 return [];
@@ -152,7 +152,7 @@ class GenerateEventSlugAction
         $dateSuffix = $this->dateSuffix($date, $timezone);
 
         return UniqueSlug::build(
-            EventModel::event(),
+            Event::class,
             $titleSlug,
             $normalizedPersonSlugs,
             $dateSuffix,
@@ -183,7 +183,7 @@ class GenerateEventSlugAction
             return [];
         }
 
-        $personClass = MorphModelResolver::resolve('person');
+        $personClass = Person::class;
 
         /** @var Collection<string, Model> $personsById */
         $personsById = $personClass::query()
@@ -289,7 +289,7 @@ class GenerateEventSlugAction
         $organizerId = $organizerInvolvement?->getAttribute('involveable_id');
 
         if ($organizerInvolvement?->getAttribute('involveable_type') === 'person' && is_string($organizerId)) {
-            $organizerSlug = EventModel::query('person')->whereKey($organizerId)->value('slug');
+            $organizerSlug = Person::query()->whereKey($organizerId)->value('slug');
             if (is_string($organizerSlug) && $organizerSlug !== '') {
                 return [$organizerSlug];
             }

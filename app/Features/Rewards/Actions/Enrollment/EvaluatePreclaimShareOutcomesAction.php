@@ -49,7 +49,7 @@ final readonly class EvaluatePreclaimShareOutcomesAction
             ->where('program_id', $program->getKey())
             ->findOrFail($versionId);
 
-        $rules = $version->rules;
+        $rules = $version->getAttribute('rules');
         $windows = is_array($rules) && is_array($rules['windows'] ?? null)
             ? $rules['windows']
             : [];

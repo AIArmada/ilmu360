@@ -1,9 +1,10 @@
 {
-  "schema": 1,
-  "name": "Mcp",
-  "owns": {
-    "store:mcp-documentation-preflight": [
-      "App\\Features\\Mcp\\Persistence\\McpDocumentationPreflightCacheStore"
+    "schema": 1,
+    "name": "Mcp",
+    "owns": [
+        "store:mcp-documentation-preflight"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  }
 }

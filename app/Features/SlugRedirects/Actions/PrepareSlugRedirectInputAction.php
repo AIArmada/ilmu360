@@ -95,7 +95,7 @@ final readonly class PrepareSlugRedirectInputAction
             throw ValidationException::withMessages($errors);
         }
 
-        if (! $redirectable instanceof Model || $sourceSlug === null || $sourcePath === null || $destinationSlug === null || $destinationPath === null) {
+        if ($sourceSlug === null || $sourcePath === null || $destinationSlug === null || $destinationPath === null) {
             throw ValidationException::withMessages(['redirectable_id' => 'A valid public subject and source slug are required.']);
         }
 

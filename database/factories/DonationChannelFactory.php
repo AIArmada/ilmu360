@@ -40,7 +40,6 @@ class DonationChannelFactory extends Factory
             'bank_account' => array_merge($base, $this->bankAccountFields()),
             'duitnow' => array_merge($base, $this->duitnowFields()),
             'ewallet' => array_merge($base, $this->ewalletFields()),
-            default => array_merge($base, $this->bankAccountFields()),
         };
     }
 

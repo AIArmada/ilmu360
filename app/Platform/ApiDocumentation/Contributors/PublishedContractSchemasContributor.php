@@ -330,7 +330,7 @@ final readonly class PublishedContractSchemasContributor implements DocumentSche
             return;
         }
 
-        if ($type instanceof ArrayType && $type->items instanceof Type) {
+        if ($type instanceof ArrayType) {
             $this->replaceNamedObjects($type->items, $names);
 
             return;

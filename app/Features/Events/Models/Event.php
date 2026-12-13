@@ -13,9 +13,9 @@ use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Concerns\HasResponses;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
-use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode as PackageRegistrationMode;
+use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
@@ -115,16 +115,22 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $timezone
  * @property-read EventStatus $status
  * @property-write EventStatus|string $status
- * @property string|null $schedule_kind
+ * @property-read ScheduleKind|null $schedule_kind
+ * @property-write ScheduleKind|string|null $schedule_kind
  * @property-read EventVisibility|null $visibility
  * @property-write EventVisibility|string|null $visibility
  * @property string|null $delivery_mode
- * @property TimingMode|string|null $timing_mode
- * @property PrayerReference|string|null $prayer_reference
- * @property PrayerOffset|string|null $prayer_offset
+ * @property-read string $timing_mode
+ * @property-write TimingMode|string|null $timing_mode
+ * @property-read string|null $prayer_reference
+ * @property-write PrayerReference|string|null $prayer_reference
+ * @property-read string|null $prayer_offset
+ * @property-write PrayerOffset|string|null $prayer_offset
  * @property string|null $prayer_display_text
- * @property EventGenderRestriction|string|null $gender
- * @property Collection<int, EventAgeGroup>|array<int, string>|null $age_group
+ * @property-read string|null $gender
+ * @property-write EventGenderRestriction|string|null $gender
+ * @property-read list<string>|null $age_group
+ * @property-write array<int, string|EventAgeGroup>|string|EventAgeGroup|null $age_group
  * @property list<string> $event_category_ids
  * @property bool|null $children_allowed
  * @property string|null $live_url
@@ -139,6 +145,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read EventChangeAnnouncement|null $latestPublishedChangeAnnouncement
  * @property-read EventChangeAnnouncement|null $latestPublishedReplacementAnnouncement
  * @property-read string|null $reference_study_subtitle
+ * @property-read Collection<int, Language> $languages
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventKeyPerson> $keyPeople
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventInvolvement> $involvements
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventOccurrence> $occurrences
@@ -793,9 +800,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         if ($this->relationLoaded('occurrences')) {
             $eligibleOccurrences = $this->occurrences->filter(function (EventOccurrence $occurrence) use ($publicParent): bool {
                 $status = (string) $occurrence->status;
-                $occurrenceVisibility = $occurrence->visibility instanceof BackedEnum
-                    ? $occurrence->visibility->value
-                    : (string) $occurrence->visibility;
+                $occurrenceVisibility = $occurrence->visibility;
 
                 if ($publicParent) {
                     return in_array($status, self::PUBLIC_SCHEDULE_STATUSES, true)
@@ -836,9 +841,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                 $eligibleStatuses = $publicParent
                     ? self::UPCOMING_SCHEDULE_STATUSES
                     : array_values(array_diff(self::PUBLIC_SCHEDULE_STATUSES, [EventOccurrence::DRAFT, EventOccurrence::ARCHIVED, 'cancelled', 'completed']));
-                $occurrenceVisibility = $primaryOccurrence?->visibility instanceof BackedEnum
-                    ? $primaryOccurrence->visibility->value
-                    : (string) $primaryOccurrence?->visibility;
+                $occurrenceVisibility = $primaryOccurrence?->visibility;
 
                 if (
                     $primaryOccurrence instanceof EventOccurrence
@@ -1069,9 +1072,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function isPubliclyReachable(): bool
     {
         $visibility = $this->visibility;
-        $visibleByLink = $visibility instanceof EventVisibility
-            ? in_array($visibility, [EventVisibility::Public, EventVisibility::Unlisted], true)
-            : in_array((string) $visibility, [EventVisibility::Public->value, EventVisibility::Unlisted->value], true);
+        $visibleByLink = in_array($visibility, [EventVisibility::Public, EventVisibility::Unlisted], true);
 
         return $this->published_at !== null
             && $visibleByLink
@@ -1168,7 +1169,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
         $updateType = $notice->update_type;
 
-        return $updateType instanceof EventChangeType ? $updateType->publicBadgeLabel() : null;
+        return $updateType->publicBadgeLabel();
     }
 
     /**
@@ -1195,7 +1196,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         foreach ($occurrences as $occurrence) {
             if (! in_array((string) $occurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
                 || ! in_array(
-                    $occurrence->visibility instanceof BackedEnum ? $occurrence->visibility->value : (string) $occurrence->visibility,
+                    $occurrence->visibility,
                     self::PUBLIC_SCHEDULE_VISIBILITIES,
                     true,
                 )) {
@@ -1345,15 +1346,12 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->values()
             ->all();
 
-        if ($languageCodes === [] && is_string($this->language) && $this->language !== '') {
+        if ($languageCodes === [] && $this->language !== '') {
             $languageCodes = [$this->language];
         }
 
-        $ageGroupCollection = $this->age_group;
-
-        $ageGroupValues = $ageGroupCollection instanceof Collection && $ageGroupCollection->isNotEmpty()
-            ? $ageGroupCollection->map(fn (EventAgeGroup $value): string => $value->value)->toArray()
-            : ['all_ages'];
+        $ageGroups = $this->age_group;
+        $ageGroupValues = $ageGroups !== null && $ageGroups !== [] ? $ageGroups : ['all_ages'];
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, EventClassification> $classifications */
         $classifications = $this->relationLoaded('classifications')
@@ -1509,17 +1507,17 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'state' => $locationAddress?->state,
             'postcode' => $locationAddress?->postcode,
             'language_codes' => $languageCodes,
-            'gender' => $gender instanceof EventGenderRestriction ? $gender->value : ((is_string($gender) && $gender !== '') ? $gender : 'all'),
+            'gender' => ($gender !== null && $gender !== '') ? $gender : 'all',
             'age_group' => $ageGroupValues,
-            'event_format' => $eventFormat instanceof EventFormat ? $eventFormat->value : ((is_string($eventFormat) && $eventFormat !== '') ? $eventFormat : 'in_person'),
+            'event_format' => ($eventFormat !== null && $eventFormat !== '') ? $eventFormat : 'in_person',
             'children_allowed' => $this->children_allowed ?? true,
             'is_muslim_only' => (bool) $this->is_muslim_only,
             'has_event_url' => $hasEventUrl,
             'has_live_url' => $hasLiveUrl,
             'has_end_time' => $explicitEndInstant instanceof CarbonInterface,
             'status' => (string) $this->status,
-            'visibility' => $visibility instanceof EventVisibility ? $visibility->value : ((is_string($visibility) && $visibility !== '') ? $visibility : 'public'),
-            'occurrence_status' => $occurrenceStatus instanceof BackedEnum ? $occurrenceStatus->value : ((is_string($occurrenceStatus) && $occurrenceStatus !== '') ? $occurrenceStatus : null),
+            'visibility' => $visibility->value ?? 'public',
+            'occurrence_status' => $occurrenceStatus === null ? null : (string) $occurrenceStatus,
             'timing_mode' => $timingMode,
             'discipline_tag_ids' => $disciplineTagIds,
             'domain_tag_ids' => $domainTagIds,
@@ -1587,7 +1585,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function institution(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('institution'));
+        return $this->belongsTo(Institution::class);
     }
 
     /**
@@ -1595,7 +1593,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function venue(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('venue'), 'default_venue_id');
+        return $this->belongsTo(Venue::class, 'default_venue_id');
     }
 
     /**
@@ -1642,7 +1640,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $locations = PrimaryLocationSql::table();
 
         return $this->hasOneThrough(
-            MorphModelResolver::resolve('venue'),
+            Venue::class,
             EventLocation::class,
             'event_id',
             'id',
@@ -1836,7 +1834,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function persons(): BelongsToMany
     {
-        return $this->belongsToMany(MorphModelResolver::resolve('person'), 'event_involvements', 'event_id', 'involveable_id')
+        return $this->belongsToMany(Person::class, 'event_involvements', 'event_id', 'involveable_id')
             ->using(EventKeyPersonPivot::class)
             ->withPivotValue('involveable_type', 'person')
             ->withPivotValue('role_code', EventKeyPersonRole::Speaker->value)
@@ -1857,7 +1855,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function references(): BelongsToMany
     {
         return $this->belongsToMany(
-            MorphModelResolver::resolve('reference'),
+            Reference::class,
             config('events.database.tables.event_references', 'event_references'),
             'event_id',
             'referenceable_id',
@@ -2264,12 +2262,8 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                 return __($this->prayer_display_text);
             }
 
-            $prayerReference = $this->prayer_reference instanceof PrayerReference
-                ? $this->prayer_reference
-                : PrayerReference::tryFrom((string) $this->prayer_reference);
-            $prayerOffset = $this->prayer_offset instanceof PrayerOffset
-                ? $this->prayer_offset
-                : PrayerOffset::tryFrom((string) $this->prayer_offset);
+            $prayerReference = PrayerReference::tryFrom((string) $this->prayer_reference);
+            $prayerOffset = PrayerOffset::tryFrom((string) $this->prayer_offset);
             $prayerTime = EventPrayerTime::fromPrayerTiming($prayerReference, $prayerOffset);
 
             if ($prayerTime instanceof EventPrayerTime) {
@@ -2423,7 +2417,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             $occurrences = $this->occurrences
                 ->filter(fn (EventOccurrence $occurrence): bool => in_array((string) $occurrence->status, self::PUBLIC_SCHEDULE_STATUSES, true)
                     && in_array(
-                        $occurrence->visibility instanceof BackedEnum ? $occurrence->visibility->value : (string) $occurrence->visibility,
+                        $occurrence->visibility,
                         self::PUBLIC_SCHEDULE_VISIBILITIES,
                         true,
                     ));
@@ -2451,7 +2445,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             if (! $groupedSubmission || (
                 in_array((string) $primaryOccurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
                 && in_array(
-                    $primaryOccurrence->visibility instanceof BackedEnum ? $primaryOccurrence->visibility->value : (string) $primaryOccurrence->visibility,
+                    $primaryOccurrence->visibility,
                     self::PUBLIC_SCHEDULE_VISIBILITIES,
                     true,
                 )
@@ -2551,7 +2545,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
         $language = $this->resolvedLanguages()->first();
 
-        if ($language instanceof Language && is_string($language->code) && $language->code !== '') {
+        if ($language instanceof Language && $language->code !== '') {
             return $language->code;
         }
 

@@ -67,10 +67,6 @@ final readonly class DatabaseInspirationReader implements InspirationReader
     {
         $category = $inspiration->category;
 
-        if (! $category instanceof InspirationCategory) {
-            $category = InspirationCategory::from((string) $category);
-        }
-
         $contentHtml = $inspiration->renderContentHtml();
         $thumbUrl = $inspiration->getFirstMediaUrl('main', 'thumb') ?: null;
         $fullUrl = $inspiration->getFirstMediaUrl('main') ?: null;

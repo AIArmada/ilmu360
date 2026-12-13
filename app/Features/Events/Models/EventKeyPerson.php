@@ -4,7 +4,6 @@ namespace App\Features\Events\Models;
 
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use App\Features\Persons\Models\Person;
-use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** @extends EventInvolvement<Event> */
@@ -45,7 +44,7 @@ class EventKeyPerson extends EventInvolvement
      */
     public function person(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('person'), 'involveable_id');
+        return $this->belongsTo(Person::class, 'involveable_id');
     }
 
     public function getResolvedNameAttribute(): string

@@ -95,8 +95,7 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
             ->with('event:id,published_at')
             ->get()
             ->map(fn (EventSubmission $submission): ?float => $submission->event?->published_at?->diffInMinutes($submission->submitted_at))
-            ->filter(fn (mixed $minutes): bool => is_float($minutes) || is_int($minutes))
-            ->map(fn (float|int $minutes): float => (float) $minutes)
+            ->filter(fn (?float $minutes): bool => $minutes !== null)
             ->sort()
             ->values();
 

@@ -26,14 +26,14 @@ final class EloquentResourceWriterSupport
 
         return [
             'normalized_payload' => $this->previewPayload($normalizedPayload),
-            'warnings' => array_values(array_map(
+            'warnings' => array_map(
                 fn (string $field): array => [
                     'code' => 'destructive_media_clear',
                     'field' => $field,
                     'message' => $this->destructiveMediaWarning($field),
                 ],
                 $destructiveMediaFields,
-            )),
+            ),
             'destructive_media_fields' => $destructiveMediaFields,
         ];
     }

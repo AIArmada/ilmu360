@@ -81,7 +81,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
                 actor: $actor,
             );
 
-            /** @var list<array<string, mixed>> $rawItems */
+            /** @var list<mixed> $rawItems */
             $rawItems = $validated['items'];
 
             /** @var array<int, array<string, mixed>> $resolvedItems */
@@ -247,14 +247,14 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
         ));
 
         if ($personKeys !== []) {
-            $payload['persons'] = array_values(array_map(
+            $payload['persons'] = array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'person_keys',
                     lookup: $lookup->person(...),
                     key: $key,
                 ),
                 $personKeys,
-            ));
+            );
         }
 
         $referenceKeys = array_values(array_filter(
@@ -266,14 +266,14 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
         ));
 
         if ($referenceKeys !== []) {
-            $payload['references'] = array_values(array_map(
+            $payload['references'] = array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'reference_keys',
                     lookup: $lookup->reference(...),
                     key: $key,
                 ),
                 $referenceKeys,
-            ));
+            );
         }
 
         if ($applyDefaults) {

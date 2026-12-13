@@ -21,7 +21,7 @@ final readonly class DeleteInspirationsAction
      */
     public function handle(array $inspirationIds): void
     {
-        $inspirationIds = array_values(array_unique(array_filter($inspirationIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $inspirationIds = array_values(array_unique(array_filter($inspirationIds, static fn (mixed $id): bool => Str::isUuid($id))));
 
         foreach (array_chunk($inspirationIds, 500) as $batch) {
             Inspiration::query()

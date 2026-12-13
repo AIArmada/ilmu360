@@ -19,7 +19,7 @@ final readonly class RestoreReferenceVerifierAction
             return;
         }
 
-        $referenceIds = array_values(array_unique(array_filter($referenceIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $referenceIds = array_values(array_unique(array_filter($referenceIds, static fn (mixed $id): bool => Str::isUuid($id))));
         sort($referenceIds);
 
         foreach (array_chunk($referenceIds, 500) as $batch) {

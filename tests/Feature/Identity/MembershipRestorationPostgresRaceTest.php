@@ -8,12 +8,14 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Models\Event;
+use App\Features\Identity\Api\AccountAccess;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Contributors\MembershipAccountLifecycleContributor;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
+use App\Platform\Auth\LockedPasswordBrokerManager;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -21,7 +23,10 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
+use Spatie\DeletedModels\Exceptions\CouldNotRestoreModel;
 use Tests\Support\Database\TestBaselineSeeder;
 use Tests\Support\RealDriverFixture;
 
@@ -226,3 +231,86 @@ it('locks membership subjects before the persisted account during standalone res
             ->and($subject->members()->whereKey($accountId)->exists())->toBeTrue();
     });
 });
+
+it('verifies the password before locking the account and holds the lock through token issuance', function (): void {
+    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName): void {
+        $user = User::factory()->create(['email' => 'locked-login@example.test', 'password' => 'password']);
+        $accountId = (string) $user->getKey();
+        $observing = true;
+        $unlockedLookup = false;
+        $lockedLookup = false;
+
+        DB::listen(static function (QueryExecuted $query) use ($firstName, $secondName, $accountId, &$observing, &$unlockedLookup, &$lockedLookup): void {
+            if (! $observing || $query->connectionName !== $firstName || ! str_contains($query->sql, '"users"')) {
+                return;
+            }
+
+            $second = DB::connection($secondName);
+
+            if (! $unlockedLookup && str_contains($query->sql, '"email"') && ! str_contains($query->sql, 'for update')) {
+                $unlockedLookup = true;
+                $second->transaction(static function () use ($second, $accountId): void {
+                    expect($second->table('users')->where('id', $accountId)->lock('for update nowait')->first())->not->toBeNull();
+                });
+            } elseif (! $lockedLookup && str_contains($query->sql, 'for update')) {
+                $lockedLookup = true;
+
+                expect(fn () => $second->transaction(fn () => $second->table('users')->where('id', $accountId)->lock('for update nowait')->first()))
+                    ->toThrow(QueryException::class, '55P03');
+            }
+        });
+
+        try {
+            $session = app(AccountAccess::class)->authenticate('locked-login@example.test', 'password', 'race-test');
+        } finally {
+            $observing = false;
+        }
+
+        expect($unlockedLookup)->toBeTrue()
+            ->and($lockedLookup)->toBeTrue()
+            ->and($session->accountId)->toBe($accountId)
+            ->and($user->tokens()->count())->toBe(1);
+    });
+});
+
+it('serializes reset initiation against restoration even while the account row is absent', function (bool $restoreFirst): void {
+    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName) use ($restoreFirst): void {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'reset-race@example.test']);
+        $accountId = (string) $user->getKey();
+        $user->delete();
+
+        $restore = fn () => User::restoreDeletedUser($accountId);
+        $send = fn () => new LockedPasswordBrokerManager(app())->broker()->sendResetLink(['email' => 'RESET-RACE@EXAMPLE.TEST']);
+
+        DB::connection($firstName)->transaction(function () use ($restoreFirst, $restore, $send, $firstName, $secondName): void {
+            if ($restoreFirst) {
+                $restore();
+            } else {
+                expect($send())->toBe(Password::INVALID_USER);
+            }
+
+            DB::setDefaultConnection($secondName);
+
+            try {
+                if ($restoreFirst) {
+                    expect($send)->toThrow(QueryException::class, '55P03');
+                } else {
+                    expect($restore)->toThrow(CouldNotRestoreModel::class, '55P03');
+                }
+            } finally {
+                DB::setDefaultConnection($firstName);
+            }
+        });
+
+        DB::setDefaultConnection($secondName);
+
+        if (! $restoreFirst) {
+            $restore();
+        }
+
+        expect($send())->toBe(Password::RESET_LINK_SENT)
+            ->and(User::query()->whereKey($accountId)->exists())->toBeTrue()
+            ->and(DB::table('password_reset_tokens')->where('email', 'reset-race@example.test')->count())->toBe(1);
+    });
+})->with([true, false]);

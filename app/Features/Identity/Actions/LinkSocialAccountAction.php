@@ -7,6 +7,7 @@ namespace App\Features\Identity\Actions;
 use App\Features\Identity\Api\SocialAccountSnapshot;
 use App\Features\Identity\Models\SocialAccount;
 use App\Shared\Auth\AccountDirectory;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -20,28 +21,40 @@ final readonly class LinkSocialAccountAction
 
     public function handle(string $accountId, string $provider, string $providerId, ?string $avatarUrl): SocialAccountSnapshot
     {
-        $account = DB::transaction(function () use ($accountId, $provider, $providerId, $avatarUrl): SocialAccount {
-            $this->accounts->lockForUpdate($accountId);
+        try {
+            $account = DB::transaction(function () use ($accountId, $provider, $providerId, $avatarUrl): SocialAccount {
+                $this->accounts->lockForUpdate($accountId);
 
-            $account = SocialAccount::query()->firstOrNew([
-                'user_id' => $accountId,
-                'provider' => $provider,
-            ]);
+                if ($this->linkedToAnotherAccount($accountId, $provider, $providerId)) {
+                    throw ValidationException::withMessages(['provider' => __('This identity is already linked to another account.')]);
+                }
 
-            if ($account->exists && $account->provider_id !== $providerId) {
-                throw ValidationException::withMessages(['provider' => __('A different identity is already linked to this account.')]);
+                $account = SocialAccount::query()->firstOrNew([
+                    'user_id' => $accountId,
+                    'provider' => $provider,
+                ]);
+
+                if ($account->exists && $account->provider_id !== $providerId) {
+                    throw ValidationException::withMessages(['provider' => __('A different identity is already linked to this account.')]);
+                }
+
+                $account->fill([
+                    'provider_id' => $providerId,
+                    'avatar_url' => $avatarUrl,
+                ]);
+                if (! $account->save()) {
+                    throw new RuntimeException('Social account save was vetoed.');
+                }
+
+                return $account;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            if ($this->linkedToAnotherAccount($accountId, $provider, $providerId)) {
+                throw ValidationException::withMessages(['provider' => __('This identity is already linked to another account.')]);
             }
 
-            $account->fill([
-                'provider_id' => $providerId,
-                'avatar_url' => $avatarUrl,
-            ]);
-            if (! $account->save()) {
-                throw new RuntimeException('Social account save was vetoed.');
-            }
-
-            return $account;
-        });
+            throw $exception;
+        }
 
         return new SocialAccountSnapshot(
             id: (string) $account->getKey(),
@@ -50,5 +63,14 @@ final readonly class LinkSocialAccountAction
             providerId: (string) $account->provider_id,
             avatarUrl: $account->avatar_url,
         );
+    }
+
+    private function linkedToAnotherAccount(string $accountId, string $provider, string $providerId): bool
+    {
+        return SocialAccount::query()
+            ->where('provider', $provider)
+            ->where('provider_id', $providerId)
+            ->where('user_id', '!=', $accountId)
+            ->exists();
     }
 }

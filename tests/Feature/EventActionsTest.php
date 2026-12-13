@@ -213,3 +213,28 @@ it('applies direct contribution edits without changing approved event state for 
     expect((string) $event->fresh()->status)->toBe('approved')
         ->and(EventChangeAnnouncement::query()->where('event_id', $event->id)->exists())->toBeFalse();
 });
+
+it('rolls back event admission changes when a model vetoes persistence', function (string $vetoedModel): void {
+    $event = Event::factory()->create();
+    $action = app(SyncEventResourceRelationsAction::class);
+    $action->handle($event, ['registration_required' => false]);
+    $event->refresh();
+
+    if ($vetoedModel === Event::class) {
+        Event::saving(static fn (Event $candidate): ?bool => $candidate->is($event) ? false : null);
+    } else {
+        EventAccessPolicy::saving(static fn (EventAccessPolicy $candidate): ?bool => $candidate->event_id === $event->getKey() ? false : null);
+    }
+
+    expect(fn () => $action->handle($event, ['registration_required' => true]))
+        ->toThrow(RuntimeException::class, 'not saved');
+
+    $event->refresh();
+
+    expect($event->resolvedRegistrationMode())->toBe(PackageRegistrationMode::None)
+        ->and($event->accessPolicy?->registration_required)->toBeFalse()
+        ->and($event->accessPolicy?->walk_in_allowed)->toBeTrue();
+})->with([
+    'event' => Event::class,
+    'access policy' => EventAccessPolicy::class,
+]);

@@ -383,9 +383,7 @@ final readonly class PublicScheduleDiscoveryService
         $sessionModels = [];
 
         foreach ($sessions as $session) {
-            if ($session instanceof EventSession) {
-                $sessionModels[] = $session;
-            }
+            $sessionModels[] = $session;
         }
 
         return new PublicScheduleLeafValue($event, $occurrence, new Collection($sessionModels));
@@ -557,7 +555,7 @@ final readonly class PublicScheduleDiscoveryService
         if ($prayerTimes !== [] && ! collect($expressions)->contains(
             fn (EventScheduleTimeFact $expression): bool => array_any(
                 $prayerTimes,
-                fn (mixed $prayerTime): bool => is_string($prayerTime) && $this->matchesPrayerTimeExpression($expression, $prayerTime),
+                fn (string $prayerTime): bool => $this->matchesPrayerTimeExpression($expression, $prayerTime),
             ),
         )) {
             return false;

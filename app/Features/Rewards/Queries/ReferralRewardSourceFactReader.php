@@ -8,6 +8,7 @@ use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralRewardSide;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
 use AIArmada\Referrals\Models\ReferralInvite;
+use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Models\ReferralReward;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
@@ -62,7 +63,9 @@ final readonly class ReferralRewardSourceFactReader implements RewardSourceFactR
             return null;
         }
 
+        /** @var ReferralInvite|null $invite */
         $invite = $reward->invite;
+        /** @var ReferralProgram|null $program */
         $program = $invite?->program;
         $acceptedBy = $invite?->acceptedBy;
         $occurredAt = $invite?->qualified_at;
@@ -126,7 +129,7 @@ final readonly class ReferralRewardSourceFactReader implements RewardSourceFactR
         return new RewardSourceFact(
             sourceBusinessKey: $sourceBusinessKey,
             outcome: 'referral_qualified',
-            category: is_string($program->slug) ? $program->slug : null,
+            category: $program->slug,
             occurredAt: $occurredAt->setTimezone('UTC'),
             verification: $sourceVerification,
             isFirstTime: true,
@@ -161,7 +164,7 @@ final readonly class ReferralRewardSourceFactReader implements RewardSourceFactR
 
         $side = ReferralRewardSide::tryFrom($matches[2]);
 
-        return $side instanceof ReferralRewardSide ? [$matches[1], $side] : null;
+        return [$matches[1], $side];
     }
 
     private function readQualifyingSource(string $businessKey): ?RewardSourceFact

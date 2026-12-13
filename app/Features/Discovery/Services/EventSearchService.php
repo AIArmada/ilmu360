@@ -212,10 +212,10 @@ class EventSearchService implements EventSearchReader
 
     private function toPage(EventSearchSelection $page): EventSearchPage
     {
-        $items = array_values(array_map(
+        $items = array_map(
             EventListData::fromArray(...),
             $this->eventCards->forIds($page->eventIds),
-        ));
+        );
         $ids = array_map(static fn (EventListData $item): string => $item->id, $items);
         $from = $items !== [] ? $page->from : null;
 

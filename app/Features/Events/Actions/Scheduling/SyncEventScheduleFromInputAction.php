@@ -7,7 +7,7 @@ namespace App\Features\Events\Actions\Scheduling;
 use AIArmada\Events\Data\ScheduleKind;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleInput;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Event;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,7 +25,7 @@ final readonly class SyncEventScheduleFromInputAction
     public function handle(string $eventId, EventScheduleInput $schedule): void
     {
         $this->syncSchedule->execute(
-            EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId),
+            Event::query()->withoutOwnerScope()->findOrFail($eventId),
             ScheduleKind::tryFrom($schedule->scheduleKind) ?? ScheduleKind::Single,
             startsAt: $this->parseDate($schedule->startsAt),
             endsAt: $this->parseDate($schedule->endsAt),

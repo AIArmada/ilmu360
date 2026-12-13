@@ -63,7 +63,7 @@ final class Participants extends Component
     #[Url(as: 'session', except: '')]
     public string $sessionId = '';
 
-    /** @var list<string> */
+    /** @var array<array-key, string> */
     public array $selectedParticipantIds = [];
 
     public string $attendanceNote = '';
@@ -135,7 +135,6 @@ final class Participants extends Component
     public function selectVisibleParticipants(): void
     {
         $visibleIds = collect($this->participantPage()->items())
-            ->filter(fn (mixed $participant): bool => $participant instanceof EventRegistrationParticipant)
             ->map(fn (EventRegistrationParticipant $participant): string => (string) $participant->getKey())
             ->all();
 
@@ -257,7 +256,7 @@ final class Participants extends Component
         }
 
         foreach ($this->selectedParticipantIds as $participantId) {
-            if (! is_string($participantId) || ! Str::isUuid($participantId)) {
+            if (! Str::isUuid($participantId)) {
                 throw ValidationException::withMessages(['selectedParticipantIds' => __('Select valid participants.')]);
             }
         }

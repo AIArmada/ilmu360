@@ -20,6 +20,7 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionImportExclusion;
+use App\Features\Institutions\Models\InstitutionName;
 use App\Features\Institutions\Models\InstitutionVenue;
 use App\Features\Institutions\Support\InstitutionFacilities;
 use App\Features\Places\Actions\Venues\DeleteVenueAction;
@@ -691,4 +692,17 @@ it('rejects vetoed institution edits', function (): void {
 
     expect(fn () => SaveInstitutionAction::run(['name' => 'Changed institution'], $actor, $institution))->toThrow(RuntimeException::class, 'not saved')
         ->and($institution->refresh()->name)->toBe('Original institution');
+});
+
+it('preserves institution names when a replacement name is vetoed', function (): void {
+    $institution = Institution::factory()->create();
+    $action = app(SyncInstitutionNamesAction::class);
+    $action->handle($institution, [['full_name' => 'Existing name', 'is_primary' => true]]);
+    $before = $institution->names()->pluck('id')->all();
+
+    InstitutionName::creating(static fn (): bool => false);
+
+    expect(fn () => $action->handle($institution, [['full_name' => 'Replacement name']]))
+        ->toThrow(RuntimeException::class, 'not saved')
+        ->and($institution->names()->pluck('id')->all())->toBe($before);
 });

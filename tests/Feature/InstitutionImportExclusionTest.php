@@ -47,3 +47,18 @@ it('records exclusion identities byte-identically without rewriting', function (
         ->and($exclusion->source)->toBe(' padded-source ')
         ->and($exclusion->external_ref)->toBe(' P1 ');
 });
+
+it('rolls back institution deletion when recording the import exclusion is vetoed', function (): void {
+    $institution = Institution::factory()->create();
+    Institution::query()->whereKey($institution->getKey())->update([
+        'source' => 'masjid-csv',
+        'external_ref' => 'vetoed-exclusion',
+    ]);
+    $institution->refresh();
+    InstitutionImportExclusion::creating(static fn (): bool => false);
+
+    expect(fn () => app(DeleteInstitutionAction::class)->handle($institution))
+        ->toThrow(RuntimeException::class, 'Institution import exclusion was not created.')
+        ->and(Institution::query()->find($institution->getKey()))->not->toBeNull()
+        ->and(InstitutionImportExclusion::forIdentity('masjid-csv', 'vetoed-exclusion'))->toBeNull();
+});

@@ -11,8 +11,6 @@ use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
-use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventKeyPerson;
@@ -209,7 +207,7 @@ class EventPayloadData extends Data
                         $space->name,
                     ),
                     'capacity' => app(SpaceLocation::class)->effectiveCapacity(
-                        $location?->venue_space_id !== null ? (string) $location->venue_space_id : null,
+                        $location->venue_space_id !== null ? (string) $location->venue_space_id : null,
                         $space->capacity === null ? null : (int) $space->capacity,
                         (string) $event->institution_id,
                     ),
@@ -239,7 +237,7 @@ class EventPayloadData extends Data
                     $space->name,
                 ),
                 'capacity' => app(SpaceLocation::class)->effectiveCapacity(
-                    $location?->venue_space_id !== null ? (string) $location->venue_space_id : null,
+                    $location->venue_space_id !== null ? (string) $location->venue_space_id : null,
                     $space->capacity === null ? null : (int) $space->capacity,
                 ),
             ];
@@ -631,12 +629,8 @@ class EventPayloadData extends Data
             return null;
         }
 
-        $type = $announcement->update_type instanceof EventChangeType
-            ? $announcement->update_type
-            : EventChangeType::tryFrom((string) $announcement->update_type) ?? EventChangeType::Other;
-        $severity = $announcement->severity instanceof EventChangeSeverity
-            ? $announcement->severity
-            : EventChangeSeverity::tryFrom((string) $announcement->severity) ?? EventChangeSeverity::Info;
+        $type = $announcement->update_type;
+        $severity = $announcement->severity;
 
         return [
             'id' => (string) $announcement->getKey(),

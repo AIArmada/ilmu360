@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Places\Actions\Venues\DeleteVenueAction;
 use App\Features\Places\Api\PruneOrphanedVenues;
 use App\Features\Places\Models\Venue;
+use App\Shared\Exceptions\ModelDeletionVetoed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
@@ -38,17 +39,21 @@ final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
             ->eachById(function (Venue $candidate) use ($threshold, &$found, &$pruned): void {
                 $found++;
 
-                $pruned += $candidate->getConnection()->transaction(function () use ($candidate, $threshold): int {
-                    $record = Venue::query()->whereKey($candidate->getKey())->lockForUpdate()->first();
+                try {
+                    $pruned += $candidate->getConnection()->transaction(function () use ($candidate, $threshold): int {
+                        $record = Venue::query()->whereKey($candidate->getKey())->lockForUpdate()->first();
 
-                    if (! $record instanceof Venue || ! $this->candidates($threshold)->whereKey($record->getKey())->exists()) {
-                        return 0;
-                    }
+                        if (! $record instanceof Venue || ! $this->candidates($threshold)->whereKey($record->getKey())->exists()) {
+                            return 0;
+                        }
 
-                    $this->deleteVenue->handle($record);
+                        $this->deleteVenue->handle($record);
 
-                    return $record->exists ? 0 : 1;
-                });
+                        return $record->exists ? 0 : 1;
+                    });
+                } catch (ModelDeletionVetoed $exception) {
+                    report($exception);
+                }
             }, 100);
 
         return ['found' => $found, 'pruned' => $pruned];

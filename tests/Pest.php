@@ -135,6 +135,7 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
 $committedDatabaseTests = [
     __DIR__.'/Feature/AiBudgetPolicyTest.php',
     __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
+    __DIR__.'/Feature/InstitutionCommittedSlugTest.php',
     __DIR__.'/Feature/SubmitEventAiExtractionTest.php',
     __DIR__.'/Feature/TestBaselineTruncationTest.php',
 ];
@@ -220,22 +221,8 @@ pest()->extend(TestCase::class)
     })
     ->in('Feature', 'Browser');
 
-/*
-|--------------------------------------------------------------------------
-| Real-Driver Proofs
-|--------------------------------------------------------------------------
-|
-| These proofs start an isolated PostgreSQL 19 fixture, build a fresh worker
-| database from every migration, and race independent OS processes. Setup is
-| inherent, not accidental: one worker database costs about five seconds.
-| They stay in CI (sharded) but are excluded from the default local run:
-|
-|     composer test            # without real-driver proofs
-|     composer test:drivers    # only real-driver proofs
-|
-*/
-
 pest()->group('real-driver')->in(
+    'Feature/DonationChannelDefaultPostgresRaceTest.php',
     'Feature/Events/TicketAffiliateCommissionPostgresRaceTest.php',
     'Feature/Identity/MembershipRestorationPostgresRaceTest.php',
     'Feature/ShareTracking/CommittedShareSignalLateArrivalRaceTest.php',

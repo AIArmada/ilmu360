@@ -8,7 +8,6 @@ use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageW
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -43,7 +42,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         bool $venueChanged,
     ): bool {
         return DB::transaction(function () use ($eventId): bool {
-            $event = EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
             return $this->syncLockedPrimaryFromSelection($event);
         });

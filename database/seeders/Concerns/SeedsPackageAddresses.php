@@ -408,7 +408,7 @@ trait SeedsPackageAddresses
             $attributes['line1'] ?? null,
             $attributes['line2'] ?? null,
             $attributes['postcode'] ?? null,
-            $attributes['city'] ?? null,
+            $attributes['city'],
             $attributes['state'] ?? null,
             $attributes['country'] ?? null,
         ])

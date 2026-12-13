@@ -399,7 +399,10 @@ class EventFilters extends EventsIndex
 
         $selectedPrayerTimes = [];
 
-        foreach ((array) $this->prayer_time as $prayerTime) {
+        /** @var array<array-key, mixed> $prayerTimes */
+        $prayerTimes = (array) $this->prayer_time;
+
+        foreach ($prayerTimes as $prayerTime) {
             if (is_string($prayerTime) && $prayerTime !== '') {
                 $selectedPrayerTimes[] = $prayerTime;
             }

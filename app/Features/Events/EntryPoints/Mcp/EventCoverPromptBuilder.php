@@ -92,7 +92,7 @@ class EventCoverPromptBuilder
      * @param  array{
      *   target_collection?: string|null,
      *   creative_direction?: string|null,
-     *   include_existing_media?: bool|null,
+     *   include_existing_media?: mixed,
      *   max_reference_media?: int|null
      * }  $options
      * @return array{
@@ -292,7 +292,7 @@ class EventCoverPromptBuilder
         }
 
         foreach ($event->keyPeople as $keyPerson) {
-            if (! $keyPerson instanceof EventKeyPerson || ! $keyPerson->person instanceof Person) {
+            if (! $keyPerson->person instanceof Person) {
                 continue;
             }
 
@@ -359,18 +359,12 @@ class EventCoverPromptBuilder
         }
 
         foreach ($event->references as $reference) {
-            if (! $reference instanceof Reference) {
-                continue;
-            }
-
             $this->pushMediaCandidates($selected, $seen, $reference, 'front_cover', ['thumb'], 'reference_front_cover', 'Use as a book/reference visual if the cover should include the study text.', 1);
             $this->pushMediaCandidates($selected, $seen, $reference, 'back_cover', ['thumb'], 'reference_back_cover', 'Use only if the front cover is unavailable or the back cover has useful identity cues.', 1);
         }
 
         foreach ($event->series as $series) {
-            if ($series instanceof Series) {
-                $this->pushMediaCandidates($selected, $seen, $series, 'cover', ['thumb'], 'series_cover', 'Use for visual continuity with the event series.', 1);
-            }
+            $this->pushMediaCandidates($selected, $seen, $series, 'cover', ['thumb'], 'series_cover', 'Use for visual continuity with the event series.', 1);
         }
 
         return array_slice($selected, 0, 10);
@@ -649,11 +643,13 @@ class EventCoverPromptBuilder
             return null;
         }
 
+        $country = $address->getAttribute('country');
+
         return [
             'attributes' => $this->normalizeArray($address->getAttributes()),
             'display_line' => AddressHierarchyFormatter::format($address),
             'display_lines' => AddressHierarchyFormatter::displayLines($address),
-            'country' => $address->country instanceof Model ? $address->country->name : $address->country,
+            'country' => $country instanceof Model ? $country->getAttribute('name') : $country,
             'state' => $address->state,
             'district' => $address->city,
             'subdistrict' => AddressHierarchyFormatter::subdivisionOrLocalityName($address),
@@ -979,7 +975,7 @@ class EventCoverPromptBuilder
     private function eventCategoryLabels(Event $event): array
     {
         return array_values(array_filter(array_map(
-            static fn (array $category): string => (string) ($category['path'] ?? $category['name'] ?? ''),
+            static fn (array $category): string => $category['path'],
             app(EventCategoryPresenter::class)->forEvent($event),
         )));
     }

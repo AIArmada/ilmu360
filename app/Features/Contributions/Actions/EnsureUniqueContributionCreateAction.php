@@ -10,8 +10,9 @@ use App\Features\Contributions\Contracts\InstitutionClaimGuard;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
-use App\Features\Contributions\Support\ContributionModel;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -102,7 +103,7 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
         $cityId = self::normalizeNullableUuid($address['city_id'] ?? null);
         $assignments = AddressAssignments::normalize((array) ($address['area_assignments'] ?? []));
 
-        return ContributionModel::query('institution')
+        return Institution::query()
             ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
             ->when($excludeInstitutionId !== null, fn (Builder $query) => $query->whereKeyNot($excludeInstitutionId))
             ->whereHas('addresses', function (Builder $query) use ($countryId, $stateId, $cityId, $assignments): void {
@@ -393,7 +394,7 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
         }
 
         $localities = [];
-        $institutions = ContributionModel::query('institution')->whereKey($entityIds)->with('addresses.areaAssignments')->get();
+        $institutions = Institution::query()->whereKey($entityIds)->with('addresses.areaAssignments')->get();
 
         foreach ($institutions as $institution) {
             foreach ($institution->addresses as $address) {
@@ -450,7 +451,7 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
 
         $featureCid = $cid !== null ? GooglePlaceIdentity::hexCidFromDecimal($cid) : null;
 
-        $candidateInstitutions = ContributionModel::query('institution')
+        $candidateInstitutions = Institution::query()
             ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
             ->when($excludeInstitutionId !== null, fn (Builder $query) => $query->whereKeyNot($excludeInstitutionId))
             ->whereHas('addresses', function (Builder $query) use ($cid, $placeId, $featureCid): void {
@@ -536,7 +537,7 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
             return false;
         }
 
-        return ContributionModel::query('person')
+        return Person::query()
             ->whereIn('status', ['verified', 'pending'])
             ->where('gender', $gender)
             ->whereHas('addresses', fn (Builder $query): Builder => $query->where('country_id', $countryId))

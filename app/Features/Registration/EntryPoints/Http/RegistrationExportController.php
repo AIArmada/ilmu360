@@ -13,7 +13,6 @@ use App\Features\Registration\Support\ParticipantIdentity;
 use App\Platform\Models\MorphModelResolver;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -68,7 +67,7 @@ class RegistrationExportController
 
         $actor = $request->user();
 
-        if (! $actor instanceof Model || ! $actor instanceof Authenticatable) {
+        if (! $actor instanceof Model) {
             abort(401);
         }
 
@@ -104,10 +103,6 @@ class RegistrationExportController
                     escape: '\\');
 
                 foreach ($this->exportRows($registrationsQuery) as $registration) {
-                    if (! $registration instanceof Model || ! $registration instanceof RegistrationExportRecord) {
-                        continue;
-                    }
-
                     fputcsv($handle, [
                         $this->safeCsvCell($registration->exportId()),
                         $this->safeCsvCell($registration->resolvedName() ?? $registration->fallbackRegistrantName()),

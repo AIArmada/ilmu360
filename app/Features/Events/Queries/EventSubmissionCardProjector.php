@@ -135,6 +135,7 @@ final readonly class EventSubmissionCardProjector
             $speakers = $occurrence->involvements
                 ->where('role_code', EventKeyPersonRole::Speaker->value)
                 ->map(function (EventInvolvement $involvement): ?string {
+                    /** @var Model|null $person */
                     $person = $involvement->involveable;
                     $name = $this->isMorph($person, 'person') ? $person->getAttribute('formatted_name') : null;
 

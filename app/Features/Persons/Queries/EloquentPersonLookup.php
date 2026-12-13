@@ -68,7 +68,7 @@ final readonly class EloquentPersonLookup implements PersonLookup
             'id' => (string) $person->getKey(),
             'slug' => (string) $person->slug,
             'name' => (string) $person->name,
-            'status' => $status instanceof BackedEnum ? (string) $status->value : (string) $status,
+            'status' => $status,
         ];
     }
 
@@ -184,8 +184,6 @@ final readonly class EloquentPersonLookup implements PersonLookup
     {
         $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
 
-        $personIds = array_values(array_filter($personIds, static fn (string $id): bool => $id !== ''));
-
         if ($personIds === []) {
             return [];
         }
@@ -276,7 +274,7 @@ final readonly class EloquentPersonLookup implements PersonLookup
         $status = $entity->getAttribute('status');
         $status = $status instanceof BackedEnum ? (string) $status->value : (filled($status) ? (string) $status : null);
         $slug = $entity->getAttribute('slug');
-        $image = $entity->public_main_url;
+        $image = $entity->getAttribute('public_main_url');
 
         return new PersonSummary(
             id: $fallback,

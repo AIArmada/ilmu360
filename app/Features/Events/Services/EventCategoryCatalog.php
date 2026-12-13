@@ -43,7 +43,7 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
             return [];
         }
 
-        return array_values($this->hierarchy->minimalTermIds(self::TAXONOMY_CODE, $termIds));
+        return $this->hierarchy->minimalTermIds(self::TAXONOMY_CODE, $termIds);
     }
 
     /**
@@ -56,7 +56,7 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
             return [];
         }
 
-        return array_values($this->hierarchy->validTermIds(self::TAXONOMY_CODE, $termIds));
+        return $this->hierarchy->validTermIds(self::TAXONOMY_CODE, $termIds);
     }
 
     /**
@@ -69,7 +69,7 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
             return [];
         }
 
-        return array_values($this->hierarchy->descendantIds(self::TAXONOMY_CODE, $termIds));
+        return $this->hierarchy->descendantIds(self::TAXONOMY_CODE, $termIds);
     }
 
     /**

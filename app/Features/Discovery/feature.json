@@ -1,5 +1,11 @@
 {
-  "schema": 1,
-  "name": "Discovery",
-  "owns": {}
+    "schema": 1,
+    "name": "Discovery",
+    "owns": [],
+    "exports": [
+        "EntryPoints/Http/AdminCatalogController.php",
+        "EntryPoints/Http/EventSearchController.php",
+        "EntryPoints/Http/SearchController.php",
+        "FeatureServiceProvider.php"
+    ]
 }

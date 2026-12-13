@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class TwoFactorLoginResponse extends BaseTwoFactorLoginResponse
 {
+    /** @param mixed $request */
     #[\Override]
     public function toResponse($request): Response
     {

@@ -194,3 +194,69 @@ it('does not retain a captured deletion snapshot after an enclosing rollback', f
         ->and($search->fresh()?->user_id)->toBe($user->getKey())
         ->and(DeletedModel::query()->where('key', $user->getKey())->exists())->toBeFalse();
 });
+
+it('deletes and archives the locked account rather than stale attributes', function (): void {
+    $user = User::factory()->create(['email' => 'previous-account@example.test']);
+    $accountId = $user->getKey();
+
+    User::query()->findOrFail($accountId)->forceFill([
+        'email' => 'current-account@example.test',
+        'name' => 'Current account name',
+    ])->saveOrFail();
+
+    $other = User::factory()->create(['email' => 'previous-account@example.test']);
+
+    DB::table('password_reset_tokens')->insert([
+        ['email' => 'previous-account@example.test', 'token' => 'other-token', 'created_at' => now()],
+        ['email' => 'current-account@example.test', 'token' => 'deleted-token', 'created_at' => now()],
+    ]);
+
+    expect($user->delete())->toBeTrue();
+
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'current-account@example.test']);
+    $this->assertDatabaseHas('password_reset_tokens', [
+        'email' => $other->email,
+        'token' => 'other-token',
+    ]);
+
+    $deleted = DeletedModel::query()->where('key', $accountId)->firstOrFail();
+
+    expect($deleted->values['email'])->toBe('current-account@example.test')
+        ->and($deleted->values['name'])->toBe('Current account name');
+
+    $restored = User::restoreDeletedUser($accountId);
+    expect($restored->email)->toBe('current-account@example.test')
+        ->and($restored->name)->toBe('Current account name');
+});
+
+it('does not archive or detach an already deleted account through a stale instance', function (): void {
+    $user = User::factory()->create();
+    $stale = User::query()->findOrFail($user->getKey());
+    $accountId = $user->getKey();
+
+    expect($user->delete())->toBeTrue()
+        ->and($stale->delete())->toBeNull()
+        ->and($stale->exists)->toBeFalse()
+        ->and(DeletedModel::query()->where('key', $accountId)->count())->toBe(1);
+});
+
+it('revokes credentials inserted after deletion cleanup before restoring an account', function (): void {
+    $user = User::factory()->create();
+    $accountId = (string) $user->getKey();
+
+    expect($user->delete())->toBeTrue();
+
+    $lateToken = $user->createToken('late-credential')->accessToken;
+    DB::table('password_reset_tokens')->insert([
+        'email' => $user->email,
+        'token' => 'late-reset-token',
+        'created_at' => now(),
+    ]);
+
+    expect($lateToken->fresh())->not->toBeNull();
+
+    $restored = User::restoreDeletedUser($accountId);
+
+    expect($restored->tokens()->count())->toBe(0);
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+});

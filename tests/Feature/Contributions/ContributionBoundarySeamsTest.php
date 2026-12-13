@@ -1,6 +1,5 @@
 <?php
 
-use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Api\ContributionRequestReader;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
@@ -8,14 +7,18 @@ use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\FeatureServiceProvider as ContributionsServiceProvider;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Queries\EloquentContributionRequestReader;
+use App\Features\Contributions\Services\ContributionProjectionResolver;
 use App\Features\Contributions\Support\ContributionModel;
 use App\Features\Contributions\Support\ContributionSubjectModels;
+use App\Features\Events\Api\ContributionProjection as EventContributionProjection;
 use App\Features\Events\Models\Event;
+use App\Features\Institutions\Api\ContributionProjection as InstitutionContributionProjection;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Api\ContributionProjection as PersonContributionProjection;
 use App\Features\Persons\Models\Person;
+use App\Features\References\Api\ContributionProjection as ReferenceContributionProjection;
 use App\Features\References\Models\Reference;
 use App\Models\User;
-use App\Platform\FeatureCatalog;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Facades\Storage;
@@ -79,16 +82,25 @@ it('binds the reader through the feature Api and resolves ownership', function (
         ->and((string) file_get_contents((string) $implementationFile))->not->toContain(ContributionRequest::class);
 });
 
-it('discovers the feature manifest with its request table claim', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
-    $manifest = json_decode((string) file_get_contents(app_path('Features/Contributions/feature.json')), true, 512, JSON_THROW_ON_ERROR);
-    $providers = require base_path('bootstrap/providers.php');
+it('resolves the exact registered contribution projection for each subject', function (): void {
+    $resolver = app(ContributionProjectionResolver::class);
 
-    expect($catalog['features'])->toHaveKey('Contributions')
-        ->and($catalog['owners']['table:contribution_requests'] ?? null)->toBe('Contributions')
-        ->and($manifest)->toMatchArray(['schema' => 1, 'name' => 'Contributions'])
-        ->and($manifest['owns']['table:contribution_requests'] ?? [])->toContain(ApproveContributionRequestAction::class)
-        ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
+    expect($resolver->resolve(ContributionSubjectType::Event->value))->toBeInstanceOf(EventContributionProjection::class)
+        ->and($resolver->resolve(ContributionSubjectType::Institution->value))->toBeInstanceOf(InstitutionContributionProjection::class)
+        ->and($resolver->resolve(ContributionSubjectType::Person->value))->toBeInstanceOf(PersonContributionProjection::class)
+        ->and($resolver->resolve(ContributionSubjectType::Reference->value))->toBeInstanceOf(ReferenceContributionProjection::class);
+
+    app()->instance(EventContributionProjection::class, app(InstitutionContributionProjection::class));
+
+    expect(fn () => $resolver->resolve(ContributionSubjectType::Event->value))
+        ->toThrow(RuntimeException::class, 'Contribution projection contract resolved to an unsupported implementation.');
+});
+
+it('declares the Contributions feature ownership', function (): void {
+    $manifest = json_decode((string) file_get_contents(app_path('Features/Contributions/feature.json')), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'Contributions'])
+        ->and($manifest['owns'])->toBe(['store:verified-institution-maps-selections', 'table:contribution_requests'])
         ->and(app()->getLoadedProviders())->toHaveKey(ContributionsServiceProvider::class);
 });
 

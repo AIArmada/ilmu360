@@ -1,8 +1,10 @@
 {
-  "schema": 1,
-  "name": "Reports",
-  "owns": {},
-  "package_owned": [
-    "table:reports"
-  ]
+    "schema": 1,
+    "name": "Reports",
+    "owns": [],
+    "exports": [
+        "EntryPoints/ApiDocumentation/ReportsSchemasContributor.php",
+        "EntryPoints/Http/ReportTriageController.php",
+        "FeatureServiceProvider.php"
+    ]
 }

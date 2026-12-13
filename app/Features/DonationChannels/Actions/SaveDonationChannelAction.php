@@ -41,15 +41,49 @@ final readonly class SaveDonationChannelAction
         return DB::transaction(function () use ($data, $donationChannel): DonationChannel {
             if ($donationChannel instanceof DonationChannel) {
                 MorphModelResolver::assert($donationChannel, 'donation_channel');
-                $donationChannel = DonationChannel::query()->whereKey($donationChannel->getKey())->lockForUpdate()->firstOrFail();
+                $donationChannel = DonationChannel::query()->whereKey($donationChannel->getKey())->firstOrFail();
             }
 
-            return $this->saveLocked($data, $donationChannel);
+            $sourceType = $donationChannel?->getAttribute('donatable_type');
+            $sourceId = $donationChannel?->getAttribute('donatable_id');
+            $targetType = $data['donatable_type'] ?? $sourceType;
+            $targetId = $data['donatable_id'] ?? $sourceId;
+
+            $target = $this->ownerIdentity($targetType, $targetId);
+            $owners = [$target];
+            if ($donationChannel instanceof DonationChannel) {
+                $source = $this->ownerIdentity($sourceType, $sourceId);
+                if ($source !== $target) {
+                    $owners[] = $source;
+                }
+            }
+
+            sort($owners);
+            $owner = null;
+            foreach ($owners as $identity) {
+                $locked = $this->lockOwner($identity);
+                if ($identity === $target) {
+                    $owner = $locked;
+                }
+            }
+
+            if (! $owner instanceof Model) {
+                throw new RuntimeException('Donation channel owner was not locked.');
+            }
+
+            if ($donationChannel instanceof DonationChannel) {
+                $donationChannel = DonationChannel::query()->whereKey($donationChannel->getKey())->lockForUpdate()->firstOrFail();
+                if ($donationChannel->getAttribute('donatable_type') !== $sourceType || $donationChannel->getAttribute('donatable_id') !== $sourceId) {
+                    throw ValidationException::withMessages(['donatable_id' => __('The donation channel owner changed. Please retry.')]);
+                }
+            }
+
+            return $this->saveLocked($data, $donationChannel, $owner);
         });
     }
 
     /** @param array<string, mixed> $data */
-    private function saveLocked(array $data, ?DonationChannel $donationChannel): DonationChannel
+    private function saveLocked(array $data, ?DonationChannel $donationChannel, Model $owner): DonationChannel
     {
         $creating = ! $donationChannel instanceof DonationChannel;
         $donationChannel ??= new DonationChannel;
@@ -57,11 +91,6 @@ final readonly class SaveDonationChannelAction
         if (array_key_exists('is_default', $data) && ! in_array($data['is_default'], [true, false, 1, 0, '1', '0'], true)) {
             throw ValidationException::withMessages(['is_default' => __('validation.boolean', ['attribute' => 'is default'])]);
         }
-
-        $owner = $this->normalizeOwner(
-            $data['donatable_type'] ?? $donationChannel->getAttribute('donatable_type'),
-            $data['donatable_id'] ?? $donationChannel->getAttribute('donatable_id'),
-        );
 
         $method = $this->normalizeMethod($data['method'] ?? $donationChannel->getAttribute('method') ?? ($creating ? 'bank_account' : null));
         $status = $this->normalizeStatus($data['status'] ?? $donationChannel->getAttribute('status') ?? ($creating ? DonationChannelStatus::Pending : null));
@@ -434,12 +463,17 @@ final readonly class SaveDonationChannelAction
         return $stored !== null && $updated !== null && $stored !== $updated;
     }
 
-    private function normalizeOwner(mixed $type, mixed $id): Model
+    /** @return array{class-string<Model>, string} */
+    private function ownerIdentity(mixed $type, mixed $id): array
     {
-        $modelClass = $this->ownerModelClass($type);
-        $ownerId = $this->normalizeRequiredString($id, 'donatable_id');
+        return [$this->ownerModelClass($type), $this->normalizeRequiredString($id, 'donatable_id')];
+    }
 
-        $owner = Str::isUuid($ownerId) ? $modelClass::query()->find($ownerId) : null;
+    /** @param array{class-string<Model>, string} $identity */
+    private function lockOwner(array $identity): Model
+    {
+        [$modelClass, $ownerId] = $identity;
+        $owner = Str::isUuid($ownerId) ? $modelClass::query()->whereKey($ownerId)->lockForUpdate()->first() : null;
 
         if (! $owner instanceof Model) {
             throw ValidationException::withMessages([

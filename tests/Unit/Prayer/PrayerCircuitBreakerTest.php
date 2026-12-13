@@ -9,15 +9,14 @@ use Illuminate\Cache\FileStore;
 use Illuminate\Cache\Lock;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class);
+pest()->extend(TestCase::class)->use(RefreshDatabase::class);
 
 beforeEach(function () {
     Cache::flush();
@@ -96,23 +95,6 @@ it('fails open when the cache store is down', function () {
 });
 
 it('opens from an empty database store', function () {
-    // Unit scope runs without migrations; create the cache tables the
-    // lifecycle lock needs, mirroring the shipped cache migration.
-    if (! Schema::hasTable('cache')) {
-        Schema::create('cache', function (Blueprint $table): void {
-            $table->string('key')->primary();
-            $table->mediumText('value');
-            $table->bigInteger('expiration')->index();
-        });
-    }
-    if (! Schema::hasTable('cache_locks')) {
-        Schema::create('cache_locks', function (Blueprint $table): void {
-            $table->string('key')->primary();
-            $table->string('owner');
-            $table->bigInteger('expiration')->index();
-        });
-    }
-
     config(['prayer.cache.store' => 'database']);
     Cache::store('database')->flush();
 
@@ -130,21 +112,6 @@ it('opens from an empty database store', function () {
 });
 
 it('writes the failure counter with atomic primitives only, so interleaved failures cannot erase each other', function () {
-    if (! Schema::hasTable('cache')) {
-        Schema::create('cache', function (Blueprint $table): void {
-            $table->string('key')->primary();
-            $table->mediumText('value');
-            $table->bigInteger('expiration')->index();
-        });
-    }
-    if (! Schema::hasTable('cache_locks')) {
-        Schema::create('cache_locks', function (Blueprint $table): void {
-            $table->string('key')->primary();
-            $table->string('owner');
-            $table->bigInteger('expiration')->index();
-        });
-    }
-
     // The database store lets the test observe every Repository::put —
     // the exact operation that lets a post-increment reset erase a
     // concurrent worker's increment and miss the opening threshold. The

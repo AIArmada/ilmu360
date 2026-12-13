@@ -10,10 +10,12 @@ Sign in, select **Sumbangan**, and choose the relevant new-entry or correction f
 
 ## Driving it with verify-app
 
-Preconditions: An authenticated test account is required for editor workflows.
+Preconditions:
+
+An authenticated test account is required for editor workflows.
 
 ```sh
-verify/cli/verify-app http GET /sumbangan
+verify/cli/verify-app http GET /sumbangan 302
 ```
 
 Expected: an unauthenticated request redirects to login rather than returning a server error. Use authenticated Pest cases for staging and approval persistence.

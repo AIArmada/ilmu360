@@ -227,6 +227,6 @@ abstract class AbstractAdminWriteTool extends AbstractAdminTool
      */
     protected function enumValues(string $enumClass): array
     {
-        return array_values(array_map(static fn (\BackedEnum $case): string => (string) $case->value, $enumClass::cases()));
+        return array_map(static fn (\BackedEnum $case): string => (string) $case->value, $enumClass::cases());
     }
 }
