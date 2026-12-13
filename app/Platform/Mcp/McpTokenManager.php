@@ -88,7 +88,7 @@ class McpTokenManager
     public function issue(User $user, string $server, string $name): array
     {
         return $user->getConnection()->transaction(function () use ($user, $server, $name): array {
-            $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
+            $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             $availableServers = $this->availableServers($user);
 
