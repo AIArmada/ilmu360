@@ -2,6 +2,7 @@
     "schema": 1,
     "name": "DonationChannels",
     "owns": [
+        "table:donation_bank_catalog_initializations",
         "table:donation_banks",
         "table:donation_channels"
     ],
