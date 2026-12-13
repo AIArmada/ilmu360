@@ -28,9 +28,7 @@ class EditDonationChannel extends EditRecord
         return [
             DeleteAction::make()
                 ->using(function (Model $record): bool {
-                    app(DonationChannelWorkflow::class)->delete([(string) $record->getKey()]);
-
-                    return true;
+                    return app(DonationChannelWorkflow::class)->delete([(string) $record->getKey()]) === 1;
                 }),
         ];
     }

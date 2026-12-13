@@ -374,3 +374,14 @@ it('clears abandoned Google two factor context before a password challenge', fun
         ->assertSessionMissing('login.socialite');
     $this->assertGuest();
 });
+
+it('rejects a provider identity already linked to another account', function (): void {
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $accounts = app(SocialAccounts::class);
+    $accounts->link((string) $first->getKey(), 'google', 'exclusive-provider-identity', null);
+
+    expect(fn () => $accounts->link((string) $second->getKey(), 'google', 'exclusive-provider-identity', null))
+        ->toThrow(\Illuminate\Validation\ValidationException::class)
+        ->and(SocialAccount::query()->where('provider_id', 'exclusive-provider-identity')->sole()->user_id)->toBe($first->getKey());
+});

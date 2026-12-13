@@ -34,3 +34,15 @@ it('rolls back the verification batch if a later record is vetoed', function (st
     'institutions' => [Institution::class, VerifyPendingInstitutionsAction::class],
     'persons' => [Person::class, VerifyPendingPersonsAction::class],
 ]);
+
+it('rejects a vetoed directory deletion', function (string $model, string $action): void {
+    $record = $model::factory()->create();
+    $model::deleting(static fn (): bool => false);
+
+    expect(fn () => app($action)->handle($record))
+        ->toThrow(RuntimeException::class, 'deletion was vetoed')
+        ->and($record->fresh())->not->toBeNull();
+})->with([
+    'institution' => [Institution::class, \App\Features\Institutions\Actions\DeleteInstitutionAction::class],
+    'venue' => [\App\Features\Places\Models\Venue::class, \App\Features\Places\Actions\Venues\DeleteVenueAction::class],
+]);

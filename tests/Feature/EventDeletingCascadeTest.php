@@ -311,3 +311,21 @@ it('deletes moderation reviews across batches without deleting unrelated reviews
     expect(ModerationReview::query()->forActionable($event->getMorphClass(), (string) $event->getKey())->count())->toBe(0);
     $this->assertModelExists($otherReview);
 });
+
+it('rolls back event deletion when an owned dependent vetoes deletion', function (string $model): void {
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
+    $submission = EventSubmission::factory()->create(['event_id' => $event->getKey()]);
+    $announcement = EventChangeAnnouncement::factory()->create(['event_id' => $event->getKey()]);
+    $mediaLink = MediaLink::factory()->create([
+        'mediable_type' => $event->getMorphClass(),
+        'mediable_id' => $event->getKey(),
+    ]);
+    $model::deleting(static fn (): bool => false);
+
+    expect(fn () => $event->delete())
+        ->toThrow(RuntimeException::class, 'deletion was vetoed')
+        ->and($event->fresh())->not->toBeNull()
+        ->and($submission->fresh())->not->toBeNull()
+        ->and($announcement->fresh())->not->toBeNull()
+        ->and($mediaLink->fresh())->not->toBeNull();
+})->with([EventSubmission::class, EventChangeAnnouncement::class, MediaLink::class]);

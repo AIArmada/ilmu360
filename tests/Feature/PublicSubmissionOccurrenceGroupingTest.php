@@ -920,9 +920,8 @@ it('rolls back public submissions when required writes are vetoed', function (st
     expect(fn () => app(SubmitEventRequestHandler::class)->handle(
         state: publicOccurrenceGroupingPayload($institution),
         request: publicOccurrenceGroupingRequest(),
-    ))->toThrow(RuntimeException::class, $message);
-
-    expect([Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()])->toBe($counts);
+    ))->toThrow(RuntimeException::class, $message)
+        ->and([Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()])->toBe($counts);
 })->with([
     'parent' => ['parent', 'Event parent was not created.'],
     'schedule' => ['schedule', 'Event schedule kind was not saved.'],
