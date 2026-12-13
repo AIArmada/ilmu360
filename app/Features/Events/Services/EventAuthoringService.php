@@ -37,7 +37,6 @@ use App\Features\Persons\Models\Person;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
-use RuntimeException;
 
 /**
  * Default implementation of the Events authoring boundary.
@@ -381,12 +380,6 @@ final readonly class EventAuthoringService implements EventAuthoring
 
     private function resolveEvent(string $eventId): Event
     {
-        $event = Event::query()->withoutOwnerScope()->findOrFail($eventId);
-
-        if (! $event instanceof Event) {
-            throw new RuntimeException('Expected the resolved record to be an event.');
-        }
-
-        return $event;
+        return Event::query()->withoutOwnerScope()->findOrFail($eventId);
     }
 }

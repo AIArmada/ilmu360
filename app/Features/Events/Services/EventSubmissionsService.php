@@ -243,13 +243,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
     private function resolveModel(string $alias, string $id): Model
     {
         $modelClass = MorphModelResolver::resolve($alias);
-        $model = $modelClass::query()->findOrFail($id);
-
-        if (! $model instanceof Model) {
-            throw new \RuntimeException("Expected the [{$alias}] morph alias to resolve to an Eloquent model.");
-        }
-
-        return $model;
+        return $modelClass::query()->findOrFail($id);
     }
 
     public function paginateForSubmitter(

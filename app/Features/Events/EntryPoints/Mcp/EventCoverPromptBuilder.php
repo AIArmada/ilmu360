@@ -979,7 +979,7 @@ class EventCoverPromptBuilder
     private function eventCategoryLabels(Event $event): array
     {
         return array_values(array_filter(array_map(
-            static fn (array $category): string => (string) ($category['path'] ?? $category['name'] ?? ''),
+            static fn (array $category): string => $category['path'],
             app(EventCategoryPresenter::class)->forEvent($event),
         )));
     }

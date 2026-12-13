@@ -164,16 +164,6 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     private function findChannel(string $channelId): ?DonationChannel
     {
-        $channel = Str::isUuid($channelId) ? DonationChannel::query()->find($channelId) : null;
-
-        if ($channel === null) {
-            return null;
-        }
-
-        if (! $channel instanceof DonationChannel) {
-            throw new LogicException('The registered donation channel model must extend the Directory donation channel model.');
-        }
-
-        return $channel;
+        return Str::isUuid($channelId) ? DonationChannel::query()->find($channelId) : null;
     }
 }

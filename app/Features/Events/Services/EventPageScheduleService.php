@@ -153,7 +153,7 @@ final readonly class EventPageScheduleService implements EventPageSchedule
             timingText: $event->timing_display !== ''
                 ? (string) $event->timing_display
                 : \AIArmada\CommerceSupport\Support\UserDateTimeFormatter::format($start, 'h:i A'),
-            deliveryMode: $format instanceof \BackedEnum ? (string) $format->value : (string) $format,
+            deliveryMode: (string) $format,
             isPending: $event->status instanceof Pending,
             referenceSubtitle: $event->reference_study_subtitle,
             institutionName: $event->institution?->name,

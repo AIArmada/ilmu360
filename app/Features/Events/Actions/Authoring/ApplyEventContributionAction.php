@@ -46,10 +46,6 @@ final readonly class ApplyEventContributionAction
         return (new Event)->getConnection()->transaction(function () use ($eventId, $payload): array {
             $event = Event::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
-            if (! $event instanceof Event) {
-                throw new RuntimeException('Expected the resolved record to be an event.');
-            }
-
             $event->loadMissing(['primaryOccurrence', 'timeExpressions']);
             $currentOccurrence = $event->primaryOccurrence;
             $currentExpression = $event->timeExpressions->firstWhere('anchor_type', 'prayer');
