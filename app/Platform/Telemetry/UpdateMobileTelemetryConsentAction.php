@@ -9,11 +9,13 @@ use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 final readonly class UpdateMobileTelemetryConsentAction
 {
@@ -26,11 +28,13 @@ final readonly class UpdateMobileTelemetryConsentAction
     /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
     public function handle(Request $request, bool $allow, ?string $handle): array
     {
-        return OwnerContext::withOwner(null, function () use ($request, $allow, $handle): array {
+        $context = $this->authorizationContext($request);
+
+        return OwnerContext::withOwner(null, function () use ($request, $allow, $handle, $context): array {
             $property = $this->properties->resolve();
             abort_if(! $property instanceof BrowserProperty, 404);
 
-            $subject = $handle === null ? null : $this->subject($property->id, $handle);
+            $subject = $handle === null ? null : $this->subject($property->id, $context, $handle);
 
             if (! $allow) {
                 if ($subject !== null) {
@@ -49,7 +53,7 @@ final readonly class UpdateMobileTelemetryConsentAction
             }
 
             $subject ??= bin2hex(random_bytes(32));
-            $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$subject);
+            $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
             $expires = CarbonImmutable::now()->addDays(90);
             $token = $this->consent->grant($property->id, $subject, ['analytics'], $expires);
             $revision = $this->revisionFor($request, $property->id, $token);
@@ -85,7 +89,27 @@ final readonly class UpdateMobileTelemetryConsentAction
         }
     }
 
-    private function subject(string $propertyId, string $handle): string
+    private function authorizationContext(Request $request): string
+    {
+        $bearer = $request->bearerToken();
+
+        if ($bearer === null) {
+            return 'guest';
+        }
+
+        $user = $request->user('sanctum');
+        abort_unless($user instanceof User, 401);
+
+        $token = $user->currentAccessToken();
+        abort_unless($token instanceof PersonalAccessToken, 401);
+
+        $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
+        abort_unless(hash_equals((string) $token->token, hash('sha256', $secret)), 401);
+
+        return hash('sha256', $bearer);
+    }
+
+    private function subject(string $propertyId, string $context, string $handle): string
     {
         if (strlen($handle) > 2048) {
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
@@ -97,7 +121,7 @@ final readonly class UpdateMobileTelemetryConsentAction
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
         }
 
-        $prefix = 'mobile-signals-consent:'.$propertyId.':';
+        $prefix = 'mobile-signals-consent:'.$propertyId.':'.$context.':';
 
         if (! str_starts_with($decoded, $prefix)) {
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);

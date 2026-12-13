@@ -18,7 +18,7 @@ class MobileTelemetryController extends FrontendController
 {
     #[Endpoint(
         title: 'Update native mobile analytics consent',
-        description: 'Only after an explicit user choice, send decision allow or deny. Keep the opaque consent handle in secure device storage and supply it in X-Signals-Consent-Handle for renewal or withdrawal. For the shared Signals native SDK, resolve the returned batch_endpoint against the configured HTTPS API origin and supply write_key, consent_revision and consent_token to the client. Keep the token out of persisted telemetry queues. Analytics consent does not authorize identity linkage. A denial revokes the current grant; the native client must revoke its SDK instance, discard buffered events and rotate identifiers before establishing a new context.',
+        description: 'Only after an explicit user choice, send decision allow or deny. Keep the opaque consent handle in secure device storage and supply it in X-Signals-Consent-Handle for renewal or withdrawal. Authenticated native clients must use their current Sanctum bearer token; a handle is bound to its guest or bearer context. For the shared Signals native SDK, resolve the returned batch_endpoint against the configured HTTPS API origin and supply write_key, consent_revision and consent_token to the client. Keep the token out of persisted telemetry queues. Analytics consent does not authorize identity linkage. A denial revokes the current grant; the native client must revoke its SDK instance, discard buffered events and rotate identifiers before establishing a new context.',
     )]
     public function updateConsent(
         Request $request,

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 
 it('requires an explicit native analytics consent choice', function (): void {
@@ -83,4 +85,39 @@ it('uses the issued native grant with the shared durable batch protocol and fenc
     expect($renewed->json('data.consent_revision'))->not->toBe($revision);
     $this->postJson($endpoint, ['write_key' => $writeKey, 'events' => [[...$event, 'idempotency_key' => 'native-sdk-mismatch', 'consent_token' => $renewed->json('data.consent_token')]]])
         ->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
+});
+
+it('binds native consent handles to the authorized bearer session and withdraws on logout', function (): void {
+    $url = '/api/v1/mobile/telemetry/consent';
+    $first = User::factory()->create()->createToken('First device');
+    $second = User::factory()->create()->createToken('Second device');
+
+    $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp');
+    $grant = $this->withToken($first->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertOk();
+    $handle = $grant->json('data.consent_handle');
+    $this->withHeader('X-Signals-Consent-Handle', $handle);
+
+    Auth::forgetGuards();
+    $this->withToken($second->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertUnprocessable()
+        ->assertJsonValidationErrors('consent_handle');
+
+    Auth::forgetGuards();
+    $this->withToken($first->plainTextToken)->postJson(route('api.auth.logout'))->assertOk();
+
+    $this->withHeader('Origin', (string) config('app.url'))
+        ->postJson($grant->json('data.batch_endpoint'), [
+            'write_key' => $grant->json('data.write_key'),
+            'events' => [[
+                'event_name' => 'custom.mobile.screen',
+                'event_category' => 'screen_view',
+                'idempotency_key' => 'after-native-logout',
+                'anonymous_id' => 'native-logout-installation',
+                'session_identifier' => 'native-logout-session',
+                'consent_token' => $grant->json('data.consent_token'),
+                'consent_revision' => $grant->json('data.consent_revision'),
+                'properties' => ['screen' => 'catalog'],
+            ]],
+        ])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
 });

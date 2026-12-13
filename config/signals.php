@@ -7,7 +7,6 @@ $defaults = require dirname(__DIR__).'/vendor/aiarmada/signals/config/signals.ph
 $defaults['features']['privacy']['property_allowlist'] = array_values(array_unique([
     ...$defaults['features']['privacy']['property_allowlist'],
     'action',
-    'batch_index',
     'category',
     'client_build',
     'client_family',
@@ -29,7 +28,6 @@ $defaults['features']['privacy']['property_allowlist'] = array_values(array_uniq
     'route_name',
     'screen_name',
     'surface',
-    'telemetry_channel',
     'updated_count',
 ]));
 

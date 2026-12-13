@@ -586,11 +586,11 @@ Use Commerce Signals' native TypeScript SDK at the exact commit pinned in `.gith
 | POST | `/mobile/telemetry/consent` | Host-authorized analytics consent |
 | POST | `/signals/collect/browser-batch` | Commerce durable event collection |
 
-After explicit user choice, send `{"decision":"allow"}` or `{"decision":"deny"}` with `X-Ilmu360-Client-Origin: iosapp`, `ipadosapp` or `androidapp`. Store the opaque consent handle securely and send it in `X-Signals-Consent-Handle` when renewing or withdrawing consent. Never log consent tokens or persist them inside event queues.
+After explicit user choice, send `{"decision":"allow"}` or `{"decision":"deny"}` with `X-Ilmu360-Client-Origin: iosapp`, `ipadosapp` or `androidapp`. Store the opaque consent handle securely and send it in `X-Signals-Consent-Handle` when renewing or withdrawing consent. For an authenticated session, send the current Sanctum bearer token; consent handles cannot be reused across guest and authenticated contexts or between bearer sessions. Never log consent tokens or persist them inside event queues.
 
 Use the returned `batch_endpoint`, `write_key`, `consent_token`, `consent_revision` and `expires_at`. Resolve the endpoint against the configured HTTPS API origin; the tracked property must permit that origin. Supply locally generated anonymous and session identifiers to `createExpoSignals`. Enable SQLCipher in the native build. Use SDK screen, launch, install, deepLink, network and track methods rather than a separate transport. Batch acceptance returns per-event durable receipts; a pending receipt is not a processed analytics event.
 
-Analytics consent does not grant identity linkage. Before logout or account switching, revoke the SDK locally, withdraw the prior server grant using its handle, discard the handle and rotate identifiers. Establish a new grant only after an explicit authorized consent choice. Do not silently link an authenticated account or reuse a previous account's identifiers.
+Analytics consent does not grant identity linkage. Before logout or account switching, revoke the SDK locally, withdraw the prior server grant using its handle, discard the handle and rotate identifiers. For authenticated logout, pass the handle to `POST /auth/logout`; the server withdraws that grant before revoking the bearer. A guest must withdraw the guest grant before authenticating. Establish a new grant only after an explicit authorized consent choice. Do not silently link an authenticated account or reuse a previous account's identifiers.
 
 ### GitHub issue reporting workflow
 

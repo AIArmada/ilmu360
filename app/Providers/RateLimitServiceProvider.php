@@ -52,7 +52,6 @@ class RateLimitServiceProvider extends ServiceProvider
         // Guest-share claims prove ownership with a bearer capability: tight
         // ceiling keyed by both account and network address.
         RateLimiter::for('share-claim', fn (Request $request) => Limit::perMinute(10)->by(($request->user()?->id ?: 'guest').'|'.$request->ip()));
-
     }
 
     /** @return list<Limit> */
