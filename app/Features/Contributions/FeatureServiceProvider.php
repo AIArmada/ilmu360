@@ -130,7 +130,7 @@ class FeatureServiceProvider extends FeatureModule
         $contracts->register(SubmitInstitutionFormContractContributor::class);
         $contracts->register(SubmitPersonFormContractContributor::class);
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new ContributionsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new ContributionsSignalSchemaContributor, 'ilmu360.contributions');
 
         $this->app->make(RecordActionContributorRegistry::class)->register($this->app->make(ContributionRequestRecordActionContributor::class));
 

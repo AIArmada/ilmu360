@@ -8,19 +8,12 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class CommunicationsSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'notification.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'notification.read' => ['notification_id', 'family', 'trigger', 'action_url'],
-            'notification.read_all' => ['updated_count'],
+            'notification.read' => ['notification_id' => 'string', 'family' => 'string', 'trigger' => 'string', 'action_url' => 'string'],
+            'notification.read_all' => ['updated_count' => 'integer'],
         ];
     }
 }

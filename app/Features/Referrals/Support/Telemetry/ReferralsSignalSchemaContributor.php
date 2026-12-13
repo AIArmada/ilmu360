@@ -8,19 +8,12 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class ReferralsSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'referrals.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'referrals.invite_created' => ['program_id', 'invite_id', 'surface'],
-            'referrals.invite_accepted' => ['program_id', 'invite_id', 'surface'],
+            'referrals.invite_created' => ['program_id' => 'string', 'invite_id' => 'string', 'surface' => 'string'],
+            'referrals.invite_accepted' => ['program_id' => 'string', 'invite_id' => 'string', 'surface' => 'string'],
         ];
     }
 }

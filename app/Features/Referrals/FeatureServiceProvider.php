@@ -28,6 +28,6 @@ final class FeatureServiceProvider extends FeatureModule
     {
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new ReferralsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new ReferralsSignalSchemaContributor, 'ilmu360.referrals');
     }
 }

@@ -52,7 +52,7 @@ final readonly class UpdateMobileTelemetryConsentAction
                 ];
             }
 
-            $subject ??= bin2hex(random_bytes(32));
+            $subject ??= $context === 'guest' ? bin2hex(random_bytes(32)) : hash('sha256', 'mobile-signals-session:'.$context);
             $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
             $expires = CarbonImmutable::now()->addDays(90);
             $token = $this->consent->grant($property->id, $subject, ['analytics'], $expires);
@@ -106,7 +106,7 @@ final readonly class UpdateMobileTelemetryConsentAction
         $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
         abort_unless(hash_equals((string) $token->token, hash('sha256', $secret)), 401);
 
-        return hash('sha256', $bearer);
+        return (string) $token->token;
     }
 
     private function subject(string $propertyId, string $context, string $handle): string

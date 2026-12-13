@@ -20,3 +20,31 @@ it('inherits the canonical Signals catalog and keeps host collection consent-fir
 
     $catalog->assertPayload('custom.engagement.search', 'browser', ['result_count' => 0]);
 });
+
+it('publishes typed feature owned product events to the Commerce catalog', function (): void {
+    $catalog = app(EventCatalog::class);
+
+    expect($catalog->definitions())->toHaveKeys([
+        'auth.login',
+        'search.executed',
+        'notification.read_all',
+        'moderation.event.occurrence_approved',
+        'moderation.event.remoderated',
+        'admin.institution_facilities.updated',
+        'rewards.program_enrolled',
+        'referrals.invite_created',
+        'contribution.hub_tab_changed',
+        'report.submitted',
+        'author.quick_created',
+        'reference.quick_created',
+        'app_feedback.submitted',
+    ]);
+
+    $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => 2]);
+    $catalog->assertPayload('search.executed', 'trusted', ['result_count' => 0, 'filters' => ['language_codes' => ['ms']]]);
+
+    expect(fn () => $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => '2']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('auth.login', 'browser', ['method' => 'password']))
+        ->toThrow(InvalidArgumentException::class);
+});

@@ -67,7 +67,7 @@ final class FeatureServiceProvider extends FeatureModule
     {
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new CommunicationsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new CommunicationsSignalSchemaContributor, 'ilmu360.communications');
         $this->app->make(RequestExampleRegistry::class)->register(new CommunicationsRequestExampleContributor);
 
         Notification::extend(

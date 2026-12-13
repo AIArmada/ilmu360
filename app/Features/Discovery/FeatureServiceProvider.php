@@ -57,7 +57,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $this->app->make(FrontendFormContractRegistry::class)->register(FrontendManifestContributor::class);
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new DiscoverySignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new DiscoverySignalSchemaContributor, 'ilmu360.discovery');
 
         $surfaces = $this->app->make(McpSurfaceRegistry::class);
         $surfaces->registerMemberTool(MemberFindEventInstitutionsTool::class);

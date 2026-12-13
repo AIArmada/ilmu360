@@ -104,23 +104,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(UserResourceDefinition::class));
         parent::boot();
 
-        $signals = new IdentitySignalSchemaContributor;
-        $this->app->make(SignalSchemaRegistry::class)->register($signals);
-
-        $definitions = config('signals.ingestion.event_definitions', []);
-        if (! is_array($definitions)) {
-            throw new \InvalidArgumentException('Invalid Signals event catalog.');
-        }
-
-        foreach (array_keys($signals->schemas()) as $eventName) {
-            $definitions[$eventName] ??= [
-                'producer' => 'ilmu360.identity',
-                'sources' => ['trusted'],
-                'properties' => [],
-            ];
-        }
-
-        config(['signals.ingestion.event_definitions' => $definitions]);
+        $this->app->make(SignalSchemaRegistry::class)->register(new IdentitySignalSchemaContributor, 'ilmu360.identity');
         $this->app->make(RequestExampleRegistry::class)->register(new IdentityRequestExampleContributor);
         $this->app->make(FrontendFormContractRegistry::class)->register(AccountSettingsFormContractContributor::class);
     }

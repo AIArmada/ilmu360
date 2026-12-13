@@ -476,7 +476,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $this->registerFrontendFormContracts();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new EventsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new EventsSignalSchemaContributor, 'ilmu360.events');
         $this->app->make(RequestExampleRegistry::class)->register(new EventsRequestExampleContributor);
 
         parent::boot();

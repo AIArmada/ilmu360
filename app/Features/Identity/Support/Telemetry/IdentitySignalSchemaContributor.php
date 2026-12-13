@@ -8,19 +8,12 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class IdentitySignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'auth.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'auth.login' => ['method', 'created_account'],
-            'auth.signup.completed' => ['has_email', 'has_phone'],
+            'auth.login' => ['method' => 'string', 'created_account' => 'boolean'],
+            'auth.signup.completed' => ['has_email' => 'boolean', 'has_phone' => 'boolean'],
             'auth.password_reset.completed' => [],
             'auth.email_verified' => [],
         ];
