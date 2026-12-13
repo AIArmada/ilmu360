@@ -402,8 +402,8 @@ class AccountSettings extends Component implements HasForms
         $settings['quiet_hours_end'] = $this->timeInputValue((string) ($settings['quiet_hours_end'] ?? ''));
 
         $this->notificationSettingsState = [
-            'quiet_hours_start' => (string) ($settings['quiet_hours_start'] ?? ''),
-            'quiet_hours_end' => $settings['quiet_hours_end'] ?? '',
+            'quiet_hours_start' => $settings['quiet_hours_start'],
+            'quiet_hours_end' => $settings['quiet_hours_end'],
             'channels' => array_values(array_map(strval(...), (array) ($settings['channels'] ?? []))),
         ];
 

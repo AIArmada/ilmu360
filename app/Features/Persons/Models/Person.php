@@ -410,7 +410,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
             'searchable_name' => app(PersonSearchService::class)
                 ->buildSearchableText($this),
             'slug' => (string) $this->slug,
-        ], static fn (mixed $value): bool => is_string($value) && $value !== '');
+        ], static fn (string $value): bool => $value !== '');
     }
 
     private function usesScoutDatabaseDriver(): bool

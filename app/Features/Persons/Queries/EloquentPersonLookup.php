@@ -184,8 +184,6 @@ final readonly class EloquentPersonLookup implements PersonLookup
     {
         $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
 
-        $personIds = array_values(array_filter($personIds, static fn (string $id): bool => $id !== ''));
-
         if ($personIds === []) {
             return [];
         }
