@@ -461,7 +461,7 @@ class NetworkDiagnosticsService
             'average_ms' => $averageMs,
             'min_ms' => $minMs,
             'max_ms' => $maxMs,
-            'jitter_ms' => $minMs !== null && $maxMs !== null
+            'jitter_ms' => $minMs !== null
                 ? round($maxMs - $minMs, 2)
                 : null,
             'last_error' => $lastError,
@@ -625,15 +625,15 @@ class NetworkDiagnosticsService
 
         $query = [];
 
-        if (isset($parts['query']) && is_string($parts['query'])) {
+        if (isset($parts['query'])) {
             parse_str($parts['query'], $query);
         }
 
-        $driver = $this->normalizeDriver($parts['scheme'] ?? null);
+        $driver = $this->normalizeDriver($parts['scheme']);
 
         $database = null;
 
-        if (isset($parts['path']) && is_string($parts['path'])) {
+        if (isset($parts['path'])) {
             $trimmedPath = ltrim($parts['path'], '/');
             $database = $trimmedPath !== '' ? rawurldecode($trimmedPath) : null;
         }

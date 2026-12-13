@@ -105,7 +105,7 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
             throw new ProviderUnavailable("Ummah day payload date mismatch for {$query->date}.");
         }
 
-        return $this->dtoFromDay($query, $data, $method, $madhab, $data['date'] ?? $query->date);
+        return $this->dtoFromDay($query, $data, $method, $madhab, $data['date']);
     }
 
     /**

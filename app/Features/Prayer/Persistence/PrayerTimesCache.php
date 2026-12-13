@@ -468,7 +468,7 @@ final class PrayerTimesCache
         }
 
         try {
-            if (! is_array($row['times']) || ($row['date'] ?? null) !== $expectedDate) {
+            if (! is_array($row['times']) || $row['date'] !== $expectedDate) {
                 return null;
             }
 

@@ -18,6 +18,7 @@ final readonly class ModerationQueueBadgeCacheStore
      */
     public function rememberPendingCount(Closure $resolver): int
     {
+        /** @var mixed $count */
         $count = Cache::remember(
             self::PENDING_BADGE_KEY,
             self::CACHE_TTL_SECONDS,

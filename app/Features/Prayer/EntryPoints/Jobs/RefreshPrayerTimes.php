@@ -85,7 +85,7 @@ class RefreshPrayerTimes implements ShouldQueue
     ): void {
         $zone = strtoupper((string) ($this->scope['zone'] ?? ''));
         $yearMonth = (string) ($this->scope['year_month'] ?? '');
-        $country = strtoupper((string) ($this->scope['country'] ?? ''));
+        $country = strtoupper((string) $this->scope['country']);
 
         if ($zone === '' || $yearMonth === '' || $country === '') {
             return;
@@ -177,7 +177,7 @@ class RefreshPrayerTimes implements ShouldQueue
     private function refreshDaily(PrayerProviderRegistry $registry, PrayerTimesCache $cache): void
     {
         $providerKey = (string) ($this->scope['provider'] ?? '');
-        $country = strtoupper((string) ($this->scope['country'] ?? ''));
+        $country = strtoupper((string) $this->scope['country']);
         $cell = (string) ($this->scope['cell'] ?? '');
         $date = (string) ($this->scope['date'] ?? '');
         $timezone = $this->scope['timezone'] ?? null;

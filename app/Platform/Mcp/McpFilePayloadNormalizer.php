@@ -478,7 +478,7 @@ final class McpFilePayloadNormalizer
             return null;
         }
 
-        $normalized = strtolower(trim(explode(';', $mimeType)[0] ?? ''));
+        $normalized = strtolower(trim(explode(';', $mimeType)[0]));
 
         return $normalized !== '' ? $normalized : null;
     }

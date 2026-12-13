@@ -141,7 +141,7 @@ final readonly class PersonSubmissionAccessAction implements PersonSubmissionAcc
 
             $hasOwnerOrAdminMember = true;
 
-            if ($member instanceof Model && $member->getAttribute('phone_verified_at') !== null) {
+            if ($member->getAttribute('phone_verified_at') !== null) {
                 return PersonSubmissionEligibility::eligible();
             }
         }
