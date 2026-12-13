@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class InstitutionsSignalSchemaContributor implements SignalSchemaContributor
+final class InstitutionsSignalSchemaContributor
 {
-    /** @return array<string, array<string, string>> */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'admin.institution_facilities.updated' => ['institution_id' => 'string', 'changed_codes' => 'array', 'enabled_count' => 'integer', 'disabled_count' => 'integer', 'cleared' => 'boolean'],
+            'admin.institution_facilities.updated' => ['institution_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'changed_codes' => ['type' => 'array', 'sensitivity' => 'analytics'], 'enabled_count' => ['type' => 'integer', 'sensitivity' => 'analytics'], 'disabled_count' => ['type' => 'integer', 'sensitivity' => 'analytics'], 'cleared' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
         ];
     }
 }

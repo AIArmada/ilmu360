@@ -41,7 +41,6 @@ use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ReconcileSearchIndexJob;
 use App\Platform\Telemetry\EntryPoints\ApiDocumentation\MobileTelemetryRequestExampleContributor;
 use App\Platform\Telemetry\ProductSignalRecorder;
-use App\Platform\Telemetry\SignalSchemaRegistry;
 use App\Platform\Time\DefaultUserDateTimeFormatter;
 use App\Platform\Ui\ContentVersionedJs;
 use App\Platform\Ui\Forms\AddressFields;
@@ -130,7 +129,6 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(AuditRecorder::class, EloquentAuditRecorder::class);
         $this->app->bind(LanguageCatalog::class, DatabaseLanguageCatalog::class);
-        $this->app->singleton(SignalSchemaRegistry::class);
         $this->app->singleton(RequestExampleRegistry::class);
         $this->app->singleton(McpSurfaceRegistry::class);
 

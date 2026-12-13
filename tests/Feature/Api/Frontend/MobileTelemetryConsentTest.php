@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Models\User;
@@ -125,4 +126,13 @@ it('binds native consent handles to the authorized bearer session and withdraws 
                 'properties' => ['client_origin' => 'mobile', 'client_platform' => 'ios', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog'],
             ]],
         ])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
+});
+
+it('does not create a consent record when an unconsented bearer logs out', function (): void {
+    $token = User::factory()->create()->createToken('Unconsented device');
+    $before = SignalConsent::query()->count();
+
+    $this->withToken($token->plainTextToken)->postJson(route('api.auth.logout'))->assertOk();
+
+    expect(SignalConsent::query()->count())->toBe($before);
 });

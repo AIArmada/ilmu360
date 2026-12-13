@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Feedback\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class FeedbackSignalSchemaContributor implements SignalSchemaContributor
+final class FeedbackSignalSchemaContributor
 {
-    /** @return array<string, array<string, string>> */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'app_feedback.submitted' => ['category' => 'string', 'status' => 'string'],
+            'app_feedback.submitted' => ['category' => ['type' => 'string', 'sensitivity' => 'analytics'], 'status' => ['type' => 'string', 'sensitivity' => 'analytics']],
         ];
     }
 }

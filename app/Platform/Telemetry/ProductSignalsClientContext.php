@@ -9,6 +9,23 @@ use Illuminate\Support\Str;
 
 final readonly class ProductSignalsClientContext
 {
+    /** @return array<string, array{type: string, sensitivity: string}> */
+    public static function catalogProperties(): array
+    {
+        return array_fill_keys([
+            'route_name',
+            'request_method',
+            'client_origin',
+            'client_origin_source',
+            'client_platform',
+            'client_family',
+            'client_transport',
+            'client_name',
+            'client_version',
+            'client_build',
+        ], ['type' => 'string', 'sensitivity' => 'analytics']);
+    }
+
     /**
      * @return array{origin: string, source: string}|null
      */

@@ -31,13 +31,13 @@ final readonly class UpdateMobileTelemetryConsentAction
     /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
     public function handle(Request $request, bool $allow, ?string $handle): array
     {
-        return DB::transaction(fn (): array => $this->update($request, $allow, $handle, $this->authorizationContext($request)));
+        return DB::transaction(fn (): array => $this->update($allow, $handle, $this->authorizationContext($request)));
     }
 
     /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
-    private function update(Request $request, bool $allow, ?string $handle, string $context): array
+    private function update(bool $allow, ?string $handle, string $context): array
     {
-        return OwnerContext::withOwner(null, function () use ($request, $allow, $handle, $context): array {
+        return OwnerContext::withOwner(null, function () use ($allow, $handle, $context): array {
             $property = $this->properties->resolve();
             abort_if(! $property instanceof BrowserProperty, 404);
 
@@ -65,7 +65,7 @@ final readonly class UpdateMobileTelemetryConsentAction
             $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
             $expires = CarbonImmutable::now()->addDays(90);
             $token = $this->consent->grant($property->id, $subject, ['analytics'], $expires);
-            $revision = $this->revisionFor($request, $property->id, $token);
+            $revision = $this->consentRead->revision($property->id, $token);
             abort_if($revision === null, 409);
 
             return [
@@ -103,24 +103,6 @@ final readonly class UpdateMobileTelemetryConsentAction
     private function authenticatedSubject(string $context): string
     {
         return hash('sha256', 'mobile-signals-session:'.$context);
-    }
-
-    private function revisionFor(Request $request, string $propertyId, string $token): ?string
-    {
-        $key = 'signals.consent_token';
-        $hadToken = $request->attributes->has($key);
-        $previousToken = $request->attributes->get($key);
-        $request->attributes->set($key, $token);
-
-        try {
-            return $this->consentRead->revision($propertyId);
-        } finally {
-            if ($hadToken) {
-                $request->attributes->set($key, $previousToken);
-            } else {
-                $request->attributes->remove($key);
-            }
-        }
     }
 
     private function authorizationContext(Request $request): string

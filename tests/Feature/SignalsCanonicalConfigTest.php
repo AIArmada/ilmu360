@@ -45,6 +45,8 @@ it('publishes typed feature owned product events to the Commerce catalog', funct
 
     expect(fn () => $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => '2']))
         ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => 2, 'undeclared' => true]))
+        ->toThrow(InvalidArgumentException::class)
         ->and(fn () => $catalog->assertPayload('auth.login', 'browser', ['method' => 'password']))
         ->toThrow(InvalidArgumentException::class);
 });

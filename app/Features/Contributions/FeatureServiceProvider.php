@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Contributions;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Contributions\Actions\ApplyDirectContributionUpdateAction;
 use App\Features\Contributions\Actions\EnsureNoPendingContributionRequestAction;
 use App\Features\Contributions\Actions\EnsureUniqueContributionCreateAction;
@@ -56,7 +57,7 @@ use App\Platform\Api\Member\MemberWorkflowToolRegistry;
 use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\FeatureModule;
 use App\Platform\Mcp\McpSurfaceRegistry;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -130,7 +131,7 @@ class FeatureServiceProvider extends FeatureModule
         $contracts->register(SubmitInstitutionFormContractContributor::class);
         $contracts->register(SubmitPersonFormContractContributor::class);
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new ContributionsSignalSchemaContributor, 'ilmu360.contributions');
+        $this->app->make(EventCatalog::class)->register('ilmu360.contributions', ['trusted'], (new ContributionsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
 
         $this->app->make(RecordActionContributorRegistry::class)->register($this->app->make(ContributionRequestRecordActionContributor::class));
 

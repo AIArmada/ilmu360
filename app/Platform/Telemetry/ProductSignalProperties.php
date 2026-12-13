@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
-final readonly class ProductSignalSchemaRegistry
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
+
+final readonly class ProductSignalProperties
 {
     public function __construct(
-        private SignalSchemaRegistry $schemas,
+        private EventCatalog $catalog,
     ) {}
 
     /**
@@ -15,7 +17,13 @@ final readonly class ProductSignalSchemaRegistry
      */
     public function allowedProperties(string $eventName): array
     {
-        return $this->schemas->allowedProperties($eventName);
+        $definition = $this->catalog->definitions()[$eventName] ?? null;
+        if (! is_array($definition) || ! is_string($definition['producer'] ?? null)
+            || ! str_starts_with($definition['producer'], 'ilmu360.')) {
+            return [];
+        }
+
+        return array_values(array_diff($this->catalog->propertyKeys($eventName), array_keys(ProductSignalsClientContext::catalogProperties())));
     }
 
     /**

@@ -12,7 +12,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
 use App\Models\User;
-use App\Platform\Telemetry\ProductSignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalProperties;
 use Database\Factories\SavedSearchFactory;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +22,7 @@ use Mockery\MockInterface;
 use Tests\Support\SignalsConsentFixture;
 
 it('allowlists product signal properties and drops sensitive search input', function () {
-    $properties = app(ProductSignalSchemaRegistry::class)->normalize('search.executed', [
+    $properties = app(ProductSignalProperties::class)->normalize('search.executed', [
         'surface' => 'public.events',
         'query' => 'member@example.com',
         'result_count' => 3,
@@ -36,18 +36,18 @@ it('allowlists product signal properties and drops sensitive search input', func
 });
 
 it('resolves product signal schemas from feature contributors', function (): void {
-    $registry = app(ProductSignalSchemaRegistry::class);
+    $registry = app(ProductSignalProperties::class);
 
-    expect($registry->allowedProperties('auth.login'))->toBe(['method', 'created_account'])
-        ->and($registry->allowedProperties('rewards.program_enrolled'))->toBe(['program_id', 'program_family', 'enrollment_id', 'surface'])
-        ->and($registry->allowedProperties('referrals.invite_created'))->toBe(['program_id', 'invite_id', 'surface'])
-        ->and($registry->allowedProperties('notification.read_all'))->toBe(['updated_count'])
-        ->and($registry->allowedProperties('admin.institution_facilities.updated'))->toBe(['institution_id', 'changed_codes', 'enabled_count', 'disabled_count', 'cleared'])
-        ->and($registry->allowedProperties('moderation.event.occurrence_approved'))->toBe([
+    expect($registry->allowedProperties('auth.login'))->toEqualCanonicalizing(['method', 'created_account'])
+        ->and($registry->allowedProperties('rewards.program_enrolled'))->toEqualCanonicalizing(['program_id', 'program_family', 'enrollment_id', 'surface'])
+        ->and($registry->allowedProperties('referrals.invite_created'))->toEqualCanonicalizing(['program_id', 'invite_id', 'surface'])
+        ->and($registry->allowedProperties('notification.read_all'))->toEqualCanonicalizing(['updated_count'])
+        ->and($registry->allowedProperties('admin.institution_facilities.updated'))->toEqualCanonicalizing(['institution_id', 'changed_codes', 'enabled_count', 'disabled_count', 'cleared'])
+        ->and($registry->allowedProperties('moderation.event.occurrence_approved'))->toEqualCanonicalizing([
             'event_id', 'event_occurrence_id', 'submission_id', 'moderation_action',
             'previous_status', 'current_status', 'moderator_id', 'reason_code', 'has_note',
         ])
-        ->and($registry->allowedProperties('moderation.event.approved'))->toBe([
+        ->and($registry->allowedProperties('moderation.event.approved'))->toEqualCanonicalizing([
             'event_id', 'moderation_action', 'previous_status', 'current_status',
             'moderator_id', 'reason_code', 'has_note',
         ])

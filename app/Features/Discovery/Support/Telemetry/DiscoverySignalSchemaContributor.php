@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class DiscoverySignalSchemaContributor implements SignalSchemaContributor
+final class DiscoverySignalSchemaContributor
 {
-    /** @return array<string, array<string, string>> */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'search.executed' => ['interaction_type' => 'string', 'surface' => 'string', 'query' => 'string', 'filter_keys' => 'array', 'filters' => 'object', 'result_count' => 'integer', 'saved_search_id' => 'string'],
-            'listing.filtered' => ['interaction_type' => 'string', 'surface' => 'string', 'filter_keys' => 'array', 'filters' => 'object', 'result_count' => 'integer', 'saved_search_id' => 'string'],
+            'search.executed' => ['interaction_type' => ['type' => 'string', 'sensitivity' => 'analytics'], 'surface' => ['type' => 'string', 'sensitivity' => 'analytics'], 'query' => ['type' => 'string', 'sensitivity' => 'analytics'], 'filter_keys' => ['type' => 'array', 'sensitivity' => 'analytics'], 'filters' => ['type' => 'object', 'sensitivity' => 'analytics'], 'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics'], 'saved_search_id' => ['type' => 'string', 'sensitivity' => 'analytics']],
+            'listing.filtered' => ['interaction_type' => ['type' => 'string', 'sensitivity' => 'analytics'], 'surface' => ['type' => 'string', 'sensitivity' => 'analytics'], 'filter_keys' => ['type' => 'array', 'sensitivity' => 'analytics'], 'filters' => ['type' => 'object', 'sensitivity' => 'analytics'], 'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics'], 'saved_search_id' => ['type' => 'string', 'sensitivity' => 'analytics']],
         ];
     }
 }
