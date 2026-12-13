@@ -22,8 +22,7 @@ namespace App\Features\Events\Api;
  *     client_family: string,
  *     client_transport: string,
  *     client_transport_label: string,
- *     client_version: string|null,
- *     query: string|null
+ *     client_version: string|null
  * }
  * @phpstan-type ProductSignalsDashboard array{
  *     summary: ProductSignalsSummary,

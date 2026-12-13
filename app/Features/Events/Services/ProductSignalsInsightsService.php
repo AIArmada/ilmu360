@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Services;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Api\ProductSignalsInsights;
 use App\Features\Events\Models\Event;
@@ -31,8 +33,7 @@ use Illuminate\Support\Collection;
  *     client_family: string,
  *     client_transport: string,
  *     client_transport_label: string,
- *     client_version: string|null,
- *     query: string|null
+ *     client_version: string|null
  * }
  * @phpstan-type ProductSignalsDashboard array{
  *     summary: ProductSignalsSummary,
@@ -45,9 +46,9 @@ use Illuminate\Support\Collection;
  */
 final readonly class ProductSignalsInsightsService implements ProductSignalsInsights
 {
-    /**
-     * @return ProductSignalsDashboard
-     */
+    public function __construct(private BrowserPropertyResolver $properties) {}
+
+    /** @return ProductSignalsDashboard */
     public function dashboard(int $days = 30, int $limit = 5000): array
     {
         $events = $this->recentEvents($days, $limit);
@@ -135,12 +136,23 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
      */
     private function recentEvents(int $days, int $limit): Collection
     {
-        return SignalEvent::query()
-            ->with('trackedProperty')
-            ->where('occurred_at', '>=', now()->subDays($days))
-            ->latest('occurred_at')
-            ->limit($limit)
-            ->get();
+        return OwnerContext::withOwner(null, function () use ($days, $limit): Collection {
+            $property = $this->properties->resolve();
+
+            if ($property === null) {
+                return new Collection;
+            }
+
+            return SignalEvent::query()
+                ->with('trackedProperty')
+                ->where('tracked_property_id', $property->id)
+                ->whereNull('owner_type')
+                ->whereNull('owner_id')
+                ->where('occurred_at', '>=', now()->subDays($days))
+                ->latest('occurred_at')
+                ->limit($limit)
+                ->get();
+        });
     }
 
     /**
@@ -180,7 +192,6 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
             'client_transport' => $this->propertyValue($event, 'client_transport', 'unknown'),
             'client_transport_label' => $this->labelForKey($this->propertyValue($event, 'client_transport', 'unknown')),
             'client_version' => $this->nullablePropertyValue($event, 'client_version'),
-            'query' => $this->nullablePropertyValue($event, 'query'),
         ];
     }
 

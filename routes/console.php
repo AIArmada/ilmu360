@@ -15,6 +15,34 @@ Schedule::command('signals:process-inbox --limit=1000')
     ->onOneServer()
     ->withoutOverlapping();
 
+Schedule::command('signals:process-projections')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('signals-projections')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:process-report-exports')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('signals-report-exports')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:process-alerts')
+    ->everyFifteenMinutes()
+    ->timezone('UTC')
+    ->name('signals-alerts')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:prune')
+    ->dailyAt('04:15')
+    ->timezone('UTC')
+    ->name('signals-retention')
+    ->onOneServer()
+    ->withoutOverlapping();
+
 Schedule::command('signals:drain-committed-shares')
     ->everyFiveMinutes()
     ->timezone('UTC')

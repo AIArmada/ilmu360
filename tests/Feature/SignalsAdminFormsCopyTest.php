@@ -2,8 +2,11 @@
 
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use App\Features\Events\EntryPoints\Filament\Pages\ProductSignals;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -121,4 +124,21 @@ it('shows clearer guidance on the saved report funnel builder', function () {
         ->assertSee('Funnel steps')
         ->assertSee('Each step is one milestone in the journey you want to measure. Leave this empty to use the starter funnel template.')
         ->assertSee('Add step');
+});
+
+it('gates native analytics and the host product dashboard in the admin panel', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $this->seed(RoleSeeder::class);
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+    $this->actingAs($administrator);
+    $this->get(EventExplorer::getUrl(panel: 'admin'))->assertSuccessful();
+    $this->get(ReportOperations::getUrl(panel: 'admin'))->assertSuccessful();
+    $this->get(ProductSignals::getUrl(panel: 'admin'))->assertSuccessful();
+
+    $member = User::factory()->create();
+    $member->assignRole('admin');
+    $this->actingAs($member);
+    $this->get(ProductSignals::getUrl(panel: 'admin'))->assertForbidden();
 });

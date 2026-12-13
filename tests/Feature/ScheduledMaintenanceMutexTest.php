@@ -8,6 +8,11 @@ it('uses single-server and overlap protection for all application schedules', fu
     $events = collect(app(Schedule::class)->events())->keyBy('description');
 
     $names = [
+        'signals-durable-inbox',
+        'signals-projections',
+        'signals-report-exports',
+        'signals-alerts',
+        'signals-retention',
         'committed-share-signals',
         'reward-gratitude-digests',
         'referrals-expire-invites',

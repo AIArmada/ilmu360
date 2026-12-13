@@ -25,7 +25,7 @@
             <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{{ __('Client Events') }}</p>
                 <p class="mt-3 text-3xl font-semibold text-gray-950">{{ number_format((int) ($summary['events'] ?? 0)) }}</p>
-                <p class="mt-2 text-sm text-gray-500">{{ __('Recent Signals events with client origin metadata.') }}</p>
+                <p class="mt-2 text-sm text-gray-500">{{ __('Client-attributed events in the latest 5,000 observations from the past 30 days.') }}</p>
             </div>
             <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{{ __('Web') }}</p>
@@ -161,7 +161,7 @@
                             <th class="pb-3 pr-4">{{ __('Platform') }}</th>
                             <th class="pb-3 pr-4">{{ __('Transport') }}</th>
                             <th class="pb-3 pr-4">{{ __('Version') }}</th>
-                            <th class="pb-3">{{ __('Path / Query') }}</th>
+                            <th class="pb-3">{{ __('Path') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -179,9 +179,6 @@
                                 <td class="py-3 pr-4 text-gray-600">{{ $event['client_version'] ?? '—' }}</td>
                                 <td class="py-3 align-top">
                                     <p class="break-all text-gray-600">{{ $event['path'] ?? '—' }}</p>
-                                    @if ($event['query'])
-                                        <p class="mt-1 break-all text-xs text-gray-500">{{ $event['query'] }}</p>
-                                    @endif
                                 </td>
                             </tr>
                         @empty
