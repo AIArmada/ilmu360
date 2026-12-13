@@ -245,10 +245,6 @@ final class AdminWriteValidationFeedback
         $shortestDistance = null;
 
         foreach ($allowedValues as $allowedValue) {
-            if (! is_string($allowedValue) && ! is_int($allowedValue)) {
-                continue;
-            }
-
             $candidate = strtolower((string) $allowedValue);
 
             if ($candidate === $normalizedValue) {
@@ -347,11 +343,7 @@ final class AdminWriteValidationFeedback
             return null;
         }
 
-        $firstAllowedValue = reset($allowedValues);
-
-        return is_string($firstAllowedValue) || is_int($firstAllowedValue)
-            ? $firstAllowedValue
-            : null;
+        return $allowedValues[0];
     }
 
     /**

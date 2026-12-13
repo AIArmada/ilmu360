@@ -63,7 +63,7 @@ final class Participants extends Component
     #[Url(as: 'session', except: '')]
     public string $sessionId = '';
 
-    /** @var list<string> */
+    /** @var array<array-key, string> */
     public array $selectedParticipantIds = [];
 
     public string $attendanceNote = '';

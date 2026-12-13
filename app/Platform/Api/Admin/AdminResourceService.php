@@ -272,7 +272,7 @@ class AdminResourceService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $items
+     * @param  list<mixed>  $items
      * @return array<string, mixed>
      */
     public function batchStoreRecords(string $resourceKey, array $items, ?User $actor = null, bool $validateOnly = false): array
@@ -378,7 +378,7 @@ class AdminResourceService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $items  Each item must contain 'record_key' and 'payload'.
+     * @param  list<mixed>  $items  Each item must contain 'record_key' and 'payload'.
      * @return array<string, mixed>
      */
     public function batchUpdateRecords(string $resourceKey, array $items, ?User $actor = null, bool $validateOnly = false): array

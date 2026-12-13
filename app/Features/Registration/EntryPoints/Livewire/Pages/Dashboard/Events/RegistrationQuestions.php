@@ -40,7 +40,7 @@ final class RegistrationQuestions extends Component
 
     public ?string $editingQuestionId = null;
 
-    /** @var array{scope: string, occurrence_id: string, session_id: string, question: string, description: string, type: string, options: string, is_required: bool} */
+    /** @var array{scope?: string, occurrence_id?: string, session_id?: string, question: string, description: string, type: string, options: string, is_required: bool} */
     public array $questionForm = [
         'scope' => 'event',
         'occurrence_id' => '',

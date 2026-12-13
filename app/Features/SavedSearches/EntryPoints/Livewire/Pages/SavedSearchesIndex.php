@@ -240,7 +240,7 @@ class SavedSearchesIndex extends Component
     }
 
     /**
-     * @param  array<string, mixed>  $filters
+     * @param  array<array-key, mixed>  $filters
      * @return list<array{label: string, value: string}>
      */
     public function formatCapturedFilters(

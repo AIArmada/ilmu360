@@ -1375,7 +1375,7 @@ class Index extends Component implements HasForms
     }
 
     /**
-     * @param  list<string>  $values
+     * @param  list<mixed>  $values
      * @return array<string, string>
      */
     public function areaOptionLabels(array $values): array
