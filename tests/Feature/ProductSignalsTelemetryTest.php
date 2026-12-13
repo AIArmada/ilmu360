@@ -45,11 +45,11 @@ it('resolves product signal schemas from feature contributors', function (): voi
         ->and($registry->allowedProperties('admin.institution_facilities.updated'))->toEqualCanonicalizing(['institution_id', 'changed_codes', 'enabled_count', 'disabled_count', 'cleared'])
         ->and($registry->allowedProperties('moderation.event.occurrence_approved'))->toEqualCanonicalizing([
             'event_id', 'event_occurrence_id', 'submission_id', 'moderation_action',
-            'previous_status', 'current_status', 'moderator_id', 'reason_code', 'has_note',
+            'previous_status', 'current_status', 'reason_code', 'has_note',
         ])
         ->and($registry->allowedProperties('moderation.event.approved'))->toEqualCanonicalizing([
             'event_id', 'moderation_action', 'previous_status', 'current_status',
-            'moderator_id', 'reason_code', 'has_note',
+            'reason_code', 'has_note',
         ])
         ->and($registry->allowedProperties('unknown.event'))->toBeEmpty();
 });
@@ -242,7 +242,7 @@ it('records a signals event when a notification is read via the api', function (
     $signalEvent = SignalEvent::query()->where('event_name', 'notification.read')->latest('occurred_at')->first();
 
     expect($signalEvent)->not->toBeNull()
-        ->and(data_get($signalEvent?->properties, 'notification_id'))->toBe($message->id)
+        ->and($signalEvent?->properties)->not->toHaveKeys(['notification_id', 'action_url'])
         ->and(SignalEvent::query()->where('event_name', 'notification.read')->count())->toBe(1);
 });
 
@@ -371,7 +371,7 @@ it('records signals events for api and saved search executions', function () {
         ->and($event->title)->toBe('Signals Search Event');
 });
 
-it('records one normalized saved-search execution signal including zero-value location', function () {
+it('records one minimized saved-search signal with filter names but no private search data', function () {
     SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
@@ -401,14 +401,9 @@ it('records one normalized saved-search execution signal including zero-value lo
     $signal = $signals->sole();
 
     expect(data_get($signal->properties, 'surface'))->toBe('saved_search.execute')
-        ->and(data_get($signal->properties, 'query'))->toBe('Signals Zero Location')
-        ->and(data_get($signal->properties, 'saved_search_id'))->toBe($savedSearch->id)
+        ->and($signal->properties)->not->toHaveKeys(['query', 'saved_search_id', 'filters'])
         ->and(data_get($signal->properties, 'result_count'))->toBe(0)
-        ->and(data_get($signal->properties, 'filters.language_codes'))->toBe(['ms'])
-        ->and(data_get($signal->properties, 'filters'))->not->toHaveKey('not_a_filter')
-        ->and(data_get($signal->properties, 'filters.lat'))->toBe(0)
-        ->and(data_get($signal->properties, 'filters.lng'))->toBe(0)
-        ->and(data_get($signal->properties, 'filter_keys'))->toContain('lat', 'lng', 'language_codes')
+        ->and(data_get($signal->properties, 'filter_keys'))->toBe(['language_codes', 'lat', 'lng'])
         ->and($signal->identity?->external_id)->toBeNull();
 });
 
@@ -440,14 +435,20 @@ it('records normalized client context for api and mobile search telemetry', func
         ->get();
 
     $defaultApiEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Default API',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'api',
     );
     $iosEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Mobile iOS',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'ios',
     );
     $androidEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Mobile Android',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'android',
     );
+
+    expect($signalEvents)->toHaveCount(3);
+
+    foreach ($signalEvents as $signalEvent) {
+        expect($signalEvent->properties)->not->toHaveKeys(['query', 'filters', 'saved_search_id']);
+    }
 
     expect($defaultApiEvent)->not->toBeNull()
         ->and(data_get($defaultApiEvent?->properties, 'surface'))->toBe('api.events.index')

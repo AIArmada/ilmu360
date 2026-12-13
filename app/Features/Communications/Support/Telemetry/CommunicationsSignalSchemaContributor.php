@@ -10,7 +10,7 @@ final class CommunicationsSignalSchemaContributor
     public function schemas(): array
     {
         return [
-            'notification.read' => ['notification_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'family' => ['type' => 'string', 'sensitivity' => 'analytics'], 'trigger' => ['type' => 'string', 'sensitivity' => 'analytics'], 'action_url' => ['type' => 'string', 'sensitivity' => 'analytics']],
+            'notification.read' => ['family' => ['type' => 'string', 'sensitivity' => 'analytics'], 'trigger' => ['type' => 'string', 'sensitivity' => 'analytics']],
             'notification.read_all' => ['updated_count' => ['type' => 'integer', 'sensitivity' => 'analytics']],
         ];
     }

@@ -231,7 +231,6 @@ class ModerationService
                 'moderation_action' => $action,
                 'previous_status' => $previousStatus,
                 'current_status' => (string) $event->status,
-                'moderator_id' => $moderator instanceof User ? (string) $moderator->getKey() : null,
                 'reason_code' => $reasonCode,
                 'has_note' => filled($note),
             ],
