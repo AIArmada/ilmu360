@@ -21,6 +21,7 @@ final class MorphModelResolver
      */
     public static function resolve(string $alias): string
     {
+        /** @var class-string|null $model */
         $model = Relation::getMorphedModel($alias);
 
         if ($model === null || ! is_a($model, Model::class, true)) {
@@ -54,6 +55,7 @@ final class MorphModelResolver
      */
     public static function tryResolve(string $alias): ?string
     {
+        /** @var class-string|null $model */
         $model = Relation::getMorphedModel($alias);
 
         return $model !== null && is_a($model, Model::class, true) ? $model : null;

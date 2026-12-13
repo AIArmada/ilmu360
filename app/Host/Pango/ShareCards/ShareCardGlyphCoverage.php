@@ -107,6 +107,7 @@ final class ShareCardGlyphCoverage
             }
 
             foreach (mb_str_split($text, 1, 'UTF-8') as $char) {
+                /** @var int|false $codepoint */
                 $codepoint = mb_ord($char, 'UTF-8');
 
                 if ($codepoint === false || self::isExemptCodepoint($codepoint)) {
@@ -184,7 +185,7 @@ final class ShareCardGlyphCoverage
                 break;
             }
 
-            if ($cmapOffset === null || $cmapLength === null || $cmapLength < 4 || $cmapLength > 8 * 1024 * 1024) {
+            if ($cmapOffset === null || $cmapLength < 4 || $cmapLength > 8 * 1024 * 1024) {
                 return null;
             }
 

@@ -753,7 +753,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function isInvalidConversion(AffiliateConversion $conversion): bool
     {
-        $status = $conversion->status;
+        $status = $conversion->getAttribute('status');
 
         $value = $status instanceof ConversionStatus
             ? $status->getValue()
@@ -1391,8 +1391,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ? $link->trackedLink
             : $link->trackedLink()->first();
 
-        if ($tracked instanceof Link && is_string($tracked->slug) && $tracked->slug !== '' && $tracked->slug_prefix === null) {
-            return route('share.short', ['slug' => $tracked->slug]);
+        $slug = $tracked instanceof Link ? $tracked->getAttribute('slug') : null;
+        if ($tracked instanceof Link && is_string($slug) && $slug !== '' && $tracked->slug_prefix === null) {
+            return route('share.short', ['slug' => $slug]);
         }
 
         return $this->directAttributedUrlForLink($link);

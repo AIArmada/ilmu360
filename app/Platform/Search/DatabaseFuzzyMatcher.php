@@ -121,9 +121,7 @@ final class DatabaseFuzzyMatcher
 
             $variant = implode('', $variantCharacters);
 
-            if ($variant !== '') {
-                $variants[] = $variant;
-            }
+            $variants[] = $variant;
         }
 
         return array_values(array_unique($variants));

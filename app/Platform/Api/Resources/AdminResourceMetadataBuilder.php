@@ -50,6 +50,7 @@ final class AdminResourceMetadataBuilder
         $pages = $resourceClass::getPages();
         $filters = $this->filterMetadata($resourceClass);
         $dateSemantics = $this->dateSemanticsFor($resourceClass);
+        /** @var class-string $modelClass */
         $modelClass = $resourceClass::getModel();
         if (! is_a($modelClass, Model::class, true)) {
             throw new \LogicException('Resource model must be an Eloquent model.');

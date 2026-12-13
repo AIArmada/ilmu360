@@ -99,6 +99,7 @@ final class ShareCardText
 
         for ($i = 0; $i < $length; $i++) {
             $char = mb_substr($text, $i, 1, 'UTF-8');
+            /** @var int|null $code */
             $code = IntlChar::ord($char);
 
             if ($code === null) {
