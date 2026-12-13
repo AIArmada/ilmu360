@@ -913,13 +913,10 @@ jobs:
           node-version: '26'
           cache: npm
 
-      - name: Install browser test dependencies
-        run: npm ci
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: dune-frontend-assets
-          path: public/build
+      - name: Build browser assets
+        run: |
+          npm ci
+          npm run build
 
       - uses: actions/upload-artifact@v7
         with:
@@ -1025,10 +1022,13 @@ jobs:
           node-version: '26'
           cache: npm
 
-      - name: Build browser assets
-        run: |
-          npm ci
-          npm run build
+      - name: Install browser test dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dune-frontend-assets
+          path: public/build
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -1120,11 +1120,11 @@ jobs:
 
   browser:
     name: Runtime browser and HTTP prerequisites
-    needs: [changes, dependencies]
+    needs: [changes, dependencies, dune-frontend]
     if: >-
       always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
       && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && needs.changes.outputs.full-suite == 'true'
+      && needs.changes.outputs.full-suite == 'true' && needs.dune-frontend.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -1175,10 +1175,13 @@ jobs:
           node-version: '26'
           cache: npm
 
-      - name: Build browser assets
-        run: |
-          npm ci
-          npm run build
+      - name: Install browser test dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dune-frontend-assets
+          path: public/build
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -1275,5 +1278,5 @@ jobs:
             jq -e '.phpstan.result == "success"' <<< "$RESULTS"
           fi
           if [[ "$FULL_SUITE" == true && "$TESTS_EXPECTED" == true ]]; then
-            jq -e '.["dune-discovery"].result == "success" and .tests.result == "success" and .["dune-reconcile"].result == "success" and .["database-seeder"].result == "success" and .browser.result == "success"' <<< "$RESULTS"
+            jq -e '.["dune-discovery"].result == "success" and .["dune-frontend"].result == "success" and .tests.result == "success" and .["dune-reconcile"].result == "success" and .["database-seeder"].result == "success" and .browser.result == "success"' <<< "$RESULTS"
           fi
