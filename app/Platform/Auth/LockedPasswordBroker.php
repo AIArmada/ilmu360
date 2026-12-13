@@ -25,16 +25,16 @@ final class LockedPasswordBroker extends PasswordBroker
                 $user = $this->getUser($canonical);
 
                 if (! $user instanceof User || ! $user->is($locked)) {
-                    return static::INVALID_USER;
+                    return self::INVALID_USER;
                 }
 
                 if ($this->tokens->recentlyCreatedToken($user)) {
-                    return static::RESET_THROTTLED;
+                    return self::RESET_THROTTLED;
                 }
 
                 $token = $this->tokens->create($user);
 
-                if ($callback !== null) {
+                if ($callback instanceof Closure) {
                     return [$user, $token];
                 }
 
@@ -43,11 +43,11 @@ final class LockedPasswordBroker extends PasswordBroker
                     $this->events?->dispatch(new PasswordResetLinkSent($user));
                 });
 
-                return static::RESET_LINK_SENT;
+                return self::RESET_LINK_SENT;
             });
 
-            if (is_array($result) && $callback !== null) {
-                return $callback($result[0], $result[1]) ?? static::RESET_LINK_SENT;
+            if (is_array($result) && $callback instanceof Closure) {
+                return $callback($result[0], $result[1]) ?? self::RESET_LINK_SENT;
             }
 
             return $result;
@@ -66,16 +66,16 @@ final class LockedPasswordBroker extends PasswordBroker
                 }
 
                 if (! $user instanceof User || ! $user->is($locked)) {
-                    return static::INVALID_USER;
+                    return self::INVALID_USER;
                 }
 
                 $callback($user, $canonical['password']);
                 $this->tokens->delete($user);
 
-                return static::PASSWORD_RESET;
+                return self::PASSWORD_RESET;
             });
 
-            if ($status === static::PASSWORD_RESET) {
+            if ($status === self::PASSWORD_RESET) {
                 $timebox->returnEarly();
             }
 
@@ -92,7 +92,7 @@ final class LockedPasswordBroker extends PasswordBroker
         $email = AccountEmailLock::normalize($credentials['email'] ?? null);
 
         if ($email === null) {
-            return static::INVALID_USER;
+            return self::INVALID_USER;
         }
 
         $connection = $this->connection();
@@ -110,7 +110,7 @@ final class LockedPasswordBroker extends PasswordBroker
             $user = $matches->first();
 
             if ($matches->count() !== 1 || ! $user instanceof User || ! is_string($user->email)) {
-                return static::INVALID_USER;
+                return self::INVALID_USER;
             }
 
             return $work([...$credentials, 'email' => $user->email], $user);
