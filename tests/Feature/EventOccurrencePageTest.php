@@ -286,7 +286,7 @@ it('rejects an unreachable parent before loading registration aggregates even wh
 
     $registrationTable = (new EventRegistration)->getTable();
     $aggregateQueries = 0;
-    DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query) use ($registrationTable, &$aggregateQueries): void {
+    DB::listen(function (Illuminate\Database\Events\QueryExecuted $query) use ($registrationTable, &$aggregateQueries): void {
         $sql = strtolower($query->sql);
 
         if (str_contains($sql, $registrationTable) && (str_contains($sql, 'count(') || str_contains($sql, 'sum('))) {
