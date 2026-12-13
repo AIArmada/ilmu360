@@ -47,7 +47,6 @@ it('rejects an ambiguous schedule seed instead of creating another event', funct
     $ids = Event::query()->orderBy('id')->pluck('id')->all();
 
     expect(fn () => $this->seed(EventSeeder::class))
-        ->toThrow(RuntimeException::class, 'Ambiguous scheduled event seed: Dhuha: Adab Iman.');
-
-    expect(Event::query()->orderBy('id')->pluck('id')->all())->toBe($ids);
+        ->toThrow(RuntimeException::class, 'Ambiguous scheduled event seed: Dhuha: Adab Iman.')
+        ->and(Event::query()->orderBy('id')->pluck('id')->all())->toBe($ids);
 });

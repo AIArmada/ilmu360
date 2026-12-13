@@ -7,7 +7,7 @@ namespace App\Features\Institutions\Actions;
 use App\Features\Institutions\Api\InstitutionVenueLinks;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\InstitutionSpaceLinks;
-use RuntimeException;
+use App\Shared\Exceptions\ModelDeletionVetoed;
 
 /**
  * Delete an institution and its Directory bridges atomically.
@@ -27,7 +27,7 @@ final readonly class DeleteInstitutionAction
     {
         $institution->getConnection()->transaction(function () use ($institution): void {
             if (! $institution->delete()) {
-                throw new RuntimeException('Institution deletion was vetoed.');
+                throw new ModelDeletionVetoed('Institution deletion was vetoed.');
             }
 
             $institutionId = (string) $institution->getKey();

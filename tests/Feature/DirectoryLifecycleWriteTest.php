@@ -56,3 +56,20 @@ it('rejects invalid venue statuses at the write boundaries', function (): void {
         ->toThrow(InvalidArgumentException::class)
         ->and($venue->refresh()->getRawOriginal('status'))->toBe('pending');
 });
+
+it('continues pruning after an individual deletion veto', function (string $model, string $action): void {
+    $records = $model::factory()->count(2)->create([
+        'status' => 'pending',
+        'created_at' => now()->subDays(2),
+    ])->sortBy('id')->values();
+    $vetoed = $records->first();
+    $prunable = $records->last();
+    $model::deleting(static fn ($candidate): ?bool => $candidate->is($vetoed) ? false : null);
+
+    expect(app($action)(24))->toBe(['found' => 2, 'pruned' => 1])
+        ->and($model::query()->whereKey($vetoed->getKey())->exists())->toBeTrue()
+        ->and($model::query()->whereKey($prunable->getKey())->exists())->toBeFalse();
+})->with([
+    'institution' => [Institution::class, App\Features\Institutions\Actions\PruneOrphanedInstitutionsAction::class],
+    'venue' => [App\Features\Places\Models\Venue::class, App\Features\Places\Actions\PruneOrphanedVenuesAction::class],
+]);

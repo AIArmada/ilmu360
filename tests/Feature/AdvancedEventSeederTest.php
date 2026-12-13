@@ -117,8 +117,7 @@ it('rejects advanced event seeding when a required event role is missing', funct
     Person::factory()->count(2)->create(['status' => 'verified']);
 
     expect(fn () => $this->seed(AdvancedEventSeeder::class))
-        ->toThrow(RuntimeException::class, 'Advanced event seed requires the event role catalog.');
-
-    expect(Event::query()->count())->toBe(0)
+        ->toThrow(RuntimeException::class, 'Advanced event seed requires the event role catalog.')
+        ->and(Event::query()->count())->toBe(0)
         ->and(EventInvolvement::query()->count())->toBe(0);
 });
