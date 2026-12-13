@@ -6,7 +6,6 @@ namespace App\Features\ShareTracking\Actions\Reversals;
 
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use App\Features\Referrals\Api\ReferralOutcomeWorkflow;
 use App\Features\ShareTracking\Api\EffectReceipts;
 use App\Features\ShareTracking\Api\OutcomeCorrections;
@@ -99,9 +98,7 @@ final readonly class ReverseShareOutcomeAction implements ShareOutcomeReversals
             }
 
             $status = $conversion->status;
-            $value = $status instanceof ConversionStatus
-                ? $status->getValue()
-                : (string) $status;
+            $value = $status->getValue();
 
             if ($value !== 'reversed') {
                 $this->reverseConversion->handle($conversion, $reason);

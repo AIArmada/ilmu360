@@ -129,8 +129,8 @@ final readonly class AppFeedbackInput
             ];
         }, $this->evidence);
 
-        usort($manifest, static fn (array $a, array $b): int => [$a['hash'] ?? '', $a['name'] ?? '', $a['size'] ?? 0, $a['mime'] ?? '']
-            <=> [$b['hash'] ?? '', $b['name'] ?? '', $b['size'] ?? 0, $b['mime'] ?? '']);
+        usort($manifest, static fn (array $a, array $b): int => [$a['hash'] ?? '', $a['name'], $a['size'], $a['mime'] ?? '']
+            <=> [$b['hash'] ?? '', $b['name'], $b['size'], $b['mime'] ?? '']);
 
         return hash('sha256', json_encode([
             'category' => $this->category->value,

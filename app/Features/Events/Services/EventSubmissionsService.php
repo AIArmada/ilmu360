@@ -243,6 +243,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
     private function resolveModel(string $alias, string $id): Model
     {
         $modelClass = MorphModelResolver::resolve($alias);
+
         return $modelClass::query()->findOrFail($id);
     }
 
