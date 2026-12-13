@@ -93,8 +93,8 @@ it('uses the issued native grant with the shared durable batch protocol and fenc
     $this->postJson($endpoint, $payload)->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
     $this->postJson($endpoint, $payload)->assertAccepted()->assertJsonPath('receipts.0.duplicate', true);
     $this->artisan('signals:process-inbox')->assertSuccessful();
-    expect(SignalEvent::query()->where('event_name', 'custom.mobile.screen')->count())->toBe(1);
-    expect(SignalInbox::query()->where('idempotency_key', 'native-sdk-1')->sole()->payload)->not->toHaveKey('consent_token');
+    expect(SignalEvent::query()->where('event_name', 'custom.mobile.screen')->count())->toBe(1)
+        ->and(SignalInbox::query()->where('idempotency_key', 'native-sdk-1')->sole()->payload)->not->toHaveKey('consent_token');
 
     $this->postJson($endpoint, ['write_key' => $writeKey, 'events' => [[...$event, 'idempotency_key' => 'native-sdk-queued']]])
         ->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
