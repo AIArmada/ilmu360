@@ -1,18 +1,13 @@
 {
-  "schema": 1,
-  "name": "Prayer",
-  "owns": {
-    "store:prayer-times": [
-      "App\\Features\\Prayer\\Persistence\\PrayerTimesCache"
+    "schema": 1,
+    "name": "Prayer",
+    "owns": [
+        "store:prayer-breaker",
+        "store:prayer-mapping-metrics",
+        "store:prayer-times",
+        "store:prayer-zone-memo"
     ],
-    "store:prayer-breaker": [
-      "App\\Features\\Prayer\\Persistence\\PrayerCircuitBreaker"
-    ],
-    "store:prayer-mapping-metrics": [
-      "App\\Features\\Prayer\\Persistence\\PrayerMappingMetrics"
-    ],
-    "store:prayer-zone-memo": [
-      "App\\Features\\Prayer\\Persistence\\PrayerZoneMemo"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  }
 }

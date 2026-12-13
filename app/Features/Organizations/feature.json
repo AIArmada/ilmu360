@@ -1,13 +1,10 @@
 {
-  "schema": 1,
-  "name": "Organizations",
-  "owns": {},
-  "extensions": {
-    "membership.subject-records": [
-      "App\\Features\\Organizations\\Extensions\\OrganizationMemberSubjectReader"
-    ],
-    "donation-channel.owner-country": [
-      "App\\Features\\Organizations\\Extensions\\OrganizationDonationOwnerCountry"
+    "schema": 1,
+    "name": "Organizations",
+    "owns": [],
+    "exports": [
+        "Extensions/OrganizationDonationOwnerCountry.php",
+        "Extensions/OrganizationMemberSubjectReader.php",
+        "FeatureServiceProvider.php"
     ]
-  }
 }

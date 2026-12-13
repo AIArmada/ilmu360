@@ -103,6 +103,8 @@ jobs:
               - 'phpstan.neon*'
               - 'tools/**'
               - 'app/Features/**/feature.json'
+              - '.dune/phpstan.neon'
+              - 'boost.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
@@ -130,6 +132,8 @@ jobs:
               - 'verify/**'
               - 'tools/**'
               - 'app/Features/**/feature.json'
+              - '.dune/phpstan.neon'
+              - 'boost.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
@@ -445,15 +449,15 @@ jobs:
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
-      - name: Restore phpstan cache
+      - name: Restore Dune PHPStan result cache
         id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
-          path: storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-${{ runner.arch }}-php86-phpstan-v3-${{ hashFiles('.github/commerce-revision') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-phpstan-v3-${{ hashFiles('.github/commerce-revision') }}-
+          path: .dune/cache/phpstan/*/cache/resultCache.php
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('.github/commerce-revision', 'composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('.github/commerce-revision', 'composer.lock') }}-
 
-      - name: Run PHPStan, feature boundaries and owned writes
+      - name: Verify Dune bootstrap and canonical static gate
         id: run-phpstan
         env:
           APP_ENV: testing
@@ -463,23 +467,36 @@ jobs:
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
         run: |
-          composer arch:boundaries
-          composer arch:writes -- -vv
+          vendor/bin/dune install --dry-run
+          vendor/bin/dune doctor
+          vendor/bin/dune check
 
-      - name: Save phpstan cache
-        if: ${{ !cancelled() && steps.phpstan-cache.outcome == 'success' && steps.run-phpstan.outcome != 'skipped' && steps.phpstan-cache.outputs.cache-hit != 'true' && hashFiles('storage/framework/cache/architecture-phpstan/resultCache.php') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      - name: Capture Dune diagnostics on failure
+        if: failure() && steps.run-phpstan.outcome == 'failure'
+        run: |
+          mkdir -p "$RUNNER_TEMP/dune-diagnostics"
+          status=0
+          vendor/bin/dune diagnose --json > "$RUNNER_TEMP/dune-diagnostics/report.json" || status=$?
+          echo "$status" > "$RUNNER_TEMP/dune-diagnostics/exit-code"
+
+      - name: Upload Dune diagnostics
+        if: failure() && steps.run-phpstan.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-diagnostics
+          path: ${{ runner.temp }}/dune-diagnostics
+          if-no-files-found: error
+
+      - name: Save Dune PHPStan result cache
+        if: ${{ !cancelled() && steps.phpstan-cache.outcome == 'success' && steps.run-phpstan.outcome != 'skipped' && steps.phpstan-cache.outputs.cache-hit != 'true' && hashFiles('.dune/cache/phpstan/*/cache/resultCache.php') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: storage/framework/cache/architecture-phpstan
+          path: .dune/cache/phpstan/*/cache/resultCache.php
           key: ${{ steps.phpstan-cache.outputs.cache-primary-key }}
 
-      - name: Verify optimized Platform and Laravel bootstrap
-        run: |
-          php artisan optimize
-          test -f bootstrap/cache/platform.php
-          php artisan optimize:clear
-          test ! -f bootstrap/cache/platform.php
+      - name: Verify native Laravel cache parity
+        run: vendor/bin/dune cache:check
 
   commerce-contract-tests:
     name: Commerce targeted integration contracts

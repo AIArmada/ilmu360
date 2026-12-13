@@ -1,8 +1,8 @@
 {
-  "schema": 1,
-  "name": "Reports",
-  "owns": {},
-  "package_owned": [
-    "table:reports"
-  ]
+    "schema": 1,
+    "name": "Reports",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

@@ -1,29 +1,13 @@
 {
-  "schema": 1,
-  "name": "Membership",
-  "owns": {
-    "table:institution_members": [
-      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
+    "schema": 1,
+    "name": "Membership",
+    "owns": [
+        "table:event_members",
+        "table:institution_members",
+        "table:person_members",
+        "table:reference_members"
     ],
-    "table:person_members": [
-      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
-    ],
-    "table:reference_members": [
-      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
-    ],
-    "table:event_members": [
-      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
-    ],
-    "table:membership_applications": [
-      "App\\Features\\Membership\\Actions\\DiscardMembershipApplicationAction",
-      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "aliases": {
-    "membership_application": "table:membership_applications",
-    "member_invitation": "table:membership_invitations"
-  },
-  "package_owned": [
-    "table:membership_invitations"
-  ]
 }

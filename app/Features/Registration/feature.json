@@ -1,25 +1,8 @@
 {
     "schema": 1,
     "name": "Registration",
-    "owns": {
-        "table:event_registrations": [
-            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
-            "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
-        ],
-        "table:event_registration_participants": [
-            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction"
-        ],
-        "table:event_registration_answers": [
-            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction"
-        ],
-        "table:event_registration_items": [
-            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction"
-        ],
-        "table:event_attendances": [
-            "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
-        ]
-    },
-    "package_owned": [
-        "table:event_attendance_logs"
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
 }

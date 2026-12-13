@@ -1,18 +1,11 @@
 {
-  "schema": 1,
-  "name": "Contributions",
-  "owns": {
-    "store:verified-institution-maps-selections": [
-      "App\\Features\\Contributions\\Persistence\\CacheVerifiedInstitutionMapsSelections"
+    "schema": 1,
+    "name": "Contributions",
+    "owns": [
+        "store:verified-institution-maps-selections",
+        "table:contribution_requests"
     ],
-    "table:contribution_requests": [
-      "App\\Features\\Contributions\\Actions\\ApproveContributionRequestAction",
-      "App\\Features\\Contributions\\Actions\\CancelContributionRequestAction",
-      "App\\Features\\Contributions\\Actions\\DeleteContributionRequestsAction",
-      "App\\Features\\Contributions\\Actions\\RejectContributionRequestAction",
-      "App\\Features\\Contributions\\Actions\\SubmitContributionCreateRequestAction",
-      "App\\Features\\Contributions\\Actions\\SubmitContributionUpdateRequestAction",
-      "App\\Features\\Contributions\\Actions\\ManageContributionAccountAttributionAction"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  }
 }

@@ -1,76 +1,18 @@
 {
-  "schema": 1,
-  "name": "ShareTracking",
-  "owns": {
-    "table:share_browser_selections": [
-      "App\\Features\\ShareTracking\\Actions\\BrowserSelection\\LockBrowserSelectionAction"
+    "schema": 1,
+    "name": "ShareTracking",
+    "owns": [
+        "store:share-analytics-dashboard",
+        "store:share-committed-visit-hints",
+        "table:share_browser_selections",
+        "table:share_cohort_projections",
+        "table:share_effect_receipts",
+        "table:share_outcome_corrections",
+        "table:share_signal_reader_cursors",
+        "table:share_signal_reader_skips",
+        "table:share_source_attribution_receipts"
     ],
-    "table:share_cohort_projections": [
-      "App\\Features\\ShareTracking\\Actions\\CommittedSignals\\DrainCommittedShareSignalsAction"
-    ],
-    "table:share_effect_receipts": [
-      "App\\Features\\ShareTracking\\Persistence\\DatabaseEffectReceipts"
-    ],
-    "table:share_outcome_corrections": [
-      "App\\Features\\ShareTracking\\Persistence\\DatabaseOutcomeCorrections"
-    ],
-    "table:share_signal_reader_cursors": [
-      "App\\Features\\ShareTracking\\Actions\\CommittedSignals\\DrainCommittedShareSignalsAction"
-    ],
-    "table:share_signal_reader_skips": [
-      "App\\Features\\ShareTracking\\Actions\\CommittedSignals\\DrainCommittedShareSignalsAction"
-    ],
-    "table:share_source_attribution_receipts": [
-      "App\\Features\\ShareTracking\\Persistence\\DatabaseSourceAttributionReceipts"
-    ],
-    "store:share-analytics-dashboard": [
-      "App\\Features\\ShareTracking\\Persistence\\ShareAnalyticsDashboardCacheStore"
-    ],
-    "store:share-committed-visit-hints": [
-      "App\\Features\\ShareTracking\\Persistence\\CommittedVisitLookup"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "aliases": {
-    "share_browser_selection": "table:share_browser_selections",
-    "share_cohort_projection": "table:share_cohort_projections",
-    "share_effect_receipt": "table:share_effect_receipts",
-    "share_outcome_correction": "table:share_outcome_corrections",
-    "share_signal_reader_cursor": "table:share_signal_reader_cursors",
-    "share_signal_reader_skip": "table:share_signal_reader_skips",
-    "share_source_attribution_receipt": "table:share_source_attribution_receipts"
-  },
-  "package_owned": [
-    "table:affiliate_attributions",
-    "table:affiliate_balances",
-    "table:affiliate_claims",
-    "table:affiliate_commission_promotions",
-    "table:affiliate_commission_rules",
-    "table:affiliate_commission_templates",
-    "table:affiliate_conversions",
-    "table:affiliate_creative_asset_cleanups",
-    "table:affiliate_credentials",
-    "table:affiliate_daily_stats",
-    "table:affiliate_fraud_signals",
-    "table:affiliate_links",
-    "table:affiliate_ownership_capabilities",
-    "table:affiliate_payout_events",
-    "table:affiliate_payout_holds",
-    "table:affiliate_payout_methods",
-    "table:affiliate_payout_operations",
-    "table:affiliate_payouts",
-    "table:affiliate_program_creatives",
-    "table:affiliate_program_memberships",
-    "table:affiliate_program_tiers",
-    "table:affiliate_programs",
-    "table:affiliate_rank_histories",
-    "table:affiliate_ranks",
-    "table:affiliate_support_messages",
-    "table:affiliate_support_tickets",
-    "table:affiliate_tax_documents",
-    "table:affiliate_touchpoints",
-    "table:affiliate_upline",
-    "table:affiliate_volume_tiers",
-    "table:affiliate_webhook_deliveries",
-    "table:affiliates"
-  ]
 }

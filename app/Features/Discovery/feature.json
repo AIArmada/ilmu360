@@ -1,5 +1,8 @@
 {
-  "schema": 1,
-  "name": "Discovery",
-  "owns": {}
+    "schema": 1,
+    "name": "Discovery",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

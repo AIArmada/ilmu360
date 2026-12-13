@@ -11,12 +11,11 @@ PORT="${APP_URL##*:}"
 
 usage() {
   cat <<'HELP'
-Usage: verify/cli/verify-app <launch|doctor|http|cache-check|cleanup|--help>
+Usage: verify/cli/verify-app <launch|doctor|http|cleanup|--help>
 
 launch              Start a managed local server against an explicit test database
 doctor              Read-only status of URL, git revision and managed process
 http GET <path>     Two independent HTTP reads; preserve bodies and evidence JSON
-cache-check         Prove Laravel and Platform optimized boot and clear caches
 cleanup             Stop only the managed server; preserve all evidence
 
 Set APP_ENV=testing, DB_CONNECTION, DB_DATABASE and VERIFY_APP_URL explicitly.
@@ -130,18 +129,6 @@ PY
   [[ "$status" == "$readback" ]] && [[ "$status" != 5* ]]
 }
 
-cache_check() {
-  ensure_testing
-  (
-    trap 'php artisan optimize:clear >/dev/null 2>&1 || true' EXIT
-    php artisan optimize
-    test -f bootstrap/cache/platform.php
-    php artisan optimize:clear
-    test ! -f bootstrap/cache/platform.php
-  )
-  echo '{"cache_check":"passed"}'
-}
-
 cleanup() {
   if [[ -f "$PID_FILE" ]]; then
     local pid args
@@ -161,7 +148,6 @@ case "${1:---help}" in
   launch) launch ;;
   doctor) doctor ;;
   http) shift; http_read "$@" ;;
-  cache-check) cache_check ;;
   cleanup) cleanup ;;
   -h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;

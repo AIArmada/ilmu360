@@ -144,7 +144,8 @@
             "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan horizon:listen\" \"php artisan pail --timeout=0\" \"npm run dev\" --names=server,horizon,logs,vite --kill-others"
         ],
         "test": [
-            "./pest --parallel --tia --compact --exclude-group=real-driver"
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/dune tests"
         ],
         "test:drivers": [
             "./pest --compact --group=real-driver"
@@ -176,12 +177,6 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
-        ],
-        "arch:boundaries": "@php tools/architecture-check.php",
-        "arch:writes": "@php -d max_memory_limit=1G vendor/bin/phpstan analyse -c tools/architecture-phpstan.neon --memory-limit=1G --no-progress",
-        "arch:check": [
-            "@arch:boundaries",
-            "@arch:writes"
         ]
     },
     "extra": {

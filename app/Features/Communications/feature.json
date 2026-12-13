@@ -1,17 +1,11 @@
 {
-  "schema": 1,
-  "name": "Communications",
-  "owns": {
-    "table:account_inbox_snapshots": [
-      "App\\Features\\Communications\\Persistence\\AccountInboxSnapshotStore"
+    "schema": 1,
+    "name": "Communications",
+    "owns": [
+        "table:account_inbox_snapshot_chunks",
+        "table:account_inbox_snapshots"
     ],
-    "table:account_inbox_snapshot_chunks": [
-      "App\\Features\\Communications\\Persistence\\AccountInboxSnapshotStore"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "package_owned": [
-    "table:communication_destinations",
-    "table:communication_preferences",
-    "table:notification_inboxes"
-  ]
 }
