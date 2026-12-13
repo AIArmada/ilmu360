@@ -186,8 +186,6 @@ final readonly class UpdateMobileTelemetryConsentAction
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
         }
 
-        $subject = $parts[3];
-
-        return $subject;
+        return $parts[3];
     }
 }

@@ -62,7 +62,7 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
         ];
     }
 
-    /** @param  Collection<int, float>  $values */
+    /** @param  Collection<int, covariant float>  $values */
     private function percentile(Collection $values, float $percentile): float
     {
         if ($values->isEmpty()) {

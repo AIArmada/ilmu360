@@ -245,7 +245,6 @@ it('withdraws revoked bearer consent even while its tracked property is disabled
         ])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
 });
 
-
 it('isolates bearer account consent limits from guests sharing the same address', function (): void {
     $url = '/api/v1/mobile/telemetry/consent';
     $first = User::factory()->create()->createToken('First device');
