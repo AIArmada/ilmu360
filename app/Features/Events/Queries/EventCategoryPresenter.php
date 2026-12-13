@@ -64,6 +64,7 @@ final readonly class EventCategoryPresenter
      */
     private function pathsForCurrentRequest(): array
     {
+        /** @var mixed $request */
         $request = app('request');
 
         if (! $request instanceof Request) {

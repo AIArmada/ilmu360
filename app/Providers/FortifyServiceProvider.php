@@ -37,6 +37,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         $this->app->instance(LogoutResponseContract::class, new class implements LogoutResponseContract
         {
+            /** @param mixed $request */
             public function toResponse($request): mixed
             {
                 if (! $request instanceof Request) {

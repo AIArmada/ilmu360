@@ -353,17 +353,6 @@ final class McpFilePayloadNormalizer
 
         $mimeType = $this->normalizeMimeType($mimeType);
 
-        if (! is_string($decoded)) {
-            Log::debug('mcp.image_upload: decoded content is not a string after processing', [
-                'field' => $field,
-                'filename' => $fileName,
-            ]);
-
-            throw ValidationException::withMessages([
-                $field => ['The MCP file descriptor could not be decoded.'],
-            ]);
-        }
-
         if ($decoded === '') {
             throw ValidationException::withMessages([$field => ['The MCP file descriptor is empty.']]);
         }

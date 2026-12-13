@@ -467,7 +467,7 @@ class EventSeeder extends Seeder
                 timezone: $event->timezone,
                 timingMode: TimingMode::tryFrom((string) $eventAttributes['timing_mode']),
                 prayerReference: $eventAttributes['prayer_reference'],
-                prayerOffset: PrayerOffset::tryFrom((string) ($eventAttributes['prayer_offset'] ?? ''))?->minutes(),
+                prayerOffset: PrayerOffset::tryFrom((string) $eventAttributes['prayer_offset'])?->minutes(),
                 prayerDisplayText: $eventAttributes['prayer_display_text'],
             );
 
