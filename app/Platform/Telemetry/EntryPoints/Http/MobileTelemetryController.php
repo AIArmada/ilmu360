@@ -21,7 +21,7 @@ class MobileTelemetryController extends FrontendController
 {
     #[Endpoint(
         title: 'Update native mobile analytics consent',
-        description: 'Only after an explicit user choice, send decision allow or deny. Keep the opaque consent handle in secure device storage and supply it in X-Signals-Consent-Handle for renewal or withdrawal. Store the returned consent token securely and send it in X-Signals-Consent-Token only when collecting telemetry. A denial revokes the current grant; the native client must discard buffered events and the token.',
+        description: 'Only after an explicit user choice, send decision allow or deny. Keep the opaque consent handle in secure device storage and supply it in X-Signals-Consent-Handle for renewal or withdrawal. For the shared Signals native SDK, resolve the returned batch_endpoint against the configured HTTPS API origin and supply write_key, consent_revision and consent_token to the client. Keep the token out of persisted telemetry queues. The token may also be sent in X-Signals-Consent-Token when collecting host-specific telemetry. A denial revokes the current grant; the native client must discard buffered events and the token.',
     )]
     public function updateConsent(
         Request $request,
@@ -37,7 +37,7 @@ class MobileTelemetryController extends FrontendController
         $decision = $request->validate(['decision' => ['required', 'in:allow,deny']])['decision'];
 
         return response()->json([
-            'data' => $consent->handle($decision === 'allow', $request->header('X-Signals-Consent-Handle')),
+            'data' => $consent->handle($request, $decision === 'allow', $request->header('X-Signals-Consent-Handle')),
             'meta' => ['request_id' => $this->requestId($request)],
         ])->header('Cache-Control', 'private, no-store');
     }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use Illuminate\Support\Facades\Crypt;
 
 it('issues and withdraws explicit native analytics consent through the real HTTP endpoints', function (): void {
@@ -62,4 +63,53 @@ it('rejects non-native origin and forged or cross-property consent handles', fun
 
     $this->withHeader('X-Signals-Consent-Handle', Crypt::encryptString('mobile-signals-consent:other-property:'.str_repeat('a', 64)))
         ->postJson($url, ['decision' => 'deny'])->assertUnprocessable()->assertJsonValidationErrors('consent_handle');
+});
+
+it('uses the issued native grant with the shared durable batch protocol and fences stale deliveries', function (): void {
+    $url = '/api/v1/mobile/telemetry/consent';
+    $this->withHeader('X-Ilmu360-Client-Origin', 'androidapp');
+    $grant = $this->postJson($url, ['decision' => 'allow'])->assertOk();
+    $token = $grant->json('data.consent_token');
+    $revision = $grant->json('data.consent_revision');
+    $writeKey = $grant->json('data.write_key');
+    $endpoint = $grant->json('data.batch_endpoint');
+    expect($token)->toMatch('/\\A[a-f0-9]{64}\\z/')
+        ->and($revision)->toMatch('/\\A[a-f0-9]{64}\\z/')
+        ->and($writeKey)->toBeString()->not->toBeEmpty()
+        ->and($endpoint)->toBe(route('signals.collect.browser-batch', absolute: false));
+
+    $event = [
+        'event_name' => 'custom.mobile.screen',
+        'event_category' => 'screen_view',
+        'idempotency_key' => 'native-sdk-1',
+        'anonymous_id' => 'native-sdk-installation',
+        'session_identifier' => 'native-sdk-session',
+        'consent_token' => $token,
+        'consent_revision' => $revision,
+        'properties' => ['client_origin' => 'mobile', 'client_platform' => 'android', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog'],
+    ];
+
+    $payload = ['write_key' => $writeKey, 'events' => [$event]];
+    $this->postJson($endpoint, $payload)->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
+    $this->postJson($endpoint, $payload)->assertAccepted()->assertJsonPath('receipts.0.duplicate', true);
+    $this->artisan('signals:process-inbox')->assertSuccessful();
+    expect(SignalEvent::query()->where('event_name', 'custom.mobile.screen')->count())->toBe(1);
+    expect(SignalInbox::query()->where('idempotency_key', 'native-sdk-1')->sole()->payload)->not->toHaveKey('consent_token');
+
+    $this->postJson($endpoint, ['write_key' => $writeKey, 'events' => [[...$event, 'idempotency_key' => 'native-sdk-queued']]])
+        ->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
+    $this->withHeader('X-Signals-Consent-Handle', $grant->json('data.consent_handle'))
+        ->postJson($url, ['decision' => 'deny'])->assertOk()
+        ->assertJsonPath('data.consent_token', null)
+        ->assertJsonPath('data.consent_revision', null)
+        ->assertJsonPath('data.write_key', null)
+        ->assertJsonPath('data.batch_endpoint', null);
+    expect(SignalInbox::query()->where('idempotency_key', 'native-sdk-queued')->sole()->status)->toBe('discarded');
+
+    $this->postJson($endpoint, ['write_key' => $writeKey, 'events' => [[...$event, 'idempotency_key' => 'native-sdk-stale']]])
+        ->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
+    $renewed = $this->postJson($url, ['decision' => 'allow'])->assertOk();
+    expect($renewed->json('data.consent_revision'))->not->toBe($revision);
+    $this->postJson($endpoint, ['write_key' => $writeKey, 'events' => [[...$event, 'idempotency_key' => 'native-sdk-mismatch', 'consent_token' => $renewed->json('data.consent_token')]]])
+        ->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
 });
