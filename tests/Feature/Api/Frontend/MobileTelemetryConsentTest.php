@@ -104,7 +104,7 @@ it('binds native consent handles to the authorized bearer session and withdraws 
         ->assertJsonValidationErrors('consent_handle');
 
     Auth::forgetGuards();
-    $this->withToken($first->plainTextToken)->postJson(route('api.auth.logout'))->assertOk();
+    $this->flushHeaders()->withToken($first->plainTextToken)->postJson(route('api.auth.logout'))->assertOk();
 
     $this->withHeader('Origin', (string) config('app.url'))
         ->postJson($grant->json('data.batch_endpoint'), [

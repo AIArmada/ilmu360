@@ -34,7 +34,9 @@ final readonly class UpdateMobileTelemetryConsentAction
             $property = $this->properties->resolve();
             abort_if(! $property instanceof BrowserProperty, 404);
 
-            $subject = $handle === null ? null : $this->subject($property->id, $context, $handle);
+            $subject = $handle === null
+                ? ($context === 'guest' ? null : $this->authenticatedSubject($context))
+                : $this->subject($property->id, $context, $handle);
 
             if (! $allow) {
                 if ($subject !== null) {
@@ -52,7 +54,7 @@ final readonly class UpdateMobileTelemetryConsentAction
                 ];
             }
 
-            $subject ??= $context === 'guest' ? bin2hex(random_bytes(32)) : hash('sha256', 'mobile-signals-session:'.$context);
+            $subject ??= bin2hex(random_bytes(32));
             $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
             $expires = CarbonImmutable::now()->addDays(90);
             $token = $this->consent->grant($property->id, $subject, ['analytics'], $expires);
@@ -69,6 +71,28 @@ final readonly class UpdateMobileTelemetryConsentAction
                 'expires_at' => $expires->toIso8601String(),
             ];
         });
+    }
+
+    public function withdrawForLogout(Request $request): void
+    {
+        if ($request->bearerToken() === null) {
+            return;
+        }
+
+        $subject = $this->authenticatedSubject($this->authorizationContext($request));
+
+        OwnerContext::withOwner(null, function () use ($subject): void {
+            $property = $this->properties->resolve();
+
+            if ($property instanceof BrowserProperty) {
+                $this->consent->withdraw($property->id, $subject);
+            }
+        });
+    }
+
+    private function authenticatedSubject(string $context): string
+    {
+        return hash('sha256', 'mobile-signals-session:'.$context);
     }
 
     private function revisionFor(Request $request, string $propertyId, string $token): ?string
