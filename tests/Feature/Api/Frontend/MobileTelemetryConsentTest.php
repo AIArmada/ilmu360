@@ -351,7 +351,7 @@ it('retires linked identity and queued observations when analytics consent is do
         'session_identifier' => 'linked-session',
         'consent_token' => $grant->json('data.consent_token'),
         'consent_revision' => $grant->json('data.consent_revision'),
-        'properties' => ['client_origin' => 'mobile', 'client_platform' => 'ios', 'screen' => 'catalog'],
+        'properties' => ['client_origin' => 'mobile', 'client_platform' => 'ios', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog'],
     ];
     $this->withHeader('Origin', (string) config('app.url'))
         ->postJson($grant->json('data.batch_endpoint'), ['write_key' => $grant->json('data.write_key'), 'events' => [$event]])
