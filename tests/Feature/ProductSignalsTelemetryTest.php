@@ -55,7 +55,7 @@ it('resolves product signal schemas from feature contributors', function (): voi
 });
 
 it('records a signals event for successful password login', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
 
@@ -71,11 +71,11 @@ it('records a signals event for successful password login', function () {
         ->and(data_get($event?->properties, 'method'))->toBe('password')
         ->and(data_get($event?->properties, 'client_origin'))->toBe('web')
         ->and(data_get($event?->properties, 'client_transport'))->toBe('web')
-        ->and($event?->identity?->external_id)->toBe($user->id);
+        ->and($event?->identity?->external_id)->toBeNull();
 });
 
-it('stitches login telemetry to browser identity cookies when present', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+it('records login telemetry with anonymous browser identity cookies when present', function () {
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
 
@@ -90,12 +90,13 @@ it('stitches login telemetry to browser identity cookies when present', function
     $event = SignalEvent::query()->where('event_name', 'auth.login')->latest('occurred_at')->first();
 
     expect($event)->not->toBeNull()
+        ->and($event?->identity?->external_id)->toBeNull()
         ->and($event?->identity?->anonymous_id)->toBe('sig_anon_browser')
         ->and($event?->session?->session_identifier)->toBe('sig_session_browser');
 });
 
 it('does not break password login when signals ingestion fails', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $this->mock(SignalIngestion::class, function (MockInterface $mock): void {
         $mock->shouldReceive('handle')->andThrow(new RuntimeException('Signals ingestion failed.'));
@@ -113,7 +114,7 @@ it('does not break password login when signals ingestion fails', function () {
 });
 
 it('records a signals event when a report is submitted', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
     $event = Event::factory()->create([
@@ -137,7 +138,7 @@ it('records a signals event when a report is submitted', function () {
 });
 
 it('records a signals event when signup completes', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = app(CreateNewUser::class)->create([
         'name' => 'Signals Signup',
@@ -150,12 +151,12 @@ it('records a signals event when signup completes', function () {
 
     expect($user->email)->toBe('signals-signup@example.com')
         ->and($signalEvent)->not->toBeNull()
-        ->and($signalEvent?->identity?->external_id)->toBe($user->id)
+        ->and($signalEvent?->identity?->external_id)->toBeNull()
         ->and(data_get($signalEvent?->properties, 'has_email'))->toBeTrue();
 });
 
 it('records a signals event when a password reset completes', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
 
@@ -167,12 +168,12 @@ it('records a signals event when a password reset completes', function () {
     $signalEvent = SignalEvent::query()->where('event_name', 'auth.password_reset.completed')->latest('occurred_at')->first();
 
     expect($signalEvent)->not->toBeNull()
-        ->and($signalEvent?->identity?->external_id)->toBe($user->id)
+        ->and($signalEvent?->identity?->external_id)->toBeNull()
         ->and(Hash::check('ResetPassword123!', (string) $user->password))->toBeTrue();
 });
 
 it('records a signals event when email verification completes', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
 
@@ -181,11 +182,11 @@ it('records a signals event when email verification completes', function () {
     $signalEvent = SignalEvent::query()->where('event_name', 'auth.email_verified')->latest('occurred_at')->first();
 
     expect($signalEvent)->not->toBeNull()
-        ->and($signalEvent?->identity?->external_id)->toBe($user->id);
+        ->and($signalEvent?->identity?->external_id)->toBeNull();
 });
 
 it('does not break report submission when signals ingestion fails', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $this->mock(SignalIngestion::class, function (MockInterface $mock): void {
         $mock->shouldReceive('handle')->andThrow(new RuntimeException('Signals ingestion failed.'));
@@ -209,7 +210,7 @@ it('does not break report submission when signals ingestion fails', function () 
 });
 
 it('records a signals event when a notification is read via the api', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
     Sanctum::actingAs($user);
@@ -246,7 +247,7 @@ it('records a signals event when a notification is read via the api', function (
 });
 
 it('does not break notification reads when signals ingestion fails', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $this->mock(SignalIngestion::class, function (MockInterface $mock): void {
         $mock->shouldReceive('handle')->andThrow(new RuntimeException('Signals ingestion failed.'));
@@ -281,7 +282,7 @@ it('does not break notification reads when signals ingestion fails', function ()
 });
 
 it('records a signals event when all notifications are marked as read from the inbox page', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
 
@@ -333,7 +334,7 @@ it('records a signals event when all notifications are marked as read from the i
 });
 
 it('records signals events for api and saved search executions', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
     $event = Event::factory()->create([
@@ -371,7 +372,7 @@ it('records signals events for api and saved search executions', function () {
 });
 
 it('records one normalized saved-search execution signal including zero-value location', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
     $savedSearch = SavedSearchFactory::new()->create([
@@ -408,11 +409,11 @@ it('records one normalized saved-search execution signal including zero-value lo
         ->and(data_get($signal->properties, 'filters.lat'))->toBe(0)
         ->and(data_get($signal->properties, 'filters.lng'))->toBe(0)
         ->and(data_get($signal->properties, 'filter_keys'))->toContain('lat', 'lng', 'language_codes')
-        ->and($signal->identity?->external_id)->toBe($user->id);
+        ->and($signal->identity?->external_id)->toBeNull();
 });
 
 it('records normalized client context for api and mobile search telemetry', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     Event::factory()->create([
         'title' => 'Signals Client Context Event',
@@ -471,7 +472,7 @@ it('records normalized client context for api and mobile search telemetry', func
 });
 
 it('records listing filtered events for filter-only discovery traffic', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     Event::factory()->create([
         'status' => 'approved',
@@ -489,7 +490,7 @@ it('records listing filtered events for filter-only discovery traffic', function
 });
 
 it('does not break search execution when signals ingestion fails', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    SignalsConsentFixture::grant();
 
     $this->mock(SignalIngestion::class, function (MockInterface $mock): void {
         $mock->shouldReceive('handle')->andThrow(new RuntimeException('Signals ingestion failed.'));
@@ -514,6 +515,10 @@ it('does not break search execution when signals ingestion fails', function () {
 });
 
 it('keeps password login functional without granting analytics consent', function () {
+    $this->mock(SignalIngestion::class, function (MockInterface $mock): void {
+        $mock->shouldNotReceive('handle');
+    });
+
     $user = User::factory()->create();
 
     $this->post('/login', [

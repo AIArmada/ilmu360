@@ -1071,13 +1071,14 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
     public function isPubliclyReachable(): bool
     {
-        $visibility = $this->visibility;
-        $visibleByLink = in_array($visibility, [EventVisibility::Public, EventVisibility::Unlisted], true);
+        return $this->isPubliclyPublished() && $this->hasOccurrences();
+    }
 
+    public function isPubliclyPublished(): bool
+    {
         return $this->published_at !== null
-            && $visibleByLink
-            && in_array((string) $this->status, self::PUBLIC_STATUSES, true)
-            && $this->hasOccurrences();
+            && in_array($this->visibility, [EventVisibility::Public, EventVisibility::Unlisted], true)
+            && in_array((string) $this->status, self::PUBLIC_STATUSES, true);
     }
 
     public function hasOccurrences(): bool

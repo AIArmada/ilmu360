@@ -244,3 +244,30 @@ it('withdraws revoked bearer consent even while its tracked property is disabled
             ]],
         ])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
 });
+
+
+it('isolates bearer account consent limits from guests sharing the same address', function (): void {
+    $url = '/api/v1/mobile/telemetry/consent';
+    $first = User::factory()->create()->createToken('First device');
+    $second = User::factory()->create()->createToken('Second device');
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.31'])
+        ->withHeader('X-Ilmu360-Client-Origin', 'iosapp');
+
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $this->postJson($url, ['decision' => 'deny'])->assertOk();
+    }
+
+    $this->postJson($url, ['decision' => 'deny'])->assertTooManyRequests();
+
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        Auth::forgetGuards();
+        $this->withToken($first->plainTextToken)->postJson($url, ['decision' => 'deny'])->assertOk();
+    }
+
+    Auth::forgetGuards();
+    $this->withToken($first->plainTextToken)->postJson($url, ['decision' => 'deny'])->assertTooManyRequests();
+
+    Auth::forgetGuards();
+    $this->withToken($second->plainTextToken)->postJson($url, ['decision' => 'deny'])->assertOk();
+});

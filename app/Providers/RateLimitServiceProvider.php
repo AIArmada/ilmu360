@@ -38,6 +38,15 @@ class RateLimitServiceProvider extends ServiceProvider
             return Limit::perHour($authenticated ? 20 : 5)->by($audience.':'.$request->ip());
         });
 
+        RateLimiter::for('mobile-telemetry-consent', function (Request $request): Limit {
+            $actor = $request->bearerToken() === null ? null : $request->user('sanctum');
+            $key = $actor === null
+                ? 'ip:'.$request->ip()
+                : 'account:'.$actor->getAuthIdentifier().'|'.$request->ip();
+
+            return Limit::perMinute(10)->by($key);
+        });
+
         RateLimiter::for('event-media-extraction', fn (Request $request): Limit => Limit::perHour(5)->by($request->ip()));
 
         // Registration: 10 per hour per IP

@@ -55,11 +55,9 @@ class Occurrence extends Show
     protected function loadOccurrencePage(Event $event, string $occurrenceSlug, ?string $occurrenceId = null): void
     {
         $event->unsetRelations();
-        $discovery = app(PublicScheduleDiscoveryService::class);
+        abort_unless($this->isEventOwner($event) || $event->isPubliclyPublished(), 404);
 
-        // Load the public schedule set first with counts attached, so the
-        // slug resolver below reuses the loaded relation instead of issuing
-        // its own exists query.
+        $discovery = app(PublicScheduleDiscoveryService::class);
         $scheduleScope = $this->publicScheduleScope($event);
         $capacityScope = $this->capacityRegistrationScope();
 

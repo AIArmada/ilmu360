@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use App\Shared\Signals\SignalRecorder;
@@ -21,6 +22,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         private ProductSignalsClientContext $clientContext,
         private ProductSignalProperties $eventProperties,
         private BrowserPropertyResolver $properties,
+        private ConsentTokenResolver $tokens,
     ) {}
 
     /**
@@ -41,7 +43,14 @@ final readonly class ProductSignalRecorder implements SignalRecorder
                 return null;
             }
 
+            $token = $this->tokens->resolve($trackedProperty->id, []);
+
+            if ($token === null) {
+                return null;
+            }
+
             $payload = [
+                'consent_token' => $token,
                 'event_name' => $eventName,
                 'event_category' => $eventCategory,
                 'external_id' => $actorId,
