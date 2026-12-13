@@ -979,7 +979,7 @@ class AddressFields
             return false;
         }
 
-        $countryId ??= $state->country_id;
+        $countryId ??= $state->getAttribute('country_id');
 
         return is_string($countryId)
             && AddressCountry::query()->whereKey($countryId)->where('iso2', 'MY')->exists();

@@ -94,10 +94,10 @@ final readonly class AdminEventFormStateBuilder
             'ends_at' => $event->ends_at?->toISOString(),
             'timezone' => $event->timezone,
             'prayer_date' => is_string($prayerDate) ? $prayerDate : null,
-            'schedule_kind' => $event->schedule_kind instanceof ScheduleKind ? $event->schedule_kind->value : $event->schedule_kind,
-            'timing_mode' => $event->timing_mode instanceof BackedEnum ? $event->timing_mode->value : $event->timing_mode,
-            'prayer_reference' => $event->prayer_reference instanceof BackedEnum ? $event->prayer_reference->value : $event->prayer_reference,
-            'prayer_offset' => $event->prayer_offset instanceof BackedEnum ? $event->prayer_offset->value : $event->prayer_offset,
+            'schedule_kind' => $event->schedule_kind?->value,
+            'timing_mode' => $event->timing_mode,
+            'prayer_reference' => $event->prayer_reference,
+            'prayer_offset' => $event->prayer_offset,
         ]);
 
         $groupedTerms = $event->classifications->groupBy('taxonomy_code');

@@ -9,7 +9,7 @@ use App\Features\Events\Api\ContributionProjection as EventContributionProjectio
 use App\Features\Institutions\Api\ContributionProjection as InstitutionContributionProjection;
 use App\Features\Persons\Api\ContributionProjection as PersonContributionProjection;
 use App\Features\References\Api\ContributionProjection as ReferenceContributionProjection;
-use Illuminate\Contracts\Container\Container;
+use Psr\Container\ContainerInterface;
 use RuntimeException;
 
 /**
@@ -23,7 +23,7 @@ use RuntimeException;
  */
 final readonly class ContributionProjectionResolver
 {
-    public function __construct(private Container $container) {}
+    public function __construct(private ContainerInterface $container) {}
 
     public function resolve(string $entityType): EventContributionProjection|InstitutionContributionProjection|PersonContributionProjection|ReferenceContributionProjection
     {
@@ -35,14 +35,9 @@ final readonly class ContributionProjectionResolver
             default => throw new RuntimeException('Unsupported contribution entity type.'),
         };
 
-        $resolved = $this->container->make($projection);
+        $resolved = $this->container->get($projection);
 
-        if (
-            ! $resolved instanceof EventContributionProjection
-            && ! $resolved instanceof InstitutionContributionProjection
-            && ! $resolved instanceof PersonContributionProjection
-            && ! $resolved instanceof ReferenceContributionProjection
-        ) {
+        if (! $resolved instanceof $projection) {
             throw new RuntimeException('Contribution projection contract resolved to an unsupported implementation.');
         }
 

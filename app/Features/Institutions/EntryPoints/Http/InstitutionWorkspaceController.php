@@ -14,6 +14,7 @@ use App\Platform\Http\FrontendController;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -207,6 +208,7 @@ class InstitutionWorkspaceController extends FrontendController
         $institution = $this->selectedInstitutionOrAbort($user, $institutionId);
         $this->ensureCanManageMembers($user);
 
+        /** @var Model|null $member */
         $member = $institution->members()->whereKey($memberId)->first();
         abort_unless($member instanceof User, 404);
 
@@ -256,6 +258,7 @@ class InstitutionWorkspaceController extends FrontendController
         $institution = $this->selectedInstitutionOrAbort($user, $institutionId);
         $this->ensureCanManageMembers($user);
 
+        /** @var Model|null $member */
         $member = $institution->members()->whereKey($memberId)->first();
         abort_unless($member instanceof User, 404);
 

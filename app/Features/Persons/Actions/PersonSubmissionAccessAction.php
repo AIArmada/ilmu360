@@ -47,11 +47,13 @@ final readonly class PersonSubmissionAccessAction implements PersonSubmissionAcc
             ]);
         }
 
-        $person->forceFill([
+        if (! $person->forceFill([
             'allow_public_event_submission' => false,
             'public_submission_locked_at' => Carbon::now(),
             'public_submission_locked_by' => $actorId,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Person public submission access was not saved.');
+        }
 
         $this->cache->forgetGuestPersonOptions();
     }
@@ -62,9 +64,11 @@ final readonly class PersonSubmissionAccessAction implements PersonSubmissionAcc
 
         $person = $this->person($personId);
 
-        $person->forceFill([
+        if (! $person->forceFill([
             'allow_public_event_submission' => true,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Person public submission access was not saved.');
+        }
 
         $this->cache->forgetGuestPersonOptions();
     }
@@ -81,9 +85,11 @@ final readonly class PersonSubmissionAccessAction implements PersonSubmissionAcc
             return false;
         }
 
-        $person->forceFill([
+        if (! $person->forceFill([
             'allow_public_event_submission' => true,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Person public submission access was not saved.');
+        }
 
         $this->cache->forgetGuestPersonOptions();
 
@@ -141,7 +147,7 @@ final readonly class PersonSubmissionAccessAction implements PersonSubmissionAcc
 
             $hasOwnerOrAdminMember = true;
 
-            if ($member instanceof Model && $member->getAttribute('phone_verified_at') !== null) {
+            if ($member->getAttribute('phone_verified_at') !== null) {
                 return PersonSubmissionEligibility::eligible();
             }
         }

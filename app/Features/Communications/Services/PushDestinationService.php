@@ -76,9 +76,7 @@ final readonly class PushDestinationService implements PushDestinationManagement
         $snapshots = [];
 
         foreach ($destinations as $destination) {
-            if ($destination instanceof CommunicationDestination) {
-                $snapshots[] = $this->snapshot($destination);
-            }
+            $snapshots[] = $this->snapshot($destination);
         }
 
         return $snapshots;

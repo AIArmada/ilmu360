@@ -46,7 +46,7 @@ class ModerationReviewSeeder extends Seeder
                 $reviewsToInsert = [];
 
                 foreach ($events as $event) {
-                    $type = match ($event->status) {
+                    $type = match ((string) $event->status) {
                         'approved' => 'approve',
                         'rejected' => 'reject',
                         default => 'changes_requested',

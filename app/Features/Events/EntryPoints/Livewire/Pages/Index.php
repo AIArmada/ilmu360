@@ -1079,9 +1079,7 @@ class Index extends Component implements HasForms
         $eventIds = [];
 
         foreach ($this->scheduleItems()->items() as $scheduleLeaf) {
-            if ($scheduleLeaf instanceof PublicScheduleLeaf) {
-                $eventIds[] = $scheduleLeaf->eventId();
-            }
+            $eventIds[] = $scheduleLeaf->eventId();
         }
 
         return $eventIds;
@@ -1377,7 +1375,7 @@ class Index extends Component implements HasForms
     }
 
     /**
-     * @param  list<string>  $values
+     * @param  list<mixed>  $values
      * @return array<string, string>
      */
     public function areaOptionLabels(array $values): array
@@ -2105,7 +2103,7 @@ class Index extends Component implements HasForms
             default => [null, null],
         };
 
-        if ($after === null || $before === null) {
+        if ($after === null) {
             return ['starts_after' => null, 'starts_before' => null];
         }
 

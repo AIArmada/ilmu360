@@ -36,7 +36,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
         do {
             $query = SavedSearch::query()->where('notify', '!=', 'off');
 
-            if ($lastUserId !== null && $lastId !== null) {
+            if ($lastUserId !== null) {
                 $query->where(function (Builder $cursor) use ($lastUserId, $lastId): void {
                     $cursor->where('user_id', '>', $lastUserId)
                         ->orWhere(fn (Builder $sameUser): Builder => $sameUser->where('user_id', $lastUserId)->where('id', '>', $lastId));

@@ -26,7 +26,7 @@ final readonly class DeleteContributionRequestsAction
         $deleted = 0;
         $reported = false;
 
-        foreach (array_chunk(array_unique(array_filter($requestIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))), 500) as $ids) {
+        foreach (array_chunk(array_unique(array_filter($requestIds, static fn (mixed $id): bool => Str::isUuid($id))), 500) as $ids) {
             foreach (ContributionModel::query('contribution_request')->whereKey($ids)->get() as $request) {
                 try {
                     if ($request->delete()) {

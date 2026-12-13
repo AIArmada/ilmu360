@@ -7,6 +7,7 @@ namespace App\Features\Identity\Actions;
 use App\Features\Identity\Api\AccountAccess;
 use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -30,6 +31,7 @@ final class RevokeCurrentApiTokenAction
             return null;
         }
 
+        /** @var HasAbilities|null $token */
         $token = $account->currentAccessToken();
 
         if (! $token instanceof PersonalAccessToken) {

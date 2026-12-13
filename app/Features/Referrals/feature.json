@@ -1,10 +1,10 @@
 {
-  "schema": 1,
-  "name": "Referrals",
-  "owns": {},
-  "package_owned": [
-    "table:referral_programs",
-    "table:referral_invites",
-    "table:referral_rewards"
-  ]
+    "schema": 1,
+    "name": "Referrals",
+    "owns": [],
+    "exports": [
+        "EntryPoints/Http/ReferralInviteLandingController.php",
+        "EntryPoints/Livewire/Pages/ReferralMemberIndex.php",
+        "FeatureServiceProvider.php"
+    ]
 }

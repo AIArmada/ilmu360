@@ -117,6 +117,7 @@ final class ResourceIntrospection
             return $this->searchableColumnsCache[$resourceClass];
         }
 
+        /** @var class-string $modelClass */
         $modelClass = $resourceClass::getModel();
         $model = new $modelClass;
         if (! $model instanceof Model) {

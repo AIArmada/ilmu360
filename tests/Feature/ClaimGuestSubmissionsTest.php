@@ -7,6 +7,8 @@ use App\Features\Events\Api\GuestSubmissionClaims;
 use App\Features\Events\Models\EventSubmission;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -45,6 +47,51 @@ it('claims guest submissions matching the verified email', function () {
             ->and((string) $fresh->submitter_id)->toBe((string) $user->getKey())
             ->and((string) $fresh->event->created_by_id)->toBe((string) $user->getKey());
     }
+});
+
+it('locks candidate event roots in order before locking guest submissions', function (): void {
+    $user = User::factory()->create(['email' => 'lock-order@example.com']);
+    createGuestEventSubmissionForClaim('lock-order@example.com');
+    createGuestEventSubmissionForClaim('lock-order@example.com');
+
+    $locks = [];
+    DB::listen(static function (QueryExecuted $query) use (&$locks): void {
+        $sql = strtolower($query->sql);
+
+        if (! str_contains($sql, 'for update')) {
+            return;
+        }
+
+        if (str_contains($sql, 'from "events"')) {
+            $locks[] = ['event', $sql];
+        } elseif (str_contains($sql, 'from "event_submissions"')) {
+            $locks[] = ['submission', $sql];
+        }
+    });
+
+    expect(app(GuestSubmissionClaims::class)->claimForAccount((string) $user->getKey()))->toBe(2)
+        ->and(array_column($locks, 0))->toBe(['event', 'submission'])
+        ->and($locks[0][1])->toContain('order by "id" asc')
+        ->and($locks[1][1])->toContain('order by "id" asc');
+});
+
+it('rechecks guest eligibility after acquiring the event root lock', function (): void {
+    $user = User::factory()->create(['email' => 'recheck@example.com']);
+    $submission = createGuestEventSubmissionForClaim('recheck@example.com');
+    $changed = false;
+
+    DB::listen(static function (QueryExecuted $query) use ($submission, &$changed): void {
+        $sql = strtolower($query->sql);
+
+        if (! $changed && str_contains($sql, 'from "events"') && str_contains($sql, 'for update')) {
+            $changed = true;
+            $submission->contactMethods()->update(['value' => 'different@example.com']);
+        }
+    });
+
+    expect(app(GuestSubmissionClaims::class)->claimForAccount((string) $user->getKey()))->toBe(0)
+        ->and($changed)->toBeTrue()
+        ->and($submission->fresh()->submitter_id)->toBeNull();
 });
 
 it('ignores submissions with a different email', function () {

@@ -62,8 +62,17 @@ it('lets an event editor author questions for the event and a session', function
 
     $component
         ->call('openQuestionForm')
+        ->set('questionForm', [
+            'scope' => 'event',
+            'session_id' => '',
+            'question' => '',
+            'description' => '',
+            'type' => 'text',
+            'options' => '',
+            'is_required' => false,
+        ])
         ->set('questionForm.scope', 'session')
-        ->set('questionForm.occurrence_id', (string) $occurrence->getKey())
+        ->assertSet('questionForm.occurrence_id', (string) $occurrence->getKey())
         ->set('questionForm.session_id', (string) $session->getKey())
         ->set('questionForm.question', 'Accessibility needs')
         ->call('saveQuestion')

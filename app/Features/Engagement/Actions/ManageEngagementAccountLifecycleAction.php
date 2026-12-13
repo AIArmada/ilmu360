@@ -74,7 +74,10 @@ final readonly class ManageEngagementAccountLifecycleAction
     {
         $followableTypes = [];
 
-        foreach (Relation::morphMap() as $alias => $class) {
+        /** @var array<array-key, class-string> $morphMap */
+        $morphMap = Relation::morphMap();
+
+        foreach ($morphMap as $alias => $class) {
             if (is_string($alias) && is_a($class, Followable::class, true)) {
                 $followableTypes[] = $alias;
             }

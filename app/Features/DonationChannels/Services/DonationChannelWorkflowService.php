@@ -14,6 +14,7 @@ use App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction;
 use App\Features\DonationChannels\Api\DonationChannelWorkflow;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
+use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -50,6 +51,7 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
         $this->assertOwner($ownerType, $ownerId);
 
         return DB::transaction(function () use ($ownerType, $ownerId, $data, $channelId): string {
+            $this->lockOwner($ownerType, $ownerId);
             $channel = $channelId === null ? null : $this->lockedChannelForOwner($ownerType, $ownerId, $channelId);
             $saved = $this->saveChannel->handle(array_replace($data, [
                 'donatable_type' => $ownerType,
@@ -127,7 +129,7 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function delete(array $channelIds): int
     {
-        $channelIds = array_values(array_unique(array_filter($channelIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $channelIds = array_values(array_unique(array_filter($channelIds, static fn (mixed $id): bool => Str::isUuid($id))));
         $deleted = 0;
 
         foreach (array_chunk($channelIds, 500) as $batch) {
@@ -148,6 +150,12 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
         }
     }
 
+    private function lockOwner(string $ownerType, string $ownerId): void
+    {
+        $modelClass = MorphModelResolver::resolve($ownerType);
+        $modelClass::query()->whereKey($ownerId)->lockForUpdate()->firstOrFail();
+    }
+
     private function lockedChannelForOwner(string $ownerType, string $ownerId, string $channelId): DonationChannel
     {
         if (! Str::isUuid($channelId)) {
@@ -164,16 +172,6 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     private function findChannel(string $channelId): ?DonationChannel
     {
-        $channel = Str::isUuid($channelId) ? DonationChannel::query()->find($channelId) : null;
-
-        if ($channel === null) {
-            return null;
-        }
-
-        if (! $channel instanceof DonationChannel) {
-            throw new LogicException('The registered donation channel model must extend the Directory donation channel model.');
-        }
-
-        return $channel;
+        return Str::isUuid($channelId) ? DonationChannel::query()->find($channelId) : null;
     }
 }

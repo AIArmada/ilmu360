@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Shared\Contracts\AccountTokenRevoker;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
 use RuntimeException;
 
@@ -69,6 +70,7 @@ class McpTokenManager
             return false;
         }
 
+        /** @var HasAbilities|null $token */
         $token = $user->currentAccessToken();
 
         if (! $token instanceof PersonalAccessToken) {
@@ -85,25 +87,29 @@ class McpTokenManager
      */
     public function issue(User $user, string $server, string $name): array
     {
-        $availableServers = $this->availableServers($user);
+        return $user->getConnection()->transaction(function () use ($user, $server, $name): array {
+            $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-        abort_unless(array_key_exists($server, $availableServers), 403);
+            $availableServers = $this->availableServers($user);
 
-        $normalizedName = trim($name);
-        abort_unless($normalizedName !== '' && mb_strlen($normalizedName) <= 255, 422);
+            abort_unless(array_key_exists($server, $availableServers), 403);
 
-        $newToken = $user->createToken($normalizedName, [
-            $availableServers[$server]['ability'],
-        ]);
+            $normalizedName = trim($name);
+            abort_unless($normalizedName !== '' && mb_strlen($normalizedName) <= 255, 422);
 
-        if (! $newToken->accessToken->exists) {
-            throw new RuntimeException('MCP token creation was vetoed.');
-        }
+            $newToken = $user->createToken($normalizedName, [
+                $availableServers[$server]['ability'],
+            ]);
 
-        return [
-            'token' => $newToken->plainTextToken,
-            'token_meta' => $this->serializeToken($newToken->accessToken, $server, $availableServers[$server]),
-        ];
+            if (! $newToken->accessToken->exists) {
+                throw new RuntimeException('MCP token creation was vetoed.');
+            }
+
+            return [
+                'token' => $newToken->plainTextToken,
+                'token_meta' => $this->serializeToken($newToken->accessToken, $server, $availableServers[$server]),
+            ];
+        });
     }
 
     /**

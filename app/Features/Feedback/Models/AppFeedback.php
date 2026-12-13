@@ -34,6 +34,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property string $description
  * @property string|null $page_url
  * @property array<string, mixed>|null $diagnostics
+ * @property array<string, mixed>|null $details
  * @property AppFeedbackStatus $status
  * @property string|null $handled_by
  * @property string|null $internal_notes

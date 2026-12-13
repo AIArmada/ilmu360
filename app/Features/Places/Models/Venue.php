@@ -8,6 +8,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Events\Features\Venues\Models\Venue as PackageVenue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 use App\Features\Institutions\Models\Institution;
@@ -16,7 +17,6 @@ use App\Features\Places\Actions\Venues\StampVenueStatusTransitionAction;
 use App\Features\Places\Api\Enums\VenueType;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
-use App\Platform\Models\MorphModelResolver;
 use App\Shared\Contracts\HasAddressRelatedEvents;
 use Carbon\CarbonImmutable;
 use Database\Factories\VenueFactory;
@@ -108,10 +108,10 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
 
     }
 
-    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
+    /** @return MorphMany<ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
+        return $this->morphMany(ContributionRequest::class, 'entity');
     }
 
     /**
@@ -119,7 +119,7 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
      */
     public function events(): HasMany
     {
-        return $this->hasMany(MorphModelResolver::resolve('event'), 'default_venue_id');
+        return $this->hasMany(Event::class, 'default_venue_id');
     }
 
     /**
@@ -250,6 +250,6 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
      */
     public function verifier(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('user'), 'verified_by');
+        return $this->belongsTo(User::class, 'verified_by');
     }
 }

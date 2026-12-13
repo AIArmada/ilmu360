@@ -9,6 +9,7 @@ use AIArmada\Referrals\Actions\QualifyReferral;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
 use AIArmada\Referrals\Models\ReferralInvite;
+use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Models\ReferralReward;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceFact;
@@ -85,6 +86,7 @@ final readonly class QualifyReferralFromShareOutcomeAction
             ->lazy(100);
 
         foreach ($invites as $invite) {
+            /** @var ReferralProgram|null $program */
             $program = $invite->program;
 
             if ($program === null

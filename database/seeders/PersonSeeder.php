@@ -653,7 +653,7 @@ class PersonSeeder extends Seeder
                     );
                 }
 
-                if (! empty($userIds)) {
+                if ($person->wasRecentlyCreated && $userIds !== []) {
                     $memberAttachments[] = [
                         'person_id' => $person->id,
                         'user_id' => $userIds[array_rand($userIds)],

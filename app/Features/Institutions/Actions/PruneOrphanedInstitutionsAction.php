@@ -6,6 +6,7 @@ namespace App\Features\Institutions\Actions;
 
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use App\Features\Institutions\Models\Institution;
+use App\Shared\Exceptions\ModelDeletionVetoed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
@@ -36,17 +37,21 @@ final readonly class PruneOrphanedInstitutionsAction
             ->eachById(function (Institution $candidate) use ($threshold, &$found, &$pruned): void {
                 $found++;
 
-                $pruned += $candidate->getConnection()->transaction(function () use ($candidate, $threshold): int {
-                    $record = Institution::query()->whereKey($candidate->getKey())->lockForUpdate()->first();
+                try {
+                    $pruned += $candidate->getConnection()->transaction(function () use ($candidate, $threshold): int {
+                        $record = Institution::query()->whereKey($candidate->getKey())->lockForUpdate()->first();
 
-                    if (! $record instanceof Institution || ! $this->candidates($threshold)->whereKey($record->getKey())->exists()) {
-                        return 0;
-                    }
+                        if (! $record instanceof Institution || ! $this->candidates($threshold)->whereKey($record->getKey())->exists()) {
+                            return 0;
+                        }
 
-                    $this->deleteInstitution->handle($record);
+                        $this->deleteInstitution->handle($record);
 
-                    return $record->exists ? 0 : 1;
-                });
+                        return $record->exists ? 0 : 1;
+                    });
+                } catch (ModelDeletionVetoed $exception) {
+                    report($exception);
+                }
             }, 100);
 
         return ['found' => $found, 'pruned' => $pruned];

@@ -107,9 +107,13 @@ final class ShareCardGlyphCoverage
             }
 
             foreach (mb_str_split($text, 1, 'UTF-8') as $char) {
+                if (! mb_check_encoding($char, 'UTF-8')) {
+                    continue;
+                }
+
                 $codepoint = mb_ord($char, 'UTF-8');
 
-                if ($codepoint === false || self::isExemptCodepoint($codepoint)) {
+                if (self::isExemptCodepoint($codepoint)) {
                     continue;
                 }
 
@@ -141,6 +145,10 @@ final class ShareCardGlyphCoverage
      */
     private static function loadCmap(string $path): ?array
     {
+        if (! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
         $handle = @fopen($path, 'rb');
 
         if ($handle === false) {
@@ -180,7 +188,7 @@ final class ShareCardGlyphCoverage
                 break;
             }
 
-            if ($cmapOffset === null || $cmapLength === null || $cmapLength < 4 || $cmapLength > 8 * 1024 * 1024) {
+            if ($cmapOffset === null || $cmapLength < 4 || $cmapLength > 8 * 1024 * 1024) {
                 return null;
             }
 

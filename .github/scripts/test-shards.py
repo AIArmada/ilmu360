@@ -12,10 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-SHARDS = 10
-REAL_DRIVER_SHARDS = 2
-
-
 RENDERER_PATTERN = re.compile(r"pango|share[._ -]?cards?|renderShareCard|cardUrl\s*\(", re.IGNORECASE)
 
 REAL_DRIVER_PATTERN = re.compile(
@@ -140,7 +136,7 @@ def estimates(files, seed, measured):
     return {path: known.get(path, defaults[path.split("/")[1]]) for path in files}
 
 
-def balance(files, weights, count=SHARDS):
+def balance(files, weights, count):
     if count < 1 or len(files) < count or len(set(files)) != len(files):
         raise ValueError("Cannot assign unique nonempty test shards")
     bins = [[] for _ in range(count)]
@@ -168,7 +164,7 @@ def order_worker_files(files):
     return sorted(files, key=priority)
 
 
-def validate(plan, files, count=SHARDS):
+def validate(plan, files, count):
     if not isinstance(plan, list) or len(plan) != count:
         raise ValueError("Unexpected shard count")
     if any(not isinstance(shard, list) or not shard for shard in plan):
@@ -176,58 +172,6 @@ def validate(plan, files, count=SHARDS):
     assigned = [path for shard in plan for path in shard]
     if sorted(assigned) != sorted(files):
         raise ValueError("Shard plan omitted, duplicated or added test files")
-
-
-def identify(element, files, classes):
-    for key in ("file", "name", "class", "classname"):
-        value = element.get(key, "")
-        path = value.replace("\\", "/").split("::", 1)[0]
-        if path in files:
-            return path
-        # PHPUnit often emits absolute paths; only accept an exact known suffix.
-        for prefix in ("tests/Feature/", "tests/Unit/"):
-            index = path.find(prefix)
-            if index >= 0 and path[index:] in files:
-                return path[index:]
-        name = value.replace("/", "\\").casefold()
-        if name.startswith("p\\"):
-            name = name[2:]
-        if name in classes:
-            return classes[name]
-    return None
-
-
-def collect_reports(directory, files, count=SHARDS + REAL_DRIVER_SHARDS):
-    files = set(files)
-    classes = {class_name(path): path for path in files}
-    reports = sorted(Path(directory).rglob("pest-results.xml"))
-    if len(reports) != count:
-        raise ValueError(f"Expected {count} reports, received {len(reports)}")
-    timings = {}
-    observed = set()
-
-    def walk(element, report_files, inherited=None):
-        path = identify(element, files, classes) or inherited
-        if element.tag == "testcase":
-            if path is None:
-                raise ValueError(f"Unmapped testcase: {element.attrib}")
-            report_files.add(path)
-            seconds = positive(element.get("time"))
-            if seconds is not None:
-                timings[path] = timings.get(path, 0.0) + seconds
-        else:
-            for child in element:
-                walk(child, report_files, path)
-
-    for report in reports:
-        report_files = set()
-        walk(ET.parse(report).getroot(), report_files)
-        if repeated := observed & report_files:
-            raise ValueError(f"Files executed in multiple shards: {sorted(repeated)}")
-        observed.update(report_files)
-    if missing := files - observed:
-        raise ValueError(f"Missing test files in JUnit reports: {sorted(missing)}")
-    return {path: round(seconds, 6) for path, seconds in sorted(timings.items())}
 
 
 def worker_configuration(source, destination, token, database, premigrated_seeded=False):
@@ -514,8 +458,9 @@ def run_guards():
 def self_test():
     files = [f"tests/Feature/{i:02d}Test.php" for i in range(72)]
     weights = {path: float(i + 1) for i, path in enumerate(files)}
-    plan = balance(files, weights)
-    assert len(plan) == SHARDS and plan == balance(files, weights)
+    plan_count = 3
+    plan = balance(files, weights, plan_count)
+    assert len(plan) == plan_count and plan == balance(files, weights, plan_count)
     for shard in plan:
         for cpus in (1, 2, 4, 8, 16):
             count = worker_count(shard, cpus)
@@ -533,7 +478,6 @@ def self_test():
     assert RENDERER_PATTERN.search("share_card_url")
     assert RENDERER_PATTERN.search("PangoShareCardRenderer")
     assert not RENDERER_PATTERN.search("ShareTracking")
-    assert SHARDS == 10 and REAL_DRIVER_SHARDS == 2
     for marker in ("RealDriverFixture", "RewardFinanceWorkerDb", "ILMU360_PG19_BIN_DIR",
                    "ShareMetricRaceHarness", "Wp1RealDriverHarness", "Wp2RealDriverHarness",
                    "Wp3RealDriverHarness", "CommittedShareLateArrivalWorker"):
@@ -554,62 +498,21 @@ def self_test():
         for arg in guard_args:
             if arg.startswith("tests/"):
                 assert Path(arg).is_file(), f"Missing guard test file: {arg}"
-    real_files = [f"tests/Feature/Real{i}Test.php" for i in range(4)]
-    real_plan = balance(real_files, dict.fromkeys(real_files, 1.0), REAL_DRIVER_SHARDS)
-    validate(real_plan, real_files, REAL_DRIVER_SHARDS)
     try:
-        validate([plan[0]] * SHARDS, files)
+        validate([plan[0]] * plan_count, files, plan_count)
     except ValueError:
         pass
     else:
-        raise AssertionError("Duplicate shard accepted")
+        raise AssertionError("Duplicate worker assignment accepted")
     with TemporaryDirectory() as directory:
-        for i, shard in enumerate(plan):
+        for i, group in enumerate(plan):
             folder = Path(directory) / str(i)
             folder.mkdir()
             root = ET.Element("testsuites")
-            for j, path in enumerate(shard):
-                suite = ET.SubElement(root, "testsuite", {
-                    "name": "P\\" + path[:-4].replace("/", "\\")})
-                if j == 0:
-                    ET.SubElement(suite, "testcase", {"time": "1.5"})
-                else:
-                    ET.SubElement(suite, "testcase", {
-                        "file": "/runner/work/" + path, "time": "2"})
+            suite = ET.SubElement(root, "testsuite", {"name": str(i)})
+            for path in group:
+                ET.SubElement(suite, "testcase", {"file": path, "name": path, "time": "1"})
             ET.ElementTree(root).write(folder / "pest-results.xml")
-        collected = collect_reports(directory, files, SHARDS)
-        assert set(collected) == set(files)
-        assert sum(collected.values()) == 2 * len(files) - 0.5 * SHARDS
-        assert identify(ET.Element("testcase", {"file": files[0] + "::it works"}),
-                        set(files), {}) == files[0]
-        first_report = Path(directory) / "0" / "pest-results.xml"
-        original_report = first_report.read_bytes()
-        first_report.write_text("<testsuites/>")
-        try:
-            collect_reports(directory, files, SHARDS)
-        except ValueError as error:
-            assert "Missing test files" in str(error)
-        else:
-            raise AssertionError("Missing test files accepted")
-        first_report.write_bytes(original_report)
-        second_report = Path(directory) / "1" / "pest-results.xml"
-        original_second_report = second_report.read_bytes()
-        second_report.write_bytes(original_report)
-        try:
-            collect_reports(directory, files, SHARDS)
-        except ValueError as error:
-            assert "multiple shards" in str(error)
-        else:
-            raise AssertionError("Duplicate shard test files accepted")
-        second_report.write_bytes(original_second_report)
-        for i, shard in enumerate(real_plan, SHARDS):
-            folder = Path(directory) / str(i)
-            folder.mkdir()
-            root = ET.Element("testsuites")
-            for path in shard:
-                ET.SubElement(root, "testcase", {"file": path, "time": "1"})
-            ET.ElementTree(root).write(folder / "pest-results.xml")
-        assert set(collect_reports(directory, files + real_files)) == set(files + real_files)
         source = Path(directory) / "phpunit.xml"
         source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
                           '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')
@@ -630,7 +533,7 @@ def self_test():
         parsed_guard = ET.parse(guard_config).getroot()
         assert parsed_guard.find("./php/server[@name='ILMU360_CI_PREMIGRATED_SEEDED']").get("value") == "0"
         merged = Path(directory) / "merged.xml"
-        combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(SHARDS)], merged)
+        combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(plan_count)], merged)
         assert len(ET.parse(merged).getroot().findall(".//testcase")) == len(files)
         fixture = Path(directory) / "FixtureTest.php"
         fixture.write_text("RoleSeeder::class\nfakeGeneratedImageUpload('test.png');\n"
@@ -646,7 +549,7 @@ def self_test():
         assert measured["elapsed_seconds"] > 0
         write_worker_metrics(merged, [measured])
         assert json.loads(merged.with_name("pest-worker-metrics.json").read_text()) == [measured]
-    print("Shard planner self-tests passed", file=sys.stderr)
+    print("Focused integration worker self-tests passed", file=sys.stderr)
 
 
 def main():
@@ -689,55 +592,6 @@ def main():
                 sys.exit(run_workers(selected, weights, workers, destination=None, use_template=True, write_metrics=False))
             args = ["vendor/bin/pest", "--no-tia", "--compact"]
             os.execv(args[0], args + selected)
-    elif command == "plan":
-        print(f"Renderer contract files ({len(renderer)}): {renderer}", file=sys.stderr)
-        seed = seed_timings()
-        measured = read_timings(sys.argv[2])
-        for output, partition_files, count in (("plan", files, SHARDS), ("real-driver-plan", real_driver, REAL_DRIVER_SHARDS)):
-            weights = estimates(partition_files, seed, measured)
-            plan = balance(partition_files, weights, count)
-            for i, shard in enumerate(plan, 1):
-                print(f"{output} shard {i}: {len(shard)} files, estimated {sum(weights[p] for p in shard):.1f}s", file=sys.stderr)
-            print(output + "=" + json.dumps({"shards": plan, "weights": weights}, separators=(",", ":")))
-        print(f"Partition totals: {len(files)} ordinary, {len(renderer)} renderer, {len(real_driver)} real-driver", file=sys.stderr)
-    elif command in ("run", "run-real-driver"):
-        count = SHARDS if command == "run" else REAL_DRIVER_SHARDS
-        if command == "run-real-driver":
-            files = real_driver
-        payload = json.loads(os.environ["SHARD_PLAN" if command == "run" else "REAL_DRIVER_SHARD_PLAN"])
-        plan, weights = payload["shards"], payload["weights"]
-        validate(plan, files, count)
-        if set(weights) != set(files) or any(positive(value) is None for value in weights.values()):
-            raise ValueError("Invalid shard timing weights")
-        index = int(sys.argv[2])
-        if len(sys.argv) != 4 or not 1 <= index <= count:
-            raise ValueError("Expected a shard index and JUnit destination")
-        shard = plan[index - 1]
-        cpus = available_cpus()
-        workers = worker_count(shard, cpus)
-        destination = sys.argv[3]
-        print(f"Running {len(shard)} files in shard {index}/{count} with {workers} worker(s) on {cpus} available CPUs", flush=True)
-        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
-            with open(summary, "a", encoding="utf-8") as output:
-                print(f"### Pest shard {index}/{count}\n\n- Workers: {workers} (auto-detected from {cpus} available CPUs)", file=output)
-        if workers > 1:
-            sys.exit(run_workers(shard, weights, workers, destination=destination, use_template=True, write_metrics=True))
-        args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
-                "--log-junit", destination]
-        with TemporaryDirectory(prefix="ilmu360-pest-") as directory:
-            measured = run_measured_worker((args + order_worker_files(shard), os.environ, Path(directory) / "worker.rss",
-                                            {"worker": 1, "database": os.environ.get("DB_DATABASE"),
-                                             "files": shard,
-                                             "estimated_seconds": round(sum(weights[path] for path in shard), 6),
-                                             "template_preparation_seconds": None,
-                                             "database_creation_seconds": None}))
-            write_worker_metrics(destination, [measured])
-            sys.exit(measured["exit_code"])
-    elif command == "collect":
-        files = sorted(files + real_driver)
-        timings = collect_reports(sys.argv[2], files)
-        Path(sys.argv[3]).write_text(json.dumps(timings, indent=2) + "\n")
-        print(f"Collected measured durations for {len(timings)}/{len(files)} files")
     else:
         raise ValueError(f"Unknown command: {command}")
 

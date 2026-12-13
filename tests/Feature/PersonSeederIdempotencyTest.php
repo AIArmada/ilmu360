@@ -4,6 +4,7 @@ use AIArmada\Contacting\Enums\ContactMethodType;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
 use Database\Seeders\PersonSeeder;
+use Illuminate\Support\Facades\DB;
 
 test('person seeder keeps real person contacts idempotent across reruns', function () {
     User::factory()->count(3)->create();
@@ -32,11 +33,13 @@ test('person seeder keeps real person contacts idempotent across reruns', functi
         ->and($multiTitlePerson->titleAssignments)->toHaveCount(2)
         ->and($multiTitlePerson->primaryAddress()?->country_code)->toBe('MY');
 
+    $members = DB::table('person_members')->count();
     $this->seed(PersonSeeder::class);
 
     $person->refresh();
 
     expect($person->contactMethods()->where('type', ContactMethodType::Email->value)->count())->toBe(1)
         ->and($person->contactMethods()->where('type', ContactMethodType::Phone->value)->count())->toBe(1)
-        ->and($person->titleAssignments)->toHaveCount(1);
+        ->and($person->titleAssignments)->toHaveCount(1)
+        ->and(DB::table('person_members')->count())->toBe($members);
 });

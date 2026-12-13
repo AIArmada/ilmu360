@@ -19,6 +19,7 @@ use App\Platform\Admin\AdminResourceLink;
 use App\Platform\Ui\InteractsWithToasts;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -420,6 +421,7 @@ final class PersonDashboard extends Component
 
     private function memberOrFail(Person $person, string $memberId): User
     {
+        /** @var Model $member */
         $member = $person->members()->whereKey($memberId)->firstOrFail();
 
         abort_unless($member instanceof User, 404);

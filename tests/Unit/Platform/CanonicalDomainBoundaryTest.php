@@ -43,8 +43,7 @@ it('keeps extracted domain resources under package ownership', function (): void
     ] as $feature => $resources) {
         $manifest = json_decode(file_get_contents($root.'/'.$feature.'/feature.json'), true, 512, JSON_THROW_ON_ERROR);
 
-        expect(array_keys($manifest['owns']))->not->toContain(...$resources)
-            ->and($manifest['package_owned'])->toContain(...$resources);
+        expect(array_intersect($manifest['owns'], $resources))->toBeEmpty();
     }
 });
 
@@ -85,7 +84,7 @@ it('rejects all raw ShareTracking scope bypasses including existence probes', fu
     ['OwnerContext::withOwner(null, $authorizedReader)', false],
 ]);
 
-it('registers every Commerce Affiliate and Rewards package table without declaring a host writer', function (): void {
+it('does not claim Commerce Affiliate and Rewards package tables as host-owned resources', function (): void {
     $root = dirname(__DIR__, 3);
 
     foreach (['ShareTracking' => 'affiliates', 'Rewards' => 'rewards'] as $feature => $package) {
@@ -107,8 +106,7 @@ it('registers every Commerce Affiliate and Rewards package table without declari
         }
 
         sort($resources);
-        expect($manifest['package_owned'])->toBe($resources)
-            ->and(array_intersect(array_keys($manifest['owns']), $resources))->toBeEmpty();
+        expect(array_intersect($manifest['owns'], $resources))->toBeEmpty();
     }
 });
 

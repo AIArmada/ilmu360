@@ -168,3 +168,19 @@ it('drops memoized zones removed from the snapshot so GPS remaps', function () {
 
     expect($resolver->memoizedZone(3.1390, 101.6869))->toBe('SGR01');
 });
+
+it('expires a GPS memo so changed zone boundaries can be resolved again', function (): void {
+    config(['prayer.cache.store' => 'array']);
+    $resolver = app(JakimZoneResolver::class);
+    $resolver->rememberZone(3.1390, 101.6869, 'WLY01');
+
+    expect($resolver->memoizedZone(3.1390, 101.6869))->toBe('WLY01');
+
+    $this->travel(31)->days();
+
+    try {
+        expect($resolver->memoizedZone(3.1390, 101.6869))->toBeNull();
+    } finally {
+        $this->travelBack();
+    }
+});

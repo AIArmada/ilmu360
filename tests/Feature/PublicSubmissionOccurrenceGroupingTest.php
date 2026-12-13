@@ -1,8 +1,10 @@
 <?php
 
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\ScheduleKind;
+use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventAudienceProfile;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
@@ -17,6 +19,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
+use App\Features\Events\Api\EventSubmissionInput;
+use App\Features\Events\Api\EventSubmissionOrganizerKind;
+use App\Features\Events\Api\EventSubmissions;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
@@ -902,4 +907,79 @@ it('rejects an appended occurrence with actor, review reason and outcome telemet
         ->and($reviewLog->metadata['reason_code'])->toBe('inaccurate_details')
         ->and(data_get($signalEvent->properties, 'event_occurrence_id'))->toBe((string) $occurrence->getKey())
         ->and(data_get($signalEvent->properties, 'reason_code'))->toBe('inaccurate_details');
+});
+
+it('rolls back public submissions when required writes are vetoed', function (string $stage, string $message): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $counts = [Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()];
+
+    match ($stage) {
+        'parent' => Event::creating(static fn (): bool => false),
+        'schedule' => Event::saving(static fn (Event $event): ?bool => $event->exists ? false : null),
+        'policy' => EventAccessPolicy::saving(static fn (): bool => false),
+        'contact' => ContactMethod::creating(static fn (): bool => false),
+    };
+
+    expect(fn () => app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution),
+        request: publicOccurrenceGroupingRequest(),
+    ))->toThrow(RuntimeException::class, $message)
+        ->and([Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()])->toBe($counts);
+})->with([
+    'parent' => ['parent', 'Event parent was not created.'],
+    'schedule' => ['schedule', 'Event schedule kind was not saved.'],
+    'policy' => ['policy', 'Event access policy was not saved.'],
+    'contact' => ['contact', 'Submitter contact was not created.'],
+]);
+
+it('rolls back direct event submission persistence when the schedule write is vetoed', function (): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $counts = [Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()];
+    $input = new EventSubmissionInput(
+        state: publicOccurrenceGroupingPayload($institution),
+        startsAt: now()->addDays(8)->toDateTimeString(),
+        endsAt: null,
+        timezone: 'Asia/Kuala_Lumpur',
+        primaryOrganizerKind: EventSubmissionOrganizerKind::Institution,
+        primaryOrganizerId: (string) $institution->getKey(),
+        targetInstitutionId: (string) $institution->getKey(),
+        targetVenueId: null,
+        prayerTime: EventPrayerTime::SelepasMaghrib->value,
+        prayerReference: 'maghrib',
+        prayerOffset: 5,
+        prayerDisplayText: EventPrayerTime::SelepasMaghrib->getLabel(),
+        autoApproved: false,
+        sessionSubmission: false,
+        submitterId: null,
+        eventContainerId: null,
+        personSlugSegments: [],
+    );
+
+    Event::saving(static fn (Event $event): ?bool => $event->exists ? false : null);
+
+    expect(fn () => app(EventSubmissions::class)->persistNew($input))
+        ->toThrow(RuntimeException::class, 'Event schedule kind was not saved.')
+        ->and([Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()])->toBe($counts);
+});
+
+it('rejects completion with a submission belonging to another event', function (): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $result = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution),
+        request: publicOccurrenceGroupingRequest(),
+    );
+    $other = Event::factory()->create();
+    $submission = $result['submission'];
+    $contactCount = $submission->contactMethods()->count();
+
+    expect(fn () => app(EventSubmissions::class)->completeWrites(
+        eventId: (string) $other->getKey(),
+        submissionId: (string) $submission->getKey(),
+        state: ['submitter_email' => 'wrong-event@example.com'],
+        storeSubmitterContacts: true,
+        sessionSubmission: false,
+        parentCreated: false,
+        autoApproved: false,
+    ))->toThrow(RuntimeException::class, 'does not exist')
+        ->and($submission->contactMethods()->count())->toBe($contactCount);
 });

@@ -56,17 +56,30 @@ final readonly class EloquentAccountAccess implements AccountAccess
     public function authenticate(string $login, string $password, string $deviceName): AccountSession
     {
         $user = $this->resolveUser($login);
+        $verifiedHash = $user?->password;
 
-        if (! $user instanceof User || ! is_string($user->password) || ! Hash::check($password, $user->password)) {
+        if (! $user instanceof User || ! is_string($verifiedHash) || ! Hash::check($password, $verifiedHash)) {
             throw ValidationException::withMessages([
                 'login' => [__('auth.failed')],
             ]);
         }
 
-        return new AccountSession(
-            accountId: (string) $user->getKey(),
-            accessToken: $this->issueToken((string) $user->getKey(), $deviceName),
-        );
+        return $user->getConnection()->transaction(function () use ($user, $login, $verifiedHash, $deviceName): AccountSession {
+            $locked = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
+            $loginAttribute = filter_var(trim($login), FILTER_VALIDATE_EMAIL) !== false ? 'email' : 'phone';
+
+            if (! $locked instanceof User || ! is_string($locked->password) || ! hash_equals($verifiedHash, $locked->password)
+                || $locked->getAttribute($loginAttribute) !== trim($login)) {
+                throw ValidationException::withMessages([
+                    'login' => [__('auth.failed')],
+                ]);
+            }
+
+            return new AccountSession(
+                accountId: (string) $locked->getKey(),
+                accessToken: $this->issueToken((string) $locked->getKey(), $deviceName),
+            );
+        });
     }
 
     public function issueToken(string $accountId, string $deviceName): string

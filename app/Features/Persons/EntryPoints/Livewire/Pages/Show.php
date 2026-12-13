@@ -350,7 +350,12 @@ class Show extends Component
             ->get();
 
         $otherEvents = $other
-            ->map(fn (EventKeyPerson $keyPerson): mixed => $keyPerson->event)
+            ->map(function (EventKeyPerson $keyPerson): ?Event {
+                /** @var Event|null $event */
+                $event = $keyPerson->event;
+
+                return $event;
+            })
             ->filter(fn (mixed $event): bool => $event instanceof Event)
             ->unique(fn (Event $event): string => (string) $event->getKey())
             ->values();
@@ -464,7 +469,7 @@ class Show extends Component
             default => [null, null],
         };
 
-        if ($from === null || $to === null) {
+        if ($from === null) {
             return null;
         }
 

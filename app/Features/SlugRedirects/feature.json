@@ -1,8 +1,9 @@
 {
-  "schema": 1,
-  "name": "SlugRedirects",
-  "owns": {},
-  "package_owned": [
-    "table:slug_redirects"
-  ]
+    "schema": 1,
+    "name": "SlugRedirects",
+    "owns": [],
+    "exports": [
+        "EntryPoints/Http/Middleware/ResolvePublicSlugRedirect.php",
+        "FeatureServiceProvider.php"
+    ]
 }

@@ -9,7 +9,9 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Events\Actions\Submission\ValidatedEventSubmission;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
+use App\Features\Institutions\Models\Institution;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerReference;
 use Illuminate\Database\Eloquent\Model;
@@ -37,7 +39,7 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
             return null;
         }
 
-        $institution = EventModel::query('institution')->find($submission->targetInstitutionId);
+        $institution = Institution::query()->find($submission->targetInstitutionId);
 
         if (! $institution instanceof Model) {
             return null;
@@ -87,7 +89,7 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
      */
     public function findExisting(array $identity): ?PackageEvent
     {
-        $institution = EventModel::query('institution')
+        $institution = Institution::query()
             ->whereKey($identity['institution_id'])
             ->lockForUpdate()
             ->first();
@@ -96,7 +98,7 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
             return null;
         }
 
-        $candidates = EventModel::query('event')
+        $candidates = Event::query()
             ->where('institution_id', $identity['institution_id'])
             ->whereNull('owner_type')
             ->whereNull('owner_id')
@@ -114,6 +116,7 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
             ])
             ->orderBy('created_at')
             ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         if ($candidates->isEmpty()) {

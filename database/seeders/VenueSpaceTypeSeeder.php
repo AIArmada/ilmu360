@@ -34,7 +34,6 @@ final class VenueSpaceTypeSeeder extends Seeder
                     'name' => $type['name'],
                     'category' => $type['category'],
                     'sort_order' => $sortOrder * 10,
-                    'is_active' => true,
                 ],
             );
         }

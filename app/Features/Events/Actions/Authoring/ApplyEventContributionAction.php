@@ -9,7 +9,8 @@ use App\Features\Events\Actions\Scheduling\SyncEventScheduleFromInputAction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleInput;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Support\EventModel;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
 use App\Features\Places\Api\SpaceEligibility;
 use App\Features\Prayer\Api\PrayerOffset;
 use BackedEnum;
@@ -42,12 +43,8 @@ final readonly class ApplyEventContributionAction
      */
     public function handle(string $eventId, array $payload): array
     {
-        return EventModel::new('event')->getConnection()->transaction(function () use ($eventId, $payload): array {
-            $event = EventModel::query('event')->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
-
-            if (! $event instanceof Event) {
-                throw new RuntimeException('Expected the resolved record to be an event.');
-            }
+        return (new Event)->getConnection()->transaction(function () use ($eventId, $payload): array {
+            $event = Event::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
             $event->loadMissing(['primaryOccurrence', 'timeExpressions']);
             $currentOccurrence = $event->primaryOccurrence;
@@ -162,8 +159,8 @@ final readonly class ApplyEventContributionAction
 
                 $organizer = $organizerId === null
                     ? null
-                    : EventModel::query('institution')->find($organizerId)
-                        ?? EventModel::query('person')->find($organizerId);
+                    : Institution::query()->find($organizerId)
+                        ?? Person::query()->find($organizerId);
 
                 $event->setPrimaryOrganizer($organizer);
             }

@@ -7,6 +7,7 @@ namespace App\Features\Places\Actions\Venues;
 use App\Features\Places\Models\Venue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
@@ -16,6 +17,10 @@ final readonly class ChangeVenueStatusAction
 {
     public function handle(string $venueId, string $status): void
     {
+        if (! in_array($status, ['pending', 'verified', 'rejected', 'inactive'], true)) {
+            throw new InvalidArgumentException('Invalid venue status.');
+        }
+
         if (! Str::isUuid($venueId)) {
             throw new RuntimeException('Invalid venue identifier.');
         }

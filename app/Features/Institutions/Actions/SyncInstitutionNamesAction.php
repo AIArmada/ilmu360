@@ -9,6 +9,7 @@ use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 final readonly class SyncInstitutionNamesAction
 {
@@ -61,13 +62,17 @@ final readonly class SyncInstitutionNamesAction
                     $primarySelected = true;
                 }
 
-                InstitutionName::query()->create([
+                $created = InstitutionName::query()->create([
                     'institution_id' => $institutionId,
                     'name_type' => $name['name_type'] ?? InstitutionNameType::Nickname,
                     'full_name' => $name['full_name'],
                     'language_code' => $name['language_code'] ?? 'ms',
                     'is_primary' => $isPrimary,
                 ]);
+
+                if (! $created->exists) {
+                    throw new RuntimeException('Institution name was not saved.');
+                }
             }
 
         });

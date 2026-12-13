@@ -406,7 +406,7 @@ trait BuildsAdminFieldMetadata
     }
 
     /**
-     * @param  array<string, mixed>  $payload
+     * @param  array<array-key, mixed>  $payload
      * @return list<string>
      */
     private function destructiveMediaFields(array $payload): array

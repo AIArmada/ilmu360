@@ -47,11 +47,13 @@ final readonly class InstitutionSubmissionAccessAction implements InstitutionSub
             ]);
         }
 
-        $institution->forceFill([
+        if (! $institution->forceFill([
             'allow_public_event_submission' => false,
             'public_submission_locked_at' => Carbon::now(),
             'public_submission_locked_by' => $actorId,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Institution public submission access was not saved.');
+        }
 
         $this->submissionOptionsCache->invalidate();
     }
@@ -62,9 +64,11 @@ final readonly class InstitutionSubmissionAccessAction implements InstitutionSub
 
         $institution = $this->institution($institutionId);
 
-        $institution->forceFill([
+        if (! $institution->forceFill([
             'allow_public_event_submission' => true,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Institution public submission access was not saved.');
+        }
 
         $this->submissionOptionsCache->invalidate();
     }
@@ -81,9 +85,11 @@ final readonly class InstitutionSubmissionAccessAction implements InstitutionSub
             return false;
         }
 
-        $institution->forceFill([
+        if (! $institution->forceFill([
             'allow_public_event_submission' => true,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Institution public submission access was not saved.');
+        }
 
         $this->submissionOptionsCache->invalidate();
 

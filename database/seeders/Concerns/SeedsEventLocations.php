@@ -24,8 +24,7 @@ trait SeedsEventLocations
         ?Venue $venue = null,
     ): void {
         $deliveryMode = $event->delivery_mode;
-        $isOnline = $deliveryMode === EventFormat::Online
-            || (is_string($deliveryMode) && $deliveryMode === EventFormat::Online->value);
+        $isOnline = $deliveryMode === EventFormat::Online->value;
 
         if ($isOnline) {
             $event->syncLocation();

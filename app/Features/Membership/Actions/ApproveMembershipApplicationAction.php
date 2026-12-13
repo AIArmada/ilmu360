@@ -8,8 +8,8 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\ApproveMembershipApplicationAction as PackageApproveMembershipApplicationAction;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Membership\Api\MembershipApplicationFormRules;
+use App\Features\Membership\Models\MembershipApplication;
 use App\Models\User;
-use App\Platform\Models\MorphModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -70,11 +70,11 @@ final readonly class ApproveMembershipApplicationAction
     }
 
     /**
-     * @return class-string<\App\Features\Membership\Models\MembershipApplication>
+     * @return class-string<MembershipApplication>
      */
     private function applicationClass(): string
     {
-        return MorphModelResolver::resolve('membership_application');
+        return MembershipApplication::class;
     }
 
     /**
@@ -82,6 +82,6 @@ final readonly class ApproveMembershipApplicationAction
      */
     private function accountClass(): string
     {
-        return MorphModelResolver::resolve('user');
+        return User::class;
     }
 }

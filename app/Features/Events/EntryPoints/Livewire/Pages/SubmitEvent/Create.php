@@ -28,7 +28,6 @@ use App\Features\Events\Services\SubmitEventOptionsProvider;
 use App\Features\Events\Services\SubmitEventPrefill;
 use App\Features\Events\States\EventStatus\Approved;
 use App\Features\Events\States\EventStatus\Cancelled;
-use App\Features\Events\States\EventStatus\EventStatus;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\Support\SubmissionTimingPolicy;
 use App\Features\Events\Support\SubmitEventFormContext;
@@ -1130,13 +1129,9 @@ class Create extends Component implements HasActions, HasForms
     {
         $status = $event->status;
 
-        if ($status instanceof EventStatus) {
-            return $status->equals(Approved::class)
-                || $status->equals(Pending::class)
-                || $status->equals(Cancelled::class);
-        }
-
-        return in_array((string) $status, Event::PUBLIC_STATUSES, true);
+        return $status->equals(Approved::class)
+            || $status->equals(Pending::class)
+            || $status->equals(Cancelled::class);
     }
 
     public function eventManagementUrl(): ?string

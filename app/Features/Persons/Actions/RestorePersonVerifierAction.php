@@ -18,7 +18,7 @@ final readonly class RestorePersonVerifierAction
             return;
         }
 
-        $personIds = array_values(array_unique(array_filter($personIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $personIds = array_values(array_unique(array_filter($personIds, static fn (mixed $id): bool => Str::isUuid($id))));
         sort($personIds);
 
         foreach (array_chunk($personIds, 500) as $batch) {

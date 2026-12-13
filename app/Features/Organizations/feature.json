@@ -1,13 +1,15 @@
 {
-  "schema": 1,
-  "name": "Organizations",
-  "owns": {},
-  "extensions": {
-    "membership.subject-records": [
-      "App\\Features\\Organizations\\Extensions\\OrganizationMemberSubjectReader"
-    ],
-    "donation-channel.owner-country": [
-      "App\\Features\\Organizations\\Extensions\\OrganizationDonationOwnerCountry"
+    "schema": 1,
+    "name": "Organizations",
+    "owns": [],
+    "exports": [
+        "EntryPoints/Livewire/Pages/CreateEvent.php",
+        "EntryPoints/Livewire/Pages/CreateOrganization.php",
+        "EntryPoints/Livewire/Pages/Index.php",
+        "EntryPoints/Livewire/Pages/Show.php",
+        "EntryPoints/Livewire/Pages/Workspace.php",
+        "Extensions/OrganizationDonationOwnerCountry.php",
+        "Extensions/OrganizationMemberSubjectReader.php",
+        "FeatureServiceProvider.php"
     ]
-  }
 }

@@ -21,6 +21,12 @@ use Spatie\MediaLibrary\MediaCollections\Models\Collections\MediaCollection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
+ * @property-read ContributionRequestType|null $type
+ * @property-write ContributionRequestType|string|null $type
+ * @property-read ContributionSubjectType|null $subject_type
+ * @property-write ContributionSubjectType|string|null $subject_type
+ * @property-read ContributionRequestStatus $status
+ * @property-write ContributionRequestStatus|string $status
  * @property array<string, mixed>|null $proposed_data
  * @property array<string, mixed>|null $original_data
  */

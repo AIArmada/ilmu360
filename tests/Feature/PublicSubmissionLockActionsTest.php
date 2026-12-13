@@ -435,3 +435,36 @@ it('sweeps locked submissions without reopening eligible subjects', function (st
     'institutions' => [Institution::class, InstitutionSubmissionAccess::class],
     'persons' => [Person::class, PersonSubmissionAccess::class],
 ]);
+
+it('does not report a public submission access change when persistence is vetoed', function (string $model, string $contract, string $operation): void {
+    $admin = User::factory()->create();
+    assignGlobalRole($admin, 'super_admin');
+    $public = $operation === 'lock';
+    $subject = $model::factory()->create(['allow_public_event_submission' => $public]);
+
+    if ($public) {
+        $member = User::factory()->create([
+            'phone' => '+60112223344',
+            'phone_verified_at' => now(),
+        ]);
+        $subject->members()->syncWithoutDetaching([$member->id]);
+        setMembershipRole($subject, $member, 'owner');
+    }
+
+    $model::saving(static fn (): bool => false);
+    $access = app($contract);
+    $id = (string) $subject->getKey();
+
+    expect(fn () => $operation === 'reopenIfIneligible'
+        ? $access->reopenIfIneligible($id)
+        : $access->{$operation}($id, (string) $admin->getKey()))
+        ->toThrow(RuntimeException::class, 'not saved')
+        ->and($subject->fresh()->allow_public_event_submission)->toBe($public);
+})->with([
+    'institution lock' => [Institution::class, InstitutionSubmissionAccess::class, 'lock'],
+    'institution unlock' => [Institution::class, InstitutionSubmissionAccess::class, 'unlock'],
+    'institution reopen' => [Institution::class, InstitutionSubmissionAccess::class, 'reopenIfIneligible'],
+    'person lock' => [Person::class, PersonSubmissionAccess::class, 'lock'],
+    'person unlock' => [Person::class, PersonSubmissionAccess::class, 'unlock'],
+    'person reopen' => [Person::class, PersonSubmissionAccess::class, 'reopenIfIneligible'],
+]);

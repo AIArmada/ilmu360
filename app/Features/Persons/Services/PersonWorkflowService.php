@@ -233,10 +233,6 @@ final readonly class PersonWorkflowService implements PersonWorkflow
         $deleted = 0;
 
         foreach (Person::query()->whereKey($personIds)->get() as $person) {
-            if (! $person instanceof Person) {
-                throw new RuntimeException('The registered person model must be the Directory person model.');
-            }
-
             $this->deletePerson->handle($person);
             $deleted++;
         }

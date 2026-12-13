@@ -139,7 +139,7 @@ final readonly class InstitutionFacilities
     {
         $errors = [];
 
-        foreach (array_values($value) as $index => $item) {
+        foreach ($value as $index => $item) {
             if (! is_string($item)) {
                 $errors["facilities.{$index}"] = __('The facility at position [:index] is invalid.', ['index' => (string) $index]);
 

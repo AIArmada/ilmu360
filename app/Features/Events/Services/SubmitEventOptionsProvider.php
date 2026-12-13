@@ -222,8 +222,10 @@ final class SubmitEventOptionsProvider
                     $label = (string) $occurrence->title;
                 }
 
-                if (is_string($occurrence->title) && $occurrence->title !== '' && $label !== $occurrence->title) {
-                    $label .= ' — '.$occurrence->title;
+                $title = $occurrence->getAttribute('title');
+
+                if (is_string($title) && $title !== '' && $label !== $title) {
+                    $label .= ' — '.$title;
                 }
 
                 return [(string) $occurrence->getKey() => $label];
@@ -255,7 +257,7 @@ final class SubmitEventOptionsProvider
             $categoryCatalog = app(EventCategoryCatalog::class);
             $speakerRequiredCategoryIds = collect($categoryCatalog->options())
                 ->keys()
-                ->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))
+                ->filter(fn (mixed $id): bool => Str::isUuid($id))
                 ->map(strval(...))
                 ->filter(fn (string $id): bool => app(EventCategoryPolicyResolver::class)->requiresSpeaker(
                     $categoryCatalog->validateTermIds([$id]),

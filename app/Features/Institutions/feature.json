@@ -1,57 +1,25 @@
 {
-  "schema": 1,
-  "name": "Institutions",
-  "owns": {
-    "table:institutions": [
-      "App\\Features\\Institutions\\Actions\\ApplyInstitutionContributionAction",
-      "App\\Features\\Institutions\\Actions\\CreateInstitutionAction",
-      "App\\Features\\Institutions\\Actions\\FlagStaleInactiveInstitutionsAction",
-      "App\\Features\\Institutions\\Actions\\GenerateInstitutionSlugAction",
-      "App\\Features\\Institutions\\Actions\\SaveInstitutionAction",
-      "App\\Features\\Institutions\\Actions\\VerifyPendingInstitutionsAction",
-      "App\\Features\\Institutions\\Actions\\InstitutionSubmissionAccessAction",
-      "App\\Features\\Institutions\\Actions\\ChangeInstitutionStatusAction",
-      "App\\Features\\Institutions\\Actions\\DetachInstitutionVerifierAction",
-      "App\\Features\\Institutions\\Actions\\RestoreInstitutionVerifierAction",
-      "App\\Features\\Institutions\\Actions\\DeleteInstitutionAction"
+    "schema": 1,
+    "name": "Institutions",
+    "owns": [
+        "store:institution-homepage-stats",
+        "store:institution-listing-cache-version",
+        "store:institution-search",
+        "store:institution-submission",
+        "table:institution_import_exclusions",
+        "table:institution_names",
+        "table:institution_venue",
+        "table:institutions"
     ],
-    "table:institution_names": [
-      "App\\Features\\Institutions\\Actions\\EnforceSinglePrimaryInstitutionNameAction",
-      "App\\Features\\Institutions\\Actions\\SyncInstitutionNamesAction"
-    ],
-    "table:institution_import_exclusions": [
-      "App\\Features\\Institutions\\Actions\\RecordInstitutionImportExclusionAction"
-    ],
-    "table:institution_venue": [
-      "App\\Features\\Institutions\\Actions\\AddInstitutionVenueLinkAction",
-      "App\\Features\\Institutions\\Actions\\DeleteInstitutionVenueLinksAction",
-      "App\\Features\\Institutions\\Actions\\DemoteInstitutionVenuePrimaryAction",
-      "App\\Features\\Institutions\\Actions\\RemoveInstitutionVenueLinkAction",
-      "App\\Features\\Institutions\\Actions\\SetInstitutionVenuePrimaryAction",
-      "App\\Features\\Institutions\\Actions\\SyncInstitutionVenuesAction"
-    ],
-    "store:institution-submission": [
-      "App\\Features\\Institutions\\Persistence\\InstitutionSubmissionOptionsCacheStore"
-    ],
-    "store:institution-search": [
-      "App\\Features\\Institutions\\Persistence\\InstitutionSearchCacheStore"
-    ],
-    "store:institution-homepage-stats": [
-      "App\\Features\\Institutions\\Persistence\\InstitutionHomepageStatsCacheStore"
-    ],
-    "store:institution-listing-cache-version": [
-      "App\\Features\\Institutions\\Persistence\\InstitutionListingCacheVersionStore"
+    "exports": [
+        "EntryPoints/ApiDocumentation/InstitutionsSchemasContributor.php",
+        "EntryPoints/Http/InstitutionDirectoryController.php",
+        "EntryPoints/Http/InstitutionWorkspaceController.php",
+        "EntryPoints/Livewire/Pages/InstitutionDashboard.php",
+        "EntryPoints/Livewire/Pages/Show.php",
+        "Extensions/InstitutionMemberSubjectReader.php",
+        "FeatureServiceProvider.php",
+        "Models/Institution.php",
+        "Models/InstitutionVenue.php"
     ]
-  },
-  "aliases": {
-    "institution": "table:institutions",
-    "institution_name": "table:institution_names",
-    "institution_import_exclusion": "table:institution_import_exclusions",
-    "institution_venue": "table:institution_venue"
-  },
-  "extensions": {
-    "membership.subject-records": [
-      "App\\Features\\Institutions\\Extensions\\InstitutionMemberSubjectReader"
-    ]
-  }
 }

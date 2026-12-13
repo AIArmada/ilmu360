@@ -1,8 +1,9 @@
 {
-  "schema": 1,
-  "name": "SavedSearches",
-  "owns": {},
-  "package_owned": [
-    "table:saved_searches"
-  ]
+    "schema": 1,
+    "name": "SavedSearches",
+    "owns": [],
+    "exports": [
+        "EntryPoints/ApiDocumentation/SavedSearchExecutionDocsExtension.php",
+        "FeatureServiceProvider.php"
+    ]
 }

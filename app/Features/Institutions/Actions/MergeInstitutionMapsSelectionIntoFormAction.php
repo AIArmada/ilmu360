@@ -105,7 +105,7 @@ final class MergeInstitutionMapsSelectionIntoFormAction
             fn (array $row): bool => ! $this->autofilledRowAlreadyPresent($row, $remainingRows),
         ));
 
-        return array_values(array_merge($remainingRows, $newAutofilledRows));
+        return array_merge($remainingRows, $newAutofilledRows);
     }
 
     /**

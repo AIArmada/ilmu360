@@ -1,23 +1,14 @@
 {
-  "schema": 1,
-  "name": "DonationChannels",
-  "owns": {
-    "table:donation_channels": [
-      "App\\Features\\DonationChannels\\Actions\\DemoteDefaultDonationChannelsAction",
-      "App\\Features\\DonationChannels\\Actions\\SaveDonationChannelAction",
-      "App\\Features\\DonationChannels\\Actions\\TransitionDonationChannelStatusAction",
-      "App\\Features\\DonationChannels\\Actions\\SyncInstitutionDonationChannelsAction",
-      "App\\Features\\DonationChannels\\Actions\\DetachDonationChannelVerifierAction",
-      "App\\Features\\DonationChannels\\Actions\\RestoreDonationChannelVerifierAction",
-      "App\\Features\\DonationChannels\\Actions\\DeleteDonationChannelAction"
+    "schema": 1,
+    "name": "DonationChannels",
+    "owns": [
+        "table:donation_bank_catalog_initializations",
+        "table:donation_banks",
+        "table:donation_channels"
     ],
-    "table:donation_banks": [
-      "App\\Features\\DonationChannels\\Actions\\SaveDonationBankAction",
-      "App\\Features\\DonationChannels\\Actions\\TransitionDonationBankStatusAction",
-      "App\\Features\\DonationChannels\\Actions\\DeleteDonationBankAction"
+    "exports": [
+        "Concerns/HasDonationChannels.php",
+        "FeatureServiceProvider.php",
+        "Models/DonationChannel.php"
     ]
-  },
-  "aliases": {
-    "donation_channel": "table:donation_channels"
-  }
 }

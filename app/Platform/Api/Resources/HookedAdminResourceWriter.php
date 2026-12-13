@@ -73,7 +73,7 @@ class HookedAdminResourceWriter extends AbstractAdminResourceWriter
     public function defaultsForRecord(Model $record): array
     {
         $defaults = $this->recordDefaults instanceof Closure
-            ? (($this->recordDefaults)($record) ?? [])
+            ? ($this->recordDefaults)($record)
             : [];
 
         foreach ($this->hooks->all() as $hooks) {

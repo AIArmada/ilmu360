@@ -5,11 +5,6 @@ paths:
 
 # Platform Core
 
-## Strict One-Way Dependency
-`app/Platform/**` MUST NEVER import or reference any class under `App\Features\*` or `App\Host\*`. Use generic contracts, PHP attributes, or manifest metadata (`feature.json`) instead.
+Keep shared infrastructure and native Laravel composition separate from product-specific behavior. Platform service providers compose existing feature providers and extension registrations explicitly. Preserve provider registration order, native route caching, production destructive-command protection, and application lifecycle behavior.
 
-## Zero Per-Request Disk Globs in Production
-`FeatureCatalog::load()` MUST memoize in-memory per process and read from `bootstrap/cache/platform.php` when present. Any change to discovery or manifest loading must keep `php artisan platform:cache` and `php artisan optimize` compatible.
-
-## Narrow Architecture Exceptions Only
-Low-level framework mechanics (reflection, runtime strictness switches, service-provider wiring) belong here rather than in product features. Changes to `app/Platform/**` are architecture changes and require explicit review plus regression tests proving both passing and failing boundary cases.
+Feature manifests and Dune configuration are development-only; never read them at runtime. Follow the package-managed `dune-development` skill and verify native cache and route parity on composition changes.

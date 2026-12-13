@@ -6,6 +6,7 @@ namespace App\Features\Institutions\Actions;
 
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionImportExclusion;
+use RuntimeException;
 
 /**
  * Record the durable import exclusion for a deleted source-backed institution.
@@ -26,7 +27,7 @@ final readonly class RecordInstitutionImportExclusionAction
 
     public function handle(string $source, string $externalRef, string $institutionId): void
     {
-        InstitutionImportExclusion::query()->firstOrCreate(
+        $exclusion = InstitutionImportExclusion::query()->firstOrCreate(
             [
                 'source' => $source,
                 'external_ref' => $externalRef,
@@ -36,5 +37,9 @@ final readonly class RecordInstitutionImportExclusionAction
                 'deleted_at' => now(),
             ],
         );
+
+        if (! $exclusion->exists) {
+            throw new RuntimeException('Institution import exclusion was not created.');
+        }
     }
 }

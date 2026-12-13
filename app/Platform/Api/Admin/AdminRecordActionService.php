@@ -47,7 +47,7 @@ final readonly class AdminRecordActionService
 
         $actions = [
             ...$this->baseActions($resource, $resolvedRecordKey, $abilities),
-            ...$this->contributedActions((string) ($resource['key'] ?? ''), $record, $actor),
+            ...$this->contributedActions($resource['key'], $record, $actor),
         ];
 
         return [

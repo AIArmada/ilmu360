@@ -54,16 +54,11 @@ class AdminGetWriteSchemaTool extends AbstractAdminWriteTool
                 actor: $actor,
             );
 
-            if (is_array($response['data']['schema'] ?? null)) {
-                /** @var array<string, mixed> $schema */
-                $schema = $response['data']['schema'];
-                $toolName = $this->toolName($resourceKey, $operation);
-                $response['data']['schema'] = $this->schemaFormatter->formatSchema(
-                    $schema,
-                    $toolName,
-                    $this->toolArguments($resourceKey, $operation, $recordKey),
-                );
-            }
+            $response['data']['schema'] = $this->schemaFormatter->formatSchema(
+                $response['data']['schema'],
+                $this->toolName($resourceKey, $operation),
+                $this->toolArguments($resourceKey, $operation, $recordKey),
+            );
 
             return $response;
         });

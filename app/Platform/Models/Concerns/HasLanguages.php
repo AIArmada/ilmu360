@@ -3,7 +3,6 @@
 namespace App\Platform\Models\Concerns;
 
 use App\Platform\Language\Models\Language;
-use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
@@ -18,7 +17,7 @@ trait HasLanguages
      */
     public function languages(): MorphToMany
     {
-        return $this->morphToMany(MorphModelResolver::resolve('language'), 'languageable', 'languageables');
+        return $this->morphToMany(Language::class, 'languageable', 'languageables');
     }
 
     /**

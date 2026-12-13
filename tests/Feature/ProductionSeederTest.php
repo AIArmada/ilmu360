@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\Addressing\Database\Seeders\AddressingSeeder;
+use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use App\Features\Places\Models\Space;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DonationBankCatalogSeeder;
@@ -91,4 +92,19 @@ it('seeds common spaces deterministically without factories', function () {
         ->toBe('dewan-utama')
         ->and(Space::query()->where('name', 'Dewan Utama')->value('status'))
         ->toBe('active');
+});
+
+it('preserves curated shared spaces and disabled space types during production seeding', function (): void {
+    $this->seed(SpaceSeeder::class);
+    $space = Space::query()->whereNull('venue_id')->where('name', 'Dewan Utama')->sole();
+    $type = VenueSpaceType::query()->where('code', 'hall')->sole();
+    $space->forceFill(['status' => 'inactive', 'visibility' => 'private', 'capacity' => 250])->save();
+    $type->forceFill(['is_active' => false])->save();
+
+    $this->seed(SpaceSeeder::class);
+
+    expect($space->refresh()->status)->toBe('inactive')
+        ->and($space->visibility)->toBe('private')
+        ->and($space->capacity)->toBe(250)
+        ->and($type->refresh()->is_active)->toBeFalse();
 });

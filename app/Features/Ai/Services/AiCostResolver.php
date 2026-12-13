@@ -382,10 +382,6 @@ class AiCostResolver
         $modelMatched = false;
 
         foreach (array_filter([$model, $modelWithoutTier]) as $candidateModel) {
-            if (! is_string($candidateModel) || $candidateModel === '') {
-                continue;
-            }
-
             if ($modelPattern === $candidateModel) {
                 $modelMatched = true;
                 $modelMatchedExactly = true;

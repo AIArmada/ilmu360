@@ -127,11 +127,11 @@ final class DistrictZoneMatcher
         $matches = [];
 
         foreach ($this->zones as $zone => $entry) {
-            if ($stateCode !== null && ! $this->inStateScope((string) ($entry['state'] ?? ''), $stateCode)) {
+            if ($stateCode !== null && ! $this->inStateScope($entry['state'], $stateCode)) {
                 continue;
             }
 
-            foreach ($this->splitDistricts((string) ($entry['districts'] ?? '')) as $district) {
+            foreach ($this->splitDistricts($entry['districts']) as $district) {
                 if ($this->normalize($district) === $needle) {
                     $matches[] = strtoupper((string) $zone);
 

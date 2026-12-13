@@ -33,7 +33,7 @@ final class DatabaseFuzzyMatcher
 
         usort($ranked, static fn (array $left, array $right): int => $right['score'] <=> $left['score']);
 
-        return array_values(array_column($ranked, 'id'));
+        return array_column($ranked, 'id');
     }
 
     public function normalize(string $search): ?string
@@ -121,9 +121,7 @@ final class DatabaseFuzzyMatcher
 
             $variant = implode('', $variantCharacters);
 
-            if ($variant !== '') {
-                $variants[] = $variant;
-            }
+            $variants[] = $variant;
         }
 
         return array_values(array_unique($variants));

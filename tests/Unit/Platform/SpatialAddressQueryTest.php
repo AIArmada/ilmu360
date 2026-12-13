@@ -331,6 +331,8 @@ it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries 
 });
 
 it('requires PostGIS for polygon boundaries and rejects malformed WKT before querying', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
+
     $spatial = new SpatialAddressQuery;
     $wkt = 'POLYGON((101.5 3.0, 101.8 3.0, 101.8 3.3, 101.5 3.3, 101.5 3.0))';
 
@@ -358,6 +360,8 @@ it('rejects out-of-range coordinates and inverted bounds before building SQL', f
 });
 
 it('returns no covering areas when PostGIS is not active', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
+
     $areas = (new SpatialAddressQuery)->resolveCoveringAreas(3.1390, 101.6869, 'MY');
 
     expect($areas)->toBeEmpty()

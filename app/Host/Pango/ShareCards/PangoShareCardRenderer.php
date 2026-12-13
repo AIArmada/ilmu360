@@ -790,9 +790,13 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
             return null;
         }
 
-        // Cover bytes are untrusted: GD warns on corrupt data, so the warning
-        // is suppressed and decode failure maps to RasterRejected data.
-        $image = @imagecreatefromstring($bytes);
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            $image = imagecreatefromstring($bytes);
+        } finally {
+            restore_error_handler();
+        }
 
         if (! $image instanceof GdImage) {
             return null;

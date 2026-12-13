@@ -95,3 +95,29 @@ it('seeds venue-owned events with a venue-owned venue space', function (): void 
         ->and($location?->venue_space_id)->not->toBeNull()
         ->and($location?->venueSpace?->venue_id)->toBe($venue->getKey());
 });
+
+it('does not create duplicate advanced event fixtures or sessions on reseeding', function (): void {
+    $this->seed(FoundationSeeder::class);
+    Institution::factory()->create(['status' => 'verified']);
+    Person::factory()->count(3)->create(['status' => 'verified']);
+
+    $this->seed(AdvancedEventSeeder::class);
+    $events = Event::query()->orderBy('id')->pluck('id')->all();
+    $sessions = EventInvolvement::query()->whereNotNull('event_session_id')->count();
+
+    $this->seed(AdvancedEventSeeder::class);
+
+    expect(Event::query()->orderBy('id')->pluck('id')->all())->toBe($events)
+        ->and(EventInvolvement::query()->whereNotNull('event_session_id')->count())->toBe($sessions);
+});
+
+it('rejects advanced event seeding when a required event role is missing', function (): void {
+    $this->seed(FoundationSeeder::class);
+    EventRole::query()->where('code', EventKeyPersonRole::Moderator->value)->delete();
+    Person::factory()->count(2)->create(['status' => 'verified']);
+
+    expect(fn () => $this->seed(AdvancedEventSeeder::class))
+        ->toThrow(RuntimeException::class, 'Advanced event seed requires the event role catalog.')
+        ->and(Event::query()->count())->toBe(0)
+        ->and(EventInvolvement::query()->count())->toBe(0);
+});

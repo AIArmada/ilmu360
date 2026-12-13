@@ -1,117 +1,42 @@
 {
     "schema": 1,
     "name": "Events",
-    "owns": {
-        "store:event-media-extraction": [
-            "App\\Features\\Events\\Persistence\\EventMediaExtractionCacheStore"
-        ],
-        "table:events": [
-            "App\\Features\\Events\\Actions\\Authoring\\CreateEventShellAction",
-            "App\\Features\\Events\\Actions\\Authoring\\PersistEventAuthoringAction",
-            "App\\Features\\Events\\Actions\\Authoring\\GenerateEventSlugAction",
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
-            "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
-            "App\\Features\\Events\\Actions\\Delete\\DeleteEventAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
-            "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
-            "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
-            "App\\Features\\Events\\Persistence\\EventStatusWriter"
-        ],
-        "table:event_classifications": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-        ],
-        "table:event_involvements": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventKeyPeopleAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-        ],
-        "table:event_access_policies": [
-            "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction"
-        ],
-        "table:event_occurrences": [
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-        ],
-        "table:event_submissions": [
-            "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
-            "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
-            "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
-            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-        ],
-        "table:event_submission_logs": [
-            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-        ],
-        "table:media_links": [
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
-        ],
-        "store:default-event-search": [
-            "App\\Features\\Events\\Persistence\\EventSearchCacheStore"
-        ],
-        "store:homepage-event-stats": [
-            "App\\Features\\Events\\Persistence\\EventHomepageStatsCacheStore"
-        ],
-        "store:event-involvement-fingerprint": [
-            "App\\Features\\Events\\Persistence\\EventInvolvementFingerprintStore"
-        ],
-        "store:event-institution-quick-add-maps-proof": [
-            "App\\Features\\Events\\Persistence\\EventInstitutionQuickAddMapsProofCacheStore"
-        ],
-        "store:event-share-card-cache": [
-            "App\\Features\\Events\\Persistence\\EventShareCardCacheStore"
-        ],
-        "store:event-submission-options": [
-            "App\\Features\\Events\\Persistence\\EventSubmissionOptionsCacheStore"
-        ],
-        "store:product-signals-dashboard": [
-            "App\\Features\\Events\\Persistence\\ProductSignalsDashboardCacheStore"
-        ],
-        "store:moderation-queue-badge": [
-            "App\\Features\\Events\\Persistence\\ModerationQueueBadgeCacheStore"
-        ],
-        "table:event_updates": [
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
-        ]
-    },
-    "aliases": {
-        "event": "table:events",
-        "package_event": "table:events",
-        "series": "table:event_series",
-        "event_occurrence": "table:event_occurrences",
-        "event_submission": "table:event_submissions",
-        "event_key_person": "table:event_involvements",
-        "event_location": "table:event_locations",
-        "registration": "table:event_registrations",
-        "institution": "table:institutions",
-        "space": "table:venue_spaces"
-    },
-    "extensions": {
-        "membership.subject-records": [
-            "App\\Features\\Events\\Extensions\\EventMemberSubjectReader"
-        ]
-    },
-    "package_owned": [
-        "table:event_languages",
-        "table:seat_maps",
-        "table:seat_sections",
-        "table:seats",
-        "table:ticket_ticket_type_seating_options",
-        "table:event_taxonomies",
-        "table:event_time_expressions",
-        "table:event_links",
-        "table:event_audiences",
-        "table:event_audience_profiles",
-        "table:event_locations",
-        "table:event_references",
-        "table:event_terms",
-        "table:event_series",
-        "table:event_series_items",
-        "table:event_series_rules"
+    "owns": [
+        "store:default-event-search",
+        "store:event-institution-quick-add-maps-proof",
+        "store:event-involvement-fingerprint",
+        "store:event-media-extraction",
+        "store:event-share-card-cache",
+        "store:event-submission-options",
+        "store:homepage-event-stats",
+        "store:moderation-queue-badge",
+        "store:product-signals-dashboard",
+        "table:media_links"
+    ],
+    "exports": [
+        "EntryPoints/ApiDocumentation/EventsSchemasContributor.php",
+        "EntryPoints/Filament/Resources/EventOccurrences/EventOccurrenceFeaturedFormExtension.php",
+        "EntryPoints/Filament/Resources/Events/EventAdminContextFormExtension.php",
+        "EntryPoints/Http/AdvancedEventController.php",
+        "EntryPoints/Http/EventController.php",
+        "EntryPoints/Http/EventModerationController.php",
+        "EntryPoints/Http/EventSubmissionController.php",
+        "EntryPoints/Http/SeriesDirectoryController.php",
+        "EntryPoints/Http/ShareCardController.php",
+        "EntryPoints/Livewire/Components/EventFilters.php",
+        "EntryPoints/Livewire/Pages/Dashboard/Events/CreateAdvanced.php",
+        "EntryPoints/Livewire/Pages/Index.php",
+        "EntryPoints/Livewire/Pages/Occurrence.php",
+        "EntryPoints/Livewire/Pages/Session.php",
+        "EntryPoints/Livewire/Pages/Show.php",
+        "EntryPoints/Livewire/Pages/SubmitEvent/Create.php",
+        "Extensions/EventMemberSubjectReader.php",
+        "FeatureServiceProvider.php",
+        "Models/Event.php",
+        "Models/EventKeyPerson.php",
+        "Models/EventKeyPersonPivot.php",
+        "Models/EventReferencePivot.php",
+        "Queries/EventCardRelationshipProvider.php",
+        "Services/EventModerationAdapter.php"
     ]
 }

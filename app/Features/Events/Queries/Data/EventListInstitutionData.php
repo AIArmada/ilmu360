@@ -2,7 +2,6 @@
 
 namespace App\Features\Events\Queries\Data;
 
-use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Models\Institution;
 use Spatie\LaravelData\Data;
 
@@ -21,9 +20,7 @@ class EventListInstitutionData extends Data
     public static function fromModel(Institution $institution): self
     {
         $type = $institution->type;
-        $institutionType = $type instanceof InstitutionType
-            ? $type->value
-            : (is_string($type) ? $type : null);
+        $institutionType = $type?->value;
 
         return new self(
             id: (string) $institution->id,

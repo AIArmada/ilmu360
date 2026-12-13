@@ -13,6 +13,8 @@ final readonly class DonationChannelObserver
 
     public function saved(DonationChannel $channel): void
     {
-        $this->demoteDefault->handle($channel);
+        if ($channel->wasRecentlyCreated || $channel->wasChanged(['is_default', 'donatable_type', 'donatable_id'])) {
+            $this->demoteDefault->handle($channel);
+        }
     }
 }

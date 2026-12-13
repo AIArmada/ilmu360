@@ -19,11 +19,12 @@ use AIArmada\Events\Features\Commerce\Api\AdmissionCheckoutRequest;
 use AIArmada\Events\Features\Registrations\Actions\MergeEventRegistrationMetadataAction;
 use AIArmada\Events\Features\Registrations\Data\RegistrationCheckoutMetadata;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionCheckout;
 use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Support\EventCommerceModes;
 use App\Features\ShareTracking\Api\ActiveAttribution;
-use App\Platform\Models\MorphModelResolver;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -120,8 +121,8 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
             }
         }
 
-        $eventClass = MorphModelResolver::resolve('event');
-        $userClass = MorphModelResolver::resolve('user');
+        $eventClass = Event::class;
+        $userClass = User::class;
 
         $event = $eventClass::query()->findOrFail($eventId);
 
@@ -151,7 +152,7 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
     }
 
     /**
-     * @param  \App\Features\Events\Models\Event  $event
+     * @param  Event  $event
      * @param  array<int, array<string, mixed>>  $participants
      * @param  array<string, mixed>  $agreement
      */
@@ -178,7 +179,7 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         }
 
         return $event->getConnection()->transaction(function () use ($event, $ticketType, $buyer, $intent, $supported, $request): CheckoutSession {
-            /** @var \App\Features\Events\Models\Event $locked */
+            /** @var Event $locked */
             $locked = $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->isRegistrationAvailable()) {
@@ -249,7 +250,8 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         $session = $this->checkoutService->startCheckout($cartId);
 
         $attributionId = $this->activeAttribution->resolveId($request);
-        $occurredAt = $session->created_at instanceof CarbonInterface ? $session->created_at : now();
+        $createdAt = $session->getAttribute('created_at');
+        $occurredAt = $createdAt instanceof CarbonInterface ? $createdAt : now();
 
         $paymentData = [];
         $paymentData['event_checkout'] = [

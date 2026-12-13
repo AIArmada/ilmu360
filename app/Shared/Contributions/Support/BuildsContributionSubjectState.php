@@ -9,7 +9,6 @@ use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAssignments;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use App\Platform\Ui\Forms\AddressFields;
-use BackedEnum;
 use Illuminate\Support\Collection;
 
 trait BuildsContributionSubjectState
@@ -65,8 +64,8 @@ trait BuildsContributionSubjectState
         return array_values($contacts
             ->sortBy('created_at')
             ->map(fn (ContactMethod $contact): array => [
-                'type' => $contact->type instanceof BackedEnum ? $contact->type->value : (string) $contact->type,
-                'purpose' => $contact->purpose instanceof BackedEnum ? $contact->purpose->value : (string) $contact->purpose,
+                'type' => (string) $contact->type,
+                'purpose' => (string) $contact->purpose,
                 'value' => $contact->value,
                 'is_primary' => (bool) $contact->is_primary,
                 'is_public' => (bool) $contact->is_public,
@@ -83,7 +82,7 @@ trait BuildsContributionSubjectState
         return array_values($entries
             ->sortBy('created_at')
             ->map(fn (SocialProfile $entry): array => [
-                'platform' => $entry->platform instanceof BackedEnum ? $entry->platform->value : (string) $entry->platform,
+                'platform' => (string) $entry->platform,
                 'label' => $entry->label,
                 'handle' => $entry->handle,
                 'url' => $entry->url,

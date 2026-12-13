@@ -17,6 +17,7 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
     {
         $addressable->loadMissing('address');
 
+        /** @var Address|null $address */
         $address = $addressable->address;
 
         if ($address instanceof Address) {
@@ -30,6 +31,7 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
     {
         $addressable->loadMissing('address');
 
+        /** @var Address|null $address */
         $address = $addressable->address;
 
         if ($address instanceof Address) {
@@ -42,6 +44,7 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
     private function syncAddressable(Addressable $addressable, ?Address $deletedAddress = null): void
     {
         $addressable->loadMissing('addressable');
+        /** @var Model|null $subject */
         $subject = $addressable->addressable;
 
         if (! $subject instanceof Model) {

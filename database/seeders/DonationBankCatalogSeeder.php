@@ -354,9 +354,9 @@ class DonationBankCatalogSeeder extends Seeder
             $seenCodes = [];
 
             foreach ($entries as $entry) {
-                $code = strtoupper(trim((string) ($entry['code'] ?? '')));
-                $name = trim((string) ($entry['name'] ?? ''));
-                $sourceUrl = trim((string) ($entry['source_url'] ?? ''));
+                $code = strtoupper(trim($entry['code']));
+                $name = trim($entry['name']);
+                $sourceUrl = trim($entry['source_url']);
 
                 if ($code === '' || $name === '' || $sourceUrl === '' || isset($seenCodes[$code])) {
                     continue;

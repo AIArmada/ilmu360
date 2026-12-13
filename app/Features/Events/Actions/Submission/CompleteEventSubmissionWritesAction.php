@@ -9,7 +9,8 @@ use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventSubmission;
 use RuntimeException;
 
 /**
@@ -35,8 +36,16 @@ final readonly class CompleteEventSubmissionWritesAction
         bool $parentCreated,
         bool $autoApproved,
     ): ?string {
+        $event = Event::query()->withoutOwnerScope()->lockForUpdate()->find($eventId);
+
+        if (! $event instanceof PackageEvent) {
+            throw new RuntimeException("The event [{$eventId}] does not exist.");
+        }
+
+        $submission = $this->submission($submissionId, $eventId);
+
         if ($storeSubmitterContacts) {
-            $this->storeSubmitterContacts($this->submission($submissionId), $state);
+            $this->storeSubmitterContacts($submission, $state);
         }
 
         // Session submissions attach to an existing container; grouped child
@@ -46,17 +55,15 @@ final readonly class CompleteEventSubmissionWritesAction
             return null;
         }
 
-        $event = EventModel::query('event')->withoutOwnerScope()->find($eventId);
-
-        if (! $event instanceof PackageEvent) {
-            throw new RuntimeException("The event [{$eventId}] does not exist.");
+        if (! $event->forceFill(['registration_mode' => RegistrationMode::None->value])->save()) {
+            throw new RuntimeException('Event registration mode was not saved.');
         }
 
-        $event->forceFill(['registration_mode' => RegistrationMode::None->value])->save();
-        $event->accessPolicy()->updateOrCreate(
-            ['event_id' => $event->getKey()],
-            ['registration_required' => false, 'walk_in_allowed' => true],
-        );
+        $policy = $event->accessPolicy()->firstOrNew(['event_id' => $event->getKey()]);
+
+        if (! $policy->fill(['registration_required' => false, 'walk_in_allowed' => true])->save()) {
+            throw new RuntimeException('Event access policy was not saved.');
+        }
 
         if ($autoApproved) {
             return 'approve';
@@ -65,10 +72,10 @@ final readonly class CompleteEventSubmissionWritesAction
         return (string) $event->status === 'draft' ? 'submit' : null;
     }
 
-    /** @return \App\Features\Events\Models\EventSubmission */
-    private function submission(string $submissionId): PackageEventSubmission
+    /** @return EventSubmission */
+    private function submission(string $submissionId, string $eventId): PackageEventSubmission
     {
-        $submission = EventModel::query('event_submission')->find($submissionId);
+        $submission = EventSubmission::query()->where('event_id', $eventId)->lockForUpdate()->find($submissionId);
 
         if (! $submission instanceof PackageEventSubmission) {
             throw new RuntimeException("The event submission [{$submissionId}] does not exist.");
@@ -78,7 +85,7 @@ final readonly class CompleteEventSubmissionWritesAction
     }
 
     /**
-     * @param  \App\Features\Events\Models\EventSubmission  $submission
+     * @param  EventSubmission  $submission
      * @param  array<string, mixed>  $state
      */
     private function storeSubmitterContacts(PackageEventSubmission $submission, array $state): void
@@ -90,13 +97,17 @@ final readonly class CompleteEventSubmissionWritesAction
                 continue;
             }
 
-            $submission->contactMethods()->create([
+            $contact = $submission->contactMethods()->create([
                 'type' => $type->value,
                 'purpose' => ContactPurpose::General->value,
                 'value' => $state[$key],
                 'is_public' => false,
                 'sort_order' => $order++,
             ]);
+
+            if (! $contact->exists) {
+                throw new RuntimeException('Submitter contact was not created.');
+            }
         }
     }
 }

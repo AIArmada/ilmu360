@@ -83,7 +83,7 @@ class NetworkDiagnosticsEnvironment
         // getenv() is safe in Octane — workers inherit the parent process environment.
         $value = getenv($key);
 
-        if ($value === false || ! is_scalar($value)) {
+        if ($value === false) {
             return null;
         }
 

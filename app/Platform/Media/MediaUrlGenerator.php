@@ -2,7 +2,6 @@
 
 namespace App\Platform\Media;
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Spatie\MediaLibrary\Support\UrlGenerator\DefaultUrlGenerator;
 use Throwable;
@@ -76,10 +75,6 @@ class MediaUrlGenerator extends DefaultUrlGenerator
         }
 
         $request = request();
-
-        if (! $request instanceof Request) {
-            return $url;
-        }
 
         $parsed = parse_url($url);
 

@@ -1,11 +1,9 @@
 {
-  "schema": 1,
-  "name": "Moderation",
-  "owns": {},
-  "aliases": {
-    "moderation_review": "table:moderation_actions"
-  },
-  "package_owned": [
-    "table:moderation_actions"
-  ]
+    "schema": 1,
+    "name": "Moderation",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php",
+        "Models/ModerationReview.php"
+    ]
 }

@@ -47,10 +47,6 @@ final readonly class VenueWorkflowService implements VenueWorkflow
         $deleted = 0;
 
         foreach (Venue::query()->whereKey($venueIds)->get() as $venue) {
-            if (! $venue instanceof Venue) {
-                continue;
-            }
-
             $this->deleteVenue->handle($venue);
             $deleted++;
         }

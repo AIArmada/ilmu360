@@ -6,7 +6,9 @@ namespace App\Features\Events\Actions\Account;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventSubmission;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -21,7 +23,7 @@ final class RestoreEventAccountOwnershipAction
      */
     public function handle(string $accountId, array $snapshot): void
     {
-        $user = Str::isUuid($accountId) ? EventModel::query('user')->find($accountId) : null;
+        $user = Str::isUuid($accountId) ? User::query()->find($accountId) : null;
 
         if (! $user instanceof Model) {
             return;
@@ -30,7 +32,7 @@ final class RestoreEventAccountOwnershipAction
         $userType = $user->getMorphClass();
         $eventIds = $this->stringIds($snapshot['owned_event_ids'] ?? []);
         $submissionIds = $this->stringIds($snapshot['event_submission_ids'] ?? []);
-        $eventClass = EventModel::event();
+        $eventClass = Event::class;
         $config = OwnerScopeConfigFactory::forModelClass($eventClass);
 
         if ($eventIds !== []) {
@@ -57,7 +59,7 @@ final class RestoreEventAccountOwnershipAction
         }
 
         foreach (array_chunk($submissionIds, 500) as $batch) {
-            EventModel::query('event_submission')
+            EventSubmission::query()
                 ->whereKey($batch)
                 ->whereNull('submitter_type')
                 ->whereNull('submitter_id')

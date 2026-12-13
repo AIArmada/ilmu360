@@ -429,7 +429,7 @@ final readonly class ShareTrackingUrlService
         $metadata = [];
 
         foreach ($allowedKeys as $key) {
-            if (! is_string($key) || $key === '') {
+            if (! is_string($key)) {
                 continue;
             }
 

@@ -70,10 +70,6 @@ final readonly class SyncReferenceSearchIndexAction
         Reference::query()->withoutOwnerScope()
             ->chunkById(max(1, $chunkSize), function ($references) use (&$processed): void {
                 foreach ($references as $reference) {
-                    if (! $reference instanceof Model) {
-                        continue;
-                    }
-
                     $this->syncRecord($reference);
                     $processed++;
                 }

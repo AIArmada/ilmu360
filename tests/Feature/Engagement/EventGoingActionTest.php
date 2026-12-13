@@ -23,7 +23,9 @@ use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -214,4 +216,23 @@ it('records and reverses the going response through the engagement share outcome
         ->and($reversed['responseId'])->toBe((string) $response->getKey())
         ->and($reversed['reason'])->toBe('going_removed')
         ->and($reversed['actor']?->actorId())->toBe((string) $user->getKey());
+});
+
+it('locks the event row before writing the going response', function (): void {
+    $user = User::factory()->create();
+    $event = d4cGoingRegistrationEvent();
+    $queries = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    app(MarkEventGoingAction::class)->handle($event, $user);
+
+    $lockIndex = collect($queries)->search(static fn (string $sql): bool => str_contains($sql, '"events"') && str_contains($sql, 'for update'));
+    $responseIndex = collect($queries)->search(static fn (string $sql): bool => str_contains($sql, 'insert into') && str_contains($sql, 'responses'));
+
+    expect($lockIndex)->not->toBeFalse()
+        ->and($responseIndex)->not->toBeFalse()
+        ->and($lockIndex)->toBeLessThan($responseIndex);
 });

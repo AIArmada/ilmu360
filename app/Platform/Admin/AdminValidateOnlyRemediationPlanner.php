@@ -23,9 +23,9 @@ final class AdminValidateOnlyRemediationPlanner
     private const string BLOCKER_VALIDATION_ERROR = 'validation_error';
 
     /**
-     * @param  array<string, mixed>  $payload
+     * @param  array<array-key, mixed>  $payload
      * @param  array<string, mixed>  $schemaResponse
-     * @param  array<string, mixed>  $errors
+     * @param  array<array-key, mixed>  $errors
      * @return array{
      *     fix_plan: list<array<string, mixed>>,
      *     remaining_blockers: list<array<string, mixed>>,
@@ -199,7 +199,7 @@ final class AdminValidateOnlyRemediationPlanner
     }
 
     /**
-     * @param  array<string, mixed>  $payload
+     * @param  array<array-key, mixed>  $payload
      * @return array<string, mixed>
      */
     private function normalizePreviewPayload(array $payload): array

@@ -5,8 +5,8 @@ namespace App\Features\Contributions\Actions;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Support\ContributionEntityMetadata;
-use App\Features\Contributions\Support\ContributionModel;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -17,7 +17,7 @@ class SubmitContributionCreateRequestAction
 
     /**
      * @param  array<string, mixed>  $proposedData
-     * @return \App\Features\Contributions\Models\ContributionRequest
+     * @return ContributionRequest
      */
     public function handle(
         ContributionSubjectType $subjectType,
@@ -38,7 +38,7 @@ class SubmitContributionCreateRequestAction
             ? ContributionEntityMetadata::for($entity)
             : null;
 
-        return ContributionModel::query('contribution_request')->create([
+        $request = ContributionRequest::query()->create([
             'type' => ContributionRequestType::Create,
             'subject_type' => $entityMetadata['subject_type'] ?? $subjectType,
             'entity_type' => $entityMetadata['entity_type'] ?? null,
@@ -48,5 +48,11 @@ class SubmitContributionCreateRequestAction
             'proposed_data' => $proposedData,
             'proposer_note' => $proposerNote,
         ]);
+
+        if (! $request->exists) {
+            throw new RuntimeException('Contribution request was not saved.');
+        }
+
+        return $request;
     }
 }

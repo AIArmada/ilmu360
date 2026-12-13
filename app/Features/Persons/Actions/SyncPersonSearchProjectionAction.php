@@ -58,10 +58,6 @@ final readonly class SyncPersonSearchProjectionAction
             ->select(['id', 'name', 'middle_name', 'family_name'])
             ->chunkById(max(1, $chunkSize), function ($persons) use (&$processed): void {
                 foreach ($persons as $person) {
-                    if (! $person instanceof Model) {
-                        continue;
-                    }
-
                     $this->sync($person, false);
                     $processed++;
                 }

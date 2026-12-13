@@ -34,8 +34,8 @@ jobs:
       tests: ${{ steps.filter.outputs.tests }}
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
-      shard-plan: ${{ steps.shards.outputs.plan }}
-      real-driver-shard-plan: ${{ steps.shards.outputs.real-driver-plan }}
+      dune: ${{ steps.filter.outputs.dune }}
+      composer-lock: ${{ steps.filter.outputs.composer-lock }}
       cache-warm: ${{ steps.commerce-probe.outputs.cache-hit == 'true' && steps.vendor-probe.outputs.cache-hit == 'true' }}
       full-suite: ${{ steps.execution.outputs.full-suite }}
     steps:
@@ -62,11 +62,11 @@ jobs:
           git grep -n -i -E 'getDriverName[[:space:]]*\(|(SQLite|MySql|MariaDb|SqlServer)(Connection|Grammar|Processor)|\b(json_each|json_extract|strftime)[[:space:]]*\(' -- app bootstrap config database routes tools ':(exclude)database/migrations/0001_01_00_000000_enable_postgresql_extensions.php' || status=$?
           test "$status" -eq 1
 
-      - name: Validate local PostgreSQL verification templates
-        run: |
-          bash -n .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh
-          bash -n .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
-          cmp .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
+      - name: Validate the application PostgreSQL verification harness
+        run: bash -n verify/cli/verify-app
+
+      - name: Verify focused integration worker harness
+        run: python3 .github/scripts/test-shards.py self-test
 
       - name: Verify Commerce deployment source guard
         run: |
@@ -106,6 +106,12 @@ jobs:
               - 'phpstan.neon*'
               - 'tools/**'
               - 'app/Features/**/feature.json'
+              - '.dune/phpstan.neon'
+              - 'AGENTS.md'
+              - '.agents/skills/dune-development/**'
+              - '.github/skills/dune-development/**'
+              - 'verify/feature-map/**'
+              - 'boost.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
@@ -133,6 +139,8 @@ jobs:
               - 'verify/**'
               - 'tools/**'
               - 'app/Features/**/feature.json'
+              - '.dune/phpstan.neon'
+              - 'boost.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
@@ -146,6 +154,17 @@ jobs:
               - '!.gemini/**'
               - '!.opencode/**'
               - '!.workbuddy-ai/**'
+            dune:
+              - '.dune/**'
+              - 'AGENTS.md'
+              - '.agents/skills/dune-development/**'
+              - '.github/skills/dune-development/**'
+              - 'verify/feature-map/**'
+              - 'verify/harness.json'
+              - 'verify/cli/**'
+            composer-lock:
+              - 'composer.json'
+              - 'composer.lock'
             commerce_revision:
               - '.github/commerce-revision'
               - '.github/scripts/extraction-caller-inventory.sh'
@@ -178,21 +197,6 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-vendor-v5-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
           lookup-only: true
 
-      - name: Restore historical test timings
-        if: steps.filter.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
-        uses: actions/cache/restore@v6
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/ilmu360-shard-timings.json
-          key: ilmu360-shard-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ilmu360-shard-timings-v1-
-
-      - name: Verify and plan complete test sharding
-        id: shards
-        if: steps.filter.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
-        run: |
-          python3 .github/scripts/test-shards.py self-test
-          python3 .github/scripts/test-shards.py plan "$RUNNER_TEMP/ilmu360-shard-timings.json" >> "$GITHUB_OUTPUT"
 
   workflow-lint:
     name: Validate workflow configuration
@@ -336,6 +340,12 @@ jobs:
           fi
           vendor/bin/pint --test --parallel --cache-file=.pint.cache
 
+      - name: Report exact Pint changes
+        if: failure() && steps.run-pint.outcome == 'failure'
+        run: |
+          vendor/bin/pint --parallel
+          git diff -- '*.php'
+
       - name: Save Pint cache
         if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
@@ -429,9 +439,9 @@ jobs:
           git grep -n -F -e "AIArmada\\Promotions\\" -e "AIArmada\\Tax\\" -e "AIArmada\\Cashier\\" -e "Clockwork\\" -e 'clockwork(' -- app bootstrap routes config tests || test "$?" -eq 1
 
   phpstan:
-    name: PHPStan
+    name: Dune static conformance
     needs: [changes, dependencies]
-    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.dune == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -448,15 +458,15 @@ jobs:
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
-      - name: Restore phpstan cache
+      - name: Restore Dune PHPStan result cache
         id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
-          path: storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-${{ runner.arch }}-php86-phpstan-v3-${{ hashFiles('.github/commerce-revision') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-phpstan-v3-${{ hashFiles('.github/commerce-revision') }}-
+          path: .dune/cache/phpstan/*/cache/resultCache.php
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('.github/commerce-revision', 'composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('.github/commerce-revision', 'composer.lock') }}-
 
-      - name: Run PHPStan, feature boundaries and owned writes
+      - name: Verify Dune bootstrap and canonical static gate
         id: run-phpstan
         env:
           APP_ENV: testing
@@ -466,23 +476,62 @@ jobs:
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
         run: |
-          composer arch:boundaries
-          composer arch:writes -- -vv
+          vendor/bin/dune install --dry-run
+          vendor/bin/dune install
+          git diff --exit-code -- .dune AGENTS.md .agents/skills/dune-development .github/skills/dune-development
+          vendor/bin/dune rules
+          vendor/bin/dune inventory
+          vendor/bin/dune doctor
+          vendor/bin/dune verify:map
+          vendor/bin/dune verify:run public-smoke --dry-run
+          vendor/bin/dune check
 
-      - name: Save phpstan cache
-        if: ${{ !cancelled() && steps.phpstan-cache.outcome == 'success' && steps.run-phpstan.outcome != 'skipped' && steps.phpstan-cache.outputs.cache-hit != 'true' && hashFiles('storage/framework/cache/architecture-phpstan/resultCache.php') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      - name: Capture Dune diagnostics on failure
+        if: failure() && steps.run-phpstan.outcome == 'failure'
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_DATABASE: ilmu360_test
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: |
+          mkdir -p "$RUNNER_TEMP/dune-diagnostics"
+          status=0
+          vendor/bin/dune diagnose --json > "$RUNNER_TEMP/dune-diagnostics/report.json" || status=$?
+          echo "$status" > "$RUNNER_TEMP/dune-diagnostics/exit-code"
+
+      - name: Upload Dune diagnostics
+        if: failure() && steps.run-phpstan.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-diagnostics
+          path: ${{ runner.temp }}/dune-diagnostics
+          if-no-files-found: error
+
+      - name: Save Dune PHPStan result cache
+        if: ${{ !cancelled() && steps.phpstan-cache.outcome == 'success' && steps.run-phpstan.outcome != 'skipped' && steps.phpstan-cache.outputs.cache-hit != 'true' && hashFiles('.dune/cache/phpstan/*/cache/resultCache.php') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: storage/framework/cache/architecture-phpstan
+          path: .dune/cache/phpstan/*/cache/resultCache.php
           key: ${{ steps.phpstan-cache.outputs.cache-primary-key }}
 
-      - name: Verify optimized Platform and Laravel bootstrap
-        run: |
-          php artisan optimize
-          test -f bootstrap/cache/platform.php
-          php artisan optimize:clear
-          test ! -f bootstrap/cache/platform.php
+      - name: Verify native Laravel cache parity
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        run: vendor/bin/dune cache:check
+
+      - name: Record native route inventory
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        run: vendor/bin/dune routes:snapshot > "$RUNNER_TEMP/dune-routes.json"
+
+      - name: Upload native route inventory
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-route-inventory
+          path: ${{ runner.temp }}/dune-routes.json
+          if-no-files-found: error
 
   commerce-contract-tests:
     name: Commerce targeted integration contracts
@@ -601,9 +650,11 @@ jobs:
         run: vendor/bin/pest --no-tia --compact --fail-on-skipped tests/Feature/Identity/MembershipRestorationPostgresRaceTest.php
 
       - name: Verify real Redis cache and queue semantics
+        if: needs.changes.outputs.full-suite == 'false'
         run: vendor/bin/pest --no-tia --compact --log-junit "$RUNNER_TEMP/redis-junit.xml" tests/Feature/Wave2InfrastructureTest.php
 
       - name: Run Share Cards renderer integration tests
+        if: needs.changes.outputs.full-suite == 'false'
         env:
           ILMU360_TEST_REDIS: '0'
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -724,7 +775,7 @@ jobs:
             tests/Feature/PersonShowEventSaveTest.php
 
       - name: Upload integration partition reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.full-suite == 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: integration-partition-junit
@@ -794,63 +845,167 @@ jobs:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: composer audit --locked
 
+      - name: Verify Composer-generated lock without changing dependency versions
+        id: lock-proof
+        if: needs.changes.outputs.composer-lock == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          composer validate --strict
+          sh scripts/verify-commerce-source.sh
+          git -C ../commerce switch --force-create main "$(cat .github/commerce-revision)"
+          sh scripts/verify-commerce-source.sh
+          composer update --lock --no-install --no-scripts --no-interaction --no-progress
+          sh scripts/verify-commerce-source.sh
+          composer validate --strict
+          git diff --exit-code -- composer.lock
+
+      - name: Preserve Composer lock verification evidence
+        if: ${{ !cancelled() && steps.lock-proof.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: composer-resolved-lock
+          path: composer.lock
+          if-no-files-found: error
+
       - name: Verify production-only Composer installation
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           sh scripts/verify-commerce-source.sh
-          composer validate --no-check-publish
-          composer install --no-dev --no-interaction --no-progress --prefer-dist
+          composer validate --strict
+          rm -rf vendor
+          composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --prefer-dist
+          composer check-platform-reqs --no-dev
+          composer run-script post-update-cmd --no-interaction --no-dev
           php scripts/verify-commerce-install.php
           php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::isInstalled("itsgoingd/clockwork") || \Composer\InstalledVersions::isInstalled("aiarmada/tax") ? 1 : 0);'
+          php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::isInstalled("aiarmada/dune") ? 1 : 0);'
+          test ! -e vendor/bin/dune
+          find app/Features -name feature.json -type f -delete
+          php artisan config:cache
+          php artisan route:cache
           php artisan about --only=environment
+          php artisan route:list --json -vv > "$RUNNER_TEMP/no-dev-routes.json"
+          php artisan optimize:clear
 
-  tests:
+      - name: Checkout route-contract baseline
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .route-base
+          persist-credentials: false
+
+      - name: Compare native route contracts before and after Dune changes
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+          HEAD_REVISION: ${{ github.event.pull_request.head.sha }}
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          baseline="$GITHUB_WORKSPACE/../ilmu360-route-base"
+          evidence="$RUNNER_TEMP/route-contract"
+          test ! -e "$baseline"
+          mkdir -p "$evidence"
+          trap 'git -C .route-base worktree remove --force "$baseline"' EXIT
+          git -C .route-base worktree add --detach "$baseline" "$BASE_REVISION"
+          test "$(git -C "$baseline" rev-parse HEAD)" = "$BASE_REVISION"
+          cmp .github/commerce-revision "$baseline/.github/commerce-revision"
+          printf '%s\n' "$BASE_REVISION" > "$evidence/base.sha"
+          printf '%s\n' "$HEAD_REVISION" > "$evidence/head.sha"
+          git rev-parse HEAD > "$evidence/tested-checkout.sha"
+          cp "$RUNNER_TEMP/no-dev-routes.json" "$evidence/head-cached.json"
+          php artisan route:list --json -vv > "$evidence/head.json"
+          (
+            cd "$baseline"
+            composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --prefer-dist
+            php artisan route:list --json -vv > "$evidence/base.json"
+          )
+          for side in base head; do
+            jq -e 'type == "array" and length > 0' "$evidence/$side.json" > /dev/null
+            jq -S 'sort_by([.domain // "", .method, .uri, .name // "", .action])' "$evidence/$side.json" > "$evidence/$side.sorted.json"
+          done
+          set -o pipefail
+          jq -S '
+            def retired:
+              .action == "Closure" and .domain == null and .method == "GET|HEAD"
+              and ((.uri == "docs/api" and .name == "scramble.docs.ui")
+                or (.uri == "docs/api.json" and .name == "scramble.docs.document"))
+              and (.path | startswith("vendor/dedoc/scramble/src/ScrambleServiceProvider.php:"));
+            map(select(retired))
+          ' "$evidence/base.sorted.json" > "$evidence/retired-default-scramble-routes.json"
+          jq -e 'length == 0 or (length == 2 and (map(.uri) | sort) == ["docs/api", "docs/api.json"])' "$evidence/retired-default-scramble-routes.json" > /dev/null
+          jq -e 'all(.[]; .uri != "docs/api" and .uri != "docs/api.json")' "$evidence/head.sorted.json"
+          cat "$evidence/retired-default-scramble-routes.json"
+          jq -S --slurpfile retired "$evidence/retired-default-scramble-routes.json" '. - $retired[0]' "$evidence/base.sorted.json" > "$evidence/base.expected.json"
+          diff -u "$evidence/base.expected.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
+
+      - name: Preserve native route comparison evidence
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-route-contract
+          path: ${{ runner.temp }}/route-contract/
+          if-no-files-found: error
+
+  dune-discovery:
+    name: Dune test discovery
     needs: [changes, dependencies]
     if: >-
       always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
       && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
       && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    services:
-      postgres:
-        image: postgres:19
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ilmu360_test
-        ports:
-          - 5432:5432
-        options: >-
-          --tmpfs /var/lib/postgresql:rw,size=4g
-          --shm-size=512m
-          --health-cmd "pg_isready -U postgres -d ilmu360_test"
-          --health-interval 1s
-          --health-timeout 2s
-          --health-retries 15
-    env:
-      DB_CONNECTION: pgsql
-      DB_HOST: localhost
-      DB_PORT: 5432
-      DB_DATABASE: ilmu360_test
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    name: Pest (PHP 8.6) - Shard ${{ matrix.shard }}/10
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
+          install-licensed-packages: 'true'
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install Playwright discovery runtime
+        run: npm ci
+
+      - name: Discover the complete test inventory
+        run: vendor/bin/dune tests:discover "$RUNNER_TEMP/dune-discovery"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dune-test-discovery
+          path: ${{ runner.temp }}/dune-discovery
+          if-no-files-found: error
+
+  dune-frontend:
+    name: Build test frontend assets
+    needs: [changes, dependencies]
+    if: >-
+      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      && needs.changes.outputs.full-suite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Verify and tune PostgreSQL 19 RAM-backed storage
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: bash .github/scripts/verify-postgres-tests.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
@@ -859,39 +1014,31 @@ jobs:
           github-token: ${{ github.token }}
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+          install-licensed-packages: 'true'
 
-      - name: Run balanced Pest shard
-        env:
-          TEST_SHARD: ${{ matrix.shard }}
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-          SHARD_PLAN: ${{ needs.changes.outputs.shard-plan }}
-        run: |
-          start=$SECONDS
-          status=0
-          python3 .github/scripts/test-shards.py run "$TEST_SHARD" "$RUNNER_TEMP/pest-results.xml" || status=$?
-          printf '\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
-
-      - name: Upload shard timing data
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
         with:
-          name: pest-timing-${{ matrix.shard }}
-          path: |
-            ${{ runner.temp }}/pest-results.xml
-            ${{ runner.temp }}/pest-worker-metrics.json
-          if-no-files-found: warn
-          retention-days: 7
+          node-version: '26'
+          cache: npm
 
-  real-driver-tests:
-    needs: [changes, dependencies]
-    if: >-
-      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
-      && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && needs.changes.outputs.full-suite == 'true'
+      - name: Build browser assets
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dune-frontend-assets
+          path: public/build
+          if-no-files-found: error
+
+  tests:
+    name: Dune test shard ${{ matrix.shard }}/12
+    needs: [changes, dependencies, dune-discovery, dune-frontend]
+    if: always() && !cancelled() && needs.dune-discovery.result == 'success' && needs.dune-frontend.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:19
@@ -908,7 +1055,21 @@ jobs:
           --health-interval 1s
           --health-timeout 2s
           --health-retries 15
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
+      ILMU360_TEST_REDIS: '1'
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -918,18 +1079,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: Pest real-driver (PHP 8.6) - Shard ${{ matrix.shard }}/2
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Verify and tune PostgreSQL 19 RAM-backed storage
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostgreSQL 19 PostGIS in the disposable service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -u root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_test -c 'CREATE EXTENSION IF NOT EXISTS postgis'
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_test -c 'SELECT postgis_lib_version()'
 
       - name: Provision PostgreSQL 19 isolated fixture binaries and RAM-backed fixture directory
         run: |
@@ -943,32 +1112,66 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           run-scripts: 'false'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
+          install-licensed-packages: 'true'
 
-      - name: Run balanced real-driver Pest shard
-        env:
-          TEST_SHARD: ${{ matrix.shard }}
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-          REAL_DRIVER_SHARD_PLAN: ${{ needs.changes.outputs.real-driver-shard-plan }}
+      - name: Install Share Cards renderer runtime
         run: |
-          start=$SECONDS
-          status=0
-          python3 .github/scripts/test-shards.py run-real-driver "$TEST_SHARD" "$RUNNER_TEMP/pest-results.xml" || status=$?
-          printf '\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          if ! command -v pango-view >/dev/null || ! command -v fc-list >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
+          fi
+          command -v pango-view
+          php -r 'if (!extension_loaded("gd")) exit(1);'
 
-      - name: Upload shard timing data
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
         with:
-          name: pest-timing-rd-${{ matrix.shard }}
-          path: |
-            ${{ runner.temp }}/pest-results.xml
-            ${{ runner.temp }}/pest-worker-metrics.json
-          if-no-files-found: warn
-          retention-days: 7
+          node-version: '26'
+          cache: npm
 
+      - name: Install browser test dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dune-frontend-assets
+          path: public/build
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium and system dependencies
+        run: |
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dune-test-discovery
+          path: ${{ runner.temp }}/dune-discovery
+
+      - name: Execute strict Dune shard
+        env:
+          DUNE_TEST_PROCESSES: '1'
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: vendor/bin/dune tests:shard "$RUNNER_TEMP/dune-discovery" "${{ matrix.shard }}/12" "$RUNNER_TEMP/dune-shard"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: dune-test-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/dune-shard
+          if-no-files-found: error
   database-seeder:
     name: Verify DatabaseSeeder
     needs: [changes, dependencies]
@@ -1025,12 +1228,12 @@ jobs:
         run: php artisan migrate:fresh --seed --force --no-interaction
 
   browser:
-    name: Browser smoke (Chromium)
-    needs: [changes, dependencies]
+    name: Runtime browser and HTTP prerequisites
+    needs: [changes, dependencies, dune-frontend]
     if: >-
       always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
       && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && needs.changes.outputs.full-suite == 'true'
+      && needs.changes.outputs.full-suite == 'true' && needs.dune-frontend.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -1081,10 +1284,13 @@ jobs:
           node-version: '26'
           cache: npm
 
-      - name: Build browser assets
-        run: |
-          npm ci
-          npm run build
+      - name: Install browser test dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dune-frontend-assets
+          path: public/build
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -1101,28 +1307,14 @@ jobs:
             npx playwright install --with-deps chromium
           fi
 
-      - name: Run real browser smoke
-        run: vendor/bin/pest --no-tia --ci --trace --log-junit "$RUNNER_TEMP/browser-junit.xml" tests/Browser/PlaywrightSmokeTest.php
-
-      - name: Upload browser partition report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-partition-junit
-          path: ${{ runner.temp }}/browser-junit.xml
-          if-no-files-found: warn
-          retention-days: 7
+      - name: Prepare isolated HTTP verification database
+        run: php artisan migrate:fresh --force --no-interaction
 
       - name: Drive the runtime verification harness
         env:
           VERIFY_APP_URL: http://127.0.0.1:8099
-          VERIFY_ARTIFACT_DIR: storage/verify-artifacts
-        run: |
-          trap 'verify/cli/verify-app cleanup' EXIT
-          verify/cli/verify-app launch
-          verify/cli/verify-app doctor
-          verify/cli/verify-app http GET /up
-          verify/cli/verify-app http GET /majlis
+          VERIFY_ARTIFACT_DIR: verify/evidence/public-smoke
+        run: vendor/bin/dune verify:run public-smoke
 
       - name: Audit locked frontend dependencies
         run: npm audit
@@ -1132,52 +1324,47 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: runtime-verification
-          path: storage/verify-artifacts/
-          if-no-files-found: ignore
+          path: verify/evidence/public-smoke/
+          if-no-files-found: error
 
-      - name: Upload failed browser traces
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-smoke-traces
-          path: |
-            tests/Browser/Screenshots
-            tests/Browser/Traces
-          if-no-files-found: ignore
 
-  shard-timings:
-    name: Refresh historical test timings
-    needs: [changes, tests, real-driver-tests]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.tests.result == 'success' && needs.real-driver-tests.result == 'success'
+  dune-reconcile:
+    name: Dune test reconciliation
+    needs: [changes, dependencies, dune-discovery, tests]
+    if: always() && !cancelled() && needs.dune-discovery.result == 'success' && needs.tests.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
+          install-licensed-packages: 'true'
+
       - uses: actions/download-artifact@v8
         with:
-          pattern: pest-timing-*
-          path: ${{ runner.temp }}/pest-timings
-      - name: Collect measured file durations
-        run: python3 .github/scripts/test-shards.py collect "$RUNNER_TEMP/pest-timings" "$RUNNER_TEMP/ilmu360-shard-timings.json"
-      - name: Record exact-checkout fixture inventory
-        run: python3 .github/scripts/test-shards.py inventory "$RUNNER_TEMP/test-fixture-inventory.json"
-      - name: Upload fixture inventory
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-fixture-inventory
-          path: ${{ runner.temp }}/test-fixture-inventory.json
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/ilmu360-shard-timings.json
-          key: ilmu360-shard-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          name: dune-test-discovery
+          path: ${{ runner.temp }}/dune-discovery
 
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dune-test-shard-*
+          path: ${{ runner.temp }}/dune-shards
+
+      - name: Reconcile every discovered test with the shard receipts
+        run: vendor/bin/dune tests:reconcile "$RUNNER_TEMP/dune-discovery" "$RUNNER_TEMP"/dune-shards/dune-test-shard-*
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, real-driver-tests, database-seeder, browser, shard-timings]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, dune-frontend, tests, dune-reconcile, database-seeder, browser]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1187,9 +1374,13 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           FULL_SUITE: ${{ needs.changes.outputs.full-suite }}
           TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
+          DUNE_EXPECTED: ${{ needs.changes.outputs.dune == 'true' || needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
+          if [[ "$DUNE_EXPECTED" == true ]]; then
+            jq -e '.phpstan.result == "success"' <<< "$RESULTS"
+          fi
           if [[ "$FULL_SUITE" == true && "$TESTS_EXPECTED" == true ]]; then
-            jq -e '.tests.result == "success" and .["real-driver-tests"].result == "success" and .["database-seeder"].result == "success" and .browser.result == "success" and .["shard-timings"].result == "success"' <<< "$RESULTS"
+            jq -e '.["dune-discovery"].result == "success" and .["dune-frontend"].result == "success" and .tests.result == "success" and .["dune-reconcile"].result == "success" and .["database-seeder"].result == "success" and .browser.result == "success"' <<< "$RESULTS"
           fi

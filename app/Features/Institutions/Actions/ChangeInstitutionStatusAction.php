@@ -9,6 +9,7 @@ use App\Features\Institutions\Models\Institution;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Apply an explicit institution status transition for contribution review.
@@ -40,12 +41,14 @@ final readonly class ChangeInstitutionStatusAction
 
             $now = now();
 
-            $institution->forceFill([
+            if (! $institution->forceFill([
                 'status' => $resolved,
                 'verified_at' => $resolved === InstitutionStatus::Verified ? $now : $institution->getAttribute('verified_at'),
                 'rejected_at' => $resolved === InstitutionStatus::Rejected ? $now : $institution->getAttribute('rejected_at'),
                 'last_state_change_at' => $now,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Institution status was not saved.');
+            }
         });
     }
 }

@@ -138,8 +138,9 @@ final class PrayerLocation
         // Finer areas first: mukim literals appear verbatim in some zone
         // listings (`Mukim Chiku` under KTN01) and must outrank their
         // broader parent district (`Gua Musang` under KTN02).
-        if ($subdivision instanceof AddressArea && is_string($subdivision->name) && trim($subdivision->name) !== '') {
-            $candidates[] = trim($subdivision->name);
+        $subdivisionName = $subdivision?->getAttribute('name');
+        if (is_string($subdivisionName) && trim($subdivisionName) !== '') {
+            $candidates[] = trim($subdivisionName);
         }
 
         $district = self::primaryAreaName($address, $roles['district']);

@@ -65,7 +65,7 @@ final readonly class StoreEventImageAction
             $customProperties['creative_direction'] = $input->creativeDirection;
         }
 
-        $title = is_string($event->title) && $event->title !== ''
+        $title = $event->title !== ''
             ? $event->title
             : (string) $event->getKey();
 

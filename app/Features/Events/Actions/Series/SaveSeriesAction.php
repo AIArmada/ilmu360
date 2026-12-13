@@ -6,7 +6,7 @@ namespace App\Features\Events\Actions\Series;
 
 use AIArmada\Events\Features\Catalog\Actions\SaveEventSeriesAction;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Series;
 use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -33,15 +33,11 @@ final readonly class SaveSeriesAction
             throw ValidationException::withMessages(['series_id' => __('The selected series is invalid.')]);
         }
 
-        $seriesClass = EventModel::series();
+        $seriesClass = Series::class;
 
         return (new $seriesClass)->getConnection()->transaction(function () use ($seriesClass, $seriesId, $data): EventSeries {
             $creating = $seriesId === null;
             $series = $creating ? new $seriesClass : $seriesClass::query()->lockForUpdate()->findOrFail($seriesId);
-
-            if (! $series instanceof EventSeries || ! $series instanceof HasMedia) {
-                throw new RuntimeException('Expected a media-capable event series model.');
-            }
 
             $attributes = [
                 'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
