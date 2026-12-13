@@ -51,11 +51,21 @@ trait HasUserRestoration
 
         try {
             $result = OwnerContext::withOwner(null, function (): mixed {
-                $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first();
-
-                if ($this->exists) {
-                    $this->captureDeletedRelationsSnapshot();
+                if (! $this->exists) {
+                    return parent::delete();
                 }
+
+                $current = $this->newQuery()->whereKey($this->getKeyForSaveQuery())->lockForUpdate()->first();
+
+                if ($current === null) {
+                    $this->exists = false;
+
+                    return null;
+                }
+
+                $this->setRawAttributes($current->getAttributes(), true);
+                $this->unsetRelations();
+                $this->captureDeletedRelationsSnapshot();
 
                 return parent::delete();
             });
