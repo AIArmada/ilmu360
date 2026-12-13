@@ -19,6 +19,7 @@ use App\Platform\Auditing\AuditRecorder;
 use App\Platform\Auditing\EloquentAuditRecorder;
 use App\Platform\Auditing\Models\Audit as FilamentAudit;
 use App\Platform\Auditing\Policies\FilamentAuditPolicy;
+use App\Platform\Auth\LockedPasswordBrokerManager;
 use App\Platform\Auth\PassportKeyProvisioner;
 use App\Platform\Captcha\NullCaptchaVerifier;
 use App\Platform\Captcha\TurnstileVerifier;
@@ -68,6 +69,7 @@ use Filament\Support\Facades\FilamentColor;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
@@ -113,6 +115,10 @@ class AppServiceProvider extends ServiceProvider
     #[\Override]
     public function register(): void
     {
+        $this->app->extend(
+            'auth.password',
+            static fn (object $manager, Application $app): LockedPasswordBrokerManager => new LockedPasswordBrokerManager($app),
+        );
         $this->app->bind(SearchHealthProbe::class, TypesenseHealthProbe::class);
         $this->app->singleton(
             ShareCardRenderer::class,
