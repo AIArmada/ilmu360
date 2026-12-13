@@ -129,7 +129,7 @@ final readonly class ReferralRewardSourceFactReader implements RewardSourceFactR
         return new RewardSourceFact(
             sourceBusinessKey: $sourceBusinessKey,
             outcome: 'referral_qualified',
-            category: is_string($program->slug) ? $program->slug : null,
+            category: $program->slug,
             occurredAt: $occurredAt->setTimezone('UTC'),
             verification: $sourceVerification,
             isFirstTime: true,

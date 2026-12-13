@@ -110,7 +110,7 @@ class AccountSettings extends Component implements HasForms
     ];
 
     /**
-     * @var array<string, array{enabled: bool, label: string, description: string}>
+     * @var array<string, array{enabled?: bool, label: string, description: string}>
      */
     public array $notificationTriggersState = [];
 

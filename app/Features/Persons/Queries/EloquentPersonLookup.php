@@ -274,7 +274,7 @@ final readonly class EloquentPersonLookup implements PersonLookup
         $status = $entity->getAttribute('status');
         $status = $status instanceof BackedEnum ? (string) $status->value : (filled($status) ? (string) $status : null);
         $slug = $entity->getAttribute('slug');
-        $image = $entity->public_main_url;
+        $image = $entity->getAttribute('public_main_url');
 
         return new PersonSummary(
             id: $fallback,

@@ -92,7 +92,7 @@ class EventCoverPromptBuilder
      * @param  array{
      *   target_collection?: string|null,
      *   creative_direction?: string|null,
-     *   include_existing_media?: bool|null,
+     *   include_existing_media?: mixed,
      *   max_reference_media?: int|null
      * }  $options
      * @return array{
