@@ -643,11 +643,13 @@ class EventCoverPromptBuilder
             return null;
         }
 
+        $country = $address->getAttribute('country');
+
         return [
             'attributes' => $this->normalizeArray($address->getAttributes()),
             'display_line' => AddressHierarchyFormatter::format($address),
             'display_lines' => AddressHierarchyFormatter::displayLines($address),
-            'country' => $address->country instanceof Model ? $address->country->name : $address->country,
+            'country' => $country instanceof Model ? $country->getAttribute('name') : $country,
             'state' => $address->state,
             'district' => $address->city,
             'subdistrict' => AddressHierarchyFormatter::subdivisionOrLocalityName($address),

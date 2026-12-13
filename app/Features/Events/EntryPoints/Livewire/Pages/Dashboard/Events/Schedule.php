@@ -490,8 +490,10 @@ final class Schedule extends Component
 
     private function eventVisibility(Event $event): string
     {
-        return $event->visibility instanceof \BackedEnum
-            ? $event->visibility->value
-            : (string) $event->visibility;
+        $visibility = $event->getAttribute('visibility');
+
+        return $visibility instanceof \BackedEnum
+            ? (string) $visibility->value
+            : (string) $visibility;
     }
 }

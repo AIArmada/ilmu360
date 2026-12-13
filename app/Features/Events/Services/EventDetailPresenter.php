@@ -135,7 +135,9 @@ final readonly class EventDetailPresenter
             return false;
         }
 
-        return ($occurrence->title !== null && trim((string) $occurrence->title) !== trim((string) $this->event->title))
+        $title = $occurrence->getAttribute('title');
+
+        return ($title !== null && trim((string) $title) !== trim((string) $this->event->title))
             || $this->primaryLocationFor($occurrence) instanceof EventLocation && ! $this->primaryLocationFor($this->event) instanceof EventLocation
             || $this->timeExpressionsFor($occurrence)->isNotEmpty()
             || $this->linksFor($occurrence)->isNotEmpty()

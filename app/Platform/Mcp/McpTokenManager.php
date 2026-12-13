@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Shared\Contracts\AccountTokenRevoker;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
 use RuntimeException;
 
@@ -69,6 +70,7 @@ class McpTokenManager
             return false;
         }
 
+        /** @var HasAbilities|null $token */
         $token = $user->currentAccessToken();
 
         if (! $token instanceof PersonalAccessToken) {

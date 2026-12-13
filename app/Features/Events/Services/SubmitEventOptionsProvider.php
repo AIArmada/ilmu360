@@ -222,8 +222,10 @@ final class SubmitEventOptionsProvider
                     $label = (string) $occurrence->title;
                 }
 
-                if (is_string($occurrence->title) && $occurrence->title !== '' && $label !== $occurrence->title) {
-                    $label .= ' — '.$occurrence->title;
+                $title = $occurrence->getAttribute('title');
+
+                if (is_string($title) && $title !== '' && $label !== $title) {
+                    $label .= ' — '.$title;
                 }
 
                 return [(string) $occurrence->getKey() => $label];
