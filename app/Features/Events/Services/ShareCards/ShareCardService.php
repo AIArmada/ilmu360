@@ -247,9 +247,7 @@ final readonly class ShareCardService implements EventShareCardPrewarm
         $poster = $event->getFirstMedia('poster');
         $announcement = $event->latestPublishedChangeAnnouncement;
         $institution = $event->relationLoaded('institution') ? $event->institution : null;
-        $logo = $institution !== null
-            ? $institution->getFirstMedia('logo')
-            : null;
+        $logo = $institution?->getFirstMedia('logo');
 
         $parts = [
             self::CACHE_VERSION,

@@ -9,8 +9,8 @@ use Illuminate\Cache\FileStore;
 use Illuminate\Cache\Lock;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -117,7 +117,7 @@ it('writes the failure counter with atomic primitives only, so interleaved failu
     // concurrent worker's increment and miss the opening threshold. The
     // counter must never see one: the persistent seed for stores whose
     // increment cannot create goes through add(), never put().
-    $spy = new class(Cache::store('database')->getStore()) extends Repository
+    $spy = new class (Cache::store('database')->getStore()) extends Repository
     {
         /** @var list<array{0: string, 1: mixed}> */
         public array $puts = [];
@@ -215,7 +215,7 @@ it('serializes failure counts under a lock on the file store', function () {
     $files = new Filesystem;
     $path = sys_get_temp_dir().'/prayer-breaker-file-'.uniqid();
 
-    $spy = new class($files, $path) extends FileStore
+    $spy = new class ($files, $path) extends FileStore
     {
         /** @var list<string> */
         public array $locks = [];
@@ -346,7 +346,7 @@ it('defers lifecycle transitions without mutating under lock contention', functi
                 return parent::lock($name, $seconds, $owner);
             }
 
-            return new class((string) $name, (int) $seconds) extends Lock
+            return new class ((string) $name, (int) $seconds) extends Lock
             {
                 public function acquire()
                 {
