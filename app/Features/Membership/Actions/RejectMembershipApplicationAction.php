@@ -6,8 +6,8 @@ namespace App\Features\Membership\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\RejectMembershipApplicationAction as PackageRejectMembershipApplicationAction;
+use App\Features\Membership\Models\MembershipApplication;
 use App\Models\User;
-use App\Platform\Models\MorphModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -57,11 +57,11 @@ final readonly class RejectMembershipApplicationAction
     }
 
     /**
-     * @return class-string<\App\Features\Membership\Models\MembershipApplication>
+     * @return class-string<MembershipApplication>
      */
     private function applicationClass(): string
     {
-        return MorphModelResolver::resolve('membership_application');
+        return MembershipApplication::class;
     }
 
     /**
@@ -69,6 +69,6 @@ final readonly class RejectMembershipApplicationAction
      */
     private function accountClass(): string
     {
-        return MorphModelResolver::resolve('user');
+        return User::class;
     }
 }

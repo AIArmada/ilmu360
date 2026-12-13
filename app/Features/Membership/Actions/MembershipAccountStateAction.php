@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Membership\Actions;
 
 use AIArmada\Membership\Enums\MemberRole;
+use App\Features\Membership\Models\MembershipApplication;
+use App\Models\User;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -86,7 +88,7 @@ final readonly class MembershipAccountStateAction
     public function restore(string $accountId, array $snapshot): void
     {
         DB::transaction(function () use ($accountId, $snapshot): void {
-            $accountClass = MorphModelResolver::resolve('user');
+            $accountClass = User::class;
             if ((new $accountClass)->getConnection() !== DB::connection()) {
                 throw new RuntimeException('Membership restoration requires a shared database connection.');
             }
@@ -229,11 +231,11 @@ final readonly class MembershipAccountStateAction
     }
 
     /**
-     * @return class-string<\App\Features\Membership\Models\MembershipApplication>
+     * @return class-string<MembershipApplication>
      */
     private function applicationClass(): string
     {
-        return MorphModelResolver::resolve('membership_application');
+        return MembershipApplication::class;
     }
 
     /**
