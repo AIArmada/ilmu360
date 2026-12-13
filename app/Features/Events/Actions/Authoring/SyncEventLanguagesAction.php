@@ -33,7 +33,7 @@ final readonly class SyncEventLanguagesAction
         $languageIds = is_array($languages) ? $languages : [$languages];
 
         foreach ($languageIds as $languageId) {
-            if (! is_string($languageId) || ! Str::isUuid($languageId)) {
+            if (! Str::isUuid($languageId)) {
                 throw ValidationException::withMessages(['languages' => 'Select valid languages.']);
             }
         }

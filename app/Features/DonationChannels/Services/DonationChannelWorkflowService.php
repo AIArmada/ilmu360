@@ -127,7 +127,7 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function delete(array $channelIds): int
     {
-        $channelIds = array_values(array_unique(array_filter($channelIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $channelIds = array_values(array_unique(array_filter($channelIds, static fn (mixed $id): bool => Str::isUuid($id))));
         $deleted = 0;
 
         foreach (array_chunk($channelIds, 500) as $batch) {

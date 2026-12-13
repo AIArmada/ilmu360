@@ -18,7 +18,7 @@ final readonly class RestoreInstitutionVerifierAction
             return;
         }
 
-        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => Str::isUuid($id))));
         sort($institutionIds);
 
         foreach (array_chunk($institutionIds, 500) as $batch) {

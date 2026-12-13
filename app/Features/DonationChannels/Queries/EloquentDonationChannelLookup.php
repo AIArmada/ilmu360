@@ -50,7 +50,7 @@ final readonly class EloquentDonationChannelLookup implements DonationChannelLoo
      */
     public function findReportSubjects(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $ids = array_values(array_unique(array_filter($ids, static fn (mixed $id): bool => Str::isUuid($id))));
         $subjects = [];
 
         foreach (array_chunk($ids, 500) as $batch) {
