@@ -33,18 +33,20 @@ it('reports an explicit slug veto after the institution transaction commits', fu
         return $committed && $candidate->slug === $slug ? false : null;
     });
 
-    expect(fn () => DB::transaction(function () use ($actor, $institution, $slug, &$committed): void {
-        DB::afterCommit(function () use ($institution, &$committed): void {
-            $committed = true;
-            Institution::query()->whereKey($institution->getKey())->update(['slug' => 'masjid-generated-after-commit']);
-        });
+    expect(function () use ($actor, $institution, $slug, &$committed): void {
+        DB::transaction(function () use ($actor, $institution, $slug, &$committed): void {
+            DB::afterCommit(function () use ($institution, &$committed): void {
+                $committed = true;
+                Institution::query()->whereKey($institution->getKey())->update(['slug' => 'masjid-generated-after-commit']);
+            });
 
-        SaveInstitutionAction::run([
-            'name' => 'Masjid After Commit',
-            'type' => 'masjid',
-            'slug' => $slug,
-        ], $actor, $institution);
-    }))->toThrow(RuntimeException::class, 'Explicit institution slug save was vetoed after commit.')
+            SaveInstitutionAction::run([
+                'name' => 'Masjid After Commit',
+                'type' => 'masjid',
+                'slug' => $slug,
+            ], $actor, $institution);
+        });
+    })->toThrow(RuntimeException::class, 'Explicit institution slug save was vetoed after commit.')
         ->and($institution->fresh()?->name)->toBe('Masjid After Commit')
         ->and($institution->fresh()?->slug)->not->toBe($slug);
 });
