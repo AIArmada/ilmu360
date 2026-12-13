@@ -6,6 +6,7 @@ namespace App\Features\Persons\Actions;
 
 use App\Features\Persons\Models\Person;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final readonly class VerifyPendingPersonsAction
 {
@@ -28,11 +29,13 @@ final readonly class VerifyPendingPersonsAction
 
                 foreach ($people as $person) {
                     $now = now();
-                    $person->forceFill([
+                    if (! $person->forceFill([
                         'status' => 'verified',
                         'verified_at' => $now,
                         'last_state_change_at' => $now,
-                    ])->save();
+                    ])->save()) {
+                        throw new RuntimeException('Person status was not saved.');
+                    }
                 }
             });
         }

@@ -7,6 +7,7 @@ namespace App\Features\Institutions\Actions;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final readonly class VerifyPendingInstitutionsAction
 {
@@ -29,11 +30,13 @@ final readonly class VerifyPendingInstitutionsAction
 
                 foreach ($institutions as $institution) {
                     $now = now();
-                    $institution->forceFill([
+                    if (! $institution->forceFill([
                         'status' => InstitutionStatus::Verified,
                         'verified_at' => $now,
                         'last_state_change_at' => $now,
-                    ])->save();
+                    ])->save()) {
+                        throw new RuntimeException('Institution status was not saved.');
+                    }
                 }
             });
         }
