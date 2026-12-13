@@ -731,7 +731,7 @@ When a method looks "undefined" in static analysis, do not remove it until you v
    - package mixins/traits
    - plugin-specific extensions (for example Filament add-ons like quick-add select)
 2. Confirm if the method is intentionally runtime-provided (for example `Select::macro(...)`).
-3. If runtime-provided, preserve behavior and fix static analysis with a narrow rule (stub or focused ignore pattern), instead of deleting the method call.
+3. If runtime-provided, preserve behavior and supply sound type evidence or investigate a Dune limitation. Do not add ignores, weaken the analyzer, or delete working methods for static proof.
 4. Only remove a method when you have confirmed there is no implementation source and no feature dependency.
 
 ## Practical Rule

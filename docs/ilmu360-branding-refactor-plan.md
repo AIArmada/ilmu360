@@ -158,7 +158,7 @@ Use these checks during implementation, not only at the end:
 3. Search for `ilmu360°` inside filenames, ids, URIs, headers, env keys, and code identifiers to catch decorative leakage into technical contexts.
 4. Review any docs filename changes against PHP/MCP references before removing old paths.
 5. Run `git diff --check` after each pass.
-6. When PHP, Blade, config, or MCP paths change, run focused verification such as `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse --ansi`, and the smallest relevant `vendor/bin/pest --parallel` slice.
+6. When PHP, Blade, config, or MCP paths change, run focused verification such as `vendor/bin/pint --dirty --format agent`, `vendor/bin/dune check`, and the smallest relevant `vendor/bin/pest --parallel` slice.
 
 ## Definition of done
 

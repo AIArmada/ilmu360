@@ -58,7 +58,7 @@ Use normal Pest tests for durable regression coverage. For browser behavior, the
 
 ## PHPStan and Rector plugins
 
-The Pest PHPStan extension is included by `phpstan.neon`. Run the mandatory Dune gate after PHP changes:
+The mandatory static profile is managed by Dune; no consumer PHPStan profile or custom morph-map analysis extension replaces it. Run the mandatory Dune gate after PHP changes:
 
 ```bash
 vendor/bin/dune check
