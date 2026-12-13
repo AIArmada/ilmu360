@@ -1516,7 +1516,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'has_live_url' => $hasLiveUrl,
             'has_end_time' => $explicitEndInstant instanceof CarbonInterface,
             'status' => (string) $this->status,
-            'visibility' => $visibility?->value ?? 'public',
+            'visibility' => $visibility->value ?? 'public',
             'occurrence_status' => $occurrenceStatus === null ? null : (string) $occurrenceStatus,
             'timing_mode' => $timingMode,
             'discipline_tag_ids' => $disciplineTagIds,
