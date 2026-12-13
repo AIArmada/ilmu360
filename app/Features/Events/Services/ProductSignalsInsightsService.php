@@ -98,5 +98,4 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
                 ->get();
         });
     }
-
 }

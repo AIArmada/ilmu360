@@ -42,7 +42,7 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 
 ## Gates
 
-- [ ] #31 completed and merged with exact-head static, Rector, Pint and runtime CI.
+- [x] #31 completed and merged (`1cb869d3d4e65d4b5d0792def86ce3b70020785d`); [Quality 49107706055](https://github.com/AIArmada/ilmu360/actions/runs/49107706055) passed at `a77e79c6`, including all 12 shards and reconciliation.
 - [ ] Commerce #127 implemented and exact source/version verified.
 - [ ] D1–D5 backend and generic SDK obligations verified; future application-specific native integration marked not applicable until Ilmu360 native source exists.
 - [ ] No migration/backfill/compatibility additions in host; any unavoidable upstream schema change obeys owning base migrations.
@@ -54,5 +54,6 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 - Native consent grant and revision use the Commerce API; single and bulk token revocations share the host token lock and transaction with owner-scoped subject withdrawal, including inactive properties. Explicit denial uses the same native withdrawal boundary and remains available when the configured property is inactive; grants and renewals still require the active property and a property-bound handle. No-create withdrawal is covered by regression tests.
 - Identity choice defaults to analytics-only. An explicit authenticated opt-in derives the account reference from the host user and links only its grant-local anonymous identity. Independent devices retain independent grants. Permission transitions require fresh client identifiers.
 - Feature-owned declarations register directly with the native catalog; the old local registry and contributor contract are removed. Product-specific property redaction remains application-owned.
-- #31 prerequisite backend Quality run 49104788172 passed all 12 runtime shards and static/format checks. #37 includes those changes while its base is refactor for CI. Do not merge #37 before the prerequisite or against an unreleased Commerce revision.
+- #31 merged into refactor after full exact-head Quality. #37 inherits that prerequisite and must not merge against an unreleased Commerce revision.
+- D5: remove duplicate host client breakdowns and recent-event display; retain only the discovery/moderation scorecard, with permission-gated native dashboard, explorer, mobile screen and data-health links. Discovery sample is restricted to relevant event names; moderation uses positive elapsed minutes. Integration tests exercise actual host consent, durable processing, native admin reporting, generated export invalidation and scorecard semantics.
 - The retired MajlisIlmu app is expressly out of scope. The inspected Ilmu360 tree is Laravel/Vite only; actual native-client adoption is not an active gate. Commerce SDK fixture verification and Ilmu360 exact-head backend CI remain mandatory.
