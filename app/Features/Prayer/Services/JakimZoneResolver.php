@@ -53,7 +53,7 @@ final class JakimZoneResolver implements PrayerZoneResolver
         $fallback = $this->defaultForState($stateCode);
 
         foreach ($districtCandidates as $candidate) {
-            $zone = $matcher->matchZone(is_string($candidate) ? $candidate : null, $stateCode);
+            $zone = $matcher->matchZone($candidate, $stateCode);
 
             if ($zone !== null) {
                 $zoneCoords = $this->coordsForZone($zone);

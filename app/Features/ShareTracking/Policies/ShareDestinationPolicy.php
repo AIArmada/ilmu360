@@ -42,7 +42,7 @@ final readonly class ShareDestinationPolicy
             ? $target['subject_id']
             : null;
 
-        return match ($target['subject_type'] ?? ShareSubjectType::Page->value) {
+        return match ($target['subject_type']) {
             ShareSubjectType::Event->value => $this->isEventReachable($subjectId),
             ShareSubjectType::Institution->value => $this->isInstitutionReachable($subjectId),
             ShareSubjectType::Person->value => $this->isPersonReachable($subjectId),

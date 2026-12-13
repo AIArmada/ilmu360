@@ -514,11 +514,11 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         $outcome = DB::transaction(function () use ($browserKey, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
             $selectionId = is_string($browserKey) ? $this->browserSelections->lockExisting($browserKey) : null;
-            $winner = $selectionId !== null && is_string($browserKey)
+            $winner = $selectionId !== null
                 ? $this->lockedBrowserWinner($selectionId, $browserKey)
                 : null;
 
-            if ($selectionId !== null && is_string($browserKey) && ! $winner instanceof AffiliateAttribution && $this->browserSelections->currentAttributionId($selectionId) !== null) {
+            if ($selectionId !== null && ! $winner instanceof AffiliateAttribution && $this->browserSelections->currentAttributionId($selectionId) !== null) {
                 $this->browserSelections->clear($selectionId, $browserKey);
             }
 
@@ -1615,13 +1615,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             affiliateId: (string) $lockedAffiliate->getKey(),
             destinationUrl: (string) $target['destination_url'],
             attributes: [
-                'subject_type' => $target['subject_type'] ?? null,
-                'subject_key' => $target['subject_key'] ?? null,
+                'subject_type' => $target['subject_type'],
+                'subject_key' => $target['subject_key'],
                 'subject_id' => $target['subject_id'] ?? null,
                 'subject_instance' => 'default',
                 'origin' => $resolvedOrigin,
-                'subject_title_snapshot' => Str::limit((string) ($target['title_snapshot'] ?? ''), 200, ''),
-                'subject_metadata' => $target['metadata'] ?? null,
+                'subject_title_snapshot' => Str::limit($target['title_snapshot'], 200, ''),
+                'subject_metadata' => $target['metadata'],
                 'deactivated_at' => null,
                 'custom_slug' => $this->generateShareToken(),
             ],
