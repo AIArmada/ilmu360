@@ -147,9 +147,9 @@ class AuthController extends Controller
 
         abort_unless($user instanceof Authenticatable, 403);
 
-        $consent->withdrawForLogout($request);
-
-        $revokeCurrentApiTokenAction->handle($user);
+        $consent->withdrawForLogout($request, function () use ($revokeCurrentApiTokenAction, $user): void {
+            $revokeCurrentApiTokenAction->handle($user);
+        });
 
         return response()->json([
             'message' => 'API token revoked successfully.',

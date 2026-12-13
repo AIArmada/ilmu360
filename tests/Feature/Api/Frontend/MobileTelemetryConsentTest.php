@@ -106,7 +106,12 @@ it('binds native consent handles to the authorized bearer session and withdraws 
     Auth::forgetGuards();
     $this->flushHeaders()->withToken($first->plainTextToken)->postJson(route('api.auth.logout'))->assertOk();
 
-    $this->withHeader('Origin', (string) config('app.url'))
+    Auth::forgetGuards();
+    $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp')
+        ->postJson($url, ['decision' => 'allow'])->assertUnauthorized();
+
+    Auth::forgetGuards();
+    $this->flushHeaders()->withHeader('Origin', (string) config('app.url'))
         ->postJson($grant->json('data.batch_endpoint'), [
             'write_key' => $grant->json('data.write_key'),
             'events' => [[

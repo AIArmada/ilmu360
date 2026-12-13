@@ -11,10 +11,13 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
 
 final readonly class UpdateMobileTelemetryConsentAction
@@ -28,8 +31,12 @@ final readonly class UpdateMobileTelemetryConsentAction
     /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
     public function handle(Request $request, bool $allow, ?string $handle): array
     {
-        $context = $this->authorizationContext($request);
+        return DB::transaction(fn (): array => $this->update($request, $allow, $handle, $this->authorizationContext($request)));
+    }
 
+    /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
+    private function update(Request $request, bool $allow, ?string $handle, string $context): array
+    {
         return OwnerContext::withOwner(null, function () use ($request, $allow, $handle, $context): array {
             $property = $this->properties->resolve();
             abort_if(! $property instanceof BrowserProperty, 404);
@@ -73,20 +80,23 @@ final readonly class UpdateMobileTelemetryConsentAction
         });
     }
 
-    public function withdrawForLogout(Request $request): void
+    /** @param Closure(): void $revokeToken */
+    public function withdrawForLogout(Request $request, Closure $revokeToken): void
     {
-        if ($request->bearerToken() === null) {
-            return;
-        }
+        DB::transaction(function () use ($request, $revokeToken): void {
+            if ($request->bearerToken() !== null) {
+                $subject = $this->authenticatedSubject($this->authorizationContext($request));
 
-        $subject = $this->authenticatedSubject($this->authorizationContext($request));
+                OwnerContext::withOwner(null, function () use ($subject): void {
+                    $property = $this->properties->resolve();
 
-        OwnerContext::withOwner(null, function () use ($subject): void {
-            $property = $this->properties->resolve();
-
-            if ($property instanceof BrowserProperty) {
-                $this->consent->withdraw($property->id, $subject);
+                    if ($property instanceof BrowserProperty) {
+                        $this->consent->withdraw($property->id, $subject);
+                    }
+                });
             }
+
+            $revokeToken();
         });
     }
 
@@ -124,13 +134,17 @@ final readonly class UpdateMobileTelemetryConsentAction
         $user = $request->user('sanctum');
         abort_unless($user instanceof User, 401);
 
+        /** @var HasAbilities|null $token */
         $token = $user->currentAccessToken();
         abort_unless($token instanceof PersonalAccessToken, 401);
 
-        $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
-        abort_unless(hash_equals((string) $token->token, hash('sha256', $secret)), 401);
+        $locked = $token->newQuery()->whereKey($token->getKey())->lockForUpdate()->first();
+        abort_if($locked === null, 401);
 
-        return (string) $token->token;
+        $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
+        abort_unless(hash_equals((string) $locked->token, hash('sha256', $secret)), 401);
+
+        return hash('sha256', 'mobile-signals-bearer:'.$locked->token);
     }
 
     private function subject(string $propertyId, string $context, string $handle): string
