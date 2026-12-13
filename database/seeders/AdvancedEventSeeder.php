@@ -230,7 +230,7 @@ class AdvancedEventSeeder extends Seeder
         $occurrence = $event->primaryOccurrence;
 
         if ($occurrence === null) {
-            throw new \RuntimeException('A seeded event must have a primary occurrence before sessions are added.');
+            throw new RuntimeException('A seeded event must have a primary occurrence before sessions are added.');
         }
 
         $session = app(CreateEventSessionAction::class)->handle($occurrence, [
