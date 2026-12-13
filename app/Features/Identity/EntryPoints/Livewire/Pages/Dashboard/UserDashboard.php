@@ -377,7 +377,7 @@ class UserDashboard extends Component
         $entries = collect();
 
         foreach ($submissions as $submission) {
-            if (! $submission instanceof EventSubmissionCard || $submission->eventId === '') {
+            if ($submission->eventId === '') {
                 continue;
             }
 
@@ -538,7 +538,7 @@ class UserDashboard extends Component
             $ids['saved'], $ids['going'], $this->getPage('agenda_page'), self::AGENDA_PER_PAGE,
             now('UTC')->toIso8601String(), skip: 1,
         );
-        $items = array_values(array_map(fn (array $item): array => $this->agendaEntry($item['event'], $item['roles']), $result['items']));
+        $items = array_map(fn (array $item): array => $this->agendaEntry($item['event'], $item['roles']), $result['items']);
 
         return $this->plannerPaginator($items, $result['total'], self::AGENDA_PER_PAGE, 'agenda_page');
     }
@@ -616,11 +616,11 @@ class UserDashboard extends Component
     public function paginatedSubmittedEvents(): LengthAwarePaginator
     {
         $result = app(EventSubmissions::class)->plannerSubmissionPage((string) $this->user()->getKey(), $this->getPage('submitted_page'), self::SUBMITTED_PER_PAGE);
-        $items = array_values(array_map(static fn (EventSubmissionCard $submission): array => [
+        $items = array_map(static fn (EventSubmissionCard $submission): array => [
             'event' => ['id' => $submission->eventId, 'title' => $submission->eventTitle, 'url' => $submission->eventUrl],
             'created_at' => $submission->createdAt,
             'notes' => $submission->notes,
-        ], $result['items']));
+        ], $result['items']);
 
         return $this->plannerPaginator($items, $result['total'], self::SUBMITTED_PER_PAGE, 'submitted_page');
     }
@@ -771,7 +771,7 @@ class UserDashboard extends Component
 
         usort($roles, fn (string $left, string $right): int => $this->rolePriority($left) <=> $this->rolePriority($right));
 
-        $primaryRole = $roles[0] ?? 'saved';
+        $primaryRole = $roles[0];
         $status = is_string($entry['status'] ?? null) ? $entry['status'] : 'approved';
 
         $entry['roles'] = $roles;

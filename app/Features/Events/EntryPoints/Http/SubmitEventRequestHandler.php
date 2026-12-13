@@ -80,10 +80,6 @@ final readonly class SubmitEventRequestHandler
 
                 $submissionId = $persisted['submission_id'];
 
-                if (! is_string($submissionId)) {
-                    throw new \RuntimeException('The submission persistence boundary did not return a submission id.');
-                }
-
                 // The boundary returns scalar identifiers; reload the root
                 // models that completion, notifications and the caller use.
                 $event = Event::query()->findOrFail($persisted['event_id']);
