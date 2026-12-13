@@ -220,21 +220,6 @@ pest()->extend(TestCase::class)
     })
     ->in('Feature', 'Browser');
 
-/*
-|--------------------------------------------------------------------------
-| Real-Driver Proofs
-|--------------------------------------------------------------------------
-|
-| These proofs start an isolated PostgreSQL 19 fixture, build a fresh worker
-| database from every migration, and race independent OS processes. Setup is
-| inherent, not accidental: one worker database costs about five seconds.
-| They stay in CI (sharded) but are excluded from the default local run:
-|
-|     composer test            # without real-driver proofs
-|     composer test:drivers    # only real-driver proofs
-|
-*/
-
 pest()->group('real-driver')->in(
     'Feature/Events/TicketAffiliateCommissionPostgresRaceTest.php',
     'Feature/Identity/MembershipRestorationPostgresRaceTest.php',

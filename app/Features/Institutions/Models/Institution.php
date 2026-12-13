@@ -53,6 +53,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
+ * @property-read InstitutionType|null $type
+ * @property-write InstitutionType|string|null $type
  * @property InstitutionStatus $status
  * @property CarbonInterface|null $inactive_at
  * @property CarbonInterface|null $stale_inactive_flagged_at

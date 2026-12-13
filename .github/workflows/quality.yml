@@ -948,6 +948,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       ILMU360_TEST_REDIS: '1'
       REDIS_CLIENT: phpredis
       REDIS_HOST: 127.0.0.1
@@ -973,6 +974,14 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostgreSQL 19 PostGIS in the disposable service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -u root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_test -c 'CREATE EXTENSION IF NOT EXISTS postgis'
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_test -c 'SELECT postgis_lib_version()'
 
       - name: Provision PostgreSQL 19 isolated fixture binaries and RAM-backed fixture directory
         run: |
