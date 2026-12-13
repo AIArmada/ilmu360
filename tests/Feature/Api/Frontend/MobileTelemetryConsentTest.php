@@ -122,7 +122,7 @@ it('binds native consent handles to the authorized bearer session and withdraws 
                 'session_identifier' => 'native-logout-session',
                 'consent_token' => $grant->json('data.consent_token'),
                 'consent_revision' => $grant->json('data.consent_revision'),
-                'properties' => ['screen' => 'catalog'],
+                'properties' => ['client_origin' => 'mobile', 'client_platform' => 'ios', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog'],
             ]],
         ])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
 });

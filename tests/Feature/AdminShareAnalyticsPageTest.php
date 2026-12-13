@@ -158,7 +158,7 @@ it('renders product signals client origin and platform visibility in admin', fun
         ->assertSee('iOS')
         ->assertSee('macOS')
         ->assertSee('API')
-        ->assertSee('Admin visible mobile search')
+        ->assertDontSee('Admin visible mobile search')
         ->assertSee('1.2.3');
 });
 
