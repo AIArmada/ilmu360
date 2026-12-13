@@ -440,7 +440,8 @@ it('documents native consent and the shared Signals batch protocol', function ()
 
     expect($paths['/mobile/telemetry/consent']['post']['summary'] ?? null)->toBe('Update native mobile analytics consent')
         ->and($paths['/signals/collect/browser-batch']['post'] ?? null)->not->toBeNull()
-        ->and($paths)->not->toHaveKeys(['/mobile/telemetry/events', '/forms/mobile-telemetry']);
+        ->and($paths)->not->toHaveKey('/mobile/telemetry/events')
+        ->and($paths)->not->toHaveKey('/forms/mobile-telemetry');
 });
 
 it('documents sparse event list fields for public event index clients', function () {

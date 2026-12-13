@@ -6,6 +6,7 @@ namespace App\Features\Events\Services;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Api\ProductSignalsInsights;
@@ -139,7 +140,7 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
         return OwnerContext::withOwner(null, function () use ($days, $limit): Collection {
             $property = $this->properties->resolve();
 
-            if ($property === null) {
+            if (! $property instanceof BrowserProperty) {
                 return new Collection;
             }
 

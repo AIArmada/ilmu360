@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$defaults = require dirname(__DIR__).'/vendor/aiarmada/signals/config/signals.php';
+$defaults = require __DIR__.'/../vendor/aiarmada/signals/config/signals.php';
 
 $defaults['features']['privacy']['property_allowlist'] = array_values(array_unique([
     ...$defaults['features']['privacy']['property_allowlist'],
