@@ -103,11 +103,7 @@ final readonly class UpdateMobileTelemetryConsentAction
         $subject = $this->authenticatedSubject($this->bearerContext($tokenHash));
 
         OwnerContext::withOwner(null, function () use ($subject): void {
-            $property = $this->properties->resolve();
-
-            if ($property instanceof BrowserProperty) {
-                $this->consent->withdraw($property->id, $subject);
-            }
+            $this->consent->withdrawSubject($subject);
         });
     }
 

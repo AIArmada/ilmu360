@@ -6,6 +6,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -210,4 +211,36 @@ it('limits native consent expiry to both the bearer expiry and Sanctum maximum a
 
     expect(CarbonImmutable::parse($renewed->json('data.expires_at'))->timestamp)
         ->toBe($second->accessToken->created_at->copy()->addMinutes(5)->timestamp);
+});
+
+it('withdraws revoked bearer consent even while its tracked property is disabled', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('Disabled property device');
+    $grant = $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp')->withToken($token->plainTextToken)
+        ->postJson('/api/v1/mobile/telemetry/consent', ['decision' => 'allow'])->assertOk();
+
+    $property = TrackedProperty::query()->where('write_key', $grant->json('data.write_key'))->sole();
+    $consent = SignalConsent::query()->where('tracked_property_id', $property->id)->where('status', 'granted')->sole();
+    $property->update(['is_active' => false]);
+
+    expect(app(AccountSettingsStore::class)->revokeToken((string) $user->getKey(), $token->accessToken->getKey()))->toBeTrue()
+        ->and($consent->fresh()->status)->toBe('withdrawn')
+        ->and($consent->fresh()->token_hash)->toBeNull();
+
+    $property->update(['is_active' => true]);
+    Auth::forgetGuards();
+    $this->flushHeaders()->withHeader('Origin', (string) config('app.url'))
+        ->postJson($grant->json('data.batch_endpoint'), [
+            'write_key' => $grant->json('data.write_key'),
+            'events' => [[
+                'event_name' => 'custom.mobile.screen',
+                'event_category' => 'screen_view',
+                'idempotency_key' => 'reactivated-property-after-logout',
+                'anonymous_id' => 'disabled-property-visitor',
+                'session_identifier' => 'disabled-property-session',
+                'consent_token' => $grant->json('data.consent_token'),
+                'consent_revision' => $grant->json('data.consent_revision'),
+                'properties' => ['client_origin' => 'mobile', 'client_platform' => 'ios', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog'],
+            ]],
+        ])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
 });

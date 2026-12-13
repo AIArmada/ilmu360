@@ -12,7 +12,7 @@ Merge upstream implementation only after its exact-head gates and package-consum
 
 ### D1 — Install the canonical SDK (requires S1)
 
-Locate the actual maintained iOS/Android/Expo application source; it was not found in the Ilmu360 backend tree or accessible repository search during #31. Establish its repository and native build/test access before claiming completion. Install the immutable upstream SDK artifact with lockfile and integrity verification; remove custom transport, queue, batching and retry code rather than wrap it. Use the host consent endpoint and canonical /api/v1/signals/collect/browser-batch. Configure native encrypted storage/SQLCipher and secure credential handling. The host owns product-specific screen IDs and event calls.
+Locate the actual maintained iOS/Android/Expo application source; it was not found in the Ilmu360 backend tree or accessible repository search during #31. Establish its repository and native build/test access before claiming completion. Install the immutable upstream SDK artifact with lockfile and integrity verification; remove custom transport, queue, batching and retry code rather than wrap it. Use the host consent endpoint and canonical batch endpoint returned by the consent response. Configure native encrypted storage/SQLCipher and secure credential handling. The host owns product-specific screen IDs and event calls.
 
 Acceptance: clean install, typecheck, real iOS/Android builds, offline/restart/retry, stable idempotency, durable receipts, no secret persistence, and no obsolete collector references in source, docs or routes.
 
@@ -50,8 +50,8 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 
 ## Implementation checkpoint
 
-- Commerce integration candidate: `402397de4f25e1880dae20f5f366ce6533c9b4d9`. This pin is for exact-source backend verification; no registry package has been published or installed in the actual mobile app.
-- Native consent grant and revision use the Commerce API; single and bulk token revocations share the host token lock and transaction with grant withdrawal. No-create withdrawal is covered by regression tests.
+- Commerce integration candidate: `70201395315b42732d1e6fe7086b404409f8edd5`. This pin is for exact-source backend verification; no registry package has been published or installed in the actual mobile app.
+- Native consent grant and revision use the Commerce API; single and bulk token revocations share the host token lock and transaction with owner-scoped subject withdrawal, including inactive properties. No-create withdrawal is covered by regression tests.
 - Identity choice defaults to analytics-only. An explicit authenticated opt-in derives the account reference from the host user and links only its grant-local anonymous identity. Independent devices retain independent grants. Permission transitions require fresh client identifiers.
 - Feature-owned declarations register directly with the native catalog; the old local registry and contributor contract are removed. Product-specific property redaction remains application-owned.
 - #31 prerequisite backend Quality run 49104788172 passed all 12 runtime shards and static/format checks. #37 includes those changes while its base is refactor for CI. Do not merge #37 before the prerequisite or against an unreleased Commerce revision.
