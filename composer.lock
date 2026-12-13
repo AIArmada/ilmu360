@@ -18716,7 +18716,7 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-12T19:33:25Z"
+            "time": "2026-12-12T19:33:25+00:00"
         },
         {
             "name": "amphp/amp",
