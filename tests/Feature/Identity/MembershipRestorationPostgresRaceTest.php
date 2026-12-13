@@ -281,7 +281,7 @@ it('serializes reset initiation against restoration even while the account row i
         $user->delete();
 
         $restore = fn () => User::restoreDeletedUser($accountId);
-        $send = fn () => (new LockedPasswordBrokerManager(app()))->broker()->sendResetLink(['email' => 'RESET-RACE@EXAMPLE.TEST']);
+        $send = fn () => new LockedPasswordBrokerManager(app())->broker()->sendResetLink(['email' => 'RESET-RACE@EXAMPLE.TEST']);
 
         DB::connection($firstName)->transaction(function () use ($restoreFirst, $restore, $send, $firstName, $secondName): void {
             if ($restoreFirst) {
