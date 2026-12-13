@@ -60,7 +60,7 @@ class EventSeeder extends Seeder
         OwnerContext::withOwner(null, function (): void {
             $hadEvents = Event::query()->exists();
 
-            $this->seedIlmu360Schedule();
+            DB::transaction(fn () => $this->seedIlmu360Schedule());
 
             if (! $hadEvents) {
                 $this->seedBulkEvents();
@@ -569,7 +569,7 @@ class EventSeeder extends Seeder
             })
             ->orderBy('id')
             ->get()
-            ->filter(fn (Event $event): bool => $event->schedule_kind === $eventAttributes['schedule_kind']);
+            ->filter(fn (Event $event): bool => $event->schedule_kind?->value === $eventAttributes['schedule_kind']);
 
         if (is_string($personName) && $personName !== '') {
             $matchedEvent = $matchingEvents->first(fn (Event $event): bool => $event->keyPeople

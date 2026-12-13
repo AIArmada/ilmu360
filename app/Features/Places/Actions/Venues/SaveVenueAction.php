@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -45,13 +46,19 @@ final readonly class SaveVenueAction
 
             $address = is_array($data['address'] ?? null) ? $data['address'] : [];
 
+            $status = array_key_exists('status', $data) ? (string) $data['status'] : ($creating ? 'verified' : (string) $venue->getAttribute('status'));
+
+            if (! in_array($status, ['pending', 'verified', 'rejected', 'inactive'], true)) {
+                throw new InvalidArgumentException('Invalid venue status.');
+            }
+
             $venue->fill([
                 'name' => $this->normalizeRequiredString($data['name'] ?? $venue->getAttribute('name'), 'Venue'),
                 'venue_type' => array_key_exists('type', $data)
                     ? $this->normalizeVenueType($data['type'] ?? null)
                     : $this->normalizeVenueType($venue->getAttribute('venue_type')),
                 'description' => array_key_exists('description', $data) ? $data['description'] : $venue->getAttribute('description'),
-                'status' => array_key_exists('status', $data) ? (string) $data['status'] : ($creating ? 'verified' : (string) $venue->getAttribute('status')),
+                'status' => $status,
                 'visibility' => array_key_exists('visibility', $data) ? (string) $data['visibility'] : ($creating ? 'public' : (string) ($venue->getAttribute('visibility') ?? 'public')),
             ]);
 

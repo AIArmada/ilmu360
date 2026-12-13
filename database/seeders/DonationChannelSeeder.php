@@ -6,9 +6,11 @@ use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use BackedEnum;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class DonationChannelSeeder extends Seeder
 {
@@ -31,7 +33,7 @@ class DonationChannelSeeder extends Seeder
                 $donationChannels[] = $this->withId(DonationChannel::factory()->bankAccount()->make([
                     'donatable_type' => 'institution',
                     'donatable_id' => $institutionId,
-                    'status' => $status === 'verified' ? DonationChannelStatus::Verified : DonationChannelStatus::Pending,
+                    'status' => ($status instanceof BackedEnum ? $status->value : $status) === 'verified' ? DonationChannelStatus::Verified : DonationChannelStatus::Pending,
                     'is_default' => true,
                 ]));
 
@@ -39,7 +41,7 @@ class DonationChannelSeeder extends Seeder
                     $donationChannels[] = $this->withId(DonationChannel::factory()->duitnow()->make([
                         'donatable_type' => 'institution',
                         'donatable_id' => $institutionId,
-                        'status' => $status === 'verified' ? DonationChannelStatus::Verified : DonationChannelStatus::Pending,
+                        'status' => ($status instanceof BackedEnum ? $status->value : $status) === 'verified' ? DonationChannelStatus::Verified : DonationChannelStatus::Pending,
                     ]));
                 }
 
@@ -59,7 +61,7 @@ class DonationChannelSeeder extends Seeder
                     $donationChannels[] = $this->withId(DonationChannel::factory()->bankAccount()->make([
                         'donatable_type' => 'person',
                         'donatable_id' => $personId,
-                        'status' => $status === 'verified' ? DonationChannelStatus::Verified : DonationChannelStatus::Pending,
+                        'status' => ($status instanceof BackedEnum ? $status->value : $status) === 'verified' ? DonationChannelStatus::Verified : DonationChannelStatus::Pending,
                         'is_default' => true,
                     ]));
                 }
@@ -67,7 +69,9 @@ class DonationChannelSeeder extends Seeder
 
             foreach (array_chunk($donationChannels, 100) as $chunk) {
                 foreach ($chunk as $donationChannel) {
-                    $donationChannel->saveQuietly();
+                    if (! $donationChannel->save()) {
+                        throw new RuntimeException('Donation channel seed was vetoed.');
+                    }
                 }
             }
         });

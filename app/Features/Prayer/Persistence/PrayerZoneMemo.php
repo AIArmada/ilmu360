@@ -24,9 +24,8 @@ final class PrayerZoneMemo
 
     public function remember(float $latitude, float $longitude, string $zone): void
     {
-        // No TTL: zones don't move. Invalidated on unknown-zone 404.
         try {
-            $this->cache()->forever($this->memoKey($latitude, $longitude), strtoupper($zone));
+            $this->cache()->put($this->memoKey($latitude, $longitude), strtoupper($zone), now()->addDays(30));
         } catch (Throwable) {
             // Best-effort memo; the GPS lookup simply reruns next time.
         }

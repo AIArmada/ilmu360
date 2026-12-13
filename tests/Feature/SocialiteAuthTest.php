@@ -382,6 +382,6 @@ it('rejects a provider identity already linked to another account', function ():
     $accounts->link((string) $first->getKey(), 'google', 'exclusive-provider-identity', null);
 
     expect(fn () => $accounts->link((string) $second->getKey(), 'google', 'exclusive-provider-identity', null))
-        ->toThrow(\Illuminate\Validation\ValidationException::class)
+        ->toThrow(ValidationException::class)
         ->and(SocialAccount::query()->where('provider_id', 'exclusive-provider-identity')->sole()->user_id)->toBe($first->getKey());
 });

@@ -43,6 +43,16 @@ it('rejects a vetoed directory deletion', function (string $model, string $actio
         ->toThrow(RuntimeException::class, 'deletion was vetoed')
         ->and($record->fresh())->not->toBeNull();
 })->with([
-    'institution' => [Institution::class, \App\Features\Institutions\Actions\DeleteInstitutionAction::class],
-    'venue' => [\App\Features\Places\Models\Venue::class, \App\Features\Places\Actions\Venues\DeleteVenueAction::class],
+    'institution' => [Institution::class, App\Features\Institutions\Actions\DeleteInstitutionAction::class],
+    'venue' => [App\Features\Places\Models\Venue::class, App\Features\Places\Actions\Venues\DeleteVenueAction::class],
 ]);
+
+it('rejects invalid venue statuses at the write boundaries', function (): void {
+    $venue = App\Features\Places\Models\Venue::factory()->create(['status' => 'pending']);
+
+    expect(fn () => app(App\Features\Places\Actions\Venues\ChangeVenueStatusAction::class)->handle((string) $venue->getKey(), 'invalid'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(App\Features\Places\Actions\Venues\SaveVenueAction::class)->handle(['status' => 'invalid'], $venue))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($venue->refresh()->getRawOriginal('status'))->toBe('pending');
+});
