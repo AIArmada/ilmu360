@@ -388,12 +388,8 @@ final readonly class EventHomepageAndCollectionQueries
             ->where('involveable_id', $personId)
             ->where('role_code', '!=', EventKeyPersonRole::Speaker->value)
             ->where('visibility', 'public')
-            ->whereHas('event', function (Builder $query) use ($now, $past): void {
-                if ($query instanceof EventBuilder) {
-                    PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now);
-                } else {
-                    throw new \LogicException('Expected the configured event query builder.');
-                }
+            ->whereHas('event', function (EventBuilder $query) use ($now, $past): void {
+                PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now);
             });
 
         $total = (clone $query)->count();

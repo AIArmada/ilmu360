@@ -466,6 +466,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
             return null;
         }
 
+        /** @var FacilityType|null $type */
         $type = $facility->facilityType;
 
         if (! $type instanceof FacilityType || ! $type->is_active) {

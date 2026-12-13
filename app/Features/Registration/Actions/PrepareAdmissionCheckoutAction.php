@@ -250,7 +250,8 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         $session = $this->checkoutService->startCheckout($cartId);
 
         $attributionId = $this->activeAttribution->resolveId($request);
-        $occurredAt = $session->created_at instanceof CarbonInterface ? $session->created_at : now();
+        $createdAt = $session->getAttribute('created_at');
+        $occurredAt = $createdAt instanceof CarbonInterface ? $createdAt : now();
 
         $paymentData = [];
         $paymentData['event_checkout'] = [
