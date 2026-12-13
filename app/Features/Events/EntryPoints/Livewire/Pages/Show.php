@@ -26,7 +26,6 @@ use App\Features\Events\Services\EventDetailPresenter;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\States\EventStatus\Approved;
 use App\Features\Events\States\EventStatus\Cancelled;
-use App\Features\Events\States\EventStatus\EventStatus;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Events\Support\VenueAddressResolver;
@@ -1210,24 +1209,16 @@ class Show extends Component
     {
         $status = $event->status;
 
-        if ($status instanceof EventStatus) {
-            return $status->equals(Approved::class)
-                || $status->equals(Pending::class)
-                || $status->equals(Cancelled::class);
-        }
-
-        return in_array((string) $status, Event::PUBLIC_STATUSES, true);
+        return $status->equals(Approved::class)
+            || $status->equals(Pending::class)
+            || $status->equals(Cancelled::class);
     }
 
     protected function isEngagementStatus(Event $event): bool
     {
         $status = $event->status;
 
-        if ($status instanceof EventStatus) {
-            return $status->equals(Approved::class) || $status->equals(Pending::class);
-        }
-
-        return in_array((string) $status, Event::ENGAGEABLE_STATUSES, true);
+        return $status->equals(Approved::class) || $status->equals(Pending::class);
     }
 
     protected function isSearchIndexable(Event $event): bool
@@ -1238,22 +1229,14 @@ class Show extends Component
 
         $status = $event->status;
 
-        if ($status instanceof EventStatus) {
-            return $status->equals(Approved::class) || $status->equals(Cancelled::class);
-        }
-
-        return in_array((string) $status, ['approved', 'cancelled'], true);
+        return $status->equals(Approved::class) || $status->equals(Cancelled::class);
     }
 
     protected function isCancelledStatus(Event $event): bool
     {
         $status = $event->status;
 
-        if ($status instanceof EventStatus) {
-            return $status->equals(Cancelled::class);
-        }
-
-        return (string) $status === 'cancelled';
+        return $status->equals(Cancelled::class);
     }
 
     /**
