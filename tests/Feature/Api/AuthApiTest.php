@@ -8,7 +8,9 @@ use App\Features\Identity\Api\AccountPreferences;
 use App\Features\Identity\Api\PrayerType;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
@@ -45,6 +47,25 @@ it('registers an api user and returns a bearer token', function () {
         ->assertJsonPath('data.email', 'mobile@example.test')
         ->assertJsonPath('data.current_team_id', null)
         ->assertJsonPath('meta.request_id', fn (string $requestId) => filled($requestId));
+});
+
+it('rolls back api registration when issuing its initial token is vetoed', function () {
+    EventFacade::fake([Registered::class]);
+    PersonalAccessToken::creating(static fn (): bool => false);
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->postJson(route('api.auth.register'), [
+        'name' => 'Token Veto User',
+        'email' => 'token-veto@example.test',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'device_name' => 'Vetoed Device',
+    ]))->toThrow(RuntimeException::class, 'Account token creation was vetoed.');
+
+    $this->assertDatabaseMissing('users', ['email' => 'token-veto@example.test']);
+    $this->assertDatabaseMissing('personal_access_tokens', ['name' => 'Vetoed Device']);
+    EventFacade::assertNotDispatched(Registered::class);
 });
 
 it('logs in an api user with phone credentials and returns a bearer token', function () {

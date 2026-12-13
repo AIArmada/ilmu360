@@ -8,6 +8,7 @@ use App\Features\Identity\Api\AccountAccess;
 use App\Features\Identity\Api\AccountSession;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class RegisterApiUserAction
@@ -25,16 +26,21 @@ final readonly class RegisterApiUserAction
      */
     public function handle(array $input, string $deviceName, Request $request): AccountSession
     {
-        $accountId = (string) $this->registration->handle($input)->getKey();
+        $session = DB::transaction(function () use ($input, $deviceName): AccountSession {
+            $accountId = (string) $this->registration->handle($input)->getKey();
 
-        $this->accounts->dispatchRegistered($accountId);
+            return new AccountSession(
+                accountId: $accountId,
+                accessToken: $this->accounts->issueToken($accountId, $deviceName),
+            );
+        });
 
-        $accessToken = $this->accounts->issueToken($accountId, $deviceName);
+        $this->accounts->dispatchRegistered($session->accountId);
 
         $this->signals->record(
             eventName: 'auth.login',
             eventCategory: 'auth',
-            actorId: $accountId,
+            actorId: $session->accountId,
             properties: [
                 'method' => 'api_token',
                 'created_account' => true,
@@ -42,9 +48,6 @@ final readonly class RegisterApiUserAction
             request: $request,
         );
 
-        return new AccountSession(
-            accountId: $accountId,
-            accessToken: $accessToken,
-        );
+        return $session;
     }
 }
