@@ -340,6 +340,12 @@ jobs:
           fi
           vendor/bin/pint --test --parallel --cache-file=.pint.cache
 
+      - name: Report exact Pint changes
+        if: failure() && steps.run-pint.outcome == 'failure'
+        run: |
+          vendor/bin/pint --parallel
+          git diff -- '*.php'
+
       - name: Save Pint cache
         if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
