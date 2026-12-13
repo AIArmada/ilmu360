@@ -10,7 +10,6 @@ use Closure;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Auth\Passwords\DatabaseTokenRepository;
 use Illuminate\Auth\Passwords\PasswordBroker;
-use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Timebox;
 use LogicException;
@@ -82,13 +81,6 @@ final class LockedPasswordBroker extends PasswordBroker
 
             return $status;
         }, $this->timeboxDuration);
-    }
-
-    public function deleteToken(CanResetPassword $user)
-    {
-        $this->connection();
-
-        parent::deleteToken($user);
     }
 
     /**

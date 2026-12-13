@@ -8,11 +8,9 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Identity\Api\AccountLifecycle;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
-use App\Platform\Auth\LockedPasswordBroker;
 use App\Shared\Auth\AccountEmailLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
 use LogicException;
 use RuntimeException;
 use Spatie\DeletedModels\Models\DeletedModel;
@@ -180,13 +178,13 @@ trait HasUserRestoration
 
         DB::table('sessions')->where('user_id', $this->id)->delete();
         if (AccountEmailLock::normalize($this->email) !== null) {
-            $broker = Password::broker();
+            $table = config('auth.passwords.users.table');
 
-            if (! $broker instanceof LockedPasswordBroker) {
-                throw new LogicException('The account password broker is not locked.');
+            if (! is_string($table) || $table === '') {
+                throw new LogicException('The account password reset table is not configured.');
             }
 
-            $broker->deleteToken($this);
+            $this->getConnection()->table($table)->where('email', $this->email)->delete();
         }
         DB::table('oauth_auth_codes')->where('user_id', $this->id)->delete();
         DB::table('oauth_device_codes')->where('user_id', $this->id)->delete();
