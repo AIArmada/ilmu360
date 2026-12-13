@@ -54,7 +54,6 @@ class Occurrence extends Show
 
     protected function loadOccurrencePage(Event $event, string $occurrenceSlug, ?string $occurrenceId = null): void
     {
-        $this->authorizeEventView($event);
         $event->unsetRelations();
         $discovery = app(PublicScheduleDiscoveryService::class);
 
@@ -73,6 +72,8 @@ class Occurrence extends Show
                 ->orderBy('created_at')
                 ->orderBy('id');
         }]);
+
+        $this->authorizeEventView($event);
 
         $occurrence = $occurrenceId === null
             ? app(PublicScheduleDetailResolver::class)->occurrence($event, $occurrenceSlug)

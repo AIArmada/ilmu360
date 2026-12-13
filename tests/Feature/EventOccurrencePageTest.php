@@ -281,6 +281,22 @@ it('returns 404 for an unknown occurrence slug', function (): void {
     ]))->assertNotFound();
 });
 
+it('rejects an unreachable parent even when its occurrence is public', function (array $attributes): void {
+    Event::query()->whereKey($this->event->getKey())->update($attributes);
+
+    $this->get(route('events.occurrence', [
+        'event' => $this->event,
+        'occurrenceSlug' => PublicScheduleSlug::occurrence(
+            slug: (string) $this->occurrence->slug,
+            title: $this->occurrence->title,
+            id: (string) $this->occurrence->getKey(),
+        ),
+    ]))->assertNotFound();
+})->with([
+    'private' => [['visibility' => 'private']],
+    'unpublished' => [['published_at' => null]],
+]);
+
 it('returns 404 for a non-public occurrence', function (): void {
     $this->occurrence->update(['status' => 'draft']);
 
