@@ -81,7 +81,7 @@ it('declares the Contributions feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/Contributions/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
     expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'Contributions'])
-        ->and($manifest['owns'])->toBe(['table:contribution_requests'])
+        ->and($manifest['owns'])->toBe(['store:verified-institution-maps-selections', 'table:contribution_requests'])
         ->and(app()->getLoadedProviders())->toHaveKey(ContributionsServiceProvider::class);
 });
 
