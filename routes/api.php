@@ -70,9 +70,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/mobile/telemetry/consent', [MobileTelemetryController::class, 'updateConsent'])
             ->middleware('throttle:10,1')
             ->name('mobile-telemetry.consent');
-        Route::post('/mobile/telemetry/events', [MobileTelemetryController::class, 'store'])
-            ->middleware('throttle:mobile-telemetry')
-            ->name('mobile-telemetry.store');
         Route::post('/submit-event', [EventSubmissionController::class, 'store'])
             ->middleware('throttle:event-submission')
             ->name('submit-event.store');

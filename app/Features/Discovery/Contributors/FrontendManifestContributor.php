@@ -153,10 +153,9 @@ final readonly class FrontendManifestContributor implements FrontendFormContract
                 ],
                 'mobile_telemetry' => [
                     'method' => 'POST',
-                    'endpoint' => route('api.client.mobile-telemetry.store'),
-                    'schema_endpoint' => route('api.client.forms.mobile-telemetry'),
+                    'consent_endpoint' => route('api.client.mobile-telemetry.consent'),
+                    'batch_endpoint' => route('signals.collect.browser-batch'),
                     'auth_required' => false,
-                    'bearer_auth_optional' => true,
                     'native_only' => true,
                     'intended_clients' => ['ios', 'ipados', 'android'],
                     'required_headers' => ['X-Ilmu360-Client-Origin'],

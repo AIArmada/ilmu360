@@ -44,7 +44,7 @@ final class SignalsDocsExtension extends OperationExtension
     ];
 
     private const array NAMED_OPERATIONS = [
-        'signals.collect.browser-batch' => 'Accept consented browser events with per-event receipts',
+        'signals.collect.browser-batch' => 'Accept consented browser and native SDK events with durable per-event receipts',
         'signals.collect.server-batch' => 'Accept signed trusted events with per-event receipts',
         'signals.analytics.query' => 'Run an authorized bounded analytics query',
         'signals.analytics.schedules.index' => 'List authorized report schedules',

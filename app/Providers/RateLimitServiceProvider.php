@@ -53,15 +53,6 @@ class RateLimitServiceProvider extends ServiceProvider
         // ceiling keyed by both account and network address.
         RateLimiter::for('share-claim', fn (Request $request) => Limit::perMinute(10)->by(($request->user()?->id ?: 'guest').'|'.$request->ip()));
 
-        // Native mobile telemetry is batched and may be sent frequently by iOS/Android clients.
-        RateLimiter::for('mobile-telemetry', function (Request $request) {
-            $actor = $request->user('sanctum');
-            $identifier = $actor !== null
-                ? 'account:'.$actor->getAuthIdentifier()
-                : 'ip:'.$request->ip();
-
-            return Limit::perMinute(120)->by($identifier);
-        });
     }
 
     /** @return list<Limit> */
