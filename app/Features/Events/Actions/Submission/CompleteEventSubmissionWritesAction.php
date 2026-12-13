@@ -53,11 +53,15 @@ final readonly class CompleteEventSubmissionWritesAction
             throw new RuntimeException("The event [{$eventId}] does not exist.");
         }
 
-        $event->forceFill(['registration_mode' => RegistrationMode::None->value])->save();
-        $event->accessPolicy()->updateOrCreate(
-            ['event_id' => $event->getKey()],
-            ['registration_required' => false, 'walk_in_allowed' => true],
-        );
+        if (! $event->forceFill(['registration_mode' => RegistrationMode::None->value])->save()) {
+            throw new RuntimeException('Event registration mode was not saved.');
+        }
+
+        $policy = $event->accessPolicy()->firstOrNew(['event_id' => $event->getKey()]);
+
+        if (! $policy->fill(['registration_required' => false, 'walk_in_allowed' => true])->save()) {
+            throw new RuntimeException('Event access policy was not saved.');
+        }
 
         if ($autoApproved) {
             return 'approve';
@@ -91,13 +95,17 @@ final readonly class CompleteEventSubmissionWritesAction
                 continue;
             }
 
-            $submission->contactMethods()->create([
+            $contact = $submission->contactMethods()->create([
                 'type' => $type->value,
                 'purpose' => ContactPurpose::General->value,
                 'value' => $state[$key],
                 'is_public' => false,
                 'sort_order' => $order++,
             ]);
+
+            if (! $contact->exists) {
+                throw new RuntimeException('Submitter contact was not created.');
+            }
         }
     }
 }

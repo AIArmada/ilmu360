@@ -1,8 +1,10 @@
 <?php
 
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\ScheduleKind;
+use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventAudienceProfile;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
@@ -903,3 +905,27 @@ it('rejects an appended occurrence with actor, review reason and outcome telemet
         ->and(data_get($signalEvent->properties, 'event_occurrence_id'))->toBe((string) $occurrence->getKey())
         ->and(data_get($signalEvent->properties, 'reason_code'))->toBe('inaccurate_details');
 });
+
+it('rolls back public submissions when required writes are vetoed', function (string $stage, string $message): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $counts = [Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()];
+
+    match ($stage) {
+        'parent' => Event::creating(static fn (): bool => false),
+        'schedule' => Event::saving(static fn (Event $event): ?bool => $event->exists ? false : null),
+        'policy' => EventAccessPolicy::saving(static fn (): bool => false),
+        'contact' => ContactMethod::creating(static fn (): bool => false),
+    };
+
+    expect(fn () => app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution),
+        request: publicOccurrenceGroupingRequest(),
+    ))->toThrow(RuntimeException::class, $message);
+
+    expect([Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()])->toBe($counts);
+})->with([
+    'parent' => ['parent', 'Event parent was not created.'],
+    'schedule' => ['schedule', 'Event schedule kind was not saved.'],
+    'policy' => ['policy', 'Event access policy was not saved.'],
+    'contact' => ['contact', 'Submitter contact was not created.'],
+]);

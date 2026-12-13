@@ -18,6 +18,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use Illuminate\Support\Arr;
+use RuntimeException;
 
 final readonly class PersistNewEventSubmissionAction
 {
@@ -61,11 +62,13 @@ final readonly class PersistNewEventSubmissionAction
         );
 
         if (! $occurrencePendingReview) {
-            $event->forceFill([
+            if (! $event->forceFill([
                 'schedule_kind' => $event->occurrences()->whereState('status', Scheduled::class)->count() > 1
                     ? ScheduleKind::CustomChain
                     : ScheduleKind::Single,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Event schedule kind was not saved.');
+            }
         }
 
         $submissionData = [
@@ -124,6 +127,10 @@ final readonly class PersistNewEventSubmissionAction
             'metadata' => $metadata,
         ], $submission->autoApproved ? ['status' => 'pending'] : []));
 
+        if (! $event->exists) {
+            throw new RuntimeException('Event parent was not created.');
+        }
+
         $primaryOrganizer = $groupIdentity === null
             ? $submission->primaryOrganizer
             : Institution::query()->find($groupIdentity['institution_id']) ?? $submission->primaryOrganizer;
@@ -163,6 +170,8 @@ final readonly class PersistNewEventSubmissionAction
             'prayer_slot',
         ]);
 
-        $event->forceFill(['metadata' => $metadata])->save();
+        if (! $event->forceFill(['metadata' => $metadata])->save()) {
+            throw new RuntimeException('Event group identity was not saved.');
+        }
     }
 }

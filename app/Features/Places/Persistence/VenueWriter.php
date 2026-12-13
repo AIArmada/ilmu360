@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Places\Persistence;
 
 use App\Features\Places\Models\Venue;
+use RuntimeException;
 
 /**
  * Owns the transactional venue row delete.
@@ -15,8 +16,12 @@ use App\Features\Places\Models\Venue;
  */
 final readonly class VenueWriter
 {
-    public function delete(Venue $venue): ?bool
+    public function delete(Venue $venue): void
     {
-        return $venue->getConnection()->transaction(static fn (): ?bool => $venue->delete());
+        $venue->getConnection()->transaction(static function () use ($venue): void {
+            if (! $venue->delete()) {
+                throw new RuntimeException('Venue deletion was vetoed.');
+            }
+        });
     }
 }

@@ -239,3 +239,24 @@ it('does not archive or detach an already deleted account through a stale instan
         ->and($stale->exists)->toBeFalse()
         ->and(DeletedModel::query()->where('key', $accountId)->count())->toBe(1);
 });
+
+it('revokes credentials inserted after deletion cleanup before restoring an account', function (): void {
+    $user = User::factory()->create();
+    $accountId = (string) $user->getKey();
+
+    expect($user->delete())->toBeTrue();
+
+    $lateToken = $user->createToken('late-credential')->accessToken;
+    DB::table('password_reset_tokens')->insert([
+        'email' => $user->email,
+        'token' => 'late-reset-token',
+        'created_at' => now(),
+    ]);
+
+    expect($lateToken->fresh())->not->toBeNull();
+
+    $restored = User::restoreDeletedUser($accountId);
+
+    expect($restored->tokens()->count())->toBe(0);
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+});

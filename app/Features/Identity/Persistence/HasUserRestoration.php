@@ -104,14 +104,18 @@ trait HasUserRestoration
 
     public static function restoreDeletedUser(mixed $key): self
     {
-        /** @var self $restoredUser */
-        $restoredUser = DB::transaction(static fn (): Model => self::restore($key, static function (Model $restoredModel, DeletedModel $deletedModel): void {
-            unset($deletedModel);
+        return DB::transaction(static function () use ($key): self {
+            /** @var self $restoredUser */
+            $restoredUser = self::restore($key, static function (Model $restoredModel, DeletedModel $deletedModel): void {
+                unset($deletedModel);
 
-            unset($restoredModel->deleted_relations_snapshot);
-        }));
+                unset($restoredModel->deleted_relations_snapshot);
+            });
 
-        return $restoredUser;
+            $restoredUser->deleteAuthenticationState();
+
+            return $restoredUser;
+        });
     }
 
     public static function afterRestoringModel(Model $restoredModel, DeletedModel $deletedModel): void
