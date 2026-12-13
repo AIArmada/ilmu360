@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Platform\Telemetry;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use Carbon\CarbonImmutable;
@@ -24,7 +25,7 @@ final readonly class UpdateMobileTelemetryConsentAction
     {
         return OwnerContext::withOwner(null, function () use ($allow, $handle): array {
             $property = $this->properties->resolve();
-            abort_if($property === null, 404);
+            abort_if(! $property instanceof BrowserProperty, 404);
 
             $subject = $handle === null ? null : $this->subject($property->id, $handle);
 
