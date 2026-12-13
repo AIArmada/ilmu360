@@ -64,6 +64,9 @@ jobs:
       - name: Validate the application PostgreSQL verification harness
         run: bash -n verify/cli/verify-app
 
+      - name: Verify focused integration worker harness
+        run: python3 .github/scripts/test-shards.py self-test
+
       - name: Verify Commerce deployment source guard
         run: |
           sh -n scripts/deploy.sh scripts/verify-commerce-source.sh
