@@ -926,7 +926,18 @@ jobs:
             jq -e 'type == "array" and length > 0' "$evidence/$side.json" > /dev/null
             jq -S 'sort_by([.domain // "", .method, .uri, .name // "", .action])' "$evidence/$side.json" > "$evidence/$side.sorted.json"
           done
-          diff -u "$evidence/base.sorted.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
+          set -o pipefail
+          jq -S '
+            def retired:
+              .action == "Closure" and .domain == null and .method == "GET|HEAD"
+              and ((.uri == "docs/api" and .name == "scramble.docs.ui")
+                or (.uri == "docs/api.json" and .name == "scramble.docs.document"))
+              and (.path | startswith("vendor/dedoc/scramble/src/ScrambleServiceProvider.php:"));
+            map(select(retired))
+          ' "$evidence/base.sorted.json" > "$evidence/retired-default-scramble-routes.json"
+          jq -e 'length == 2 and (map(.uri) | sort) == ["docs/api", "docs/api.json"]' "$evidence/retired-default-scramble-routes.json" > /dev/null
+          jq -S --slurpfile retired "$evidence/retired-default-scramble-routes.json" '. - $retired[0]' "$evidence/base.sorted.json" > "$evidence/base.expected.json"
+          diff -u "$evidence/base.expected.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
 
       - name: Preserve native route comparison evidence
         if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true' }}
