@@ -2,16 +2,21 @@
 
 declare(strict_types=1);
 
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use App\Features\Identity\Api\AccountAccess;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 
 it('requires an explicit native analytics consent choice', function (): void {
     $url = '/api/v1/mobile/telemetry/consent';
@@ -287,4 +292,102 @@ it('honors explicit guest denial while the original tracked property is disabled
 
     $this->postJson($url, ['decision' => 'deny'])->assertOk();
     expect(SignalConsent::query()->where('tracked_property_id', $property->id)->count())->toBe(1);
+});
+
+it('treats a blank consent handle as omitted and rejects nonempty invalid handles', function (): void {
+    $url = '/api/v1/mobile/telemetry/consent';
+    $this->withHeader('X-Ilmu360-Client-Origin', 'ios')
+        ->withHeader('X-Signals-Consent-Handle', '')
+        ->postJson($url, ['decision' => 'deny'])->assertOk()->assertJsonPath('data.consent_handle', null);
+
+    $this->withHeader('X-Signals-Consent-Handle', '   ')
+        ->postJson($url, ['decision' => 'allow'])->assertOk()->assertJsonPath('data.allowed', true);
+    $this->withHeader('X-Signals-Consent-Handle', 'invalid')
+        ->postJson($url, ['decision' => 'deny'])->assertUnprocessable()->assertJsonValidationErrors('consent_handle');
+});
+
+it('revokes all bearer tokens and withdraws their grants on password reset', function (string $method): void {
+    $user = User::factory()->create();
+    $first = $user->createToken('First device');
+    $second = $user->createToken('Second device');
+    $user->createToken('Unconsented device');
+    $url = '/api/v1/mobile/telemetry/consent';
+
+    $this->withHeader('X-Ilmu360-Client-Origin', 'ios')->withToken($first->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertOk();
+    Auth::forgetGuards();
+    $this->withToken($second->plainTextToken)->postJson($url, ['decision' => 'allow'])->assertOk();
+
+    $access = app(AccountAccess::class);
+    if ($method === 'resetPassword') {
+        $access->resetPassword((string) $user->getKey(), 'new-password');
+    } else {
+        $access->persistResetPassword((string) $user->getKey(), 'new-password');
+    }
+
+    expect($user->tokens()->count())->toBe(0)
+        ->and(Hash::check('new-password', (string) $user->fresh()->getAuthPassword()))->toBeTrue()
+        ->and(SignalConsent::query()->where('status', 'granted')->count())->toBe(0)
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(2);
+
+    Auth::forgetGuards();
+    $this->postJson($url, ['decision' => 'allow'])->assertUnauthorized();
+})->with(['resetPassword', 'persistResetPassword']);
+
+it('retires linked identity and queued observations when analytics consent is downgraded', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('Linked device');
+    $url = '/api/v1/mobile/telemetry/consent';
+
+    $this->withHeader('X-Ilmu360-Client-Origin', 'ios')->withToken($token->plainTextToken);
+    $grant = $this->postJson($url, ['decision' => 'allow', 'identity_linkage' => true, 'anonymous_id' => 'linked-installation'])
+        ->assertOk()->assertJsonPath('data.identity_linkage', true);
+    $identity = SignalIdentity::query()->sole();
+    $event = [
+        'event_name' => 'custom.mobile.screen',
+        'event_category' => 'screen_view',
+        'idempotency_key' => 'linked-processed',
+        'anonymous_id' => 'linked-installation',
+        'session_identifier' => 'linked-session',
+        'consent_token' => $grant->json('data.consent_token'),
+        'consent_revision' => $grant->json('data.consent_revision'),
+        'properties' => ['client_origin' => 'mobile', 'client_platform' => 'ios', 'screen' => 'catalog'],
+    ];
+    $this->withHeader('Origin', (string) config('app.url'))
+        ->postJson($grant->json('data.batch_endpoint'), ['write_key' => $grant->json('data.write_key'), 'events' => [$event]])
+        ->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
+    $this->artisan('signals:process-inbox')->assertSuccessful();
+    $session = SignalSession::query()->where('consent_id', $identity->consent_id)->sole();
+    $this->postJson($grant->json('data.batch_endpoint'), ['write_key' => $grant->json('data.write_key'), 'events' => [[...$event, 'idempotency_key' => 'linked-pending']]])
+        ->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
+
+    $renewed = $this->withHeader('X-Signals-Consent-Handle', $grant->json('data.consent_handle'))
+        ->postJson($url, ['decision' => 'allow', 'identity_linkage' => false])->assertOk()
+        ->assertJsonPath('data.identity_linkage', false);
+    expect($renewed->json('data.consent_revision'))->not->toBe($grant->json('data.consent_revision'))
+        ->and($identity->fresh()->external_id)->toBeNull()
+        ->and($identity->fresh()->anonymous_id)->toBeNull()
+        ->and($session->fresh()->session_identifier)->toBeNull()
+        ->and(SignalInbox::query()->where('idempotency_key', 'linked-pending')->sole()->status)->toBe('discarded');
+    $this->postJson($grant->json('data.batch_endpoint'), ['write_key' => $grant->json('data.write_key'), 'events' => [[...$event, 'idempotency_key' => 'linked-stale']]])
+        ->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
+});
+
+it('returns forbidden and rolls back the grant when the identity authority refuses linkage', function (): void {
+    $token = User::factory()->create()->createToken('Device');
+    $url = '/api/v1/mobile/telemetry/consent';
+    $this->withHeader('X-Ilmu360-Client-Origin', 'ios')->withToken($token->plainTextToken);
+    $grant = $this->postJson($url, ['decision' => 'allow'])->assertOk();
+    $consent = SignalConsent::query()->where('status', 'granted')->sole();
+    $before = $consent->getAttributes();
+
+    $this->mock(IdentityLinkAdministration::class, function ($mock): void {
+        $mock->shouldReceive('link')->once()->andThrow(new SignalConsentDenied);
+    });
+    $this->withHeader('X-Signals-Consent-Handle', $grant->json('data.consent_handle'))
+        ->postJson($url, ['decision' => 'allow', 'identity_linkage' => true, 'anonymous_id' => 'denied-installation'])
+        ->assertForbidden();
+
+    expect($consent->fresh()->getAttributes())->toBe($before)
+        ->and(SignalIdentity::query()->count())->toBe(0);
 });

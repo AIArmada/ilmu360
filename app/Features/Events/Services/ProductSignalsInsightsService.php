@@ -32,9 +32,14 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
         $withResults = $discoveryEvents->filter(fn (SignalEvent $event): bool => (int) data_get($event->properties, 'result_count', 0) > 0)->count();
         $durations = EventSubmission::query()
             ->whereNotNull('submitted_at')
-            ->whereHas('event', fn ($query) => $query->whereNotNull('published_at'))
+            ->whereHas('event', fn ($query) => $query
+                ->whereBetween('published_at', [now()->subDays($days), now()])
+                ->whereColumn('published_at', '>=', 'event_submissions.submitted_at'))
             ->with('event:id,published_at')
-            ->get()
+            ->latest('submitted_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get(['id', 'event_id', 'submitted_at'])
             ->map(function (EventSubmission $submission): ?float {
                 $publishedAt = $submission->event?->published_at;
 

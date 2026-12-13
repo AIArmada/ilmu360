@@ -69,7 +69,6 @@ final readonly class ProductSignalsClientContext
         $clientName = $this->firstFilledValue($request, [
             ['header', 'X-Ilmu360-Client-Name'],
             ['header', 'X-Client-Name'],
-            ['query', 'client_name'],
         ]);
         $clientVersion = $this->firstFilledValue($request, [
             ['header', 'X-Ilmu360-Client-Version'],
@@ -85,7 +84,7 @@ final readonly class ProductSignalsClientContext
             ['query', 'app_build'],
         ]);
 
-        if ($clientName !== null) {
+        if ($clientName !== null && preg_match('/\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}\z/', $clientName) === 1) {
             $properties['client_name'] = $clientName;
         }
 
@@ -240,7 +239,7 @@ final readonly class ProductSignalsClientContext
             $value = $this->valueFromRequest($request, $sourceType, $key);
 
             if ($value !== null) {
-                return Str::limit($value, 120, '');
+                return $value;
             }
         }
 

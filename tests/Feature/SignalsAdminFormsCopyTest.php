@@ -248,9 +248,25 @@ it('limits the product scorecard to relevant discovery observations and positive
     $event = Event::factory()->create(['published_at' => $publishedAt]);
     EventSubmission::factory()->create(['event_id' => $event->id, 'submitted_at' => $publishedAt->copy()->subMinutes(30)]);
 
+    $negative = Event::factory()->create(['published_at' => $publishedAt]);
+    EventSubmission::factory()->create(['event_id' => $negative->id, 'submitted_at' => $publishedAt->copy()->addMinutes(15)]);
+    $historical = Event::factory()->create(['published_at' => now()->subDays(31)]);
+    EventSubmission::factory()->create(['event_id' => $historical->id, 'submitted_at' => now()->subDays(32)]);
+
     $report = app(ProductSignalsInsights::class)->dashboard(limit: 2);
     expect($report['search_to_result'])->toBe(['searches' => 2, 'with_results' => 1, 'rate' => 50.0])
         ->and($report['zero_result_filters'])->toBe([['key' => 'events · district', 'count' => 1]])
-        ->and($report['moderation_minutes']['median'])->toBe(30.0)
+        ->and($report['moderation_minutes'])->toBe(['median' => 30.0, 'p90' => 30.0])
         ->and($report)->not->toHaveKeys(['summary', 'origin_breakdown', 'platform_breakdown', 'transport_breakdown', 'recent_events']);
+});
+
+it('bounds moderation observations to the requested reporting window and sample limit', function (): void {
+    foreach ([10, 20, 60] as $minutes) {
+        $publishedAt = now()->subMinute();
+        $event = Event::factory()->create(['published_at' => $publishedAt]);
+        EventSubmission::factory()->create(['event_id' => $event->id, 'submitted_at' => $publishedAt->subMinutes($minutes)]);
+    }
+
+    expect(app(ProductSignalsInsights::class)->dashboard(days: 1, limit: 2)['moderation_minutes'])
+        ->toBe(['median' => 10.0, 'p90' => 20.0]);
 });

@@ -14,8 +14,10 @@ use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
 use App\Models\User;
 use App\Platform\Telemetry\ProductSignalProperties;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use Database\Factories\SavedSearchFactory;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -570,4 +572,18 @@ it('records analytics-only login without an external identity or application ses
 
     expect($event->identity?->external_id)->toBeNull()
         ->and($event->signal_session_id)->toBeNull();
+});
+
+it('omits query supplied and malformed native client labels', function (): void {
+    $context = app(ProductSignalsClientContext::class);
+    $query = Request::create('/api/v1/events?client_name=private-name');
+    expect($context->properties($query))->not->toHaveKey('client_name');
+
+    foreach (['name@example.test', 'https://example.test', str_repeat('a', 65), "name\nvalue"] as $name) {
+        $request = Request::create('/api/v1/events', server: ['HTTP_X_CLIENT_NAME' => $name]);
+        expect($context->properties($request))->not->toHaveKey('client_name');
+    }
+
+    $request = Request::create('/api/v1/events', server: ['HTTP_X_CLIENT_NAME' => 'ilmu360 iOS']);
+    expect($context->properties($request)['client_name'])->toBe('ilmu360 iOS');
 });
