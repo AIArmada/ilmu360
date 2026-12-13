@@ -4,14 +4,18 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Events\Models\Event;
+use App\Features\Identity\Api\AccountAccess;
 use App\Features\Identity\Api\AccountPreferences;
 use App\Features\Identity\Api\PrayerType;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Socialite\Facades\Socialite;
@@ -84,6 +88,35 @@ it('logs in an api user with phone credentials and returns a bearer token', func
         ->assertJsonPath('data.token_type', 'Bearer')
         ->assertJsonPath('data.user.phone', '+60111222333')
         ->assertJsonPath('data.access_token', fn (string $token) => filled($token));
+});
+
+it('rejects incorrect credentials without locking the account row', function (): void {
+    $user = User::factory()->create(['password' => 'password']);
+    $locks = [];
+    DB::listen(static function (QueryExecuted $query) use (&$locks): void {
+        if (str_contains(strtolower($query->sql), 'for update') && str_contains($query->sql, '"users"')) {
+            $locks[] = $query->sql;
+        }
+    });
+
+    expect(fn () => app(AccountAccess::class)->authenticate((string) $user->email, 'incorrect', 'Invalid Device'))
+        ->toThrow(ValidationException::class)
+        ->and($locks)->toBeEmpty();
+});
+
+it('rejects issuance when the verified password changes before the account lock', function (): void {
+    $user = User::factory()->create(['password' => 'password']);
+    $replacementHash = Hash::make('replacement-password');
+
+    Hash::partialMock()->shouldReceive('check')->once()->andReturnUsing(static function () use ($user, $replacementHash): bool {
+        DB::table('users')->where('id', $user->getKey())->update(['password' => $replacementHash]);
+
+        return true;
+    });
+
+    expect(fn () => app(AccountAccess::class)->authenticate((string) $user->email, 'password', 'Stale Device'))
+        ->toThrow(ValidationException::class)
+        ->and($user->tokens()->where('name', 'Stale Device')->exists())->toBeFalse();
 });
 
 it('serializes the auth user payload with verification timestamps and timezone', function () {

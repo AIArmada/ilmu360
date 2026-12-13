@@ -170,17 +170,15 @@ final readonly class EventSubmissionsService implements EventSubmissions
         bool $parentCreated,
         bool $autoApproved,
     ): ?string {
-        return (new Event)->getConnection()->transaction(function () use ($eventId, $submissionId, $state, $storeSubmitterContacts, $sessionSubmission, $parentCreated, $autoApproved): ?string {
-            return $this->completeWrites->handle(
-                eventId: $eventId,
-                submissionId: $submissionId,
-                state: $state,
-                storeSubmitterContacts: $storeSubmitterContacts,
-                sessionSubmission: $sessionSubmission,
-                parentCreated: $parentCreated,
-                autoApproved: $autoApproved,
-            );
-        });
+        return (new Event)->getConnection()->transaction(fn (): ?string => $this->completeWrites->handle(
+            eventId: $eventId,
+            submissionId: $submissionId,
+            state: $state,
+            storeSubmitterContacts: $storeSubmitterContacts,
+            sessionSubmission: $sessionSubmission,
+            parentCreated: $parentCreated,
+            autoApproved: $autoApproved,
+        ));
     }
 
     /**
