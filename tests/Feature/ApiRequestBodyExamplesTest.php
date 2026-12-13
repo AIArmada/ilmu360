@@ -69,13 +69,13 @@ it('composes request examples from feature-owned contributors', function (): voi
             'post saved-searches',
             'put saved-searches/{savedSearch}',
             'post reports',
-            'post mobile/telemetry/events',
+            'post mobile/telemetry/consent',
             'post github-issues',
         ])
         ->and($examples['post reports']['category'])->toBe('wrong_info')
         ->and($examples['post institution-workspace/{institutionId}/members']['role_id'])->toBe('institution_admin')
-        ->and($examples['post mobile/telemetry/events']['events'])->toHaveCount(2)
-        ->and($examples['post mobile/telemetry/events']['events'][0]['event_name'])->toBe('screen.viewed');
+        ->and($examples['post mobile/telemetry/consent']['decision'])->toBe('allow')
+        ->and($examples)->not->toHaveKey('post mobile/telemetry/events');
 });
 
 it('leaves unrelated operation request bodies unchanged', function (): void {
