@@ -881,6 +881,32 @@ jobs:
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
           install-licensed-packages: 'true'
 
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Build browser assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium and system dependencies
+        run: |
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
       - name: Discover the complete test inventory
         run: vendor/bin/dune tests:discover "$RUNNER_TEMP/dune-discovery"
 
@@ -1147,6 +1173,9 @@ jobs:
           else
             npx playwright install --with-deps chromium
           fi
+
+      - name: Prepare isolated HTTP verification database
+        run: php artisan migrate:fresh --force --no-interaction
 
       - name: Drive the runtime verification harness
         env:
