@@ -9,6 +9,23 @@ use Illuminate\Support\Str;
 
 final readonly class ProductSignalsClientContext
 {
+    /** @return array<string, array{type: string, sensitivity: string}> */
+    public static function catalogProperties(): array
+    {
+        return array_fill_keys([
+            'route_name',
+            'request_method',
+            'client_origin',
+            'client_origin_source',
+            'client_platform',
+            'client_family',
+            'client_transport',
+            'client_name',
+            'app_version',
+            'app_build',
+        ], ['type' => 'string', 'sensitivity' => 'analytics']);
+    }
+
     /**
      * @return array{origin: string, source: string}|null
      */
@@ -37,20 +54,21 @@ final readonly class ProductSignalsClientContext
         }
 
         $resolvedOrigin = $this->resolveOrigin($request);
-        $origin = $resolvedOrigin['origin'];
+        $platform = $resolvedOrigin['origin'];
+        $family = $this->familyForOrigin($platform);
+        $api = $request->is('api/*');
 
         $properties = [
-            'client_origin' => $origin,
+            'client_origin' => $api ? ($resolvedOrigin['source'] === 'user_agent' ? 'api' : $family) : 'web',
             'client_origin_source' => $resolvedOrigin['source'],
-            'client_platform' => $this->platformForOrigin($origin),
-            'client_family' => $this->familyForOrigin($origin),
-            'client_transport' => $request->is('api/*') ? 'api' : 'web',
+            'client_platform' => $platform,
+            'client_family' => $family,
+            'client_transport' => $api ? 'api' : 'web',
         ];
 
         $clientName = $this->firstFilledValue($request, [
             ['header', 'X-Ilmu360-Client-Name'],
             ['header', 'X-Client-Name'],
-            ['query', 'client_name'],
         ]);
         $clientVersion = $this->firstFilledValue($request, [
             ['header', 'X-Ilmu360-Client-Version'],
@@ -66,16 +84,16 @@ final readonly class ProductSignalsClientContext
             ['query', 'app_build'],
         ]);
 
-        if ($clientName !== null) {
+        if ($clientName !== null && preg_match('/\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}\z/', $clientName) === 1) {
             $properties['client_name'] = $clientName;
         }
 
-        if ($clientVersion !== null) {
-            $properties['client_version'] = $clientVersion;
+        if ($clientVersion !== null && preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $clientVersion) === 1) {
+            $properties['app_version'] = $clientVersion;
         }
 
-        if ($clientBuild !== null) {
-            $properties['client_build'] = $clientBuild;
+        if ($clientBuild !== null && preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $clientBuild) === 1) {
+            $properties['app_build'] = $clientBuild;
         }
 
         return $properties;
@@ -161,11 +179,7 @@ final readonly class ProductSignalsClientContext
             'mac', 'macos', 'macapp' => 'macos',
             'windows', 'windowsapp' => 'windows',
             'linux', 'linuxapp' => 'linux',
-            default => Str::limit(
-                preg_replace('/[^a-z0-9._-]+/', '-', $normalized) ?: 'unknown',
-                64,
-                '',
-            ),
+            default => null,
         };
     }
 
@@ -204,14 +218,6 @@ final readonly class ProductSignalsClientContext
         return null;
     }
 
-    private function platformForOrigin(string $origin): string
-    {
-        return match ($origin) {
-            'web', 'api', 'server' => $origin,
-            default => $origin,
-        };
-    }
-
     private function familyForOrigin(string $origin): string
     {
         return match ($origin) {
@@ -233,7 +239,7 @@ final readonly class ProductSignalsClientContext
             $value = $this->valueFromRequest($request, $sourceType, $key);
 
             if ($value !== null) {
-                return Str::limit($value, 120, '');
+                return $value;
             }
         }
 

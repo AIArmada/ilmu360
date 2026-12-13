@@ -858,7 +858,7 @@ jobs:
 
       - name: Verify Composer-generated lock without changing dependency versions
         id: lock-proof
-        if: needs.changes.outputs.composer-lock == 'true' || github.event_name == 'workflow_dispatch'
+        if: needs.changes.outputs.composer-lock == 'true' || needs.changes.outputs.commerce_revision == 'true' || github.event_name == 'workflow_dispatch'
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |

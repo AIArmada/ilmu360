@@ -29,6 +29,7 @@ use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChec
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardReadinessChecker;
 use AIArmada\Rewards\Features\Points\Queries\PointLedgerRewardReservationResolver;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Rewards\Actions\Enrollment\EnrollRewardProgramMemberAction;
 use App\Features\Rewards\Actions\Enrollment\EvaluatePreclaimShareOutcomesAction;
 use App\Features\Rewards\Actions\GratitudeDigests\GratitudeDigestAction;
@@ -55,7 +56,7 @@ use App\Features\Rewards\Support\DigestRewardGratitudePlanner;
 use App\Features\Rewards\Support\PublishedProgramVersionsAdapter;
 use App\Features\Rewards\Support\Telemetry\RewardsSignalSchemaContributor;
 use App\Platform\FeatureModule;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -176,7 +177,7 @@ class FeatureServiceProvider extends FeatureModule
 
         Event::listen(AffiliateConversionFraudConfirmed::class, QueueConfirmedShareFraudRecheck::class);
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new RewardsSignalSchemaContributor, 'ilmu360.rewards');
+        $this->app->make(EventCatalog::class)->register('ilmu360.rewards', ['trusted'], (new RewardsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
 
         Gate::policy(RewardAppeal::class, RewardAppealPolicy::class);
         Gate::policy(RewardAward::class, RewardAwardPolicy::class);

@@ -6,6 +6,7 @@ namespace App\Platform\Telemetry;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
@@ -19,7 +20,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
     public function __construct(
         private SignalIngestion $ingestSignalEvent,
         private ProductSignalsClientContext $clientContext,
-        private ProductSignalSchemaRegistry $schemaRegistry,
+        private ProductSignalProperties $eventProperties,
         private BrowserPropertyResolver $properties,
         private ConsentTokenResolver $tokens,
     ) {}
@@ -36,9 +37,9 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         ?string $anonymousId = null,
     ): ?IngestedSignalEvent {
         try {
-            $trackedProperty = OwnerContext::withOwner(null, fn () => $this->properties->resolve());
+            $trackedProperty = OwnerContext::withOwner(null, fn (): ?BrowserProperty => $this->properties->resolve());
 
-            if ($trackedProperty === null) {
+            if (! $trackedProperty instanceof BrowserProperty) {
                 return null;
             }
 
@@ -56,8 +57,6 @@ final readonly class ProductSignalRecorder implements SignalRecorder
                 'anonymous_id' => $anonymousId ?? $this->resolveAnonymousId($request),
                 'session_identifier' => $this->resolveSessionIdentifier($request),
                 'path' => $this->resolvePath($request),
-                'url' => $request?->fullUrl(),
-                'referrer' => $request?->headers->get('referer'),
                 'source' => $request?->query('utm_source'),
                 'medium' => $request?->query('utm_medium'),
                 'campaign' => $request?->query('utm_campaign'),
@@ -105,11 +104,13 @@ final readonly class ProductSignalRecorder implements SignalRecorder
 
     private function resolvePath(?Request $request): ?string
     {
-        if (! $request instanceof Request) {
+        $uri = $request?->route()?->uri();
+
+        if (! is_string($uri)) {
             return null;
         }
 
-        $path = trim($request->path(), '/');
+        $path = trim($uri, '/');
 
         return $path === '' ? '/' : '/'.$path;
     }
@@ -129,7 +130,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         ], fn (mixed $value): bool => $value !== null && $value !== '');
 
         return [
-            ...$this->schemaRegistry->normalize($eventName, $properties),
+            ...$this->eventProperties->normalize($eventName, $properties),
             ...$context,
         ];
     }

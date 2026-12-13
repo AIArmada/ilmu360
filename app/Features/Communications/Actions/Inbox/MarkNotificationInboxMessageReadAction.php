@@ -60,10 +60,8 @@ final readonly class MarkNotificationInboxMessageReadAction
                     eventCategory: 'notification',
                     actorId: $accountId,
                     properties: [
-                        'notification_id' => (string) $freshMessage->getKey(),
                         'family' => $this->enumValue($freshMessage->family),
                         'trigger' => $this->enumValue($freshMessage->trigger),
-                        'action_url' => $freshMessage->data['action_url'] ?? null,
                     ],
                     request: request(),
                 );

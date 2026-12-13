@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
-final readonly class ProductSignalSchemaRegistry
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
+
+final readonly class ProductSignalProperties
 {
     public function __construct(
-        private SignalSchemaRegistry $schemas,
+        private EventCatalog $catalog,
     ) {}
 
     /**
@@ -15,7 +17,13 @@ final readonly class ProductSignalSchemaRegistry
      */
     public function allowedProperties(string $eventName): array
     {
-        return $this->schemas->allowedProperties($eventName);
+        $definition = $this->catalog->definitions()[$eventName] ?? null;
+        if (! is_array($definition) || ! is_string($definition['producer'] ?? null)
+            || ! str_starts_with($definition['producer'], 'ilmu360.')) {
+            return [];
+        }
+
+        return array_values(array_diff($this->catalog->propertyKeys($eventName), array_keys(ProductSignalsClientContext::catalogProperties())));
     }
 
     /**
@@ -33,10 +41,6 @@ final readonly class ProductSignalSchemaRegistry
                 continue;
             }
 
-            if ($this->isSensitiveSearchValue($key, $value)) {
-                continue;
-            }
-
             $normalized[$key] = $value;
         }
 
@@ -46,14 +50,5 @@ final readonly class ProductSignalSchemaRegistry
     private function isEmpty(mixed $value): bool
     {
         return $value === null || $value === '' || (is_array($value) && $value === []);
-    }
-
-    private function isSensitiveSearchValue(string $key, mixed $value): bool
-    {
-        if ($key !== 'query' || ! is_string($value)) {
-            return false;
-        }
-
-        return preg_match('/(?:@|\+?\d[\d\s().-]{6,}|password|token|secret|api[_ -]?key|credit\s*card)/i', $value) === 1;
     }
 }

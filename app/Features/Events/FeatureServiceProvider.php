@@ -19,6 +19,7 @@ use AIArmada\FilamentEvents\Resources\EventTaxonomyResource;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource;
 use AIArmada\FilamentEvents\Resources\EventTermResource;
 use AIArmada\Organizations\Models\Organization;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Events\Actions\Authoring\CreateEventWithInitialOccurrenceAction;
 use App\Features\Events\Actions\Authoring\CreateEventWithRegistrationAction;
 use App\Features\Events\Actions\Authoring\PrepareAdvancedParentProgramSubmissionAction;
@@ -224,7 +225,7 @@ use App\Platform\FeatureModule;
 use App\Platform\Mcp\McpSurfaceRegistry;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
@@ -476,7 +477,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $this->registerFrontendFormContracts();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new EventsSignalSchemaContributor, 'ilmu360.events');
+        $this->app->make(EventCatalog::class)->register('ilmu360.events', ['trusted'], (new EventsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
         $this->app->make(RequestExampleRegistry::class)->register(new EventsRequestExampleContributor);
 
         parent::boot();

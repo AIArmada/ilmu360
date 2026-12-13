@@ -14,5 +14,5 @@ interface ProductSignalsDashboardCache
      * @param  Closure(): TDashboard  $resolver
      * @return TDashboard
      */
-    public function rememberDashboard(string $timezone, string $locale, Closure $resolver): array;
+    public function rememberDashboard(Closure $resolver): array;
 }

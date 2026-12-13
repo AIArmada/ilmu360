@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\UserTimezoneResolver;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use App\Features\Events\Api\ProductSignalsDashboardCache;
 use App\Features\Events\Api\ProductSignalsInsights;
 use BackedEnum;
@@ -36,34 +38,21 @@ final class ProductSignals extends Page
 
     /** @var ProductSignalsDashboard */
     public array $report = [
-        'summary' => [
-            'events' => 0,
-            'web_events' => 0,
-            'api_events' => 0,
-            'mobile_events' => 0,
-            'unattributed_events' => 0,
+        'zero_result_filters' => [],
+        'search_to_result' => [
+            'searches' => 0,
+            'with_results' => 0,
+            'rate' => 0.0,
         ],
-        'origin_breakdown' => [],
-        'platform_breakdown' => [],
-        'transport_breakdown' => [],
-        'recent_events' => [],
-        'scorecard' => [
-            'zero_result_filters' => [],
-            'supply_gaps' => [],
-            'search_to_outcome' => [
-                'searches' => 0,
-                'with_results' => 0,
-                'conversion_rate' => 0.0,
-            ],
-            'moderation_minutes' => [
-                'median' => 0.0,
-                'p90' => 0.0,
-            ],
-            'imminent_pending' => 0,
+        'moderation_minutes' => [
+            'median' => 0.0,
+            'p90' => 0.0,
         ],
+        'imminent_pending' => 0,
     ];
 
-    public ?string $liveActivityUrl = null;
+    /** @var array<string, string> */
+    public array $reportLinks = [];
 
     public static function canAccess(): bool
     {
@@ -75,11 +64,29 @@ final class ProductSignals extends Page
         ProductSignalsDashboardCache $dashboardCache,
     ): void {
         $this->report = $dashboardCache->rememberDashboard(
-            UserTimezoneResolver::resolve(),
-            app()->getLocale(),
             fn (): array => $insights->dashboard(),
         );
 
-        $this->liveActivityUrl = LiveActivityReport::canAccess() ? LiveActivityReport::getUrl(panel: 'admin') : null;
+        foreach ([
+            'Signals Dashboard' => SignalsDashboard::class,
+            'Event Explorer' => EventExplorer::class,
+            'Mobile screen views' => EventExplorer::class,
+            'Client activity' => EventExplorer::class,
+            'Client versions' => EventExplorer::class,
+            'Live Activity' => LiveActivityReport::class,
+            'Data Health' => DataHealth::class,
+        ] as $label => $page) {
+            if ($page::canAccess()) {
+                $this->reportLinks[$label] = $page::getUrl(
+                    match ($label) {
+                        'Mobile screen views' => ['preset' => 'mobile-screens'],
+                        'Client activity' => ['preset' => 'client-activity'],
+                        'Client versions' => ['preset' => 'client-versions'],
+                        default => [],
+                    },
+                    panel: 'admin',
+                );
+            }
+        }
     }
 }

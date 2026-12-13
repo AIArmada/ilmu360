@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Institutions\Actions\InstitutionSubmissionAccessAction;
 use App\Features\Institutions\Actions\ResolveInstitutionMapsPlaceSelectionAction;
 use App\Features\Institutions\Actions\SyncAddressChangeEffectsAction;
@@ -67,7 +68,7 @@ use App\Platform\Media\MediaChangeListener;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ResourceSearchAdapter;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Contracts\AddressableChangeEffects;
 use App\Shared\Contracts\AddressChangeEffects;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -127,7 +128,7 @@ class FeatureServiceProvider extends FeatureModule
         $memberRegistry->registerWriter($memberDefinition);
 
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(InstitutionResourceDefinition::class));
-        $this->app->make(SignalSchemaRegistry::class)->register(new InstitutionsSignalSchemaContributor, 'ilmu360.institutions');
+        $this->app->make(EventCatalog::class)->register('ilmu360.institutions', ['trusted'], (new InstitutionsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
         $this->app->make(RequestExampleRegistry::class)->register(new InstitutionWorkspaceRequestExampleContributor);
 
         parent::boot();

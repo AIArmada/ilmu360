@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Discovery\Actions\InvalidateAddressCatalogsAction;
 use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
 use App\Features\Discovery\Api\EventSearchReader;
@@ -27,7 +28,7 @@ use App\Features\Discovery\Support\Telemetry\DiscoverySignalSchemaContributor;
 use App\Platform\Api\Frontend\FrontendFormContractRegistry;
 use App\Platform\FeatureModule;
 use App\Platform\Mcp\McpSurfaceRegistry;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Contracts\AddressCatalogEffects;
 
 /**
@@ -57,7 +58,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $this->app->make(FrontendFormContractRegistry::class)->register(FrontendManifestContributor::class);
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new DiscoverySignalSchemaContributor, 'ilmu360.discovery');
+        $this->app->make(EventCatalog::class)->register('ilmu360.discovery', ['trusted'], (new DiscoverySignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
 
         $surfaces = $this->app->make(McpSurfaceRegistry::class);
         $surfaces->registerMemberTool(MemberFindEventInstitutionsTool::class);

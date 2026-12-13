@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\References\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class ReferencesSignalSchemaContributor implements SignalSchemaContributor
+final class ReferencesSignalSchemaContributor
 {
-    /** @return array<string, array<string, string>> */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'reference.quick_created' => ['reference_id' => 'string', 'record_kind' => 'string', 'parent_id' => 'string', 'status' => 'string', 'surface' => 'string'],
+            'reference.quick_created' => ['reference_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'record_kind' => ['type' => 'string', 'sensitivity' => 'analytics'], 'parent_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'surface' => ['type' => 'string', 'sensitivity' => 'analytics']],
         ];
     }
 }

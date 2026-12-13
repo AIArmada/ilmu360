@@ -127,33 +127,38 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function persistResetPassword(string $accountId, string $password): void
     {
-        $this->persistResetPasswordForUser($this->user($accountId), $password);
+        $this->persistResetPasswordForUser($accountId, $password, rotateRememberToken: false);
     }
 
     public function resetPassword(string $accountId, string $password): void
     {
-        $user = $this->user($accountId);
+        $user = $this->persistResetPasswordForUser($accountId, $password, rotateRememberToken: true);
 
-        if (! $user->forceFill([
-            'password' => $password,
-            'remember_token' => Str::random(60),
-        ])->save()) {
-            throw new RuntimeException('Account password reset was vetoed.');
-        }
-
-        $this->recordPasswordReset($user);
         event(new PasswordReset($user));
     }
 
-    private function persistResetPasswordForUser(User $user, string $password): void
+    private function persistResetPasswordForUser(string $accountId, string $password, bool $rotateRememberToken): User
     {
-        if (! $user->forceFill([
-            'password' => $password,
-        ])->save()) {
-            throw new RuntimeException('Account password reset was vetoed.');
-        }
+        $user = (new User)->getConnection()->transaction(function () use ($accountId, $password, $rotateRememberToken): User {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+            $attributes = ['password' => $password];
+
+            if ($rotateRememberToken) {
+                $attributes['remember_token'] = Str::random(60);
+            }
+
+            if (! $user->forceFill($attributes)->save()) {
+                throw new RuntimeException('Account password reset was vetoed.');
+            }
+
+            $this->settings->revokeAllTokens($accountId);
+
+            return $user;
+        });
 
         $this->recordPasswordReset($user);
+
+        return $user;
     }
 
     private function recordPasswordReset(User $user): void

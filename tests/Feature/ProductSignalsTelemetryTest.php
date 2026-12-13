@@ -8,13 +8,16 @@ use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Communications\EntryPoints\Livewire\NotificationsIndex;
+use App\Features\Discovery\Api\SearchSignal;
 use App\Features\Events\Models\Event;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
 use App\Models\User;
-use App\Platform\Telemetry\ProductSignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalProperties;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use Database\Factories\SavedSearchFactory;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -22,7 +25,7 @@ use Mockery\MockInterface;
 use Tests\Support\SignalsConsentFixture;
 
 it('allowlists product signal properties and drops sensitive search input', function () {
-    $properties = app(ProductSignalSchemaRegistry::class)->normalize('search.executed', [
+    $properties = app(ProductSignalProperties::class)->normalize('search.executed', [
         'surface' => 'public.events',
         'query' => 'member@example.com',
         'result_count' => 3,
@@ -35,21 +38,44 @@ it('allowlists product signal properties and drops sensitive search input', func
         ->not->toHaveKey('secret_internal_flag');
 });
 
-it('resolves product signal schemas from feature contributors', function (): void {
-    $registry = app(ProductSignalSchemaRegistry::class);
+it('emits only known sorted discovery filter names including zero values', function (): void {
+    $payload = SearchSignal::payload('private search text', [
+        'lat' => 0.0,
+        'lng' => 0.0,
+        'bbox' => [1, 2, 3, 4],
+        'member@example.com' => 'private',
+        'search' => 'private search text',
+        'language_codes' => ['ms'],
+        'radius_km' => null,
+    ], 'public.events', 0);
 
-    expect($registry->allowedProperties('auth.login'))->toBe(['method', 'created_account'])
-        ->and($registry->allowedProperties('rewards.program_enrolled'))->toBe(['program_id', 'program_family', 'enrollment_id', 'surface'])
-        ->and($registry->allowedProperties('referrals.invite_created'))->toBe(['program_id', 'invite_id', 'surface'])
-        ->and($registry->allowedProperties('notification.read_all'))->toBe(['updated_count'])
-        ->and($registry->allowedProperties('admin.institution_facilities.updated'))->toBe(['institution_id', 'changed_codes', 'enabled_count', 'disabled_count', 'cleared'])
-        ->and($registry->allowedProperties('moderation.event.occurrence_approved'))->toBe([
+    expect($payload)->toBe([
+        'event_name' => 'search.executed',
+        'event_category' => 'search',
+        'properties' => [
+            'interaction_type' => 'search',
+            'surface' => 'public.events',
+            'filter_keys' => ['bbox', 'language_codes', 'lat', 'lng'],
+            'result_count' => 0,
+        ],
+    ])->and(SearchSignal::payload(null, ['unknown' => 'private'], 'public.events', 0))->toBeNull();
+});
+
+it('resolves product signal schemas from feature contributors', function (): void {
+    $registry = app(ProductSignalProperties::class);
+
+    expect($registry->allowedProperties('auth.login'))->toEqualCanonicalizing(['method', 'created_account'])
+        ->and($registry->allowedProperties('rewards.program_enrolled'))->toEqualCanonicalizing(['program_id', 'program_family', 'enrollment_id', 'surface'])
+        ->and($registry->allowedProperties('referrals.invite_created'))->toEqualCanonicalizing(['program_id', 'invite_id', 'surface'])
+        ->and($registry->allowedProperties('notification.read_all'))->toEqualCanonicalizing(['updated_count'])
+        ->and($registry->allowedProperties('admin.institution_facilities.updated'))->toEqualCanonicalizing(['institution_id', 'changed_codes', 'enabled_count', 'disabled_count', 'cleared'])
+        ->and($registry->allowedProperties('moderation.event.occurrence_approved'))->toEqualCanonicalizing([
             'event_id', 'event_occurrence_id', 'submission_id', 'moderation_action',
-            'previous_status', 'current_status', 'moderator_id', 'reason_code', 'has_note',
+            'previous_status', 'current_status', 'reason_code', 'has_note',
         ])
-        ->and($registry->allowedProperties('moderation.event.approved'))->toBe([
+        ->and($registry->allowedProperties('moderation.event.approved'))->toEqualCanonicalizing([
             'event_id', 'moderation_action', 'previous_status', 'current_status',
-            'moderator_id', 'reason_code', 'has_note',
+            'reason_code', 'has_note',
         ])
         ->and($registry->allowedProperties('unknown.event'))->toBeEmpty();
 });
@@ -242,7 +268,7 @@ it('records a signals event when a notification is read via the api', function (
     $signalEvent = SignalEvent::query()->where('event_name', 'notification.read')->latest('occurred_at')->first();
 
     expect($signalEvent)->not->toBeNull()
-        ->and(data_get($signalEvent?->properties, 'notification_id'))->toBe($message->id)
+        ->and($signalEvent?->properties)->not->toHaveKeys(['notification_id', 'action_url'])
         ->and(SignalEvent::query()->where('event_name', 'notification.read')->count())->toBe(1);
 });
 
@@ -371,7 +397,7 @@ it('records signals events for api and saved search executions', function () {
         ->and($event->title)->toBe('Signals Search Event');
 });
 
-it('records one normalized saved-search execution signal including zero-value location', function () {
+it('records one minimized saved-search signal with filter names but no private search data', function () {
     SignalsConsentFixture::grant();
 
     $user = User::factory()->create();
@@ -401,14 +427,11 @@ it('records one normalized saved-search execution signal including zero-value lo
     $signal = $signals->sole();
 
     expect(data_get($signal->properties, 'surface'))->toBe('saved_search.execute')
-        ->and(data_get($signal->properties, 'query'))->toBe('Signals Zero Location')
-        ->and(data_get($signal->properties, 'saved_search_id'))->toBe($savedSearch->id)
+        ->and($signal->properties)->not->toHaveKeys(['query', 'saved_search_id', 'filters'])
         ->and(data_get($signal->properties, 'result_count'))->toBe(0)
-        ->and(data_get($signal->properties, 'filters.language_codes'))->toBe(['ms'])
-        ->and(data_get($signal->properties, 'filters'))->not->toHaveKey('not_a_filter')
-        ->and(data_get($signal->properties, 'filters.lat'))->toBe(0)
-        ->and(data_get($signal->properties, 'filters.lng'))->toBe(0)
-        ->and(data_get($signal->properties, 'filter_keys'))->toContain('lat', 'lng', 'language_codes')
+        ->and(data_get($signal->properties, 'filter_keys'))->toBe(['language_codes', 'lat', 'lng'])
+        ->and((string) $signal->path)->not->toContain((string) $savedSearch->id)
+        ->and((string) $signal->url)->not->toContain((string) $savedSearch->id)
         ->and($signal->identity?->external_id)->toBeNull();
 });
 
@@ -440,14 +463,20 @@ it('records normalized client context for api and mobile search telemetry', func
         ->get();
 
     $defaultApiEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Default API',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'api',
     );
     $iosEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Mobile iOS',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_platform') === 'ios',
     );
     $androidEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Mobile Android',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_platform') === 'android',
     );
+
+    expect($signalEvents)->toHaveCount(3);
+
+    foreach ($signalEvents as $signalEvent) {
+        expect($signalEvent->properties)->not->toHaveKeys(['query', 'filters', 'saved_search_id']);
+    }
 
     expect($defaultApiEvent)->not->toBeNull()
         ->and(data_get($defaultApiEvent?->properties, 'surface'))->toBe('api.events.index')
@@ -455,16 +484,16 @@ it('records normalized client context for api and mobile search telemetry', func
         ->and(data_get($defaultApiEvent?->properties, 'client_family'))->toBe('api')
         ->and(data_get($defaultApiEvent?->properties, 'client_transport'))->toBe('api')
         ->and($iosEvent)->not->toBeNull()
-        ->and(data_get($iosEvent?->properties, 'client_origin'))->toBe('ios')
+        ->and(data_get($iosEvent?->properties, 'client_origin'))->toBe('mobile')
         ->and(data_get($iosEvent?->properties, 'client_origin_source'))->toBe('header:X-Ilmu360-Client-Origin')
         ->and(data_get($iosEvent?->properties, 'client_platform'))->toBe('ios')
         ->and(data_get($iosEvent?->properties, 'client_family'))->toBe('mobile')
         ->and(data_get($iosEvent?->properties, 'client_transport'))->toBe('api')
         ->and(data_get($iosEvent?->properties, 'client_name'))->toBe('ilmu360 iOS')
-        ->and(data_get($iosEvent?->properties, 'client_version'))->toBe('1.2.3')
-        ->and(data_get($iosEvent?->properties, 'client_build'))->toBe('456')
+        ->and(data_get($iosEvent?->properties, 'app_version'))->toBe('1.2.3')
+        ->and(data_get($iosEvent?->properties, 'app_build'))->toBe('456')
         ->and($androidEvent)->not->toBeNull()
-        ->and(data_get($androidEvent?->properties, 'client_origin'))->toBe('android')
+        ->and(data_get($androidEvent?->properties, 'client_origin'))->toBe('mobile')
         ->and(data_get($androidEvent?->properties, 'client_origin_source'))->toBe('query:origin')
         ->and(data_get($androidEvent?->properties, 'client_platform'))->toBe('android')
         ->and(data_get($androidEvent?->properties, 'client_family'))->toBe('mobile')
@@ -543,4 +572,18 @@ it('records analytics-only login without an external identity or application ses
 
     expect($event->identity?->external_id)->toBeNull()
         ->and($event->signal_session_id)->toBeNull();
+});
+
+it('omits query supplied and malformed native client labels', function (): void {
+    $context = app(ProductSignalsClientContext::class);
+    $query = Request::create('/api/v1/events?client_name=private-name');
+    expect($context->properties($query))->not->toHaveKey('client_name');
+
+    foreach (['name@example.test', 'https://example.test', str_repeat('a', 65), "name\nvalue"] as $name) {
+        $request = Request::create('/api/v1/events', server: ['HTTP_X_CLIENT_NAME' => $name]);
+        expect($context->properties($request))->not->toHaveKey('client_name');
+    }
+
+    $request = Request::create('/api/v1/events', server: ['HTTP_X_CLIENT_NAME' => 'ilmu360 iOS']);
+    expect($context->properties($request)['client_name'])->toBe('ilmu360 iOS');
 });
