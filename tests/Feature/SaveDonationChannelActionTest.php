@@ -343,3 +343,33 @@ it('binds owner-scoped donation channel mutations to the current locked owner', 
     $workflow->deleteForOwner('institution', $replacementId, $id);
     $this->assertModelMissing($channel);
 });
+
+it('locks the owner before promoting a donation channel', function () {
+    $institution = Institution::factory()->create();
+    $action = app(SaveDonationChannelAction::class);
+    $data = [
+        'donatable_type' => 'institution',
+        'donatable_id' => (string) $institution->getKey(),
+        'recipient' => 'Masjid Al-Hidayah',
+        'method' => 'duitnow',
+        'duitnow_type' => 'mobile',
+        'duitnow_value' => '+60123456789',
+    ];
+
+    $first = $action->handle([...$data, 'is_default' => true]);
+    $second = $action->handle([...$data, 'is_default' => false]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    try {
+        $action->handle(['is_default' => true], $second);
+        $locks = array_values(array_filter(array_column(DB::getQueryLog(), 'query'), static fn (string $query): bool => str_contains(strtolower($query), 'for update')));
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($locks[0])->toContain('institutions')
+        ->and($locks[1])->toContain('donation_channels')
+        ->and($first->fresh()->is_default)->toBeFalse()
+        ->and($second->fresh()->is_default)->toBeTrue();
+});

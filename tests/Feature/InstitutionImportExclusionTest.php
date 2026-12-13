@@ -59,6 +59,6 @@ it('rolls back institution deletion when recording the import exclusion is vetoe
 
     expect(fn () => app(DeleteInstitutionAction::class)->handle($institution))
         ->toThrow(RuntimeException::class, 'Institution import exclusion was not created.')
-        ->and($institution->fresh())->not->toBeNull()
+        ->and(Institution::query()->find($institution->getKey()))->not->toBeNull()
         ->and(InstitutionImportExclusion::forIdentity('masjid-csv', 'vetoed-exclusion'))->toBeNull();
 });

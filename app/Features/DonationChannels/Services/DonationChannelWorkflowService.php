@@ -14,6 +14,7 @@ use App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction;
 use App\Features\DonationChannels\Api\DonationChannelWorkflow;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
+use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -50,6 +51,7 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
         $this->assertOwner($ownerType, $ownerId);
 
         return DB::transaction(function () use ($ownerType, $ownerId, $data, $channelId): string {
+            $this->lockOwner($ownerType, $ownerId);
             $channel = $channelId === null ? null : $this->lockedChannelForOwner($ownerType, $ownerId, $channelId);
             $saved = $this->saveChannel->handle(array_replace($data, [
                 'donatable_type' => $ownerType,
@@ -146,6 +148,12 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
         if (! in_array($ownerType, ['institution', 'person', 'event', 'organization'], true) || ! Str::isUuid($ownerId)) {
             throw (new ModelNotFoundException)->setModel(DonationChannel::class);
         }
+    }
+
+    private function lockOwner(string $ownerType, string $ownerId): void
+    {
+        $modelClass = MorphModelResolver::resolve($ownerType);
+        $modelClass::query()->whereKey($ownerId)->lockForUpdate()->firstOrFail();
     }
 
     private function lockedChannelForOwner(string $ownerType, string $ownerId, string $channelId): DonationChannel

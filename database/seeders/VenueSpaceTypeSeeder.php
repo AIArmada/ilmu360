@@ -28,13 +28,12 @@ final class VenueSpaceTypeSeeder extends Seeder
         ];
 
         foreach ($types as $sortOrder => $type) {
-            VenueSpaceType::query()->firstOrCreate(
+            VenueSpaceType::query()->updateOrCreate(
                 ['code' => $type['code']],
                 [
                     'name' => $type['name'],
                     'category' => $type['category'],
                     'sort_order' => $sortOrder * 10,
-                    'is_active' => true,
                 ],
             );
         }
