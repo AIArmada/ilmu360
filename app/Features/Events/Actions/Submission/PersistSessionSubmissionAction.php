@@ -191,7 +191,7 @@ final readonly class PersistSessionSubmissionAction
         $containerId = $submission->eventContainer?->getKey();
 
         $event = is_string($containerId) && $containerId !== ''
-            ? EventModel::query('event')->find($containerId)
+            ? EventModel::query('event')->lockForUpdate()->find($containerId)
             : null;
 
         if (! $event instanceof PackageEvent) {

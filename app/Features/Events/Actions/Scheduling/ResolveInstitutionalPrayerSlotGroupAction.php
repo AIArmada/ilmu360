@@ -116,6 +116,7 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
             ])
             ->orderBy('created_at')
             ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         if ($candidates->isEmpty()) {

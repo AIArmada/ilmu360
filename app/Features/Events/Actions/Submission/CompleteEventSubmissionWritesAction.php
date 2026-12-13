@@ -36,8 +36,16 @@ final readonly class CompleteEventSubmissionWritesAction
         bool $parentCreated,
         bool $autoApproved,
     ): ?string {
+        $event = Event::query()->withoutOwnerScope()->lockForUpdate()->find($eventId);
+
+        if (! $event instanceof PackageEvent) {
+            throw new RuntimeException("The event [{$eventId}] does not exist.");
+        }
+
+        $submission = $this->submission($submissionId, $eventId);
+
         if ($storeSubmitterContacts) {
-            $this->storeSubmitterContacts($this->submission($submissionId), $state);
+            $this->storeSubmitterContacts($submission, $state);
         }
 
         // Session submissions attach to an existing container; grouped child
@@ -45,12 +53,6 @@ final readonly class CompleteEventSubmissionWritesAction
         // state untouched.
         if ($sessionSubmission || ! $parentCreated) {
             return null;
-        }
-
-        $event = Event::query()->withoutOwnerScope()->find($eventId);
-
-        if (! $event instanceof PackageEvent) {
-            throw new RuntimeException("The event [{$eventId}] does not exist.");
         }
 
         if (! $event->forceFill(['registration_mode' => RegistrationMode::None->value])->save()) {
@@ -71,9 +73,9 @@ final readonly class CompleteEventSubmissionWritesAction
     }
 
     /** @return EventSubmission */
-    private function submission(string $submissionId): PackageEventSubmission
+    private function submission(string $submissionId, string $eventId): PackageEventSubmission
     {
-        $submission = EventSubmission::query()->find($submissionId);
+        $submission = EventSubmission::query()->where('event_id', $eventId)->lockForUpdate()->find($submissionId);
 
         if (! $submission instanceof PackageEventSubmission) {
             throw new RuntimeException("The event submission [{$submissionId}] does not exist.");

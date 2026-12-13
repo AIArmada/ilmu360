@@ -19,6 +19,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
+use App\Features\Events\Api\EventSubmissionInput;
+use App\Features\Events\Api\EventSubmissionOrganizerKind;
+use App\Features\Events\Api\EventSubmissions;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
@@ -928,3 +931,55 @@ it('rolls back public submissions when required writes are vetoed', function (st
     'policy' => ['policy', 'Event access policy was not saved.'],
     'contact' => ['contact', 'Submitter contact was not created.'],
 ]);
+
+it('rolls back direct event submission persistence when the schedule write is vetoed', function (): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $counts = [Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()];
+    $input = new EventSubmissionInput(
+        state: publicOccurrenceGroupingPayload($institution),
+        startsAt: now()->addDays(8)->toDateTimeString(),
+        endsAt: null,
+        timezone: 'Asia/Kuala_Lumpur',
+        primaryOrganizerKind: EventSubmissionOrganizerKind::Institution,
+        primaryOrganizerId: (string) $institution->getKey(),
+        targetInstitutionId: (string) $institution->getKey(),
+        targetVenueId: null,
+        prayerTime: EventPrayerTime::SelepasMaghrib->value,
+        prayerReference: 'maghrib',
+        prayerOffset: 5,
+        prayerDisplayText: EventPrayerTime::SelepasMaghrib->getLabel(),
+        autoApproved: false,
+        sessionSubmission: false,
+        submitterId: null,
+        eventContainerId: null,
+        personSlugSegments: [],
+    );
+
+    Event::saving(static fn (Event $event): ?bool => $event->exists ? false : null);
+
+    expect(fn () => app(EventSubmissions::class)->persistNew($input))
+        ->toThrow(RuntimeException::class, 'Event schedule kind was not saved.')
+        ->and([Event::query()->count(), EventOccurrence::query()->count(), EventSubmission::query()->count()])->toBe($counts);
+});
+
+it('rejects completion with a submission belonging to another event', function (): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $result = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution),
+        request: publicOccurrenceGroupingRequest(),
+    );
+    $other = Event::factory()->create();
+    $submission = $result['submission'];
+    $contactCount = $submission->contactMethods()->count();
+
+    expect(fn () => app(EventSubmissions::class)->completeWrites(
+        eventId: (string) $other->getKey(),
+        submissionId: (string) $submission->getKey(),
+        state: ['submitter_email' => 'wrong-event@example.com'],
+        storeSubmitterContacts: true,
+        sessionSubmission: false,
+        parentCreated: false,
+        autoApproved: false,
+    ))->toThrow(RuntimeException::class, 'does not exist')
+        ->and($submission->contactMethods()->count())->toBe($contactCount);
+});

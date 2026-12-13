@@ -98,33 +98,37 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
     public function persistNew(EventSubmissionInput $input): array
     {
-        $persisted = $this->persistNewEvent->handle($this->resolveInput($input));
+        return (new Event)->getConnection()->transaction(function () use ($input): array {
+            $persisted = $this->persistNewEvent->handle($this->resolveInput($input));
 
-        return $this->result(
-            event: $persisted['event'],
-            submission: $persisted['submission'],
-            occurrence: $persisted['occurrence'],
-            sessionId: null,
-            parentCreated: $persisted['parent_created'],
-            grouped: $persisted['grouped'],
-            occurrencePendingReview: $persisted['occurrence_pending_review'],
-        );
+            return $this->result(
+                event: $persisted['event'],
+                submission: $persisted['submission'],
+                occurrence: $persisted['occurrence'],
+                sessionId: null,
+                parentCreated: $persisted['parent_created'],
+                grouped: $persisted['grouped'],
+                occurrencePendingReview: $persisted['occurrence_pending_review'],
+            );
+        });
     }
 
     public function persistSession(EventSubmissionInput $input): array
     {
-        $persisted = $this->persistSession->handle($this->resolveInput($input));
-        $occurrence = $persisted['session']->occurrence;
+        return (new Event)->getConnection()->transaction(function () use ($input): array {
+            $persisted = $this->persistSession->handle($this->resolveInput($input));
+            $occurrence = $persisted['session']->occurrence;
 
-        return $this->result(
-            event: $persisted['event'],
-            submission: $persisted['submission'],
-            occurrence: $occurrence instanceof EventOccurrence ? $occurrence : null,
-            sessionId: (string) $persisted['session']->getKey(),
-            parentCreated: false,
-            grouped: false,
-            occurrencePendingReview: false,
-        );
+            return $this->result(
+                event: $persisted['event'],
+                submission: $persisted['submission'],
+                occurrence: $occurrence instanceof EventOccurrence ? $occurrence : null,
+                sessionId: (string) $persisted['session']->getKey(),
+                parentCreated: false,
+                grouped: false,
+                occurrencePendingReview: false,
+            );
+        });
     }
 
     public function approveOccurrenceSubmission(
@@ -166,15 +170,17 @@ final readonly class EventSubmissionsService implements EventSubmissions
         bool $parentCreated,
         bool $autoApproved,
     ): ?string {
-        return $this->completeWrites->handle(
-            eventId: $eventId,
-            submissionId: $submissionId,
-            state: $state,
-            storeSubmitterContacts: $storeSubmitterContacts,
-            sessionSubmission: $sessionSubmission,
-            parentCreated: $parentCreated,
-            autoApproved: $autoApproved,
-        );
+        return (new Event)->getConnection()->transaction(function () use ($eventId, $submissionId, $state, $storeSubmitterContacts, $sessionSubmission, $parentCreated, $autoApproved): ?string {
+            return $this->completeWrites->handle(
+                eventId: $eventId,
+                submissionId: $submissionId,
+                state: $state,
+                storeSubmitterContacts: $storeSubmitterContacts,
+                sessionSubmission: $sessionSubmission,
+                parentCreated: $parentCreated,
+                autoApproved: $autoApproved,
+            );
+        });
     }
 
     /**
