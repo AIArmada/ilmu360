@@ -10,7 +10,9 @@ Start at the home page, select **Majlis**, then open a published event.
 
 ## Driving it with verify-app
 
-Preconditions: The application server is running with a migrated, isolated test database.
+Preconditions:
+
+The application server is running with a migrated, isolated test database.
 
 ```sh
 verify/cli/verify-app doctor

@@ -10,7 +10,9 @@ Sign in, select **Sumbangan**, and choose the relevant new-entry or correction f
 
 ## Driving it with verify-app
 
-Preconditions: An authenticated test account is required for editor workflows.
+Preconditions:
+
+An authenticated test account is required for editor workflows.
 
 ```sh
 verify/cli/verify-app http GET /sumbangan

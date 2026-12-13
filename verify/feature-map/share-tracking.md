@@ -10,7 +10,9 @@ Open a generated share link or sign in to **Dakwah** to inspect shared content.
 
 ## Driving it with verify-app
 
-Preconditions: A seeded share link and test user are needed for attribution/persistence checks.
+Preconditions:
+
+A seeded share link and test user are needed for attribution/persistence checks.
 
 ```sh
 verify/cli/verify-app http GET /dakwah

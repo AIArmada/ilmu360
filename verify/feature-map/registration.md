@@ -10,7 +10,9 @@ Open a public event and choose its registration or checkout flow; organizers use
 
 ## Driving it with verify-app
 
-Preconditions: A published event with an active admission configuration and test account are needed for mutations.
+Preconditions:
+
+A published event with an active admission configuration and test account are needed for mutations.
 
 ```sh
 verify/cli/verify-app http GET /majlis
