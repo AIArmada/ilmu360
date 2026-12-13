@@ -2396,10 +2396,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     {
         $request ??= request();
 
-        if (! $request instanceof Request) {
-            return null;
-        }
-
         // Browser authority: the persisted selection is the winner, never
         // the transported cookie value. A stale or reordered cookie can
         // never override the committed selection.

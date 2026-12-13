@@ -35,15 +35,9 @@ final readonly class ContributionProjectionResolver
             default => throw new RuntimeException('Unsupported contribution entity type.'),
         };
 
-        /** @var mixed $resolved */
         $resolved = $this->container->make($projection);
 
-        if (
-            ! $resolved instanceof EventContributionProjection
-            && ! $resolved instanceof InstitutionContributionProjection
-            && ! $resolved instanceof PersonContributionProjection
-            && ! $resolved instanceof ReferenceContributionProjection
-        ) {
+        if (! $resolved instanceof $projection) {
             throw new RuntimeException('Contribution projection contract resolved to an unsupported implementation.');
         }
 

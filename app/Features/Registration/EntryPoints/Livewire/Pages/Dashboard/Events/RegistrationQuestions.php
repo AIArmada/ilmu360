@@ -70,10 +70,10 @@ final class RegistrationQuestions extends Component
         } elseif ($scope === 'occurrence') {
             $this->questionForm['session_id'] = '';
 
-            if ($this->questionForm['occurrence_id'] === '') {
+            if (($this->questionForm['occurrence_id'] ?? '') === '') {
                 $this->questionForm['occurrence_id'] = array_key_first($this->occurrenceOptions()) ?? '';
             }
-        } elseif ($this->questionForm['occurrence_id'] === '') {
+        } elseif (($this->questionForm['occurrence_id'] ?? '') === '') {
             $this->questionForm['occurrence_id'] = array_key_first($this->occurrenceOptions()) ?? '';
         }
     }

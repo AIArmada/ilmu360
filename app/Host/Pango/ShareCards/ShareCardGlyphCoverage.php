@@ -107,10 +107,13 @@ final class ShareCardGlyphCoverage
             }
 
             foreach (mb_str_split($text, 1, 'UTF-8') as $char) {
-                /** @var int|false $codepoint */
+                if (! mb_check_encoding($char, 'UTF-8')) {
+                    continue;
+                }
+
                 $codepoint = mb_ord($char, 'UTF-8');
 
-                if ($codepoint === false || self::isExemptCodepoint($codepoint)) {
+                if (self::isExemptCodepoint($codepoint)) {
                     continue;
                 }
 

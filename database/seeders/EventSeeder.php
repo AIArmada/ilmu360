@@ -461,7 +461,7 @@ class EventSeeder extends Seeder
 
             app(SyncEventScheduleAction::class)->execute(
                 event: $event,
-                scheduleKind: ScheduleKind::tryFrom($eventAttributes['schedule_kind']) ?? ScheduleKind::Single,
+                scheduleKind: ScheduleKind::from($eventAttributes['schedule_kind']),
                 startsAt: $startsAt,
                 endsAt: $endsAt,
                 timezone: $event->timezone,
