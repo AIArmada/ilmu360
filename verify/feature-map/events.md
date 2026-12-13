@@ -16,7 +16,7 @@ The application server is running with a migrated, isolated test database.
 
 ```sh
 verify/cli/verify-app doctor
-verify/cli/verify-app http GET /majlis
+verify/cli/verify-app http GET /majlis 200
 ```
 
 Expected: the event-list request returns HTTP 200 and neither view produces HTTP 500. Browse a seeded event to verify schedule and ownership independently.

@@ -5,17 +5,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 APP_URL="${VERIFY_APP_URL:-http://127.0.0.1:8099}"
-ARTIFACT_DIR="${VERIFY_ARTIFACT_DIR:-storage/verify-artifacts}"
+ARTIFACT_DIR="${VERIFY_ARTIFACT_DIR:-verify/evidence/public-smoke}"
 PID_FILE="$ARTIFACT_DIR/server.pid"
 PORT="${APP_URL##*:}"
 
 usage() {
   cat <<'HELP'
-Usage: verify/cli/verify-app <launch|doctor|http|cleanup|--help>
+Usage: verify/cli/verify-app <launch|doctor|http|drive|evidence|cleanup|--help>
 
 launch              Start a managed local server against an explicit test database
 doctor              Read-only status of URL, git revision and managed process
-http GET <path>     Two independent HTTP reads; preserve bodies and evidence JSON
+http GET <path> <status>  Two independent HTTP reads; require the expected status
+drive                Verify the mapped public and protected entry points
+evidence             Validate the response evidence and write proof.json
 cleanup             Stop only the managed server; preserve all evidence
 
 Set APP_ENV=testing, DB_CONNECTION, DB_DATABASE and VERIFY_APP_URL explicitly.
@@ -90,9 +92,13 @@ PY
 }
 
 http_read() {
-  local method="${1:-}" path="${2:-}"
+  local method="${1:-}" path="${2:-}" expected="${3:-}"
   if [[ "$method" != "GET" ]] || [[ "$path" != /* ]] || [[ "$path" == *..* ]]; then
     echo "Only read-only GET requests with absolute, traversal-free paths are supported." >&2
+    exit 2
+  fi
+  if [[ ! "$expected" =~ ^[1-5][0-9][0-9]$ ]]; then
+    echo "An exact expected HTTP status is required." >&2
     exit 2
   fi
   make_artifacts
@@ -104,17 +110,18 @@ http_read() {
   status="$(curl --max-time 30 -sS -o "$first" -w '%{http_code}' "$APP_URL$path")"
   readback="$(curl --max-time 30 -sS -o "$second" -w '%{http_code}' "$APP_URL$path")"
 
-  python3 - "$path" "$status" "$readback" "$first" "$second" "$evidence" <<'PY'
+  python3 - "$path" "$expected" "$status" "$readback" "$first" "$second" "$evidence" <<'PY'
 import hashlib
 import json
 import pathlib
 import sys
 
-path, status, readback, first, second, evidence = sys.argv[1:]
+path, expected, status, readback, first, second, evidence = sys.argv[1:]
 left, right = pathlib.Path(first).read_bytes(), pathlib.Path(second).read_bytes()
 record = {
     "method": "GET",
     "path": path,
+    "expected_status": int(expected),
     "http_status": int(status),
     "second_view_http_status": int(readback),
     "body_sha256": hashlib.sha256(left).hexdigest(),
@@ -126,7 +133,49 @@ record = {
 pathlib.Path(evidence).write_text(json.dumps(record, indent=2) + "\n")
 print(json.dumps(record))
 PY
-  [[ "$status" == "$readback" ]] && [[ "$status" != 5* ]]
+  [[ "$status" == "$expected" && "$readback" == "$expected" ]]
+}
+
+drive() {
+  http_read GET /up 200
+  http_read GET /majlis 200
+  http_read GET /institusi 200
+  http_read GET /penceramah 200
+  http_read GET /sumbangan 302
+  http_read GET /dakwah 302
+}
+
+evidence() {
+  python3 - "$ARTIFACT_DIR" <<'PY'
+import hashlib
+import json
+import pathlib
+import subprocess
+import sys
+
+root = pathlib.Path(sys.argv[1])
+expected = {"/up": 200, "/majlis": 200, "/institusi": 200, "/penceramah": 200, "/sumbangan": 302, "/dakwah": 302}
+records = {}
+for path in sorted(root.glob("*.json")):
+    if path.name == "proof.json":
+        raise SystemExit("Stale journey evidence")
+    record = json.loads(path.read_text())
+    route = record["path"]
+    if route not in expected or route in records:
+        raise SystemExit(f"Unexpected or duplicate journey route: {route}")
+    if any(record[key] != expected[route] for key in ("expected_status", "http_status", "second_view_http_status")):
+        raise SystemExit(f"Unexpected status: {route}")
+    for key, digest in (("first_view", "body_sha256"), ("second_view", "second_view_sha256")):
+        body = pathlib.Path(record[key])
+        if body.parent.resolve() != root.resolve() or hashlib.sha256(body.read_bytes()).hexdigest() != record[digest]:
+            raise SystemExit(f"Invalid response evidence: {route}")
+    records[route] = record
+if set(records) != set(expected):
+    raise SystemExit("Missing journey route evidence")
+proof = {"git_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), "routes": records}
+(root / "proof.json").write_text(json.dumps(proof, indent=2) + "\n")
+print(json.dumps(proof))
+PY
 }
 
 cleanup() {
@@ -148,6 +197,8 @@ case "${1:---help}" in
   launch) launch ;;
   doctor) doctor ;;
   http) shift; http_read "$@" ;;
+  drive) drive ;;
+  evidence) evidence ;;
   cleanup) cleanup ;;
   -h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;

@@ -141,6 +141,10 @@ final class ShareCardGlyphCoverage
      */
     private static function loadCmap(string $path): ?array
     {
+        if (! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
         $handle = @fopen($path, 'rb');
 
         if ($handle === false) {

@@ -15,7 +15,7 @@ Preconditions:
 The public speaker directory is accessible and a test database is initialized.
 
 ```sh
-verify/cli/verify-app http GET /penceramah
+verify/cli/verify-app http GET /penceramah 200
 ```
 
 Expected: HTTP 200. A seeded speaker slug can be used to inspect the detail page.

@@ -160,6 +160,8 @@ jobs:
               - '.agents/skills/dune-development/**'
               - '.github/skills/dune-development/**'
               - 'verify/feature-map/**'
+              - 'verify/harness.json'
+              - 'verify/cli/**'
             composer-lock:
               - 'composer.json'
               - 'composer.lock'
@@ -474,6 +476,8 @@ jobs:
           vendor/bin/dune rules
           vendor/bin/dune inventory
           vendor/bin/dune doctor
+          vendor/bin/dune verify:map
+          vendor/bin/dune verify:run public-smoke --dry-run
           vendor/bin/dune check
 
       - name: Capture Dune diagnostics on failure
@@ -1243,13 +1247,8 @@ jobs:
       - name: Drive the runtime verification harness
         env:
           VERIFY_APP_URL: http://127.0.0.1:8099
-          VERIFY_ARTIFACT_DIR: storage/verify-artifacts
-        run: |
-          trap 'verify/cli/verify-app cleanup' EXIT
-          verify/cli/verify-app launch
-          verify/cli/verify-app doctor
-          verify/cli/verify-app http GET /up
-          verify/cli/verify-app http GET /majlis
+          VERIFY_ARTIFACT_DIR: verify/evidence/public-smoke
+        run: vendor/bin/dune verify:run public-smoke
 
       - name: Audit locked frontend dependencies
         run: npm audit
@@ -1259,8 +1258,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: runtime-verification
-          path: storage/verify-artifacts/
-          if-no-files-found: ignore
+          path: verify/evidence/public-smoke/
+          if-no-files-found: error
 
 
   dune-reconcile:
