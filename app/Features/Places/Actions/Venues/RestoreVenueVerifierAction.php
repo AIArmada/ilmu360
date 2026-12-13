@@ -19,7 +19,7 @@ final readonly class RestoreVenueVerifierAction
             return;
         }
 
-        $venueIds = array_values(array_unique(array_filter($venueIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $venueIds = array_values(array_unique(array_filter($venueIds, static fn (mixed $id): bool => Str::isUuid($id))));
         sort($venueIds);
 
         foreach (array_chunk($venueIds, 500) as $batch) {

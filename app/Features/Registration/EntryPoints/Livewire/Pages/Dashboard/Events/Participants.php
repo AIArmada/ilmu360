@@ -257,7 +257,7 @@ final class Participants extends Component
         }
 
         foreach ($this->selectedParticipantIds as $participantId) {
-            if (! is_string($participantId) || ! Str::isUuid($participantId)) {
+            if (! Str::isUuid($participantId)) {
                 throw ValidationException::withMessages(['selectedParticipantIds' => __('Select valid participants.')]);
             }
         }

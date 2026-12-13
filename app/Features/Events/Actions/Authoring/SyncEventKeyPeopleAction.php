@@ -99,7 +99,7 @@ final readonly class SyncEventKeyPeopleAction
         $rows = [];
 
         foreach ($personIds as $personId) {
-            if (! is_string($personId) || ! Str::isUuid($personId)) {
+            if (! Str::isUuid($personId)) {
                 throw ValidationException::withMessages(['persons' => __('Select valid people.')]);
             }
 
@@ -131,7 +131,7 @@ final readonly class SyncEventKeyPeopleAction
 
             $personId = $entry['involveable_id'] ?? null;
 
-            if ($personId !== null && $personId !== '' && (! is_string($personId) || ! Str::isUuid($personId))) {
+            if ($personId !== null && $personId !== '' && (! Str::isUuid($personId))) {
                 throw ValidationException::withMessages(['other_key_people' => __('Select valid people.')]);
             }
 
