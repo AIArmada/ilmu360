@@ -842,7 +842,11 @@ jobs:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           composer validate --strict
+          sh scripts/verify-commerce-source.sh
+          git -C ../commerce switch --force-create main "$(cat .github/commerce-revision)"
+          sh scripts/verify-commerce-source.sh
           composer update --lock --no-install --no-scripts --no-interaction --no-progress
+          sh scripts/verify-commerce-source.sh
           composer validate --strict
           git diff --exit-code -- composer.lock
 
