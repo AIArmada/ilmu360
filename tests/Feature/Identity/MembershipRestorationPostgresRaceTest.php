@@ -8,6 +8,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Models\Event;
+use App\Features\Identity\Api\AccountAccess;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Contributors\MembershipAccountLifecycleContributor;
@@ -224,5 +225,37 @@ it('locks membership subjects before the persisted account during standalone res
 
         expect($observed)->toBeTrue()
             ->and($subject->members()->whereKey($accountId)->exists())->toBeTrue();
+    });
+});
+
+it('locks the account before password verification and holds it through token issuance', function (): void {
+    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName): void {
+        $user = User::factory()->create(['email' => 'locked-login@example.test', 'password' => 'password']);
+        $accountId = (string) $user->getKey();
+        $observing = true;
+        $observed = false;
+
+        DB::listen(static function (QueryExecuted $query) use ($firstName, $secondName, $accountId, &$observing, &$observed): void {
+            if (! $observing || $observed || $query->connectionName !== $firstName
+                || ! str_contains($query->sql, '"users"') || ! str_contains($query->sql, '"email"')) {
+                return;
+            }
+
+            $observed = true;
+            $second = DB::connection($secondName);
+
+            expect(fn () => $second->transaction(fn () => $second->table('users')->where('id', $accountId)->lock('for update nowait')->first()))
+                ->toThrow(QueryException::class, '55P03');
+        });
+
+        try {
+            $session = app(AccountAccess::class)->authenticate('locked-login@example.test', 'password', 'race-test');
+        } finally {
+            $observing = false;
+        }
+
+        expect($observed)->toBeTrue()
+            ->and($session->accountId)->toBe($accountId)
+            ->and($user->tokens()->count())->toBe(1);
     });
 });

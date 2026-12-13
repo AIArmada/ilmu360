@@ -55,18 +55,20 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function authenticate(string $login, string $password, string $deviceName): AccountSession
     {
-        $user = $this->resolveUser($login);
+        return (new User)->getConnection()->transaction(function () use ($login, $password, $deviceName): AccountSession {
+            $user = $this->resolveUser($login);
 
-        if (! $user instanceof User || ! is_string($user->password) || ! Hash::check($password, $user->password)) {
-            throw ValidationException::withMessages([
-                'login' => [__('auth.failed')],
-            ]);
-        }
+            if (! $user instanceof User || ! is_string($user->password) || ! Hash::check($password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'login' => [__('auth.failed')],
+                ]);
+            }
 
-        return new AccountSession(
-            accountId: (string) $user->getKey(),
-            accessToken: $this->issueToken((string) $user->getKey(), $deviceName),
-        );
+            return new AccountSession(
+                accountId: (string) $user->getKey(),
+                accessToken: $this->issueToken((string) $user->getKey(), $deviceName),
+            );
+        });
     }
 
     public function issueToken(string $accountId, string $deviceName): string
@@ -161,7 +163,7 @@ final readonly class EloquentAccountAccess implements AccountAccess
             return null;
         }
 
-        $query = User::query();
+        $query = User::query()->lockForUpdate();
 
         if (filter_var($normalizedLogin, FILTER_VALIDATE_EMAIL) !== false) {
             return $query->where('email', $normalizedLogin)->first();

@@ -329,3 +329,22 @@ it('rolls back event deletion when an owned dependent vetoes deletion', function
         ->and($announcement->fresh())->not->toBeNull()
         ->and($mediaLink->fresh())->not->toBeNull();
 })->with([EventSubmission::class, EventChangeAnnouncement::class, MediaLink::class]);
+
+it('rejects event deletion when a dependent is inserted behind the cleanup cursor', function (): void {
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
+    $eventId = (string) $event->getKey();
+    $firstId = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
+    $lateId = '00000000-0000-7000-8000-000000000001';
+    EventSubmission::factory()->create(['id' => $firstId, 'event_id' => $eventId]);
+    EventSubmission::deleting(static function (EventSubmission $submission) use ($firstId, $lateId, $eventId): void {
+        if ($submission->getKey() === $firstId) {
+            EventSubmission::factory()->createQuietly(['id' => $lateId, 'event_id' => $eventId]);
+        }
+    });
+
+    expect(fn () => $event->delete())
+        ->toThrow(RuntimeException::class, 'Event dependents remained after deletion cleanup.')
+        ->and(Event::query()->whereKey($eventId)->exists())->toBeTrue()
+        ->and(EventSubmission::query()->whereKey($firstId)->exists())->toBeTrue()
+        ->and(EventSubmission::query()->whereKey($lateId)->exists())->toBeFalse();
+});

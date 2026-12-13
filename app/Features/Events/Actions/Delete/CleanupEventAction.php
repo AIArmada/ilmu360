@@ -51,6 +51,12 @@ final readonly class CleanupEventAction implements EventDeletion
                     throw new RuntimeException('Event media link deletion was vetoed.');
                 }
             });
+
+            if (EventSubmission::query()->where('event_id', $eventId)->exists()
+                || $event->changeAnnouncements()->exists()
+                || $event->mediaLinks()->exists()) {
+                throw new RuntimeException('Event dependents remained after deletion cleanup.');
+            }
         });
     }
 }
