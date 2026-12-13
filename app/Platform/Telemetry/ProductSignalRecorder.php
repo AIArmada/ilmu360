@@ -57,8 +57,6 @@ final readonly class ProductSignalRecorder implements SignalRecorder
                 'anonymous_id' => $anonymousId ?? $this->resolveAnonymousId($request),
                 'session_identifier' => $this->resolveSessionIdentifier($request),
                 'path' => $this->resolvePath($request),
-                'url' => $request?->fullUrl(),
-                'referrer' => $request?->headers->get('referer'),
                 'source' => $request?->query('utm_source'),
                 'medium' => $request?->query('utm_medium'),
                 'campaign' => $request?->query('utm_campaign'),
@@ -106,11 +104,13 @@ final readonly class ProductSignalRecorder implements SignalRecorder
 
     private function resolvePath(?Request $request): ?string
     {
-        if (! $request instanceof Request) {
+        $uri = $request?->route()?->uri();
+
+        if (! is_string($uri)) {
             return null;
         }
 
-        $path = trim($request->path(), '/');
+        $path = trim($uri, '/');
 
         return $path === '' ? '/' : '/'.$path;
     }

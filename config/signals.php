@@ -22,7 +22,6 @@ $defaults['features']['privacy']['property_allowlist'] = array_values(array_uniq
     'has_email',
     'interaction_type',
     'method',
-    'notification_id',
     'previous_screen_name',
     'request_method',
     'route_name',

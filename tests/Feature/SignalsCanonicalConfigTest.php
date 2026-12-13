@@ -41,9 +41,17 @@ it('publishes typed feature owned product events to the Commerce catalog', funct
     ]);
 
     $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => 2]);
-    $catalog->assertPayload('search.executed', 'trusted', ['result_count' => 0, 'filters' => ['language_codes' => ['ms']]]);
+    $catalog->assertPayload('search.executed', 'trusted', ['result_count' => 0, 'filter_keys' => ['language_codes']]);
 
-    expect(fn () => $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => '2']))
+    expect(fn () => $catalog->assertPayload('search.executed', 'trusted', ['filters' => ['lat' => 1.0]]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('search.executed', 'trusted', ['query' => 'private text']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('moderation.event.approved', 'trusted', ['moderator_id' => 'private-account']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('notification.read', 'trusted', ['action_url' => '/private']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => '2']))
         ->toThrow(InvalidArgumentException::class)
         ->and(fn () => $catalog->assertPayload('notification.read_all', 'trusted', ['updated_count' => 2, 'undeclared' => true]))
         ->toThrow(InvalidArgumentException::class)

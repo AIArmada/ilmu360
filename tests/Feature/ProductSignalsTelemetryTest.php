@@ -8,6 +8,7 @@ use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Communications\EntryPoints\Livewire\NotificationsIndex;
+use App\Features\Discovery\Api\SearchSignal;
 use App\Features\Events\Models\Event;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
@@ -33,6 +34,29 @@ it('allowlists product signal properties and drops sensitive search input', func
         ->toBe(['surface' => 'public.events', 'result_count' => 3])
         ->not->toHaveKey('query')
         ->not->toHaveKey('secret_internal_flag');
+});
+
+it('emits only known sorted discovery filter names including zero values', function (): void {
+    $payload = SearchSignal::payload('private search text', [
+        'lat' => 0.0,
+        'lng' => 0.0,
+        'bbox' => [1, 2, 3, 4],
+        'member@example.com' => 'private',
+        'search' => 'private search text',
+        'language_codes' => ['ms'],
+        'radius_km' => null,
+    ], 'public.events', 0);
+
+    expect($payload)->toBe([
+        'event_name' => 'search.executed',
+        'event_category' => 'search',
+        'properties' => [
+            'interaction_type' => 'search',
+            'surface' => 'public.events',
+            'filter_keys' => ['bbox', 'language_codes', 'lat', 'lng'],
+            'result_count' => 0,
+        ],
+    ])->and(SearchSignal::payload(null, ['unknown' => 'private'], 'public.events', 0))->toBeNull();
 });
 
 it('resolves product signal schemas from feature contributors', function (): void {
@@ -404,6 +428,8 @@ it('records one minimized saved-search signal with filter names but no private s
         ->and($signal->properties)->not->toHaveKeys(['query', 'saved_search_id', 'filters'])
         ->and(data_get($signal->properties, 'result_count'))->toBe(0)
         ->and(data_get($signal->properties, 'filter_keys'))->toBe(['language_codes', 'lat', 'lng'])
+        ->and((string) $signal->path)->not->toContain((string) $savedSearch->id)
+        ->and((string) $signal->url)->not->toContain((string) $savedSearch->id)
         ->and($signal->identity?->external_id)->toBeNull();
 });
 
