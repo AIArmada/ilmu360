@@ -45,7 +45,7 @@ final readonly class SearchSignal
                 'interaction_type' => $hasQuery ? 'search' : 'filter',
                 'surface' => $surface,
                 'query' => $normalizedQuery,
-                'filter_keys' => array_values(array_map(static fn (string $key): string => $key, array_keys($normalizedFilters))),
+                'filter_keys' => array_map(static fn (string $key): string => $key, array_keys($normalizedFilters)),
                 'filters' => $normalizedFilters,
                 'result_count' => $resultCount,
                 'saved_search_id' => $savedSearchId,

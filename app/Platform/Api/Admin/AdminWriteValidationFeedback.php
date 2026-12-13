@@ -57,7 +57,7 @@ final class AdminWriteValidationFeedback
         $fieldContracts = $this->fieldContracts($schema);
         $failedRules = $exception->validator !== null
             ? array_map(
-                static fn (array $rules): array => array_values(array_map(strtolower(...), array_keys($rules))),
+                static fn (array $rules): array => array_map(strtolower(...), array_keys($rules)),
                 $exception->validator->failed(),
             )
             : [];

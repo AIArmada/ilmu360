@@ -133,10 +133,10 @@ final class JakimZoneResolver implements PrayerZoneResolver
      */
     public function zoneCodes(): array
     {
-        return array_values(array_map(
+        return array_map(
             static fn (mixed $code): string => strtoupper((string) $code),
             array_keys($this->zones()),
-        ));
+        );
     }
 
     /**

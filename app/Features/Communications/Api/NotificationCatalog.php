@@ -8,10 +8,10 @@ final readonly class NotificationCatalog
     public static function options(): array
     {
         return [
-            'channels' => array_values(array_map(
+            'channels' => array_map(
                 static fn (NotificationChannel $channel): array => ['value' => $channel->value, 'label' => $channel->label()],
                 NotificationChannel::userSelectable(),
-            )),
+            ),
             'cadences' => [
                 NotificationCadence::Instant->value => __('notifications.options.cadence.instant'),
                 NotificationCadence::Daily->value => __('notifications.options.cadence.daily'),

@@ -273,7 +273,6 @@ class ApproveContributionRequestAction
      * Raw stored-row address shapes; normalized by the caller with
      * {@see InstitutionClaimGuard::normalizeAddress()}.
      *
-     * @param  Institution  $entity
      * @return list<array<string, mixed>>
      */
     private function entityProbeAddresses(Institution $entity): array
