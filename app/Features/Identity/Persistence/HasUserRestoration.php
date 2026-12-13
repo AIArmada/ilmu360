@@ -8,8 +8,13 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Identity\Api\AccountLifecycle;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
+use App\Platform\Auth\LockedPasswordBroker;
+use App\Shared\Auth\AccountEmailLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use LogicException;
+use RuntimeException;
 use Spatie\DeletedModels\Models\DeletedModel;
 
 trait HasUserRestoration
@@ -55,12 +60,27 @@ trait HasUserRestoration
                     return parent::delete();
                 }
 
+                $snapshot = $this->newQuery()->whereKey($this->getKeyForSaveQuery())->first(['email']);
+
+                if ($snapshot === null) {
+                    $this->exists = false;
+
+                    return null;
+                }
+
+                $email = AccountEmailLock::normalize($snapshot->getAttribute('email'));
+                AccountEmailLock::acquire($this->getConnection(), $email);
+
                 $current = $this->newQuery()->whereKey($this->getKeyForSaveQuery())->lockForUpdate()->first();
 
                 if ($current === null) {
                     $this->exists = false;
 
                     return null;
+                }
+
+                if (AccountEmailLock::normalize($current->getAttribute('email')) !== $email) {
+                    throw new RuntimeException('Account email changed during deletion. Retry the operation.');
                 }
 
                 $this->setRawAttributes($current->getAttributes(), true);
@@ -107,7 +127,7 @@ trait HasUserRestoration
         return DB::transaction(static function () use ($key): self {
             /** @var self $restoredUser */
             $restoredUser = self::restore($key, static function (Model $restoredModel, DeletedModel $deletedModel): void {
-                unset($deletedModel);
+                AccountEmailLock::acquire($restoredModel->getConnection(), AccountEmailLock::normalize($deletedModel->value('email')));
 
                 unset($restoredModel->deleted_relations_snapshot);
             });
@@ -159,7 +179,15 @@ trait HasUserRestoration
         app(AccountSettingsStore::class)->revokeAllTokens((string) $this->getKey());
 
         DB::table('sessions')->where('user_id', $this->id)->delete();
-        DB::table('password_reset_tokens')->where('email', $this->email)->delete();
+        if (AccountEmailLock::normalize($this->email) !== null) {
+            $broker = Password::broker();
+
+            if (! $broker instanceof LockedPasswordBroker) {
+                throw new LogicException('The account password broker is not locked.');
+            }
+
+            $broker->deleteToken($this);
+        }
         DB::table('oauth_auth_codes')->where('user_id', $this->id)->delete();
         DB::table('oauth_device_codes')->where('user_id', $this->id)->delete();
 

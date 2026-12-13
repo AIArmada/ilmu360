@@ -4,6 +4,7 @@ use App\Features\Identity\Notifications\ResetPasswordNotification;
 use App\Models\User;
 use App\Platform\Auth\LockedPasswordBroker;
 use Illuminate\Auth\Passwords\PasswordBroker;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -95,4 +96,63 @@ it('sends the reset notification through the locked broker initiation', function
     expect($status)->toBe(Password::RESET_LINK_SENT)
         ->and(DB::table('password_reset_tokens')->where('email', $user->email)->exists())->toBeTrue();
     Notification::assertSentTo($user, ResetPasswordNotification::class);
+});
+
+it('uses the stored email for case-insensitive reset initiation and completion', function (): void {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'mixed-case@example.test']);
+    $status = Password::broker()->sendResetLink(['email' => 'MIXED-CASE@EXAMPLE.TEST']);
+
+    expect($status)->toBe(Password::RESET_LINK_SENT)
+        ->and(DB::table('password_reset_tokens')->where('email', $user->email)->exists())->toBeTrue();
+
+    Notification::assertSentTo($user, ResetPasswordNotification::class);
+
+    $token = Password::broker()->createToken($user);
+
+    $status = Password::broker()->reset([
+        'email' => 'MIXED-CASE@EXAMPLE.TEST',
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+        'token' => $token,
+    ], static function ($resetUser, string $password): void {
+        $resetUser->forceFill(['password' => $password])->save();
+    });
+
+    expect($status)->toBe(Password::PASSWORD_RESET)
+        ->and(Hash::check('new-password', (string) $user->fresh()->getAuthPassword()))->toBeTrue();
+});
+
+it('uses the same canonical email advisory lock for reset, deletion and restoration', function (): void {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'advisory@example.test']);
+    $id = (string) $user->getKey();
+    $locks = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$locks): void {
+        if ($query->sql === 'select pg_advisory_xact_lock(hashtextextended(?, 0))' && $query->bindings === ['advisory@example.test']) {
+            $locks[] = $query->bindings[0];
+        }
+    });
+
+    expect(Password::broker()->sendResetLink(['email' => 'ADVISORY@EXAMPLE.TEST']))->toBe(Password::RESET_LINK_SENT);
+    $user->delete();
+    User::restoreDeletedUser($id);
+
+    expect($locks)->toBe(['advisory@example.test', 'advisory@example.test', 'advisory@example.test'])
+        ->and(DB::table('password_reset_tokens')->where('email', 'advisory@example.test')->exists())->toBeFalse();
+});
+
+it('does not send a reset notification for a rolled-back token', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+
+    expect(fn () => DB::transaction(function () use ($user): void {
+        Password::broker()->sendResetLink(['email' => $user->email]);
+
+        throw new RuntimeException('Rollback reset token.');
+    }))->toThrow(RuntimeException::class, 'Rollback reset token.')
+        ->and(DB::table('password_reset_tokens')->where('email', $user->email)->exists())->toBeFalse();
+
+    Notification::assertNothingSent();
 });
