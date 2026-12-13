@@ -2,6 +2,7 @@
 
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
@@ -135,7 +136,12 @@ it('gates native analytics and the host product dashboard in the admin panel', f
     $this->actingAs($administrator);
     $this->get(EventExplorer::getUrl(panel: 'admin'))->assertSuccessful();
     $this->get(ReportOperations::getUrl(panel: 'admin'))->assertSuccessful();
-    $this->get(ProductSignals::getUrl(panel: 'admin'))->assertSuccessful();
+    $this->get(ProductSignals::getUrl(panel: 'admin'))->assertSuccessful()
+        ->assertSee('Discovery &amp; Moderation Scorecard', false)
+        ->assertSee(EventExplorer::getUrl(['preset' => 'mobile-screens'], panel: 'admin'), false)
+        ->assertSee(DataHealth::getUrl(panel: 'admin'), false)
+        ->assertDontSee('Recent Product Events')
+        ->assertDontSee('Client Origins');
 
     $member = User::factory()->create();
     $member->assignRole('admin');
