@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -40,14 +41,14 @@ final readonly class UpdateMobileTelemetryConsentAction
                 throw ValidationException::withMessages(['identity_linkage' => 'Explicit identity linkage requires analytics consent, an authenticated bearer and an anonymous identifier.']);
             }
 
-            return $this->update($allow, $handle, $authorization['context'], $linkIdentity ? $reference : null, $anonymousId);
+            return $this->update($allow, $handle, $authorization['context'], $linkIdentity ? $reference : null, $anonymousId, $authorization['expires_at']);
         });
     }
 
     /** @return array{allowed: bool, identity_linkage: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
-    private function update(bool $allow, ?string $handle, string $context, ?string $accountReference, ?string $anonymousId): array
+    private function update(bool $allow, ?string $handle, string $context, ?string $accountReference, ?string $anonymousId, CarbonImmutable $expires): array
     {
-        return OwnerContext::withOwner(null, function () use ($allow, $handle, $context, $accountReference, $anonymousId): array {
+        return OwnerContext::withOwner(null, function () use ($allow, $handle, $context, $accountReference, $anonymousId, $expires): array {
             $property = $this->properties->resolve();
             abort_if(! $property instanceof BrowserProperty, 404);
 
@@ -74,7 +75,6 @@ final readonly class UpdateMobileTelemetryConsentAction
 
             $subject ??= bin2hex(random_bytes(32));
             $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
-            $expires = CarbonImmutable::now()->addDays(90);
             $purposes = $accountReference === null ? ['analytics'] : ['analytics', 'identity_linkage'];
             $token = $this->consent->grant($property->id, $subject, $purposes, $expires);
 
@@ -121,13 +121,14 @@ final readonly class UpdateMobileTelemetryConsentAction
         return hash('sha256', 'mobile-signals-session:'.$context);
     }
 
-    /** @return array{context: string, account_reference: ?string} */
+    /** @return array{context: string, account_reference: ?string, expires_at: CarbonImmutable} */
     private function authorizationContext(Request $request): array
     {
         $bearer = $request->bearerToken();
+        $expires = CarbonImmutable::now()->addDays(90);
 
         if ($bearer === null) {
-            return ['context' => 'guest', 'account_reference' => null];
+            return ['context' => 'guest', 'account_reference' => null, 'expires_at' => $expires];
         }
 
         $user = $request->user('sanctum');
@@ -143,7 +144,21 @@ final readonly class UpdateMobileTelemetryConsentAction
         $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
         abort_unless(hash_equals((string) $locked->token, hash('sha256', $secret)), 401);
 
+        if ($locked->expires_at instanceof DateTimeInterface) {
+            $expires = $expires->min(CarbonImmutable::instance($locked->expires_at));
+        }
+
+        $lifetime = config('sanctum.expiration');
+
+        if (is_numeric($lifetime) && (int) $lifetime > 0) {
+            abort_unless($locked->created_at instanceof DateTimeInterface, 401);
+            $expires = $expires->min(CarbonImmutable::instance($locked->created_at)->addMinutes((int) $lifetime));
+        }
+
+        abort_if($expires->lessThanOrEqualTo(CarbonImmutable::now()), 401);
+
         return [
+            'expires_at' => $expires,
             'context' => $this->bearerContext((string) $locked->token),
             'account_reference' => (string) $user->getKey(),
         ];

@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 
@@ -188,4 +189,25 @@ it('requires separate authenticated identity consent and associates two devices 
     app(AccountSettingsStore::class)->revokeToken((string) $user->getKey(), $first->accessToken->getKey());
     expect($identities[0]->fresh()->external_id)->toBeNull()
         ->and($identities[1]->fresh()->external_id)->not->toBeNull();
+});
+
+it('limits native consent expiry to both the bearer expiry and Sanctum maximum age', function (): void {
+    config()->set('sanctum.expiration', 5);
+    $user = User::factory()->create();
+    $url = '/api/v1/mobile/telemetry/consent';
+    $first = $user->createToken('Short lived device', ['*'], now()->addMinutes(2));
+
+    $grant = $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp')->withToken($first->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertOk();
+
+    expect(CarbonImmutable::parse($grant->json('data.expires_at'))->timestamp)
+        ->toBe($first->accessToken->expires_at->timestamp);
+
+    Auth::forgetGuards();
+    $second = $user->createToken('Maximum age device', ['*'], now()->addDay());
+    $renewed = $this->withToken($second->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertOk();
+
+    expect(CarbonImmutable::parse($renewed->json('data.expires_at'))->timestamp)
+        ->toBe($second->accessToken->created_at->copy()->addMinutes(5)->timestamp);
 });
