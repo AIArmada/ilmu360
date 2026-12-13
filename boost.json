@@ -20,7 +20,8 @@
         "spatie/laravel-sluggable",
         "aiarmada/commerce-support",
         "pestphp/pest-plugin-evals",
-        "dedoc/scramble"
+        "dedoc/scramble",
+        "aiarmada/dune"
     ],
     "sail": false,
     "skills": [
@@ -38,11 +39,6 @@
         "fluxui-development",
         "tailwindcss-development",
         "commerce-support-development",
-        "laravel-dune",
-        "laravel-dune-convert",
-        "laravel-dune-correct",
-        "laravel-dune-package",
-        "laravel-dune-verify",
         "scramble-development",
         "filament-development",
         "blaze-optimize",
@@ -59,6 +55,7 @@
         "spatie-laravel-php",
         "spatie-security",
         "spatie-version-control",
-        "laravel-specialist"
+        "laravel-specialist",
+        "dune-development"
     ]
 }

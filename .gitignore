@@ -35,3 +35,4 @@ tasks/*.png
 tests/Browser/Screenshots/
 /storage/verify/
 /.pint.cache
+/.dune/cache/
