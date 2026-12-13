@@ -1,6 +1,6 @@
 # Native Signals client adoption — proposed implementation
 
-Status: backend implementation and Commerce native SDK verification in progress. Ilmu360 is the sole application in scope; no maintained Expo/iOS/Android source is present in this checkout. Includes prerequisite [Ilmu360 #31](https://github.com/AIArmada/ilmu360/pull/31). Upstream: [Commerce #127](https://github.com/AIArmada/commerce/pull/127), workstreams S1–S5. The backend pins an immutable Commerce PR candidate for integration CI only; it is not a released SDK or production approval.
+Status: Commerce #127 merged after exact-head backend and native SDK verification; final downstream verification in progress. Ilmu360 is the sole application in scope; no maintained Expo/iOS/Android source is present in this checkout. Includes prerequisite [Ilmu360 #31](https://github.com/AIArmada/ilmu360/pull/31). Upstream: [Commerce #127](https://github.com/AIArmada/commerce/pull/127), workstreams S1–S5. The backend pins the actual merged immutable Commerce source. Native fixture artifacts are verified; no SDK registry publication or deployment approval is asserted.
 
 ## Boundary and release order
 
@@ -26,7 +26,7 @@ Acceptance: unconsented bearer logout creates no Signals consent row; valid logo
 
 Do not enable automatic identity linking. Add a separate explicit identity-linkage choice and server-authenticated authority only after Commerce supports independent device grants; use the native IdentityLinkAdministration contract for account reference proof. No client-supplied external account ID trusted. Preserve guest anonymity and property/owner boundaries. Verify withdrawal of a single device does not expose historical or other-account activity.
 
-Acceptance: two devices for same user, distinct users on one device, token expiry, account switch, denial/withdrawal, separate analytics-only grant, stale receipt, exports and reporting. The explicit authenticated opt-in uses the Commerce candidate; deployment remains blocked until independent identity/race and native client verification pass.
+Acceptance: two devices for same user, distinct users on one device, token expiry, account switch, denial/withdrawal, separate analytics-only grant, stale receipt, exports and reporting. The explicit authenticated opt-in uses the merged Commerce implementation. Upstream identity/race and native simulator verification passed; deployment remains subject to final downstream verification.
 
 ### D4 — Adopt native catalog extension (requires S4)
 
@@ -50,7 +50,7 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 
 ## Implementation checkpoint
 
-- Commerce integration candidate: `12ca7967724bd40d4a921be850b97c89ca9b14c5`. This pin is for exact-source backend verification of the post-audit upstream fixes; no registry publication or Ilmu360 native client installation is asserted. Replace it with the actual merged Commerce revision after upstream gates pass.
+- Commerce merged revision: `f2859f025b9e19bf7e388f5249caab116c7f58a1` (squash of verified `64299555e124246da3eb11634afd5b4af41f1c43`, identical Git tree). [Backend CI](https://github.com/AIArmada/commerce/actions/runs/49119780512) and [Android/iPhone/iPad native runtime](https://github.com/AIArmada/commerce/actions/runs/49119780484) passed. This pin requires full downstream Quality and Composer lock regeneration proof; no registry publication or Ilmu360 native client installation is asserted.
 - Native consent grant and revision use the Commerce API; single and bulk token revocations share the host token lock and transaction with owner-scoped subject withdrawal, including inactive properties. Explicit denial uses the same native withdrawal boundary and remains available when the configured property is inactive; grants and renewals still require the active property and a property-bound handle. No-create withdrawal is covered by regression tests. Both password-reset persistence paths revoke every existing Sanctum bearer and withdraw its mobile grant in the same account-locked transaction; new tokens require fresh authentication.
 - Identity choice defaults to analytics-only. An explicit authenticated opt-in derives the account reference from the host user and links only its grant-local anonymous identity. Independent devices retain independent grants. Permission transitions require fresh client identifiers.
 - Feature-owned declarations register directly with the native catalog; the old local registry and contributor contract are removed. Product-specific property redaction remains application-owned.
