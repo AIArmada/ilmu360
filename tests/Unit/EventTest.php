@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Approved;
@@ -9,7 +10,9 @@ use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
+use App\Models\User;
 use App\Platform\Language\Models\Language;
+use Database\Seeders\ModerationReviewSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -96,6 +99,45 @@ it('searchable payload includes status and product-native address geography fiel
             ->and($payload['state_id'])->toBe((string) $geo['state']->getKey())
             ->and($payload['administrative_district'])->toBe((string) $geo['district']->getKey())
             ->and($payload['administrative_subdivision'])->toBe((string) $geo['subdistrict']->getKey());
+    });
+});
+
+it('indexes the persisted age groups and native occurrence state', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $event = Event::factory()->create([
+            'status' => Approved::class,
+            'visibility' => 'public',
+            'published_at' => now(),
+            'age_group' => [EventAgeGroup::Adults->value, EventAgeGroup::Youth->value],
+        ])->fresh();
+
+        $payload = $event->toSearchableArray();
+
+        expect($event->age_group)->toBe([EventAgeGroup::Adults->value, EventAgeGroup::Youth->value])
+            ->and($event->primaryOccurrence)->not->toBeNull()
+            ->and($payload['age_group'])->toBe([EventAgeGroup::Adults->value, EventAgeGroup::Youth->value])
+            ->and($payload['occurrence_status'])->toBe((string) $event->primaryOccurrence->status)
+            ->not->toBe('');
+    });
+});
+
+it('seeds moderation reviews from the native event state rather than a string comparison', function (): void {
+    withGlobalOwnerContext(function (): void {
+        User::factory()->create();
+
+        $approved = Event::factory()->create(['status' => 'approved']);
+        $rejected = Event::factory()->create(['status' => 'rejected']);
+        $pending = Event::factory()->create(['status' => 'pending']);
+
+        $this->seed(ModerationReviewSeeder::class);
+
+        $reviews = DB::table('moderation_actions')
+            ->whereIn('actionable_id', [$approved->getKey(), $rejected->getKey(), $pending->getKey()])
+            ->pluck('type', 'actionable_id');
+
+        expect($reviews->get($approved->getKey()))->toBe('approve')
+            ->and($reviews->get($rejected->getKey()))->toBe('reject')
+            ->and($reviews->get($pending->getKey()))->toBe('changes_requested');
     });
 });
 
