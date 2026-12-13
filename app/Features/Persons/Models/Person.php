@@ -559,13 +559,13 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         return $this->belongsTo(User::class, 'verified_by');
     }
 
-    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
+    /** @return MorphMany<ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
         return $this->morphMany(ContributionRequest::class, 'entity');
     }
 
-    /** @return MorphMany<\App\Features\Membership\Models\MembershipApplication, $this> */
+    /** @return MorphMany<MembershipApplication, $this> */
     public function membershipApplications(): MorphMany
     {
         return $this->morphMany(MembershipApplication::class, 'subject');

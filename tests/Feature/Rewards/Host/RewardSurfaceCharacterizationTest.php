@@ -70,9 +70,8 @@ it('declares the Rewards feature ownership and preserves policy registration', f
 
     expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'Rewards'])
         ->and($manifest['owns'])->toBe(['table:reward_digest_slots'])
-        ->and(app()->getLoadedProviders())->toHaveKey(RewardsFeatureServiceProvider::class);
-
-    expect(is_subclass_of(RewardsFeatureServiceProvider::class, FeatureModule::class))->toBeTrue();
+        ->and(app()->getLoadedProviders())->toHaveKey(RewardsFeatureServiceProvider::class)
+        ->and(is_subclass_of(RewardsFeatureServiceProvider::class, FeatureModule::class))->toBeTrue();
 
     $rewardPolicies = [
         RewardAppeal::class => RewardAppealPolicy::class,

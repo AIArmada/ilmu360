@@ -108,7 +108,7 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
 
     }
 
-    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
+    /** @return MorphMany<ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
         return $this->morphMany(ContributionRequest::class, 'entity');

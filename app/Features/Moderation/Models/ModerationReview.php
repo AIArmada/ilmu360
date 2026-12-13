@@ -21,7 +21,7 @@ class ModerationReview extends ModerationAction implements Auditable
     protected $table = 'moderation_actions';
 
     /**
-     * @return BelongsTo<\App\Features\Events\Models\Event, $this>
+     * @return BelongsTo<Event, $this>
      */
     public function event(): BelongsTo
     {
