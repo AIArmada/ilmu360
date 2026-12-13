@@ -17,6 +17,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -49,16 +50,13 @@ final readonly class UpdateMobileTelemetryConsentAction
     private function update(bool $allow, ?string $handle, string $context, ?string $accountReference, ?string $anonymousId, CarbonImmutable $expires): array
     {
         return OwnerContext::withOwner(null, function () use ($allow, $handle, $context, $accountReference, $anonymousId, $expires): array {
-            $property = $this->properties->resolve();
-            abort_if(! $property instanceof BrowserProperty, 404);
-
-            $subject = $handle === null
-                ? ($context === 'guest' ? null : $this->authenticatedSubject($context))
-                : $this->subject($property->id, $context, $handle);
-
             if (! $allow) {
+                $subject = $handle === null
+                    ? ($context === 'guest' ? null : $this->authenticatedSubject($context))
+                    : $this->subject(null, $context, $handle);
+
                 if ($subject !== null) {
-                    $this->consent->withdraw($property->id, $subject);
+                    $this->consent->withdrawSubject($subject);
                 }
 
                 return [
@@ -72,6 +70,13 @@ final readonly class UpdateMobileTelemetryConsentAction
                     'expires_at' => null,
                 ];
             }
+
+            $property = $this->properties->resolve();
+            abort_if(! $property instanceof BrowserProperty, 404);
+
+            $subject = $handle === null
+                ? ($context === 'guest' ? null : $this->authenticatedSubject($context))
+                : $this->subject($property->id, $context, $handle);
 
             $subject ??= bin2hex(random_bytes(32));
             $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
@@ -160,7 +165,7 @@ final readonly class UpdateMobileTelemetryConsentAction
         ];
     }
 
-    private function subject(string $propertyId, string $context, string $handle): string
+    private function subject(?string $propertyId, string $context, string $handle): string
     {
         if (strlen($handle) > 2048) {
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
@@ -172,17 +177,16 @@ final readonly class UpdateMobileTelemetryConsentAction
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
         }
 
-        $prefix = 'mobile-signals-consent:'.$propertyId.':'.$context.':';
+        $parts = explode(':', $decoded);
 
-        if (! str_starts_with($decoded, $prefix)) {
+        if (count($parts) !== 4 || $parts[0] !== 'mobile-signals-consent' || ! Str::isUuid($parts[1])
+            || ($propertyId !== null && $parts[1] !== $propertyId) || $parts[2] !== $context
+            || preg_match('/\A[a-f0-9]{64}\z/', $parts[3]) !== 1
+            || ($context !== 'guest' && $parts[3] !== $this->authenticatedSubject($context))) {
             throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
         }
 
-        $subject = substr($decoded, strlen($prefix));
-
-        if (preg_match('/\A[a-f0-9]{64}\z/', $subject) !== 1) {
-            throw ValidationException::withMessages(['consent_handle' => 'Invalid mobile consent handle.']);
-        }
+        $subject = $parts[3];
 
         return $subject;
     }

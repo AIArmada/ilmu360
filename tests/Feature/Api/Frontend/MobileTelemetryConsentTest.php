@@ -271,3 +271,21 @@ it('isolates bearer account consent limits from guests sharing the same address'
     Auth::forgetGuards();
     $this->withToken($second->plainTextToken)->postJson($url, ['decision' => 'deny'])->assertOk();
 });
+
+it('honors explicit guest denial while the original tracked property is disabled', function (): void {
+    $url = '/api/v1/mobile/telemetry/consent';
+    $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp');
+    $grant = $this->postJson($url, ['decision' => 'allow'])->assertOk();
+    $property = TrackedProperty::query()->where('write_key', $grant->json('data.write_key'))->sole();
+    $consent = SignalConsent::query()->where('tracked_property_id', $property->id)->where('status', 'granted')->sole();
+    $property->update(['is_active' => false]);
+
+    $this->withHeader('X-Signals-Consent-Handle', $grant->json('data.consent_handle'))
+        ->postJson($url, ['decision' => 'deny'])->assertOk()
+        ->assertJsonPath('data.allowed', false);
+    expect($consent->fresh()->status)->toBe('withdrawn')
+        ->and($consent->fresh()->token_hash)->toBeNull();
+
+    $this->postJson($url, ['decision' => 'deny'])->assertOk();
+    expect(SignalConsent::query()->where('tracked_property_id', $property->id)->count())->toBe(1);
+});
