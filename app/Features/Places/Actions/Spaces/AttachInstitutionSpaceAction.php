@@ -18,7 +18,7 @@ final readonly class AttachInstitutionSpaceAction
         $this->handleMany($spaceId, [$institutionId => $capacity]);
     }
 
-    /** @param array<string, int|null> $links */
+    /** @param array<string, mixed> $links */
     public function handleMany(string $spaceId, array $links): void
     {
         if ($links === []) {

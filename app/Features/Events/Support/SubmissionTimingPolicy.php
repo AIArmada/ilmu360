@@ -753,7 +753,7 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
         $zone = new DateTimeZone($timezone);
         $transitions = $zone->getTransitions($start, $end);
 
-        if ($transitions === false || $transitions === []) {
+        if (! $transitions) {
             return [[0, $zone->getOffset(new DateTimeImmutable('@'.$start))]];
         }
 

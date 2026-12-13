@@ -72,7 +72,7 @@ class AdminBatchUpdateEventsTool extends AbstractAdminWriteTool
             $validateOnly = (bool) ($validated['validate_only'] ?? false);
             $resourceKey = 'events';
 
-            /** @var list<array<string, mixed>> $rawItems */
+            /** @var list<mixed> $rawItems */
             $rawItems = $validated['items'];
 
             /** @var array<int, array<string, mixed>> $resolvedItems */

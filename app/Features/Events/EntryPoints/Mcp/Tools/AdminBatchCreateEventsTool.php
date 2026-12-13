@@ -81,7 +81,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
                 actor: $actor,
             );
 
-            /** @var list<array<string, mixed>> $rawItems */
+            /** @var list<mixed> $rawItems */
             $rawItems = $validated['items'];
 
             /** @var array<int, array<string, mixed>> $resolvedItems */

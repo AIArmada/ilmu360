@@ -1917,13 +1917,16 @@ final readonly class EventHomepageAndCollectionQueries
      */
     private function participationData(EventKeyPerson $keyPerson): array
     {
+        /** @var Event|null $event */
+        $event = $keyPerson->event;
+
         return [
             'id' => $keyPerson->id,
             'role' => (string) $keyPerson->role_code,
             'role_label' => $this->keyPersonRoleLabel($keyPerson->role_code),
             'display_name' => $keyPerson->display_name,
-            'event' => $keyPerson->event instanceof Event
-                ? $this->eventListPayloads->forEvent($keyPerson->event)->toArray()
+            'event' => $event instanceof Event
+                ? $this->eventListPayloads->forEvent($event)->toArray()
                 : null,
         ];
     }

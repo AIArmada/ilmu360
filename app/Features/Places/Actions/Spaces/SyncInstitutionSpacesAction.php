@@ -26,7 +26,7 @@ final readonly class SyncInstitutionSpacesAction
     public function __construct(private AttachInstitutionSpaceAction $attachLink) {}
 
     /**
-     * @param  array<string, int|null>  $links  Institution id => capacity override.
+     * @param  array<string, mixed>  $links  Institution id => capacity override.
      */
     public function handle(Model $space, array $links, bool $detaching = true): void
     {
@@ -72,7 +72,7 @@ final readonly class SyncInstitutionSpacesAction
     }
 
     /**
-     * @param  array<string, int|null>  $links
+     * @param  array<string, mixed>  $links
      * @return array<string, int|null>
      */
     private function normalizeLinks(array $links): array

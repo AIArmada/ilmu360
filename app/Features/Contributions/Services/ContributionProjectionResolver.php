@@ -35,6 +35,7 @@ final readonly class ContributionProjectionResolver
             default => throw new RuntimeException('Unsupported contribution entity type.'),
         };
 
+        /** @var mixed $resolved */
         $resolved = $this->container->make($projection);
 
         if (
