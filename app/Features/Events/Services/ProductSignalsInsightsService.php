@@ -23,6 +23,8 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
     /** @return ProductSignalsDashboard */
     public function dashboard(int $days = 30, int $limit = 5000): array
     {
+        $limit = max(1, min(5000, $limit));
+        $days = max(1, $days);
         $discoveryEvents = $this->recentDiscoveryEvents($days, $limit);
         $zeroResultEvents = $discoveryEvents->filter(fn (SignalEvent $event): bool => (int) data_get($event->properties, 'result_count', -1) === 0);
         $keyFor = fn (SignalEvent $event): string => data_get($event->properties, 'surface', 'unknown').' · '.implode(',', (array) data_get($event->properties, 'filter_keys', []));
