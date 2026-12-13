@@ -9,6 +9,7 @@ use App\Features\Registration\Api\AdmissionFacts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 class SyncEventResourceRelationsAction
 {
@@ -74,17 +75,20 @@ class SyncEventResourceRelationsAction
             ? $currentRegistrationRequired
             : $requestedRegistrationRequired;
 
-        $event->forceFill([
+        if (! $event->forceFill([
             'registration_mode' => $modeToPersist,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Event registration mode was not saved.');
+        }
 
-        $event->accessPolicy()->updateOrCreate(
-            ['event_id' => $event->id],
-            [
-                'registration_required' => $registrationRequiredToPersist,
-                'walk_in_allowed' => ! $registrationRequiredToPersist,
-            ]
-        );
+        $policy = $event->accessPolicy()->firstOrNew(['event_id' => $event->id]);
+
+        if (! $policy->fill([
+            'registration_required' => $registrationRequiredToPersist,
+            'walk_in_allowed' => ! $registrationRequiredToPersist,
+        ])->save()) {
+            throw new RuntimeException('Event access policy was not saved.');
+        }
 
         $rawLanguageIds = is_array($state['languages'] ?? null) ? $state['languages'] : [];
 

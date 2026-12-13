@@ -38,7 +38,7 @@ class SubmitContributionCreateRequestAction
             ? ContributionEntityMetadata::for($entity)
             : null;
 
-        return ContributionRequest::query()->create([
+        $request = ContributionRequest::query()->create([
             'type' => ContributionRequestType::Create,
             'subject_type' => $entityMetadata['subject_type'] ?? $subjectType,
             'entity_type' => $entityMetadata['entity_type'] ?? null,
@@ -48,5 +48,11 @@ class SubmitContributionCreateRequestAction
             'proposed_data' => $proposedData,
             'proposer_note' => $proposerNote,
         ]);
+
+        if (! $request->exists) {
+            throw new RuntimeException('Contribution request was not saved.');
+        }
+
+        return $request;
     }
 }
