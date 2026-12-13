@@ -68,7 +68,7 @@ Route::prefix('v1')->group(function () {
             ->middleware(['auth:sanctum', 'throttle:share-claim'])
             ->name('share.claim');
         Route::post('/mobile/telemetry/consent', [MobileTelemetryController::class, 'updateConsent'])
-            ->middleware('throttle:10,1')
+            ->middleware('throttle:mobile-telemetry-consent')
             ->name('mobile-telemetry.consent');
         Route::post('/submit-event', [EventSubmissionController::class, 'store'])
             ->middleware('throttle:event-submission')

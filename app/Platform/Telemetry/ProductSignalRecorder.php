@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Http\Request;
 use Throwable;
@@ -18,6 +20,8 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         private SignalIngestion $ingestSignalEvent,
         private ProductSignalsClientContext $clientContext,
         private ProductSignalSchemaRegistry $schemaRegistry,
+        private BrowserPropertyResolver $properties,
+        private ConsentTokenResolver $tokens,
     ) {}
 
     /**
@@ -32,18 +36,20 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         ?string $anonymousId = null,
     ): ?IngestedSignalEvent {
         try {
-            $trackedProperty = TrackedProperty::query()
-                ->withoutOwnerScope()
-                ->whereNull('owner_type')
-                ->whereNull('owner_id')
-                ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
-                ->first();
+            $trackedProperty = OwnerContext::withOwner(null, fn () => $this->properties->resolve());
 
-            if (! $trackedProperty instanceof TrackedProperty) {
+            if ($trackedProperty === null) {
+                return null;
+            }
+
+            $token = $this->tokens->resolve($trackedProperty->id, []);
+
+            if ($token === null) {
                 return null;
             }
 
             $payload = [
+                'consent_token' => $token,
                 'event_name' => $eventName,
                 'event_category' => $eventCategory,
                 'external_id' => $actorId,
@@ -60,7 +66,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
                 'properties' => $this->normalizeProperties($eventName, $request, $properties),
             ];
 
-            return $this->ingestSignalEvent->handle((string) $trackedProperty->getKey(), $payload, trusted: true);
+            return OwnerContext::withOwner(null, fn (): IngestedSignalEvent => $this->ingestSignalEvent->handle($trackedProperty->id, $payload, trusted: true));
         } catch (SignalConsentDenied) {
             return null;
         } catch (Throwable $exception) {
