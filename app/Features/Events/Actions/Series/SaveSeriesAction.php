@@ -39,10 +39,6 @@ final readonly class SaveSeriesAction
             $creating = $seriesId === null;
             $series = $creating ? new $seriesClass : $seriesClass::query()->lockForUpdate()->findOrFail($seriesId);
 
-            if (! $series instanceof EventSeries || ! $series instanceof HasMedia) {
-                throw new RuntimeException('Expected a media-capable event series model.');
-            }
-
             $attributes = [
                 'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
                 'slug' => $this->normalizeRequiredString($data['slug'] ?? $series->slug, 'slug'),

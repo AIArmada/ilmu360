@@ -18,7 +18,6 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use Illuminate\Support\Arr;
-use RuntimeException;
 
 final readonly class PersistNewEventSubmissionAction
 {
@@ -50,7 +49,7 @@ final readonly class PersistNewEventSubmissionAction
 
         if ($parentCreated) {
             $event = $this->createParent($submission, $groupIdentity);
-        } elseif ($groupIdentity !== null && ! $occurrencePendingReview) {
+        } elseif (! $occurrencePendingReview) {
             $this->storeGroupIdentity($event, $groupIdentity);
         }
 
@@ -124,10 +123,6 @@ final readonly class PersistNewEventSubmissionAction
             'schedule_kind' => ScheduleKind::Single,
             'metadata' => $metadata,
         ], $submission->autoApproved ? ['status' => 'pending'] : []));
-
-        if (! $event instanceof PackageEvent) {
-            throw new RuntimeException('Expected the event model to extend the events package model.');
-        }
 
         $primaryOrganizer = $groupIdentity === null
             ? $submission->primaryOrganizer

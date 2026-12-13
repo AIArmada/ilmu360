@@ -48,15 +48,15 @@ final class SearchController extends FrontendController
             ? ($search !== null
                 ? $this->eventSearch->searchNearbyWithQuery(
                     query: $search,
-                    lat: $lat ?? 0.0,
-                    lng: $lng ?? 0.0,
+                    lat: $lat,
+                    lng: $lng,
                     radiusKm: $radius,
                     filters: $eventFilters,
                     perPage: 6,
                 )
                 : $this->eventSearch->searchNearby(
-                    lat: $lat ?? 0.0,
-                    lng: $lng ?? 0.0,
+                    lat: $lat,
+                    lng: $lng,
                     radiusKm: $radius,
                     filters: $eventFilters,
                     perPage: 6,
