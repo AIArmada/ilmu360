@@ -432,7 +432,7 @@ final readonly class ShareCardService implements EventShareCardPrewarm
 
     private function occurrenceKey(EventOccurrence $occurrence): string
     {
-        $slug = trim($occurrence->slug);
+        $slug = trim((string) $occurrence->slug);
 
         return $slug !== '' ? $slug : (string) $occurrence->getKey();
     }
