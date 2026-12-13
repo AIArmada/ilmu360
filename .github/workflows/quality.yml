@@ -35,6 +35,7 @@ jobs:
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
       dune: ${{ steps.filter.outputs.dune }}
+      composer-lock: ${{ steps.filter.outputs.composer-lock }}
       cache-warm: ${{ steps.commerce-probe.outputs.cache-hit == 'true' && steps.vendor-probe.outputs.cache-hit == 'true' }}
       full-suite: ${{ steps.execution.outputs.full-suite }}
     steps:
@@ -159,6 +160,9 @@ jobs:
               - '.agents/skills/dune-development/**'
               - '.github/skills/dune-development/**'
               - 'verify/feature-map/**'
+            composer-lock:
+              - 'composer.json'
+              - 'composer.lock'
             commerce_revision:
               - '.github/commerce-revision'
               - '.github/scripts/extraction-caller-inventory.sh'
@@ -831,13 +835,35 @@ jobs:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: composer audit --locked
 
+      - name: Verify Composer-generated lock without changing dependency versions
+        id: lock-proof
+        if: needs.changes.outputs.composer-lock == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          composer validate --strict
+          composer update --lock --no-install --no-scripts --no-interaction --no-progress
+          composer validate --strict
+          git diff --exit-code -- composer.lock
+
+      - name: Preserve Composer lock verification evidence
+        if: ${{ !cancelled() && steps.lock-proof.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: composer-resolved-lock
+          path: composer.lock
+          if-no-files-found: error
+
       - name: Verify production-only Composer installation
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           sh scripts/verify-commerce-source.sh
-          composer validate --no-check-publish
-          composer install --no-dev --no-interaction --no-progress --prefer-dist
+          composer validate --strict
+          rm -rf vendor
+          composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --prefer-dist
+          composer check-platform-reqs --no-dev
+          composer run-script post-update-cmd --no-interaction --no-dev
           php scripts/verify-commerce-install.php
           php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::isInstalled("itsgoingd/clockwork") || \Composer\InstalledVersions::isInstalled("aiarmada/tax") ? 1 : 0);'
           php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::isInstalled("aiarmada/dune") ? 1 : 0);'
