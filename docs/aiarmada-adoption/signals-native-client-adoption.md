@@ -47,3 +47,12 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 - [ ] D1–D5 completed or explicitly blocked by an external dependency; no unimplemented item marked done.
 - [ ] No migration/backfill/compatibility additions in host; any unavoidable upstream schema change obeys owning base migrations.
 - [ ] Independent adversarial review of consent and identity races; full exact-head CI, actual native build/device evidence, source parity and Filament runtime verification.
+
+## Implementation checkpoint
+
+- Commerce integration candidate: `402397de4f25e1880dae20f5f366ce6533c9b4d9`. This pin is for exact-source backend verification; no registry package has been published or installed in the actual mobile app.
+- Native consent grant and revision use the Commerce API; single and bulk token revocations share the host token lock and transaction with grant withdrawal. No-create withdrawal is covered by regression tests.
+- Identity choice defaults to analytics-only. An explicit authenticated opt-in derives the account reference from the host user and links only its grant-local anonymous identity. Independent devices retain independent grants. Permission transitions require fresh client identifiers.
+- Feature-owned declarations register directly with the native catalog; the old local registry and contributor contract are removed. Product-specific property redaction remains application-owned.
+- #31 prerequisite backend Quality run 49104788172 passed all 12 runtime shards and static/format checks. #37 includes those changes while its base is refactor for CI. Do not merge #37 before the prerequisite or against an unreleased Commerce revision.
+- Actual maintained mobile source/build access, release approval, package installation, native-device proof, and full exact-head CI are outstanding. Do not infer device certification from a fixture or HTTP test.
