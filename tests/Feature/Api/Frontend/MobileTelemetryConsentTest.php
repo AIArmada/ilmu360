@@ -90,6 +90,8 @@ it('uses the issued native grant with the shared durable batch protocol and fenc
     ];
 
     $payload = ['write_key' => $writeKey, 'events' => [$event]];
+    $this->postJson($endpoint, $payload)->assertUnprocessable()->assertJsonValidationErrors('write_key');
+    $this->withHeader('Origin', (string) config('app.url'));
     $this->postJson($endpoint, $payload)->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
     $this->postJson($endpoint, $payload)->assertAccepted()->assertJsonPath('receipts.0.duplicate', true);
     $this->artisan('signals:process-inbox')->assertSuccessful();
