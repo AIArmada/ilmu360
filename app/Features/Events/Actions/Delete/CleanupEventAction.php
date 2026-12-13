@@ -8,8 +8,8 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
 use App\Features\Engagement\Api\EventEngagementDeletion;
 use App\Features\Events\Api\EventDeletion;
 use App\Features\Events\Api\EventModeration;
+use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
-use App\Features\Events\Support\EventModel;
 
 final readonly class CleanupEventAction implements EventDeletion
 {
@@ -21,7 +21,7 @@ final readonly class CleanupEventAction implements EventDeletion
 
     public function cleanup(string $eventId): void
     {
-        $event = EventModel::query('event')->withoutOwnerScope()->find($eventId);
+        $event = Event::query()->withoutOwnerScope()->find($eventId);
 
         if ($event === null) {
             return;

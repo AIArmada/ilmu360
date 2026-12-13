@@ -7,7 +7,8 @@ namespace App\Features\Events\Actions\Submission;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use App\Features\Events\Api\GuestEventSubmissionClaims;
 use App\Features\Events\Api\GuestSubmissionClaims;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\EventSubmission;
+use App\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,19 +27,19 @@ final class ClaimGuestSubmissionsAction implements GuestEventSubmissionClaims, G
             return 0;
         }
 
-        $user = EventModel::query('user')->find($accountId);
+        $user = User::query()->find($accountId);
 
         return $user instanceof Model ? $this->handle($user) : 0;
     }
 
     public function handle(Model $user): int
     {
-        if (! $user instanceof MustVerifyEmail || $user->getMorphClass() !== EventModel::new('user')->getMorphClass()) {
+        if (! $user instanceof MustVerifyEmail || $user->getMorphClass() !== (new User)->getMorphClass()) {
             return 0;
         }
 
         return DB::transaction(function () use ($user): int {
-            $account = EventModel::query('user')->whereKey($user->getKey())->lockForUpdate()->first();
+            $account = User::query()->whereKey($user->getKey())->lockForUpdate()->first();
 
             if (! $account instanceof Model || ! $account instanceof MustVerifyEmail || ! $account->hasVerifiedEmail()) {
                 return 0;
@@ -52,7 +53,7 @@ final class ClaimGuestSubmissionsAction implements GuestEventSubmissionClaims, G
 
             $claimed = 0;
 
-            EventModel::query('event_submission')
+            EventSubmission::query()
                 ->whereNull('submitter_type')
                 ->whereNull('submitter_id')
                 ->whereHas('contactMethods', function (Builder $query) use ($email): void {

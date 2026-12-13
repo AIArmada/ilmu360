@@ -207,7 +207,6 @@ use App\Features\Events\Services\ProductSignalsInsightsService;
 use App\Features\Events\Services\PublicSubmissionLockService;
 use App\Features\Events\Services\SeriesAuthoringService;
 use App\Features\Events\Services\ShareCards\ShareCardService;
-use App\Features\Events\Support\EventModel;
 use App\Features\Events\Support\SubmissionTimingPolicy;
 use App\Features\Events\Support\Telemetry\EventsSignalSchemaContributor;
 use App\Features\Events\Support\VenueAddressResolver;
@@ -509,7 +508,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(PublicSlugRegistry::class)->register(new PublicSlugResource(
             parameter: 'event',
             routeName: 'events.show',
-            modelClass: EventModel::event(),
+            modelClass: Event::class,
             requiresVisitedSource: false,
             searchColumns: ['title', 'slug'],
             labelAttribute: 'title',

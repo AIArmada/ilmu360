@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction as Package
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
 use App\Features\Events\Support\EventModel;
-use App\Platform\Models\MorphModelResolver;
+use App\Platform\Language\Models\Language;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -102,7 +102,7 @@ final readonly class SyncEventLanguagesAction
             return collect();
         }
 
-        $languageClass = MorphModelResolver::resolve('language');
+        $languageClass = Language::class;
 
         /** @var Collection<string, Model> $languagesByCode */
         $languagesByCode = $languageClass::query()

@@ -9,6 +9,7 @@ use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
+use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\SpaceEligibility;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -32,9 +33,9 @@ final readonly class ApplyChangeAnnouncementMutationsAction
      */
     public function handle(string $eventId, string $type, array $changes): array
     {
-        return EventModel::new('event')->getConnection()->transaction(function () use ($eventId, $type, $changes): array {
+        return (new Event)->getConnection()->transaction(function () use ($eventId, $type, $changes): array {
             /** @var Event $event */
-            $event = EventModel::query('event')->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
+            $event = Event::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
             $eventType = EventChangeType::from($type);
             $changedFields = [];
@@ -180,7 +181,7 @@ final readonly class ApplyChangeAnnouncementMutationsAction
             ]);
         }
 
-        if ($institutionId !== null && ! EventModel::query('institution')->whereKey($institutionId)->exists()) {
+        if ($institutionId !== null && ! Institution::query()->whereKey($institutionId)->exists()) {
             throw ValidationException::withMessages([
                 'institution_id' => __('The selected institution is invalid.'),
             ]);

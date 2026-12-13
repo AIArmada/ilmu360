@@ -6,6 +6,8 @@ namespace App\Features\Events\Services;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\RegistrationMode;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Actions\Authoring\ApplyChangeAnnouncementMutationsAction;
 use App\Features\Events\Actions\Authoring\ApplyEventContributionAction;
@@ -30,7 +32,8 @@ use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\Series;
 use App\Features\Events\Support\AdminEventFormStateBuilder;
 use App\Features\Events\Support\AdminEventTimeMapper;
-use App\Features\Events\Support\EventModel;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
@@ -265,9 +268,9 @@ final readonly class EventAuthoringService implements EventAuthoring
     public function syncEventClassifications(string $scopeAlias, string $scopeId, array $state): int
     {
         $scope = match ($scopeAlias) {
-            'event' => EventModel::query('event')->withoutOwnerScope()->findOrFail($scopeId),
-            'event_occurrence' => EventModel::query('event_occurrence')->withoutOwnerScope()->findOrFail($scopeId),
-            'event_session' => EventModel::query('event_session')->withoutOwnerScope()->findOrFail($scopeId),
+            'event' => Event::query()->withoutOwnerScope()->findOrFail($scopeId),
+            'event_occurrence' => EventOccurrence::query()->withoutOwnerScope()->findOrFail($scopeId),
+            'event_session' => EventSession::query()->withoutOwnerScope()->findOrFail($scopeId),
             default => throw new InvalidArgumentException("Unsupported event classification scope [{$scopeAlias}]."),
         };
 
@@ -281,7 +284,7 @@ final readonly class EventAuthoringService implements EventAuthoring
 
     public function syncEventReferences(string $eventId, array $referenceIds): void
     {
-        $event = EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        $event = Event::query()->withoutOwnerScope()->findOrFail($eventId);
 
         $this->submissionRelations->syncEventReferences($event, $referenceIds);
     }
@@ -293,23 +296,23 @@ final readonly class EventAuthoringService implements EventAuthoring
 
     public function syncSessionKeyPeople(string $sessionId, array $personIds = [], array $otherKeyPeople = []): void
     {
-        $session = EventModel::query('event_session')->withoutOwnerScope()->findOrFail($sessionId);
+        $session = EventSession::query()->withoutOwnerScope()->findOrFail($sessionId);
 
         $this->syncKeyPeople->syncSession($session, $personIds, $otherKeyPeople);
     }
 
     public function syncOccurrenceKeyPeople(string $occurrenceId, array $personIds = [], array $otherKeyPeople = []): void
     {
-        $occurrence = EventModel::query('event_occurrence')->withoutOwnerScope()->findOrFail($occurrenceId);
+        $occurrence = EventOccurrence::query()->withoutOwnerScope()->findOrFail($occurrenceId);
 
         $this->syncKeyPeople->syncOccurrence($occurrence, $personIds, $otherKeyPeople);
     }
 
     public function syncOccurrenceOrganizer(string $occurrenceId, string $organizerId): void
     {
-        $occurrence = EventModel::query('event_occurrence')->withoutOwnerScope()->findOrFail($occurrenceId);
-        $organizer = EventModel::query('institution')->find($organizerId)
-            ?? EventModel::query('person')->find($organizerId);
+        $occurrence = EventOccurrence::query()->withoutOwnerScope()->findOrFail($occurrenceId);
+        $organizer = Institution::query()->find($organizerId)
+            ?? Person::query()->find($organizerId);
 
         if ($organizer === null) {
             return;
@@ -378,7 +381,7 @@ final readonly class EventAuthoringService implements EventAuthoring
 
     private function resolveEvent(string $eventId): Event
     {
-        $event = EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        $event = Event::query()->withoutOwnerScope()->findOrFail($eventId);
 
         if (! $event instanceof Event) {
             throw new RuntimeException('Expected the resolved record to be an event.');
