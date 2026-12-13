@@ -149,7 +149,7 @@ final readonly class SubmitEventRequestHandler
         // Session submissions schedule immediately (package status: scheduled)
         // without event moderation; parent auto_approved must not claim the new
         // session was published.
-        $effectiveAutoApproved = $session instanceof EventSession || ($persisted['occurrence_pending_review'] ?? false)
+        $effectiveAutoApproved = $session instanceof EventSession || $persisted['occurrence_pending_review']
             ? false
             : $autoApproved;
 
@@ -160,9 +160,9 @@ final readonly class SubmitEventRequestHandler
             'submission' => $submission->fresh() ?? $submission,
             'auto_approved' => $effectiveAutoApproved,
             'visibility' => $subjectVisibility instanceof EventVisibility ? $subjectVisibility->value : (string) $subjectVisibility,
-            'grouped' => $persisted['grouped'] ?? false,
-            'parent_created' => $persisted['parent_created'] ?? true,
-            'occurrence_pending_review' => $persisted['occurrence_pending_review'] ?? false,
+            'grouped' => $persisted['grouped'],
+            'parent_created' => $persisted['parent_created'],
+            'occurrence_pending_review' => $persisted['occurrence_pending_review'],
         ];
     }
 

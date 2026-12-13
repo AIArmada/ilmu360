@@ -155,8 +155,8 @@ final readonly class PrepareEventSubmissionAction
             prayerSource: $resolvedStart['source'] ?? null,
             prayerFetchedAt: $resolvedStart['fetched_at'] ?? null,
             prayerZone: $resolvedStart['zone'] ?? null,
-            prayerLat: isset($resolvedStart['lat']) && is_numeric($resolvedStart['lat']) ? (float) $resolvedStart['lat'] : null,
-            prayerLng: isset($resolvedStart['lng']) && is_numeric($resolvedStart['lng']) ? (float) $resolvedStart['lng'] : null,
+            prayerLat: isset($resolvedStart['lat']) ? (float) $resolvedStart['lat'] : null,
+            prayerLng: isset($resolvedStart['lng']) ? (float) $resolvedStart['lng'] : null,
             prayerCountry: $resolvedStart['country'] ?? $submissionCountryIso2,
         );
     }

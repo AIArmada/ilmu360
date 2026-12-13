@@ -1068,11 +1068,11 @@ class Index extends Component
         /** @var list<array{title: string, subtitle: ?string, url: string}> $results */
         $results = collect($this->contributionTargets($subjectType, $term, 12))
             ->map(fn (array $target): array => [
-                'title' => (string) ($target['title'] ?? ''),
+                'title' => $target['title'],
                 'subtitle' => is_string($target['subtitle'] ?? null) ? $target['subtitle'] : null,
                 'url' => $this->finderTargetUrl($mode, $subjectType, [
-                    'id' => (string) ($target['id'] ?? ''),
-                    'slug' => (string) ($target['slug'] ?? ''),
+                    'id' => $target['id'],
+                    'slug' => $target['slug'],
                 ]),
             ])
             ->values()
@@ -1323,13 +1323,13 @@ class Index extends Component
         $targets = match ($subjectType) {
             ContributionSubjectType::Event->value => array_map(
                 static function (array $target): array {
-                    $slug = (string) ($target['slug'] ?? '');
+                    $slug = $target['slug'];
                     $subtitle = $target['subtitle'] ?? null;
 
                     return [
                         'id' => $slug,
                         'slug' => $slug,
-                        'title' => (string) ($target['title'] ?? ''),
+                        'title' => $target['title'],
                         'subtitle' => is_string($subtitle) && $subtitle !== '' ? $subtitle : null,
                     ];
                 },
@@ -1353,7 +1353,7 @@ class Index extends Component
             default => [],
         };
 
-        return array_values($targets);
+        return $targets;
     }
 
     /**

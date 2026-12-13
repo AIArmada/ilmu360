@@ -627,7 +627,7 @@ class Show extends Component
         }
 
         $codes = $this->event->languages
-            ->map(fn (Language $language): ?string => $language->code)
+            ->map(fn (Language $language): string => $language->code)
             ->filter(fn (mixed $code): bool => is_string($code) && $code !== '')
             ->unique()
             ->values()
