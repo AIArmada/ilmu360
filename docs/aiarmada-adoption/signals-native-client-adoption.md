@@ -50,7 +50,7 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 
 ## Implementation checkpoint
 
-- Commerce integration candidate: `7df728eecf6081e7a73973926a41e896fda209fe`. This pin is for exact-source backend verification; no registry publication or Ilmu360 native client installation is asserted.
+- Commerce integration candidate: `05c6ebdaaadadbc2f7247012c9c14d9043f8e536`. This pin is for exact-source backend verification; no registry publication or Ilmu360 native client installation is asserted.
 - Native consent grant and revision use the Commerce API; single and bulk token revocations share the host token lock and transaction with owner-scoped subject withdrawal, including inactive properties. Explicit denial uses the same native withdrawal boundary and remains available when the configured property is inactive; grants and renewals still require the active property and a property-bound handle. No-create withdrawal is covered by regression tests.
 - Identity choice defaults to analytics-only. An explicit authenticated opt-in derives the account reference from the host user and links only its grant-local anonymous identity. Independent devices retain independent grants. Permission transitions require fresh client identifiers.
 - Feature-owned declarations register directly with the native catalog; the old local registry and contributor contract are removed. Product-specific property redaction remains application-owned.
@@ -58,3 +58,5 @@ Acceptance: actual consented mobile events pass the durable inbox into sessions/
 - #31 merged into refactor after full exact-head Quality. #37 inherits that prerequisite and must not merge against an unreleased Commerce revision.
 - D5: remove duplicate host client breakdowns and recent-event display; retain only the discovery/moderation scorecard, with permission-gated native dashboard, explorer, mobile screen and data-health links. Discovery sample is restricted to relevant event names; moderation uses positive elapsed minutes. Integration tests exercise actual host consent, durable processing, native admin reporting, generated export invalidation and scorecard semantics.
 - The retired MajlisIlmu app is expressly out of scope. The inspected Ilmu360 tree is Laravel/Vite only; actual native-client adoption is not an active gate. Commerce SDK fixture verification and Ilmu360 exact-head backend CI remain mandatory.
+
+- Native client activity and version presets replace the removed generic host breakdowns. Trusted product events use the canonical `client_origin`, `client_platform`, `client_family`, `client_transport`, `app_version` and `app_build` dimensions. Unsupported origin hints are ignored and version/build markers are bounded. Tests exercise native explorer and live activity in place of the obsolete cached host event list.

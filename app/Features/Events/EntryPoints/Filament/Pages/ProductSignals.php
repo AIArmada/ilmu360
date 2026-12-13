@@ -71,12 +71,19 @@ final class ProductSignals extends Page
             'Signals Dashboard' => SignalsDashboard::class,
             'Event Explorer' => EventExplorer::class,
             'Mobile screen views' => EventExplorer::class,
+            'Client activity' => EventExplorer::class,
+            'Client versions' => EventExplorer::class,
             'Live Activity' => LiveActivityReport::class,
             'Data Health' => DataHealth::class,
         ] as $label => $page) {
             if ($page::canAccess()) {
                 $this->reportLinks[$label] = $page::getUrl(
-                    $label === 'Mobile screen views' ? ['preset' => 'mobile-screens'] : [],
+                    match ($label) {
+                        'Mobile screen views' => ['preset' => 'mobile-screens'],
+                        'Client activity' => ['preset' => 'client-activity'],
+                        'Client versions' => ['preset' => 'client-versions'],
+                        default => [],
+                    },
                     panel: 'admin',
                 );
             }

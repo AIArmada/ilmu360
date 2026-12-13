@@ -150,6 +150,8 @@ it('gates native analytics and the host product dashboard in the admin panel', f
     $this->get(ProductSignals::getUrl(panel: 'admin'))->assertSuccessful()
         ->assertSee('Discovery &amp; Moderation Scorecard', false)
         ->assertSee(EventExplorer::getUrl(['preset' => 'mobile-screens'], panel: 'admin'), false)
+        ->assertSee(EventExplorer::getUrl(['preset' => 'client-activity'], panel: 'admin'), false)
+        ->assertSee(EventExplorer::getUrl(['preset' => 'client-versions'], panel: 'admin'), false)
         ->assertSee(DataHealth::getUrl(panel: 'admin'), false)
         ->assertDontSee('Recent Product Events')
         ->assertDontSee('Client Origins');

@@ -464,10 +464,10 @@ it('records normalized client context for api and mobile search telemetry', func
         fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'api',
     );
     $iosEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'ios',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_platform') === 'ios',
     );
     $androidEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'android',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_platform') === 'android',
     );
 
     expect($signalEvents)->toHaveCount(3);
@@ -482,16 +482,16 @@ it('records normalized client context for api and mobile search telemetry', func
         ->and(data_get($defaultApiEvent?->properties, 'client_family'))->toBe('api')
         ->and(data_get($defaultApiEvent?->properties, 'client_transport'))->toBe('api')
         ->and($iosEvent)->not->toBeNull()
-        ->and(data_get($iosEvent?->properties, 'client_origin'))->toBe('ios')
+        ->and(data_get($iosEvent?->properties, 'client_origin'))->toBe('mobile')
         ->and(data_get($iosEvent?->properties, 'client_origin_source'))->toBe('header:X-Ilmu360-Client-Origin')
         ->and(data_get($iosEvent?->properties, 'client_platform'))->toBe('ios')
         ->and(data_get($iosEvent?->properties, 'client_family'))->toBe('mobile')
         ->and(data_get($iosEvent?->properties, 'client_transport'))->toBe('api')
         ->and(data_get($iosEvent?->properties, 'client_name'))->toBe('ilmu360 iOS')
-        ->and(data_get($iosEvent?->properties, 'client_version'))->toBe('1.2.3')
-        ->and(data_get($iosEvent?->properties, 'client_build'))->toBe('456')
+        ->and(data_get($iosEvent?->properties, 'app_version'))->toBe('1.2.3')
+        ->and(data_get($iosEvent?->properties, 'app_build'))->toBe('456')
         ->and($androidEvent)->not->toBeNull()
-        ->and(data_get($androidEvent?->properties, 'client_origin'))->toBe('android')
+        ->and(data_get($androidEvent?->properties, 'client_origin'))->toBe('mobile')
         ->and(data_get($androidEvent?->properties, 'client_origin_source'))->toBe('query:origin')
         ->and(data_get($androidEvent?->properties, 'client_platform'))->toBe('android')
         ->and(data_get($androidEvent?->properties, 'client_family'))->toBe('mobile')

@@ -5,7 +5,6 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveA
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageViewsReport;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use App\Features\Events\EntryPoints\Filament\Pages\ProductSignals;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\EntryPoints\Filament\Pages\ShareAnalytics;
@@ -122,6 +121,7 @@ it('renders native client platform and version breakdowns in the admin explorer'
             'event_category' => 'screen_view',
             'properties' => [
                 'client_origin' => 'mobile',
+                'client_transport' => 'api',
                 'client_platform' => $platform,
                 'app_version' => $version,
                 'screen' => $screen,
@@ -129,24 +129,9 @@ it('renders native client platform and version breakdowns in the admin explorer'
         ]);
     }
 
-    $report = SavedSignalReport::withoutEvents(fn (): SavedSignalReport => SavedSignalReport::query()->create([
-        'tracked_property_id' => $property->id,
-        'name' => 'Native client versions',
-        'slug' => 'native-client-versions',
-        'report_type' => 'event_explorer',
-        'settings' => [
-            'metric' => 'count',
-            'event_names' => ['custom.mobile.screen'],
-            'dimensions' => ['client_platform', 'app_version'],
-        ],
-        'is_shared' => true,
-        'owner_type' => null,
-        'owner_id' => null,
-    ]));
-
     $this->actingAs($administrator)
         ->get(EventExplorer::getUrl([
-            'savedReportId' => $report->getKey(),
+            'preset' => 'client-versions',
             'trackedPropertyId' => $property->id,
             'dateFrom' => $date,
             'dateTo' => $date,
@@ -158,6 +143,17 @@ it('renders native client platform and version breakdowns in the admin explorer'
         ->assertSee('ipados')
         ->assertSee('1.2.3')
         ->assertSee('2.0.0');
+
+    $this->get(EventExplorer::getUrl([
+        'preset' => 'client-activity',
+        'trackedPropertyId' => $property->id,
+        'dateFrom' => $date,
+        'dateTo' => $date,
+    ], panel: 'admin'))->assertSuccessful()
+        ->assertSee('client origin:')
+        ->assertSee('client transport:')
+        ->assertSee('mobile')
+        ->assertSee('api');
 });
 
 it('does not expose the product scorecard to unauthorised users', function () {
