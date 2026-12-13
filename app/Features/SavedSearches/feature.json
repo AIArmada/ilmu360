@@ -3,6 +3,7 @@
     "name": "SavedSearches",
     "owns": [],
     "exports": [
+        "EntryPoints/ApiDocumentation/SavedSearchExecutionDocsExtension.php",
         "FeatureServiceProvider.php"
     ]
 }

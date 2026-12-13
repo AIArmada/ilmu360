@@ -3,6 +3,8 @@
     "name": "Reports",
     "owns": [],
     "exports": [
+        "EntryPoints/ApiDocumentation/ReportsSchemasContributor.php",
+        "EntryPoints/Http/ReportTriageController.php",
         "FeatureServiceProvider.php"
     ]
 }

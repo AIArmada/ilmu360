@@ -8,6 +8,13 @@
         "store:prayer-zone-memo"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Services/AladhanPrayerProvider.php",
+        "Services/JakimMirrorProvider.php",
+        "Services/JakimZoneResolver.php",
+        "Services/NullPrayerTimesProvider.php",
+        "Services/NullZoneResolver.php",
+        "Services/PrayerTimeExpressionResolver.php",
+        "Services/UmmahPrayerProvider.php"
     ]
 }

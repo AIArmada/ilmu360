@@ -3,6 +3,7 @@
     "name": "Moderation",
     "owns": [],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/ModerationReview.php"
     ]
 }

@@ -14,8 +14,29 @@
         "table:media_links"
     ],
     "exports": [
+        "EntryPoints/ApiDocumentation/EventsSchemasContributor.php",
+        "EntryPoints/Filament/Resources/EventOccurrences/EventOccurrenceFeaturedFormExtension.php",
+        "EntryPoints/Filament/Resources/Events/EventAdminContextFormExtension.php",
+        "EntryPoints/Http/AdvancedEventController.php",
+        "EntryPoints/Http/EventController.php",
+        "EntryPoints/Http/EventModerationController.php",
+        "EntryPoints/Http/EventSubmissionController.php",
+        "EntryPoints/Http/SeriesDirectoryController.php",
+        "EntryPoints/Http/ShareCardController.php",
+        "EntryPoints/Livewire/Components/EventFilters.php",
+        "EntryPoints/Livewire/Pages/Dashboard/Events/CreateAdvanced.php",
+        "EntryPoints/Livewire/Pages/Index.php",
+        "EntryPoints/Livewire/Pages/Occurrence.php",
+        "EntryPoints/Livewire/Pages/Session.php",
+        "EntryPoints/Livewire/Pages/Show.php",
+        "EntryPoints/Livewire/Pages/SubmitEvent/Create.php",
         "Extensions/EventMemberSubjectReader.php",
         "FeatureServiceProvider.php",
-        "Models/Event.php"
+        "Models/Event.php",
+        "Models/EventKeyPerson.php",
+        "Models/EventKeyPersonPivot.php",
+        "Models/EventReferencePivot.php",
+        "Queries/EventCardRelationshipProvider.php",
+        "Services/EventModerationAdapter.php"
     ]
 }

@@ -13,6 +13,15 @@
         "table:share_source_attribution_receipts"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "EntryPoints/Console/ActivateLocalShareExamples.php",
+        "EntryPoints/Http/Middleware/TrackShareAttribution.php",
+        "EntryPoints/Http/ShareAnalyticsController.php",
+        "EntryPoints/Http/ShareClaimController.php",
+        "EntryPoints/Http/ShareController.php",
+        "EntryPoints/Http/ShareRedirectController.php",
+        "EntryPoints/Livewire/Pages/DakwahIndex.php",
+        "EntryPoints/Livewire/Pages/DakwahLinkShow.php",
+        "FeatureServiceProvider.php",
+        "Support/ShareTrackingRetention.php"
     ]
 }

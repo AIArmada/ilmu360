@@ -12,8 +12,14 @@
         "table:institutions"
     ],
     "exports": [
+        "EntryPoints/ApiDocumentation/InstitutionsSchemasContributor.php",
+        "EntryPoints/Http/InstitutionDirectoryController.php",
+        "EntryPoints/Http/InstitutionWorkspaceController.php",
+        "EntryPoints/Livewire/Pages/InstitutionDashboard.php",
+        "EntryPoints/Livewire/Pages/Show.php",
         "Extensions/InstitutionMemberSubjectReader.php",
         "FeatureServiceProvider.php",
-        "Models/Institution.php"
+        "Models/Institution.php",
+        "Models/InstitutionVenue.php"
     ]
 }

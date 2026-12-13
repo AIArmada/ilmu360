@@ -3,6 +3,9 @@
     "name": "Engagement",
     "owns": [],
     "exports": [
+        "EntryPoints/Http/EventGoingController.php",
+        "EntryPoints/Http/EventSaveController.php",
+        "EntryPoints/Http/FollowController.php",
         "FeatureServiceProvider.php"
     ]
 }

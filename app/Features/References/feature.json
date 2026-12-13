@@ -8,7 +8,11 @@
         "table:reference_contributors"
     ],
     "exports": [
+        "EntryPoints/ApiDocumentation/ReferencesSchemasContributor.php",
+        "EntryPoints/Http/ReferenceDirectoryController.php",
+        "EntryPoints/Livewire/Pages/Show.php",
         "Extensions/ReferenceMemberSubjectReader.php",
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Reference.php"
     ]
 }

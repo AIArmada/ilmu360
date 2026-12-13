@@ -6,6 +6,16 @@
         "table:contribution_requests"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "EntryPoints/ApiDocumentation/ContributionsSchemasContributor.php",
+        "EntryPoints/Http/ContributionController.php",
+        "EntryPoints/Http/ContributionRequestReviewController.php",
+        "EntryPoints/Livewire/Pages/Index.php",
+        "EntryPoints/Livewire/Pages/SubmitInstitution.php",
+        "EntryPoints/Livewire/Pages/SubmitPerson.php",
+        "EntryPoints/Livewire/Pages/SubmitReference.php",
+        "EntryPoints/Livewire/Pages/SuggestUpdate.php",
+        "Exceptions/ContributionRequestNotPendingException.php",
+        "FeatureServiceProvider.php",
+        "Models/ContributionRequest.php"
     ]
 }

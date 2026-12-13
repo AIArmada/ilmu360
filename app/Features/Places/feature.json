@@ -6,6 +6,10 @@
         "table:institution_space"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "EntryPoints/Filament/Resources/Venues/RelationManagers/SpacesRelationManager.php",
+        "EntryPoints/Http/VenueDirectoryController.php",
+        "FeatureServiceProvider.php",
+        "Models/Space.php",
+        "Models/Venue.php"
     ]
 }

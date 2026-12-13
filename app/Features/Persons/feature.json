@@ -9,6 +9,10 @@
         "table:person_search_terms"
     ],
     "exports": [
+        "EntryPoints/ApiDocumentation/PersonsSchemasContributor.php",
+        "EntryPoints/Http/PersonDirectoryController.php",
+        "EntryPoints/Livewire/Pages/PersonDashboard.php",
+        "EntryPoints/Livewire/Pages/Show.php",
         "Extensions/PersonMemberSubjectReader.php",
         "FeatureServiceProvider.php",
         "Models/Person.php"

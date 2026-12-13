@@ -504,6 +504,18 @@ jobs:
         if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
         run: vendor/bin/dune cache:check
 
+      - name: Record native route inventory
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        run: vendor/bin/dune routes:snapshot > "$RUNNER_TEMP/dune-routes.json"
+
+      - name: Upload native route inventory
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-route-inventory
+          path: ${{ runner.temp }}/dune-routes.json
+          if-no-files-found: error
+
   commerce-contract-tests:
     name: Commerce targeted integration contracts
     needs: [changes, dependencies]

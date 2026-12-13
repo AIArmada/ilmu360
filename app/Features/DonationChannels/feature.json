@@ -6,6 +6,8 @@
         "table:donation_channels"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Concerns/HasDonationChannels.php",
+        "FeatureServiceProvider.php",
+        "Models/DonationChannel.php"
     ]
 }

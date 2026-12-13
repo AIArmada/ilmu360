@@ -3,6 +3,8 @@
     "name": "Referrals",
     "owns": [],
     "exports": [
+        "EntryPoints/Http/ReferralInviteLandingController.php",
+        "EntryPoints/Livewire/Pages/ReferralMemberIndex.php",
         "FeatureServiceProvider.php"
     ]
 }

@@ -3,6 +3,18 @@
     "name": "Registration",
     "owns": [],
     "exports": [
-        "FeatureServiceProvider.php"
+        "EntryPoints/Http/EventCheckInController.php",
+        "EntryPoints/Http/EventCheckoutResultController.php",
+        "EntryPoints/Http/EventPassController.php",
+        "EntryPoints/Http/EventRegistrationController.php",
+        "EntryPoints/Http/UserRegistrationController.php",
+        "EntryPoints/Livewire/Pages/Checkout.php",
+        "EntryPoints/Livewire/Pages/Dashboard/Events/OfflineAdmissions.php",
+        "EntryPoints/Livewire/Pages/Dashboard/Events/Participants.php",
+        "EntryPoints/Livewire/Pages/Dashboard/Events/Refunds.php",
+        "EntryPoints/Livewire/Pages/Refund.php",
+        "FeatureServiceProvider.php",
+        "Models/EventCheckin.php",
+        "Models/Registration.php"
     ]
 }

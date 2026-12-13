@@ -8,6 +8,17 @@
         "table:user_prayer_institutions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "EntryPoints/Api/Admin/UserAdminResourceHooks.php",
+        "EntryPoints/ApiDocumentation/IdentitySchemasContributor.php",
+        "EntryPoints/Fortify/CreateNewUser.php",
+        "EntryPoints/Fortify/RecordSuccessfulLogin.php",
+        "EntryPoints/Fortify/ResetUserPassword.php",
+        "EntryPoints/Fortify/TwoFactorLoginResponse.php",
+        "EntryPoints/Http/AccountSettingsMcpTokenController.php",
+        "EntryPoints/Livewire/Pages/Dashboard/UserDashboard.php",
+        "FeatureServiceProvider.php",
+        "Notifications/ResetPasswordNotification.php",
+        "Notifications/VerifyEmailNotification.php",
+        "Persistence/HasUserRestoration.php"
     ]
 }

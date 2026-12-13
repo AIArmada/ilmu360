@@ -8,6 +8,10 @@
         "table:reference_members"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "EntryPoints/ApiDocumentation/MembershipSchemasContributor.php",
+        "EntryPoints/Livewire/Pages/ShowInvitation.php",
+        "FeatureServiceProvider.php",
+        "Models/MemberInvitation.php",
+        "Models/MembershipApplication.php"
     ]
 }

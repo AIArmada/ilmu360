@@ -234,10 +234,6 @@ class RefreshPrayerTimes implements ShouldQueue
         }
 
         try {
-            // Re-checked after the lock: a sibling may have warmed the day
-            // while this job waited on acquisition. PHPStan assumes pure
-            // calls, but cache state mutates across processes.
-            // @phpstan-ignore if.alwaysFalse
             if ($this->dayIsCovered($cache, $providerKey, $cell, $date)) {
                 return;
             }
@@ -258,6 +254,7 @@ class RefreshPrayerTimes implements ShouldQueue
         }
     }
 
+    /** @phpstan-impure */
     private function dayIsCovered(PrayerTimesCache $cache, string $providerKey, string $cell, string $date): bool
     {
         return $cache->getDaily($providerKey, $cell, $date) instanceof PrayerTimesDTO

@@ -193,9 +193,7 @@ it('normalizes stored spatial filters and rejects invalid values through the fil
 });
 
 it('ranks nearby events by exact distance without replacing an explicit venue with its institution', function (): void {
-    if (! Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location')) {
-        $this->markTestSkipped('Requires a migrated PostGIS geography column.');
-    }
+    expect(Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location'))->toBeTrue();
 
     config()->set('addressing.features.spatial.postgis', true);
     config()->set('scout.driver', 'database');

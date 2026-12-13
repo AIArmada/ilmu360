@@ -5,6 +5,7 @@
         "store:github-issues"
     ],
     "exports": [
+        "EntryPoints/ApiDocumentation/GitHubIssuesSchemasContributor.php",
         "FeatureServiceProvider.php"
     ]
 }
