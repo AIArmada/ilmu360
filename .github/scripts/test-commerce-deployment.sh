@@ -41,3 +41,7 @@ touch "$TMP/commerce/untracked.php"
 reject 'Commerce checkout contains local changes'
 rm "$TMP/commerce/untracked.php"
 verify
+mv "$TMP/commerce" "$TMP/commerce-away"
+reject 'Commerce sibling directory is missing.'
+mv "$TMP/commerce-away" "$TMP/commerce"
+verify
