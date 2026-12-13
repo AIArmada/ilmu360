@@ -42,6 +42,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class EventSeeder extends Seeder
 {
@@ -452,9 +453,14 @@ class EventSeeder extends Seeder
 
             if ($event instanceof Event) {
                 $event->fill($persistedEventAttributes);
-                $event->save();
+                if (! $event->save()) {
+                    throw new RuntimeException('Scheduled event seed was vetoed.');
+                }
             } else {
                 $event = Event::query()->create($persistedEventAttributes);
+                if (! $event->exists) {
+                    throw new RuntimeException('Scheduled event seed was vetoed.');
+                }
             }
 
             $this->syncSeededEventLocation($event, institution: $institution);
@@ -564,6 +570,7 @@ class EventSeeder extends Seeder
         $matchingEvents = Event::query()
             ->with(['keyPeople.person'])
             ->where('title', $eventAttributes['title'])
+            ->where('institution_id', $eventAttributes['institution_id'])
             ->whereHas('occurrences', function ($query) use ($eventAttributes): void {
                 $query->where('starts_at', $eventAttributes['starts_at']);
             })

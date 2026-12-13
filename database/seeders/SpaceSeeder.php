@@ -43,7 +43,7 @@ class SpaceSeeder extends Seeder
         ];
 
         foreach ($commonSpaces as $spaceData) {
-            Space::query()->updateOrCreate([
+            Space::query()->firstOrCreate([
                 'name' => $spaceData['name'],
                 'venue_id' => null,
             ], [

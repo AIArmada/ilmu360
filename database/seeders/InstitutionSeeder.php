@@ -9,6 +9,7 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use Database\Seeders\Concerns\SeedsPackageAddresses;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class InstitutionSeeder extends Seeder
@@ -20,6 +21,12 @@ class InstitutionSeeder extends Seeder
      */
     public function run(): void
     {
+        DB::transaction(fn () => $this->seedInstitutions());
+    }
+
+    private function seedInstitutions(): void
+    {
+        $hadInstitutions = Institution::query()->exists();
         $realInstitutions = [
             [
                 'name' => 'Masjid Wilayah Persekutuan',
@@ -125,6 +132,10 @@ class InstitutionSeeder extends Seeder
         }
 
         $this->command?->info('Completed seeding featured institutions.');
+
+        if ($hadInstitutions) {
+            return;
+        }
 
         // 2. Seed Additional Fake Institutions (surau, educational centers, etc.)
         // Add variety to complement the real mosque data

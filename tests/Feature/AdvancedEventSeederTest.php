@@ -95,3 +95,18 @@ it('seeds venue-owned events with a venue-owned venue space', function (): void 
         ->and($location?->venue_space_id)->not->toBeNull()
         ->and($location?->venueSpace?->venue_id)->toBe($venue->getKey());
 });
+
+it('does not create duplicate advanced event fixtures or sessions on reseeding', function (): void {
+    $this->seed(FoundationSeeder::class);
+    Institution::factory()->create(['status' => 'verified']);
+    Person::factory()->count(3)->create(['status' => 'verified']);
+
+    $this->seed(AdvancedEventSeeder::class);
+    $events = Event::query()->orderBy('id')->pluck('id')->all();
+    $sessions = EventInvolvement::query()->whereNotNull('event_session_id')->count();
+
+    $this->seed(AdvancedEventSeeder::class);
+
+    expect(Event::query()->orderBy('id')->pluck('id')->all())->toBe($events)
+        ->and(EventInvolvement::query()->whereNotNull('event_session_id')->count())->toBe($sessions);
+});
