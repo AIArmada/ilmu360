@@ -4,7 +4,9 @@ import runpy
 import sys
 from pathlib import Path
 
-SCHEDULE_CASE_COUNT = runpy.run_path(str(Path(__file__).with_name("discovery-benchmark-policy.py")))["SCHEDULE_CASE_COUNT"]
+POLICY = runpy.run_path(str(Path(__file__).with_name("discovery-benchmark-policy.py")))
+SCHEDULE_CASE_COUNT = POLICY["SCHEDULE_CASE_COUNT"]
+SCHEDULE_SCENARIOS = {name for name in POLICY["SCENARIO_KINDS"] if name.startswith("majlis-")}
 
 
 def verify_http(lines, expected):
@@ -61,6 +63,49 @@ def finalize_profile(report, content):
     return report
 
 
+def compare_semantics(baseline, candidate, baseline_revision, candidate_revision):
+    errors = []
+    mismatches = []
+    for label, report, revision in (("baseline", baseline, baseline_revision), ("candidate", candidate, candidate_revision)):
+        if report.get("revision") != revision or report.get("errors") not in ({}, []):
+            errors.append(f"{label}: incomplete or wrong revision")
+        cases = report.get("cases")
+        if not isinstance(cases, dict) or set(cases) != SCHEDULE_SCENARIOS:
+            errors.append(f"{label}: missing schedule scenarios")
+            continue
+        for name, case in cases.items():
+            if not isinstance(case, dict):
+                errors.append(f"{label}/{name}: malformed result")
+                continue
+            page = 2 if name == "majlis-page-2" else 1
+            total = case.get("total")
+            rows = case.get("rows")
+            if (type(total) is not int or total <= (page - 1) * 12
+                    or case.get("page") != page or case.get("per_page") != 12
+                    or not isinstance(rows, list) or len(rows) != min(12, total - (page - 1) * 12)):
+                errors.append(f"{label}/{name}: invalid total or page")
+                continue
+            if any(not isinstance(row, dict)
+                   or set(row) != {"event_id", "occurrence_id", "title", "starts_at", "ends_at", "session_ids"}
+                   or any(not isinstance(row.get(key), str) or not row[key] for key in ("event_id", "occurrence_id", "starts_at"))
+                   or not isinstance(row.get("title"), str)
+                   or (row.get("ends_at") is not None and not isinstance(row["ends_at"], str))
+                   or not isinstance(row.get("session_ids"), list)
+                   or any(not isinstance(session, str) or not session for session in row["session_ids"])
+                   for row in rows):
+                errors.append(f"{label}/{name}: invalid hydrated identities or facts")
+                continue
+            if len({row["occurrence_id"] for row in rows}) != len(rows):
+                errors.append(f"{label}/{name}: duplicate occurrence identity")
+    if not baseline.get("reference_clock") or baseline.get("reference_clock") != candidate.get("reference_clock"):
+        errors.append("Unmatched semantic fixture clock")
+    if not errors:
+        mismatches = sorted(name for name in SCHEDULE_SCENARIOS if baseline["cases"][name] != candidate["cases"][name])
+    return {"accepted": not errors and not mismatches, "errors": errors, "mismatches": mismatches,
+            "baseline_revision": baseline_revision, "candidate_revision": candidate_revision,
+            "expected_cases": sorted(SCHEDULE_SCENARIOS)}
+
+
 def main():
     mode, source, output, *extra = sys.argv[1:]
     if mode == "http":
@@ -68,6 +113,8 @@ def main():
             report = verify_http(lines, int(extra[0]))
     elif mode == "finalize-profile":
         report = finalize_profile(load_evidence(source), load_evidence(extra[0]))
+    elif mode == "parity":
+        report = compare_semantics(load_evidence(source), load_evidence(extra[0]), extra[1], extra[2])
     else:
         raise ValueError("Unknown evidence mode")
     Path(output).write_text(json.dumps(report, indent=2) + "\n")

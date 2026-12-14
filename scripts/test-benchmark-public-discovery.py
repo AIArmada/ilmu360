@@ -390,6 +390,27 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
         self.assertFalse(schedule_evidence.finalize_profile(dict(report, errors=[]), {})["accepted"])
         self.assertFalse(schedule_evidence.finalize_profile(dict(report, accepted=False, errors=[]), content)["accepted"])
 
+    def test_semantic_parity_requires_exact_order_totals_and_complete_cases(self):
+        import copy
+        row = {"event_id": "event", "occurrence_id": "occurrence", "title": "Title",
+               "starts_at": "2026-12-09T00:00:00Z", "ends_at": None, "session_ids": []}
+        report = {"revision": "baseline", "reference_clock": "2026-12-08T00:00:00+00:00", "errors": {},
+                  "cases": {name: {"page": 2 if name == "majlis-page-2" else 1, "per_page": 12,
+                                   "total": 24, "rows": [{**row, "occurrence_id": str(i)} for i in range(12)]}
+                            for name in schedule_evidence.SCHEDULE_SCENARIOS}}
+        candidate = copy.deepcopy(report)
+        candidate["revision"] = "candidate"
+        compare = lambda: schedule_evidence.compare_semantics(report, candidate, "baseline", "candidate")
+        self.assertTrue(compare()["accepted"])
+        candidate["cases"]["majlis-browse"]["rows"].reverse()
+        self.assertEqual(compare()["mismatches"], ["majlis-browse"])
+        candidate["cases"]["majlis-browse"]["rows"].reverse()
+        candidate["cases"]["majlis-browse"]["total"] = 25
+        self.assertFalse(compare()["accepted"])
+        candidate["cases"].pop("majlis-nearby")
+        self.assertFalse(compare()["accepted"])
+        self.assertTrue(compare()["errors"])
+
     def test_requires_complete_nonempty_hydration(self):
         context = {"surface": "majlis", "engine": "postgresql", "selected_count": 12,
                    "hydrated_count": 12, "zero_results": False}
