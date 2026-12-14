@@ -50,7 +50,7 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(result["status"], 0)
         self.assertEqual(benchmark.summarize([result])["test"]["errors"], 1)
 
-    def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True):
+    def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True, fail_concurrent=False):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             fixture = root / "fixture.json"
@@ -64,8 +64,13 @@ class BenchmarkTest(unittest.TestCase):
                 arguments.extend(["--writer-checkout", str(root)])
                 arguments[arguments.index("--requests-per-case") + 1] = "3"
 
+            calls = 0
+
             def sample(base_url, case, timeout):
-                return {"case": case["id"], "status": response_status, "elapsed_ms": 1,
+                nonlocal calls
+                calls += 1
+                status = 0 if fail_concurrent and calls > len(benchmark.discovery_cases()) else response_status
+                return {"case": case["id"], "status": status, "elapsed_ms": 1,
                         "ttfb_ms": 1, "wire_body_bytes": 1}
 
             with patch.object(sys, "argv", arguments), patch.object(benchmark, "request", side_effect=sample), \
@@ -92,12 +97,23 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(report["completed_concurrent_requests"], 0)
         self.assertEqual(report["missing_concurrent_requests"], 2 * len(benchmark.discovery_cases()))
 
-    def test_complete_trial_with_errors_still_fails(self):
+    def test_http_failure_stops_before_concurrent_work_and_retains_diagnostics(self):
         status, report = self.run_trial(response_status=503)
         self.assertEqual(status, 1)
-        self.assertTrue(report["complete"])
-        self.assertTrue(all(row["errors"] == 2 for row in report["concurrent"].values()))
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["completed_concurrent_requests"], 0)
+        self.assertEqual(report["failure"]["phase"], "first_pass")
+        self.assertEqual(report["failure"]["sample"]["status"], 503)
+        self.assertEqual(len(report["first_pass"]), 1)
 
+
+    def test_concurrent_failure_stops_after_current_batch(self):
+        status, report = self.run_trial(fail_concurrent=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["completed_concurrent_requests"], 4)
+        self.assertEqual(report["failure"]["phase"], "concurrent")
+        self.assertEqual(report["failure"]["sample"]["status"], 0)
 
     def test_mixed_trial_requires_and_records_successful_write_batch(self):
         status, report = self.run_trial(mixed=True)

@@ -27,6 +27,7 @@ grep -q "^        index frankenphp-worker.php$" "$output/benchmark.Caddyfile"
 
 server=""
 sampler=""
+export PGOPTIONS="${PGOPTIONS:-} -c statement_timeout=25000 -c lock_timeout=10000"
 cleanup() {
     if [[ -n "$sampler" ]]; then
         kill "$sampler" 2>/dev/null || true
@@ -35,6 +36,13 @@ cleanup() {
     fi
     if [[ -n "$server" ]]; then
         kill -- "-$server" 2>/dev/null || true
+        for _ in $(seq 1 10); do
+            if ! kill -0 -- "-$server" 2>/dev/null; then
+                break
+            fi
+            sleep 1
+        done
+        kill -KILL -- "-$server" 2>/dev/null || true
         wait "$server" 2>/dev/null || true
         server=""
     fi
@@ -49,7 +57,7 @@ sample_connections() {
     local destination="$1"
     printf 'observed_at,connections,active,lock_waits\n' > "$destination"
     while true; do
-        psql -X -At -F , --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c "SELECT clock_timestamp(), count(*), count(*) FILTER (WHERE state = 'active'), count(*) FILTER (WHERE wait_event_type = 'Lock') FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()" >> "$destination" || return 1
+        timeout --kill-after=2s 5s psql -X -At -F , --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c "SELECT clock_timestamp(), count(*), count(*) FILTER (WHERE state = 'active'), count(*) FILTER (WHERE wait_event_type = 'Lock') FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()" >> "$destination" || return 1
         sleep 1
     done
 }
@@ -74,8 +82,9 @@ run_revision() {
         exec setsid ./frankenphp run --config "$output/benchmark.Caddyfile" --adapter caddyfile
     ) > "$output/$label-server.log" 2>&1 &
     server=$!
+    printf '%s: waiting for FrankenPHP readiness (pid %s)\n' "$label" "$server"
     for _ in $(seq 1 60); do
-        if curl --max-time 2 -fsS "$APP_URL/up" >/dev/null; then
+        if curl --max-time 2 -fs "$APP_URL/up" >/dev/null 2>&1; then
             break
         fi
         if ! kill -0 "$server" 2>/dev/null; then
@@ -88,6 +97,7 @@ run_revision() {
         cleanup
         return 1
     fi
+    printf '%s: FrankenPHP ready; starting workload\n' "$label"
     sample_connections "$output/$label-connections.csv" &
     sampler=$!
     if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
@@ -116,7 +126,56 @@ run_revision() {
         python3 "$root/scripts/verify-discovery-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" "$(( schedule_cases * 101 ))" || status=1
     fi
     mkdir -p "$output/$label-plans"
-    while IFS=$'\t' read -r scenario path; do
+    local scenarios="$output/scenarios.tsv"
+    if [[ "$status" -ne 0 ]]; then
+        scenarios="$output/$label-failed-scenarios.tsv"
+        python3 - "$output/$label-http.json" "$output/scenarios.tsv" "$scenarios" <<'PY'
+import json
+import pathlib
+import sys
+
+report, source, destination = map(pathlib.Path, sys.argv[1:])
+try:
+    failure = json.loads(report.read_text()).get("failure") or {}
+except (OSError, ValueError):
+    failure = {}
+case = (failure.get("sample") or {}).get("case")
+lines = source.read_text().splitlines()
+selected = [line for line in lines if line.split("\t", 1)[0] == case]
+if not selected:
+    selected = [line for line in lines if line.split("\t", 1)[0] == "majlis-nearby"]
+destination.write_text("\n".join(selected) + "\n")
+PY
+        printf '%s: failed workload; capturing targeted diagnostics, not release evidence\n' "$label"
+    fi
+    while IFS=
+        timeout --kill-after=2s 30s docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
+        (cd "$checkout" && timeout --kill-after=2s 30s php artisan cache:clear database --no-interaction) || return 1
+        local report="$output/$label-plans/$scenario.json"
+        DISCOVERY_REQUIRE_FUZZY_PLAN="$([[ "$label" == candidate ]] && echo true || echo false)" timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$path" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
+        if ! test -s "$report"; then
+            printf '%s: missing execution-plan report for %s\n' "$label" "$scenario" >&2
+            status=1
+        fi
+    done < "$scenarios"
+    return "$status"
+}
+
+if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
+    run_revision candidate "$root"
+    exit $?
+fi
+
+baseline_status=0
+candidate_status=0
+run_revision baseline "$baseline" || baseline_status=$?
+cleanup
+run_revision candidate "$root" || candidate_status=$?
+cleanup
+printf '{"baseline_exit":%d,"candidate_exit":%d}\n' "$baseline_status" "$candidate_status" > "$output/result.json"
+test "$baseline_status" -eq 0 && test "$candidate_status" -eq 0
+\t' read -r scenario path; do
+        printf '%s: capture SQL plan %s\n' "$label" "$scenario"
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
         local report="$output/$label-plans/$scenario.json"

@@ -24,6 +24,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: discovery-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.mode || 'mixed' }}-${{ inputs.workload || 'release' }}
+  cancel-in-progress: true
+
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})

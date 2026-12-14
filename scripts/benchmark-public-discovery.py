@@ -38,6 +38,7 @@ def request(base_url, case, timeout):
     status = 0
     size = 0
     ttfb = None
+    failure = None
     try:
         req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "Ilmu360DiscoveryBenchmark/1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -47,10 +48,10 @@ def request(base_url, case, timeout):
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
-    except (OSError, http.client.HTTPException):
-        pass
+    except (OSError, http.client.HTTPException) as error:
+        failure = type(error).__name__
     elapsed = (time.perf_counter() - started) * 1000
-    return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb, "wire_body_bytes": size}
+    return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb, "wire_body_bytes": size, "error": failure}
 
 
 def write_pair(checkout):
@@ -146,6 +147,14 @@ def main():
     expected_write_batches = args.requests_per_case // 3 if args.writer_checkout else 0
     deadline = time.monotonic() + args.duration_limit
     expected = len(cases) * args.requests_per_case
+    failure = None
+
+    def successful(sample):
+        return sample["status"] == 200
+
+    def announce(phase, sample=None):
+        detail = "" if sample is None else f" case={sample['case']} status={sample['status']} elapsed_ms={sample['elapsed_ms']:.1f} error={sample.get('error')}"
+        print(f"{args.tier} {args.revision[:12]} {phase} first_pass={len(first_pass)}/{len(cases)} concurrent={len(samples)}/{expected} writes={len(write_samples)}/{expected_write_batches}{detail}", flush=True)
 
     def checkpoint():
         report = {
@@ -161,6 +170,7 @@ def main():
             "mixed_workload": {"expected_write_batches": expected_write_batches, "completed_write_batches": len(write_samples),
                 "successful_write_batches": sum(row["success"] for row in write_samples),
                 "committed_writes_in_successful_batches": sum(row["committed_writes"] for row in write_samples), "batches": write_samples},
+            "failure": failure,
             "expected_concurrent_requests": expected,
             "completed_concurrent_requests": len(samples),
             "missing_concurrent_requests": expected - len(samples),
@@ -176,33 +186,56 @@ def main():
         return report
 
     checkpoint()
+    announce("start")
     for case in cases:
         if time.monotonic() >= deadline:
+            failure = {"phase": "first_pass", "reason": "deadline"}
             break
-        first_pass.append(request(base_url, case, args.timeout))
+        sample = request(base_url, case, args.timeout)
+        first_pass.append(sample)
+        announce("first_pass", sample)
+        if not successful(sample):
+            failure = {"phase": "first_pass", "reason": "http_error", "sample": sample}
         checkpoint()
+        if failure:
+            break
 
     rng = random.Random(360)
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor, concurrent.futures.ThreadPoolExecutor(max_workers=1) as writer:
         for round_index in range(args.requests_per_case):
-            if time.monotonic() >= deadline or len(first_pass) != len(cases):
+            if failure or len(first_pass) != len(cases):
+                break
+            if time.monotonic() >= deadline:
+                failure = {"phase": "concurrent", "reason": "deadline"}
                 break
             workload = cases.copy()
             rng.shuffle(workload)
             write = writer.submit(write_pair, args.writer_checkout) if args.writer_checkout and (round_index + 1) % 3 == 0 else None
             for offset in range(0, len(workload), args.workers):
                 if time.monotonic() >= deadline:
+                    failure = {"phase": "concurrent", "reason": "deadline"}
                     break
                 batch = workload[offset:offset + args.workers]
-                samples.extend(executor.map(lambda case: request(base_url, case, args.timeout), batch))
+                results = list(executor.map(lambda case: request(base_url, case, args.timeout), batch))
+                samples.extend(results)
+                failed = next((sample for sample in results if not successful(sample)), None)
+                if failed is not None:
+                    failure = {"phase": "concurrent", "reason": "http_error", "sample": failed}
+                    announce("failed", failed)
                 checkpoint()
+                if failure:
+                    break
             if write is not None:
                 write_samples.append(write.result())
+                if not write_samples[-1]["success"] and failure is None:
+                    failure = {"phase": "concurrent", "reason": "write_error", "batch": write_samples[-1]}
                 checkpoint()
-                if not write_samples[-1]["success"]:
-                    break
+            announce(f"round {round_index + 1}/{args.requests_per_case}")
+            if failure:
+                break
     report = checkpoint()
-    return int(not report["complete"] or any(not row["success"] for row in write_samples) or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
+    announce("complete" if report["complete"] and not failure else f"stopped: {failure}")
+    return int(bool(failure) or not report["complete"] or any(not row["success"] for row in write_samples) or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
 
 
 if __name__ == "__main__":
