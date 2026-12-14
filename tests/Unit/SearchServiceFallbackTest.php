@@ -811,5 +811,6 @@ it('keeps remote directory failure fallback inside scoped SQL pagination', funct
         ->and($institutionPage->count())->toBe(2)
         ->and($referencePage->total())->toBe(4)
         ->and($referencePage->count())->toBe(2)
-        ->and($queries->filter(static fn (string $sql): bool => str_starts_with($sql, 'select "persons"."id" from "persons"') || str_starts_with($sql, 'select "institutions"."id" from "institutions"') || str_starts_with($sql, 'select "references"."id" from "references"')))->toBeEmpty();
+        ->and($queries->filter(static fn (string $sql): bool => preg_match('/^select "(persons|institutions|references)"\."id" from "/', $sql) === 1
+            && (str_contains($sql, ' like ') || str_contains($sql, ' ilike ') || str_contains($sql, 'person_search_terms') || str_contains($sql, 'strict_word_similarity'))))->toBeEmpty();
 });

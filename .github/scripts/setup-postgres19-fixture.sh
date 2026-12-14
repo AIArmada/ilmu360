@@ -15,9 +15,14 @@ if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "
     done
 
     apt_options=(-o "Dir::Etc::sourceparts=$source_dir" -o Acquire::Retries=3)
+    if [[ -f "$source_dir/ubuntu.sources" || -f "$source_dir/ubuntu.list" ]]; then
+        apt_options+=(-o Dir::Etc::sourcelist=/dev/null)
+    fi
     sudo apt-get "${apt_options[@]}" update -qq
 
-    if ! apt-cache show postgresql-19 >/dev/null 2>&1; then
+    if ! apt-cache "${apt_options[@]}" show postgresql-19 >/dev/null 2>&1 \
+        || ! apt-cache "${apt_options[@]}" show postgresql-client-19 >/dev/null 2>&1 \
+        || ! apt-cache "${apt_options[@]}" show postgresql-19-postgis-3 >/dev/null 2>&1; then
         . /etc/os-release
         sudo install -d -m 0755 /usr/share/keyrings
         curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc \

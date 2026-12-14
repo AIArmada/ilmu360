@@ -244,9 +244,11 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
+        $threshold = $this->fuzzyMatcher->rankThreshold($normalizedSearch);
         $aliasScores = DB::table('institution_names')
             ->select('institution_id')
             ->selectRaw('max(strict_word_similarity(?, lower(full_name))) as alias_score', [$normalizedSearch])
+            ->whereRaw('strict_word_similarity(?, lower(full_name)) >= ?', [$normalizedSearch, $threshold])
             ->groupBy('institution_id');
 
         return $query
@@ -254,7 +256,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->leftJoinSub($aliasScores, 'institution_alias_scores', 'institution_alias_scores.institution_id', '=', 'institutions.id')
             ->whereRaw(
                 'greatest(strict_word_similarity(?, lower(institutions.name)), coalesce(institution_alias_scores.alias_score, 0)) >= ?',
-                [$normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
+                [$normalizedSearch, $threshold],
             )
             ->orderByRaw(
                 'greatest(strict_word_similarity(?, lower(institutions.name)), coalesce(institution_alias_scores.alias_score, 0)) desc',

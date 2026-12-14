@@ -41,6 +41,7 @@ it('matches institution fuzzy search through alias names with a set-based score 
     expect($aliasTypoIds)->toContain((string) $aliased->id)
         ->and($aliasTypoIds)->not->toContain((string) $plain->id)
         ->and($queries->contains(static fn (array $query): bool => str_contains($query['query'], 'institution_names.institution_id = institutions.id')))->toBeFalse()
+        ->and($queries->contains(static fn (array $query): bool => str_contains($query['query'], 'where strict_word_similarity(?, lower(full_name)) >= ?')))->toBeTrue()
         ->and($scopedIds('Masjid Negra'))->toContain((string) $aliased->id)
         ->and($scopedIds('Masjid Negara')[0] ?? null)->toBe((string) $aliased->id);
 });

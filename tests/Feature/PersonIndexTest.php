@@ -17,9 +17,9 @@ use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Models\User;
 use App\Platform\Language\Models\Language;
-use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AIArmada\EventRoleSeeder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -453,10 +453,6 @@ it('resets pagination when filters change and preserves filter query strings', f
 });
 
 it('preserves direct remote search service relevance order', function () {
-    $engineResolver = Mockery::mock(SearchEngineResolver::class);
-    $engineResolver->shouldReceive('isRemoteEngineAvailable')->andReturnTrue();
-    app()->instance(SearchEngineResolver::class, $engineResolver);
-
     $firstPerson = Person::factory()->create([
         'name' => 'Ranked Search First',
         'status' => 'verified',
@@ -467,10 +463,11 @@ it('preserves direct remote search service relevance order', function () {
     ]);
 
     $searchService = Mockery::mock(PersonSearchService::class);
-    $searchService->shouldReceive('publicSearchIds')
+    $searchService->shouldReceive('normalizedSearch')->with('ranked')->andReturn('ranked');
+    $searchService->shouldReceive('remotePublicSearchIds')
         ->once()
         ->with('ranked')
-        ->andReturn([(string) $secondPerson->getKey(), (string) $firstPerson->getKey()]);
+        ->andReturn(['ids' => [(string) $secondPerson->getKey(), (string) $firstPerson->getKey()], 'reason' => 'remote_selected']);
     app()->instance(PersonSearchService::class, $searchService);
 
     $component = Livewire::test('pages.persons.index')
@@ -486,10 +483,6 @@ it('preserves direct remote search service relevance order', function () {
 });
 
 it('preserves fuzzy remote search service relevance order', function () {
-    $engineResolver = Mockery::mock(SearchEngineResolver::class);
-    $engineResolver->shouldReceive('isRemoteEngineAvailable')->andReturnTrue();
-    app()->instance(SearchEngineResolver::class, $engineResolver);
-
     $firstPerson = Person::factory()->create([
         'name' => 'Fuzzy Search First',
         'status' => 'verified',
@@ -500,14 +493,18 @@ it('preserves fuzzy remote search service relevance order', function () {
     ]);
 
     $searchService = Mockery::mock(PersonSearchService::class);
-    $searchService->shouldReceive('publicSearchIds')
+    $searchService->shouldReceive('normalizedSearch')->with('fuzzy')->andReturn('fuzzy');
+    $searchService->shouldReceive('remotePublicSearchIds')
         ->once()
         ->with('fuzzy')
-        ->andReturn([]);
-    $searchService->shouldReceive('publicFuzzySearchIds')
+        ->andReturn(['ids' => null, 'reason' => 'remote_empty']);
+    $searchService->shouldReceive('applyPublicSearch')
         ->once()
-        ->with('fuzzy')
-        ->andReturn([(string) $secondPerson->getKey(), (string) $firstPerson->getKey()]);
+        ->andReturnUsing(static fn (Builder $query): Builder => $query->whereRaw('1 = 0'));
+    $searchService->shouldReceive('remotePublicSearchIds')
+        ->once()
+        ->with('fuzzy', true)
+        ->andReturn(['ids' => [(string) $secondPerson->getKey(), (string) $firstPerson->getKey()], 'reason' => 'remote_selected']);
     app()->instance(PersonSearchService::class, $searchService);
 
     $component = Livewire::test('pages.persons.index')
@@ -655,7 +652,8 @@ it('shows the empty state when person search has no public matches', function ()
 
 it('shows a neutral state while a speaker search is too short', function () {
     $searchService = Mockery::mock(PersonSearchService::class);
-    $searchService->shouldNotReceive('publicSearchIds');
+    $searchService->shouldNotReceive('remotePublicSearchIds');
+    $searchService->shouldNotReceive('applyPublicSearch');
     app()->instance(PersonSearchService::class, $searchService);
 
     get('/penceramah?search=Ka')
