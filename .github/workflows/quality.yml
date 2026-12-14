@@ -767,7 +767,8 @@ jobs:
             tests/Feature/ShareTrackingTest.php \
             tests/Unit/SearchableModelTest.php \
             tests/Unit/DatabaseFuzzyMatcherTest.php \
-            tests/Feature/Discovery/PgTrgmMatchEquivalenceTest.php \
+            tests/Feature/Discovery/PostgresFuzzyRankingTest.php \
+            tests/Feature/Discovery/PublicDiscoveryGoldenCorpusTest.php \
             tests/Feature/EventSearchTest.php \
             tests/Feature/EventSearchTextTest.php \
             tests/Feature/EventSearchLocationTimingTest.php \

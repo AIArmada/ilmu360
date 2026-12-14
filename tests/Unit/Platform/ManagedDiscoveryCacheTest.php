@@ -6,9 +6,11 @@ use App\Platform\Cache\ManagedDiscoveryCache;
 use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Repository as RepositoryContract;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -21,6 +23,15 @@ beforeEach(function (): void {
     app('cache')->setDefaultDriver('array');
     config()->set('discovery.cache.generation_store', 'database');
     Cache::flush();
+
+    if (! Schema::hasTable('cache')) {
+        Schema::create('cache', function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration');
+        });
+    }
+
     Cache::store('database')->flush();
 });
 
