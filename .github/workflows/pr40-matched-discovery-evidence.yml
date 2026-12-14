@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pr40-matched-discovery-evidence
+  cancel-in-progress: true
+
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
@@ -78,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 3e87865214fd67053f6fabd94243465e3b24665b
+          ref: c4c299f30e5b8fb8171b199555caa189c44b8ac6
           fetch-depth: 0
           persist-credentials: false
 
