@@ -6,6 +6,7 @@ namespace App\Features\Places\Actions\Venues;
 
 use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\Models\Venue;
+use App\Platform\Directory\EntityRelationSync;
 use App\Platform\Models\MorphModelResolver;
 use BackedEnum;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +28,7 @@ final readonly class SaveVenueAction
         private SyncVenueMediaAction $syncVenueMedia,
         private SyncVenueFacilitiesAction $syncVenueFacilities,
         private SyncVenueRelationsAction $syncVenueRelations,
+        private EntityRelationSync $entityRelations,
     ) {}
 
     /**
@@ -41,6 +43,10 @@ final readonly class SaveVenueAction
             if (! $creating) {
                 MorphModelResolver::assert($venue, 'venue');
                 $venue = $venue->newQuery()->whereKey($venue->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            if (! $creating && array_key_exists('address', $data)) {
+                $this->entityRelations->lockExistingPrimaryAddress($venue);
             }
 
             $address = is_array($data['address'] ?? null) ? $data['address'] : [];

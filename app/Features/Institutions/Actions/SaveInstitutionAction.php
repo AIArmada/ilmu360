@@ -11,6 +11,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Support\InstitutionFacilities;
 use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
+use App\Platform\Directory\EntityRelationSync;
 use App\Platform\Media\MediaCollectionSync;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Signals\SignalRecorder;
@@ -35,6 +36,7 @@ final readonly class SaveInstitutionAction
         private SyncInstitutionNamesAction $syncInstitutionNames,
         private SyncInstitutionRelationsAction $syncInstitutionRelations,
         private InstitutionSubmissionAccess $submissionAccess,
+        private EntityRelationSync $entityRelations,
     ) {}
 
     /**
@@ -47,6 +49,10 @@ final readonly class SaveInstitutionAction
             $institution = $institution instanceof Institution
                 ? $institution->newQuery()->whereKey($institution->getKey())->lockForUpdate()->firstOrFail()
                 : new Institution;
+
+            if (! $creating && array_key_exists('address', $data)) {
+                $this->entityRelations->lockExistingPrimaryAddress($institution);
+            }
 
             $previousFacilities = $creating ? null : $this->facilitiesValue($institution->getAttribute('own_facilities'));
 

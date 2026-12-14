@@ -8,6 +8,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressActi
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAssignments;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
+use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
@@ -26,6 +27,24 @@ use RuntimeException;
  */
 final readonly class EntityRelationSync
 {
+    public function lockExistingPrimaryAddress(Model $model): void
+    {
+        if (! $model->exists || ! method_exists($model, 'primaryAddress')) {
+            return;
+        }
+
+        if ($model->getConnection()->transactionLevel() < 1) {
+            throw new RuntimeException('Directory address locking requires an active owner transaction.');
+        }
+
+        /** @var Address|null $address */
+        $address = $model->primaryAddress();
+
+        if ($address instanceof Address) {
+            AddressOwnerGuard::lockAddressForWrite((string) $address->getKey(), $address::class);
+        }
+    }
+
     public function syncAddress(Model $model, mixed $addressPayload, bool $allowCountryOnly = false): void
     {
         if (! method_exists($model, 'primaryAddress') || ! method_exists($model, 'attachAddress')) {
