@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Places\Persistence;
 
 use App\Features\Places\Api\VenueSearchCache;
+use App\Platform\Cache\PublicDirectorySearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
@@ -28,7 +29,7 @@ final readonly class VenueSearchCacheStore implements VenueSearchCache
      */
     public function rememberPublicSearchIds(string $normalizedSearch, Closure $resolve): array
     {
-        return $this->remember('venue_search_public', $normalizedSearch, $resolve);
+        return PublicDirectorySearchCache::remember($this->cache, $this->versionKey(), 'venue_search_public', $normalizedSearch, $resolve);
     }
 
     /**
@@ -37,26 +38,7 @@ final readonly class VenueSearchCacheStore implements VenueSearchCache
      */
     public function rememberPublicFuzzySearchIds(string $normalizedSearch, Closure $resolve): array
     {
-        return $this->remember('venue_search_public_fuzzy', $normalizedSearch, $resolve);
-    }
-
-    /**
-     * @param  Closure(): list<string>  $resolve
-     * @return list<string>
-     */
-    private function remember(string $keyPrefix, string $normalizedSearch, Closure $resolve): array
-    {
-        $boundedSearch = mb_substr($normalizedSearch, 0, 200);
-
-        /** @var list<string> $ids */
-        $ids = $this->cache->remember(
-            $this->versionKey(),
-            sprintf('%s:%s', $keyPrefix, md5($boundedSearch)),
-            (int) config('discovery.cache.ttls.search_public', 300),
-            $resolve,
-        );
-
-        return $ids;
+        return PublicDirectorySearchCache::remember($this->cache, $this->versionKey(), 'venue_search_public_fuzzy', $normalizedSearch, $resolve);
     }
 
     private function versionKey(): string

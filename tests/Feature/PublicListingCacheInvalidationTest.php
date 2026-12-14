@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
@@ -18,6 +19,7 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\References\Api\ReferenceHomepageStats;
 use App\Features\References\Models\Reference;
+use App\Models\User;
 use App\Shared\Cache\DiscoveryCache;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Facades\Cache;
@@ -39,8 +41,7 @@ function primeMajlisListingCache(): array
 {
     $version = app(DiscoveryCache::class)->version((string) config('discovery.cache.versions.events_schedule'));
     $keys = [
-        "default_events_search:country:global:per:12:{$version}",
-        'default_schedule_page:country:global:per:12:tz:UTC:min:'.now()->utc()->format('YmdHi').":{$version}",
+        "default_schedule_page:country:global:per:12:{$version}",
         "homepage_featured_occurrences:{$version}",
     ];
 
@@ -314,4 +315,30 @@ it('clears majlis listing cache when geography records are created updated or de
     $country->delete();
     $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryDelete);
+});
+
+it('never consumes or overwrites shared homepage counts under an active owner', function (): void {
+    $owner = User::factory()->create();
+    $version = app(DiscoveryCache::class)->version((string) config('discovery.cache.versions.homepage_stats'));
+    $keys = [
+        "home:stats:events:active:{$version}",
+        "home:stats:institutions:active:{$version}",
+        "home:stats:persons:active:{$version}",
+        "home:stats:references:active:{$version}",
+    ];
+
+    foreach ($keys as $key) {
+        Cache::put($key, 987654321, 300);
+    }
+
+    OwnerContext::withOwner($owner, function (): void {
+        expect(app(EventHomepageStats::class)->activeEventCount())->toBe(Event::active()->count('id'))
+            ->and(app(InstitutionHomepageStats::class)->activeInstitutionCount())->toBe(Institution::active()->count('id'))
+            ->and(app(PersonHomepageStats::class)->activePersonCount())->toBe(Person::active()->count('id'))
+            ->and(app(ReferenceHomepageStats::class)->rootReferenceCount())->toBe(Reference::active()->root()->count('id'));
+    });
+
+    foreach ($keys as $key) {
+        expect(Cache::get($key))->toBe(987654321);
+    }
 });

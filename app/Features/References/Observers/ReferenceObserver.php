@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Features\References\Observers;
 
+use App\Features\References\Actions\Projection\InvalidateReferenceDiscoveryAction;
 use App\Features\References\Actions\Projection\SyncReferenceDirectoryEffectsAction;
 use App\Features\References\Models\Reference;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-/** Eloquent lifecycle adapter; cross-owner projections are handled by the Action. */
-final readonly class ReferenceObserver implements ShouldHandleEventsAfterCommit
+final readonly class ReferenceObserver
 {
-    public function __construct(private SyncReferenceDirectoryEffectsAction $effects) {}
+    public function __construct(
+        private SyncReferenceDirectoryEffectsAction $effects,
+        private InvalidateReferenceDiscoveryAction $discovery,
+    ) {}
 
     public function saved(Reference $record): void
     {
@@ -20,7 +22,13 @@ final readonly class ReferenceObserver implements ShouldHandleEventsAfterCommit
 
     public function updated(Reference $record): void
     {
-        $this->effects->updated($record);
+        $snapshot = clone $record;
+        $record->getConnection()->afterCommit(fn () => $this->effects->updated($snapshot));
+    }
+
+    public function deleting(): void
+    {
+        $this->discovery->handle();
     }
 
     public function deleted(Reference $record): void

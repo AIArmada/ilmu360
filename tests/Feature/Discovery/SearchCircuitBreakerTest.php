@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Platform\Search\CachedSearchHealthCheck;
+use App\Platform\Search\SearchCircuitBreaker;
+use App\Shared\Contracts\SearchEngineResolver;
+use App\Shared\Contracts\SearchHealthCheck;
+use App\Shared\Contracts\SearchHealthProbe;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+
+beforeEach(function (): void {
+    config()->set('discovery.cache.enabled', true);
+    config()->set('discovery.cache.store');
+    config()->set('cache.default', 'array');
+    app('cache')->setDefaultDriver('array');
+    Cache::flush();
+    config()->set('discovery.search.driver', 'typesense');
+    config()->set('discovery.search.circuit_failure_threshold', 3);
+    config()->set('discovery.search.circuit_cooldown_seconds', 120);
+    config()->set('discovery.search.circuit_window_seconds', 300);
+    config()->set('scout.typesense.client-settings', [
+        'api_key' => 'test',
+        'nodes' => [['host' => 'typesense.test']],
+    ]);
+});
+
+it('blocks availability once consecutive probe failures reach the threshold', function (): void {
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    $health = app(CachedSearchHealthCheck::class);
+    $health->refresh();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
+
+    $breaker = app(SearchCircuitBreaker::class);
+    $breaker->recordFailure();
+    $breaker->recordFailure();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
+
+    $breaker->recordFailure();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+});
+
+it('closes the circuit on a successful probe after failures', function (): void {
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->times(5)->andReturn(false, false, false, false, true);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    $health = app(CachedSearchHealthCheck::class);
+
+    $health->refresh();
+    $health->refresh();
+    $health->refresh();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+
+    $health->refresh();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+
+    $health->refresh();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
+});
+
+it('keeps the circuit open through cooldown and reopens on a failed half-open probe', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-09 12:00:00', 'UTC'));
+
+    try {
+        $probe = Mockery::mock(SearchHealthProbe::class);
+        $probe->shouldReceive('isHealthy')->times(5)->andReturn(true, false, false, false, false);
+        app()->instance(SearchHealthProbe::class, $probe);
+
+        $health = app(CachedSearchHealthCheck::class);
+        $health->refresh();
+
+        expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
+
+        $health->refresh();
+        $health->refresh();
+        $health->refresh();
+
+        expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+
+        $this->travel(121)->seconds();
+
+        $health->refresh();
+
+        expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+    } finally {
+        $this->travelBack();
+    }
+});
+
+it('never probes on the request path while the circuit is open', function (): void {
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    $health = app(CachedSearchHealthCheck::class);
+    $health->refresh();
+
+    $breaker = app(SearchCircuitBreaker::class);
+    $breaker->recordFailure();
+    $breaker->recordFailure();
+    $breaker->recordFailure();
+
+    expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse()
+        ->and(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+});
+
+it('opens through resolver-recorded request failures and closes on recorded success', function (): void {
+    config()->set('scout.driver', 'typesense');
+
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    app(CachedSearchHealthCheck::class)->refresh();
+
+    $resolver = app(SearchEngineResolver::class);
+
+    expect($resolver->isRemoteEngineAvailable())->toBeTrue();
+
+    $resolver->recordRemoteFailure();
+    $resolver->recordRemoteFailure();
+
+    expect($resolver->isRemoteEngineAvailable())->toBeTrue();
+
+    $resolver->recordRemoteFailure();
+
+    expect($resolver->isRemoteEngineAvailable())->toBeFalse()
+        ->and(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+
+    $resolver->recordRemoteSuccess();
+
+    expect($resolver->isRemoteEngineAvailable())->toBeTrue()
+        ->and(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
+});

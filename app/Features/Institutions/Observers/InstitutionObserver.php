@@ -6,10 +6,9 @@ namespace App\Features\Institutions\Observers;
 
 use App\Features\Institutions\Actions\Projection\SyncInstitutionDirectoryEffectsAction;
 use App\Features\Institutions\Models\Institution;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 /** Eloquent lifecycle adapter; cross-owner projections are handled by the Action. */
-final readonly class InstitutionObserver implements ShouldHandleEventsAfterCommit
+final readonly class InstitutionObserver
 {
     public function __construct(private SyncInstitutionDirectoryEffectsAction $effects) {}
 

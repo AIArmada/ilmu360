@@ -14,5 +14,9 @@ interface SearchEngineResolver
 
     public function isRemoteEngineAvailable(): bool;
 
+    public function recordRemoteSuccess(): void;
+
+    public function recordRemoteFailure(): void;
+
     public function resultLimit(): int;
 }
