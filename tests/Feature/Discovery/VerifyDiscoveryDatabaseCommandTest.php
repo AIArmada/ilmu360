@@ -36,3 +36,25 @@ it('fails when a directory rank expression index is missing', function (): void 
         ->expectsOutput('Both md5 directory rank expression indexes must be valid and match the directory query (institutions_md5_rank_idx, persons_md5_rank_idx).')
         ->assertFailed();
 });
+
+it('accepts the canonical PostgreSQL rank indexes and spatial prerequisites', function (): void {
+    config()->set('addressing.features.spatial.postgis', true);
+
+    $this->artisan('discovery:verify-database')->assertSuccessful();
+});
+
+it('rejects a directory rank index with the expected name but an incompatible definition', function (string $definition): void {
+    config()->set('addressing.features.spatial.postgis', true);
+
+    DB::statement('DROP INDEX institutions_md5_rank_idx');
+    DB::statement($definition);
+
+    $this->artisan('discovery:verify-database')
+        ->expectsOutput('Both md5 directory rank expression indexes must be valid and match the directory query (institutions_md5_rank_idx, persons_md5_rank_idx).')
+        ->assertFailed();
+})->with([
+    'wrong expression' => 'CREATE INDEX institutions_md5_rank_idx ON institutions (id, name)',
+    'wrong collation' => 'CREATE INDEX institutions_md5_rank_idx ON institutions ((md5(id::text) COLLATE "POSIX"), id)',
+    'wrong direction' => 'CREATE INDEX institutions_md5_rank_idx ON institutions ((md5(id::text) COLLATE "C") DESC, id)',
+    'partial index' => 'CREATE INDEX institutions_md5_rank_idx ON institutions ((md5(id::text) COLLATE "C"), id) WHERE name IS NOT NULL',
+]);
