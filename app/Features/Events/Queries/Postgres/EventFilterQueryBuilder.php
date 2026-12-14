@@ -37,6 +37,7 @@ use App\Platform\Location\SpatialAddressQuery;
 use App\Platform\Search\PublicSearchIdPredicate;
 use App\Shared\Discovery\PublicSearchIdsSql;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -91,7 +92,11 @@ final readonly class EventFilterQueryBuilder
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
         }
 
-        return EventDiscoveryPageProjector::fromPaginator($this->rankedFuzzyQuery($query, $filters, $sort)->paginate($perPage, page: $criteria->page));
+        return $this->readIndexedFuzzy(
+            $this->rankedFuzzyQuery($query, $filters, $sort),
+            $query,
+            static fn (EventBuilder $ranked): EventDiscoveryPage => EventDiscoveryPageProjector::fromPaginator($ranked->paginate($perPage, page: $criteria->page)),
+        );
     }
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
@@ -125,7 +130,11 @@ final readonly class EventFilterQueryBuilder
             return $this->hitIdsFromPaginator($directMatches);
         }
 
-        return $this->hitIdsFromPaginator($this->rankedFuzzyQuery($query, $filters, $sort)->paginate($perPage, ['events.id'], 'page', $criteria->page));
+        return $this->readIndexedFuzzy(
+            $this->rankedFuzzyQuery($query, $filters, $sort),
+            $query,
+            fn (EventBuilder $ranked): EventSearchHitIds => $this->hitIdsFromPaginator($ranked->paginate($perPage, ['events.id'], 'page', $criteria->page)),
+        );
     }
 
     public function nearby(EventDiscoveryCriteria $criteria): EventDiscoveryPage
@@ -913,6 +922,17 @@ final readonly class EventFilterQueryBuilder
         $this->fuzzyMatcher->constrain($query, $normalizedSearch);
 
         return $query;
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(EventBuilder): TResult  $read
+     * @return TResult
+     */
+    public function readIndexedFuzzy(EventBuilder $query, string $search, Closure $read): mixed
+    {
+        return $this->fuzzyMatcher->readIndexed($query, StringSimilarity::normalize($search), $read);
     }
 
     /** @param array<string, mixed> $filters */

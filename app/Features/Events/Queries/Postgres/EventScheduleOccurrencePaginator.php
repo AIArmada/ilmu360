@@ -106,17 +106,21 @@ final readonly class EventScheduleOccurrencePaginator
             return $result;
         }
 
-        return $this->paginateMatchingOccurrences(
+        return $this->filterQueryBuilder->readIndexedFuzzy(
             $this->filterQueryBuilder->buildFuzzyPublicEventQuery($normalizedQuery, $parentFilters, requireOccurrence: false),
-            $filters,
-            $page,
-            $perPage,
-            $sort,
             $normalizedQuery,
-            $latitude,
-            $longitude,
-            $radiusKm,
-            fuzzy: true,
+            fn (EventBuilder $ranked): array => $this->paginateMatchingOccurrences(
+                $ranked,
+                $filters,
+                $page,
+                $perPage,
+                $sort,
+                $normalizedQuery,
+                $latitude,
+                $longitude,
+                $radiusKm,
+                fuzzy: true,
+            ),
         );
     }
 
