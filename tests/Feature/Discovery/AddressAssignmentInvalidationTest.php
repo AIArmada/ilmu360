@@ -202,9 +202,8 @@ it('rolls back assignment writes when generation invalidation fails', function (
 
     expect(fn () => $writer->execute($addressId, [
         'administrative_district' => (string) $geography['district']->getKey(),
-    ]))->toThrow(RuntimeException::class, 'invalidation failed');
-
-    expect(AddressAreaAssignment::query()->where('address_id', $addressId)->count())->toBe(0);
+    ]))->toThrow(RuntimeException::class, 'invalidation failed')
+        ->and(AddressAreaAssignment::query()->where('address_id', $addressId)->count())->toBe(0);
 });
 
 it('rolls back geography reference changes when generation invalidation fails', function (): void {
@@ -222,7 +221,6 @@ it('rolls back geography reference changes when generation invalidation fails', 
     app()->instance(AddressChangeEffects::class, $effects);
 
     expect(fn () => app(GeographyReferenceMaintenance::class)->clearState($stateId))
-        ->toThrow(RuntimeException::class, 'invalidation failed');
-
-    expect((string) $address->refresh()->state_id)->toBe($stateId);
+        ->toThrow(RuntimeException::class, 'invalidation failed')
+        ->and((string) $address->refresh()->state_id)->toBe($stateId);
 });

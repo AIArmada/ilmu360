@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageWriter;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Platform\EventWriteGuard;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
@@ -26,7 +27,8 @@ final readonly class SyncEventLocationsAction implements EventLocations
     /** @param list<string> $spaceIds */
     public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
     {
-        DB::transaction(function () use ($eventId, $venueId, $spaceIds): void {
+        (new Event)->getConnection()->transaction(function () use ($eventId, $venueId, $spaceIds): void {
+            EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
             $before = $this->locationSnapshot($eventId);
 
             $this->writer->sync($eventId, $venueId, $spaceIds);

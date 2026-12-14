@@ -80,3 +80,26 @@ it('measures guarded event location replacement as the selected spaces grow', fu
     expect($small)->toBeGreaterThan(0)
         ->and($large)->toBeLessThanOrEqual(6 * $small);
 });
+
+it('locks the event before reading its location invalidation snapshot', function (): void {
+    $venue = Venue::factory()->create();
+    $event = Event::factory()->create();
+    $connection = $event->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $event->syncLocation((string) $venue->getKey());
+        $queries = collect($connection->getQueryLog())->pluck('query');
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    $eventLock = $queries->search(static fn (string $sql): bool => str_contains($sql, '"events"') && str_contains($sql, 'for update'));
+    $snapshot = $queries->search(static fn (string $sql): bool => str_contains($sql, '"event_locations"') && str_contains($sql, '"location_role"'));
+
+    expect($eventLock)->not->toBeFalse()
+        ->and($snapshot)->not->toBeFalse()
+        ->and($eventLock)->toBeLessThan($snapshot);
+});

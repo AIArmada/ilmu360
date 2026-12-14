@@ -69,7 +69,7 @@ function remoteAvailableEngineResolver(int $limit = 250): SearchEngineResolver
             return true;
         }
 
-        public function admitRemoteSearch(): ?string
+        public function admitRemoteSearch(): string
         {
             return 'test-admission';
         }
