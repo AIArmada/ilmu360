@@ -9,6 +9,8 @@ use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
     config()->set('discovery.cache.enabled', true);
@@ -184,35 +186,35 @@ it('counts failures atomically under a window TTL that increments cannot reset',
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeFalse()
-            ->and((int) $store->get('search_circuit_failures'))->toBe(2);
+            ->and((int) $store->get('{search_circuit}:failures'))->toBe(2);
 
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeTrue()
-            ->and((int) $store->get('search_circuit_failures'))->toBe(3);
+            ->and((int) $store->get('{search_circuit}:failures'))->toBe(3);
 
         $breaker->recordSuccess();
 
         expect($breaker->isOpen())->toBeFalse()
-            ->and($store->get('search_circuit_failures'))->toBeNull();
+            ->and($store->get('{search_circuit}:failures'))->toBeNull();
 
         $breaker->recordFailure();
         $breaker->recordFailure();
 
         $this->travel(301)->seconds();
 
-        expect($store->get('search_circuit_failures'))->toBeNull();
+        expect($store->get('{search_circuit}:failures'))->toBeNull();
 
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeFalse()
-            ->and($store->get('search_circuit_failures'))->toBe(1);
+            ->and($store->get('{search_circuit}:failures'))->toBe(1);
 
         $breaker->recordFailure();
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeTrue()
-            ->and((int) $store->get('search_circuit_failures'))->toBe(3);
+            ->and((int) $store->get('{search_circuit}:failures'))->toBe(3);
     } finally {
         $this->travelBack();
     }
@@ -223,17 +225,17 @@ it('increments the Redis failure counter atomically with its window TTL', functi
 
     config()->set('discovery.cache.store', 'redis');
     $store = Cache::store('redis');
-    $store->forget('search_circuit_failures');
-    $store->forget('search_circuit_opened_at');
+    $store->forget('{search_circuit}:failures');
+    $store->forget('{search_circuit}:opened_at');
 
     $breaker = app(SearchCircuitBreaker::class);
     $breaker->recordFailure();
     $breaker->recordFailure();
 
     expect($breaker->isOpen())->toBeFalse()
-        ->and((int) $store->get('search_circuit_failures'))->toBe(2);
+        ->and((int) $store->get('{search_circuit}:failures'))->toBe(2);
 
-    $ttl = $store->getStore()->connection()->ttl($store->getStore()->getPrefix().'search_circuit_failures');
+    $ttl = $store->getStore()->connection()->ttl($store->getStore()->getPrefix().'{search_circuit}:failures');
 
     expect($ttl)->toBeGreaterThan(0)
         ->and($ttl)->toBeLessThanOrEqual(300);
@@ -241,10 +243,79 @@ it('increments the Redis failure counter atomically with its window TTL', functi
     $breaker->recordFailure();
 
     expect($breaker->isOpen())->toBeTrue()
-        ->and((int) $store->get('search_circuit_failures'))->toBe(3);
+        ->and((int) $store->get('{search_circuit}:failures'))->toBe(3);
 
     $breaker->recordSuccess();
 
     expect($breaker->isOpen())->toBeFalse()
-        ->and($store->get('search_circuit_failures'))->toBeNull();
+        ->and($store->get('{search_circuit}:failures'))->toBeNull();
+});
+
+it('serializes concurrent Redis failures and success resets across independent processes', function (): void {
+    expect(getenv('ILMU360_TEST_REDIS'))->toBe('1');
+
+    config()->set('discovery.cache.store', 'redis');
+    $store = Cache::store('redis')->getStore();
+    expect($store)->toBeInstanceOf(Illuminate\Cache\RedisStore::class);
+
+    $originalPrefix = $store->getPrefix();
+    $prefix = $originalPrefix.'circuit-test:'.Str::uuid().':';
+    $store->setPrefix($prefix);
+    $breaker = app(SearchCircuitBreaker::class);
+    $worker = <<<'PHP'
+    require 'vendor/autoload.php';
+    $app = require 'bootstrap/app.php';
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    config()->set('discovery.cache.store', 'redis');
+    config()->set('discovery.search.circuit_failure_threshold', 3);
+    config()->set('discovery.search.circuit_cooldown_seconds', 120);
+    config()->set('discovery.search.circuit_window_seconds', 300);
+    Illuminate\Support\Facades\Cache::store('redis')->getStore()->setPrefix($argv[1]);
+    $breaker = app(App\Platform\Search\SearchCircuitBreaker::class);
+    if ($argv[2] === 'success') {
+        $breaker->recordSuccess();
+    } else {
+        $breaker->recordFailure();
+    }
+    PHP;
+
+    $run = static function (array $operations) use ($worker, $prefix): void {
+        $processes = [];
+        try {
+            foreach ($operations as $operation) {
+                $process = new Process([PHP_BINARY, '-r', $worker, '--', $prefix, $operation], base_path(), ['APP_ENV' => 'testing']);
+                $process->start();
+                $processes[] = $process;
+            }
+
+            foreach ($processes as $process) {
+                $process->wait();
+                expect($process->isSuccessful())->toBeTrue($process->getErrorOutput());
+            }
+        } finally {
+            foreach ($processes as $process) {
+                $process->stop();
+            }
+        }
+    };
+
+    try {
+        $breaker->recordSuccess();
+        $run(array_fill(0, 8, 'failure'));
+
+        expect((int) $store->get('{search_circuit}:failures'))->toBe(8)
+            ->and($breaker->isOpen())->toBeTrue();
+
+        $breaker->recordSuccess();
+        $breaker->recordFailure();
+        $breaker->recordFailure();
+        $run(['failure', 'success']);
+
+        $count = (int) $store->get('{search_circuit}:failures');
+        expect($count)->toBeIn([0, 1])
+            ->and($breaker->isOpen())->toBeFalse();
+    } finally {
+        $breaker->recordSuccess();
+        $store->setPrefix($originalPrefix);
+    }
 });
