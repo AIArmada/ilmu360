@@ -343,6 +343,10 @@ jobs:
           test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
           python3 scripts/verify-discovery-telemetry.py "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.log" "$RUNNER_TEMP/discovery/candidate-telemetry.json"
 
+      - name: Measure committed mixed-writer generation contention
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'growth' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        run: timeout --kill-after=10s 12m php scripts/benchmark-discovery-writer-contention.php "$RUNNER_TEMP/discovery/writer-contention.json"
+
       - name: Upload comparison evidence
         if: always()
         uses: actions/upload-artifact@v7
