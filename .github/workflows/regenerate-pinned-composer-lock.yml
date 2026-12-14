@@ -1,0 +1,61 @@
+name: Regenerate pinned Composer lock
+on:
+  push:
+    branches: [perf/public-discovery-modernization]
+    paths:
+      - '.github/workflows/regenerate-pinned-composer-lock.yml'
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
+          coverage: none
+          tools: composer:v2
+          ini-values: memory_limit=-1
+      - name: Checkout pinned Commerce
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(cat .github/commerce-revision)
+          commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
+          git init "$commerce"
+          git -C "$commerce" remote add origin https://github.com/AIArmada/commerce.git
+          git -C "$commerce" fetch --depth 1 origin "$revision"
+          git -C "$commerce" checkout --detach FETCH_HEAD
+          test "$(git -C "$commerce" rev-parse HEAD)" = "$revision"
+      - name: Resolve exact manifest constraints
+        shell: bash
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+          COMPOSER_NO_INTERACTION: '1'
+        run: |
+          set -euo pipefail
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 6 ? 0 : 1);'
+          composer update filament/filament filament/spatie-laravel-media-library-plugin filament/spatie-laravel-settings-plugin laravel/ai laravel/fortify laravel/mcp laravel/octane laravel/passport spatie/laravel-activitylog ysfkaya/filament-phone-input driftingly/rector-laravel laravel/sail --with-all-dependencies --minimal-changes --no-install --no-scripts --no-interaction --no-progress
+          composer validate --no-check-publish --no-check-all
+          git diff --exit-code -- composer.json .github/commerce-revision
+          test -n "$(git diff --name-only -- composer.lock)"
+      - name: Retain generated lock
+        uses: actions/upload-artifact@v7
+        with:
+          name: regenerated-composer-lock
+          path: composer.lock
+          retention-days: 1
+      - name: Commit only generated lock to PR branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- composer.lock
+          git commit -m "Regenerate Composer lock for exact dependency pins"
+          git push origin HEAD:refs/heads/perf/public-discovery-modernization
