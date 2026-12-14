@@ -27,7 +27,7 @@ final readonly class SpatialAddressSql implements Expression
     {
         $eventsTable = self::identifier($eventsTable);
 
-        return new self("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$eventsTable}.institution_id)");
+        return new self("nearby_owners.addressable_id = coalesce(nearby_effective_venue.venue_id, {$eventsTable}.institution_id)");
     }
 
     public static function postgisWithin(string $alias): self
