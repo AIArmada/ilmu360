@@ -46,6 +46,40 @@ BEGIN
 END
 $parity$;
 
+\echo Populate representative session and occurrence-location rows only inside the rolled-back index experiment
+CREATE TEMP TABLE discovery_experiment_occurrences ON COMMIT DROP AS
+SELECT id, event_id, title, starts_at, ends_at, status, visibility, delivery_mode, timezone
+FROM (
+    SELECT o.*, row_number() OVER (ORDER BY o.id) AS sample_rank FROM event_occurrences o
+    WHERE o.starts_at IS NOT NULL AND o.status IN ('published','completed') AND o.visibility = 'public'
+) sampled
+WHERE sample_rank % 5 = 0;
+
+INSERT INTO event_sessions (id, event_id, event_occurrence_id, title, starts_at, ends_at, timezone, status, visibility, delivery_mode, sort_order, created_at, updated_at)
+SELECT uuidv7(), event_id, id, title, starts_at, ends_at, timezone, status, visibility, delivery_mode, 0, now(), now()
+FROM discovery_experiment_occurrences;
+
+INSERT INTO event_locations (id, event_id, event_occurrence_id, location_role, venue_id, visibility, status, sort_order, created_at, updated_at)
+SELECT uuidv7(), o.event_id, o.id, role.name, e.default_venue_id, 'public', 'active', role.priority, now(), now()
+FROM discovery_experiment_occurrences o
+JOIN events e ON e.id = o.event_id
+JOIN venues v ON v.id = e.default_venue_id
+CROSS JOIN (VALUES ('primary', 0), ('additional', 1)) AS role(name, priority);
+
+DO $fixture$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM event_sessions WHERE title ILIKE '%تفسير%')
+        OR NOT EXISTS (SELECT 1 FROM event_locations WHERE event_occurrence_id IS NOT NULL AND venue_id IS NOT NULL) THEN
+        RAISE EXCEPTION 'Representative session and occurrence-location index fixtures are required';
+    END IF;
+END
+$fixture$;
+ANALYZE event_sessions;
+ANALYZE event_locations;
+
+SELECT (SELECT count(*) FROM event_sessions) AS experiment_session_count,
+    (SELECT count(*) FROM event_locations WHERE event_occurrence_id IS NOT NULL) AS experiment_occurrence_location_count;
+
 \echo Direct title search, effective occurrence end, and selected location before index experiments
 EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
 SELECT id FROM events WHERE title ILIKE '%kuliah%' OR title ILIKE '%maghrib%';
@@ -73,6 +107,8 @@ EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
 UPDATE events SET title = title || ' experiment' WHERE id IN (SELECT id FROM events ORDER BY id LIMIT 1000);
 EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
 UPDATE event_occurrences SET title = title || ' experiment' WHERE id IN (SELECT id FROM event_occurrences ORDER BY id LIMIT 1000);
+EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
+UPDATE event_sessions SET title = title || ' experiment' WHERE id IN (SELECT id FROM event_sessions ORDER BY id LIMIT 1000);
 EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
 UPDATE event_locations SET sort_order = sort_order + 1 WHERE id IN (SELECT id FROM event_locations ORDER BY id LIMIT 1000);
 ROLLBACK TO SAVEPOINT before_index_writes;
@@ -117,6 +153,8 @@ EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
 UPDATE events SET title = title || ' experiment' WHERE id IN (SELECT id FROM events ORDER BY id LIMIT 1000);
 EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
 UPDATE event_occurrences SET title = title || ' experiment' WHERE id IN (SELECT id FROM event_occurrences ORDER BY id LIMIT 1000);
+EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
+UPDATE event_sessions SET title = title || ' experiment' WHERE id IN (SELECT id FROM event_sessions ORDER BY id LIMIT 1000);
 EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)
 UPDATE event_locations SET sort_order = sort_order + 1 WHERE id IN (SELECT id FROM event_locations ORDER BY id LIMIT 1000);
 ROLLBACK TO SAVEPOINT after_index_writes;
