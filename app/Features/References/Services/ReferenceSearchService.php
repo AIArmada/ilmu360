@@ -226,45 +226,57 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
-        $rank = $this->fuzzyRank($normalizedSearch);
+        $threshold = $this->fuzzyMatcher->rankThreshold($normalizedSearch);
+        $authorScores = $this->fuzzyAuthorScores($normalizedSearch, $threshold);
+        $rank = DB::query()->selectRaw(
+            'greatest(strict_word_similarity(?, lower("references".title)), strict_word_similarity(?, lower("references".publisher)), strict_word_similarity(?, lower("references".edition_label)), strict_word_similarity(?, "references".edition_number::text), strict_word_similarity(?, lower("references".isbn)), strict_word_similarity(?, lower("references".language)), strict_word_similarity(?, "references".year::text), fuzzy_author_scores.score)',
+            array_fill(0, 7, $normalizedSearch),
+        );
+
+        if ($query->getQuery()->columns === null) {
+            $query->select('references.*');
+        }
 
         return $query
             ->reorder()
-            ->whereRaw(new ReferenceRankPredicate($rank), [...$rank->getBindings(), $this->fuzzyMatcher->rankThreshold($normalizedSearch)])
+            ->leftJoinSub($authorScores, 'fuzzy_author_scores', 'fuzzy_author_scores.target_id', '=', 'references.id')
+            ->whereRaw(new ReferenceRankPredicate($rank), [...$rank->getBindings(), $threshold])
             ->orderByDesc($rank)
             ->orderByRaw('case when lower("references".title) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderBy('references.title')
             ->orderBy('references.id');
     }
 
-    private function fuzzyRank(string $search): QueryBuilder
+    private function fuzzyAuthorScores(string $search, float $threshold): QueryBuilder
     {
         $contributorsTable = (string) config('references.database.tables.reference_contributors', 'reference_contributors');
         $publicReferences = Reference::query()->active()->select('references.id');
-        $parent = DB::table('references as reference_author_parent')
-            ->whereColumn('reference_author_parent.id', 'references.parent_id')
-            ->whereIn('reference_author_parent.id', $publicReferences)
-            ->select('reference_author_parent.parent_id');
+
+        $targets = DB::table('references as fuzzy_target')
+            ->selectRaw('fuzzy_target.id as target_id, fuzzy_target.id as author_owner_id')
+            ->unionAll(DB::table('references as fuzzy_target')
+                ->whereNotNull('fuzzy_target.parent_id')
+                ->selectRaw('fuzzy_target.id as target_id, fuzzy_target.parent_id as author_owner_id'))
+            ->unionAll(DB::table('references as fuzzy_target')
+                ->join('references as fuzzy_parent', 'fuzzy_parent.id', '=', 'fuzzy_target.parent_id')
+                ->whereIn('fuzzy_parent.id', clone $publicReferences)
+                ->whereNotNull('fuzzy_parent.parent_id')
+                ->selectRaw('fuzzy_target.id as target_id, fuzzy_parent.parent_id as author_owner_id'));
 
         $publicAuthors = $this->personLookup->publicAuthorIdsSql();
-        $authorRank = DB::table($contributorsTable.' as reference_author_link')
+        $authorScore = "strict_word_similarity(?, lower(concat_ws(' ', reference_author_person.name, reference_author_person.middle_name, reference_author_person.family_name)))";
+
+        return DB::table($contributorsTable.' as reference_author_link')
             ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
+            ->joinSub($targets, 'fuzzy_author_targets', 'fuzzy_author_targets.author_owner_id', '=', 'reference_author_link.reference_id')
             ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
             ->where('reference_author_link.contributor_type', $this->personLookup->personMorphType())
             ->whereIn('reference_author_link.reference_id', $publicReferences)
             ->whereRaw(new PublicAuthorIdsPredicate($publicAuthors), $publicAuthors->bindings)
-            ->where(function (QueryBuilder $owner) use ($parent): void {
-                $owner->whereColumn('reference_author_link.reference_id', 'references.id')
-                    ->orWhereColumn('reference_author_link.reference_id', 'references.parent_id')
-                    ->orWhere('reference_author_link.reference_id', '=', $parent);
-            })
-            ->selectRaw("max(strict_word_similarity(?, lower(concat_ws(' ', reference_author_person.name, reference_author_person.middle_name, reference_author_person.family_name)))) as score", [$search]);
-
-        return DB::query()->fromSub($authorRank, 'author_rank')
-            ->selectRaw(
-                'greatest(strict_word_similarity(?, lower("references".title)), strict_word_similarity(?, lower("references".publisher)), strict_word_similarity(?, lower("references".edition_label)), strict_word_similarity(?, "references".edition_number::text), strict_word_similarity(?, lower("references".isbn)), strict_word_similarity(?, lower("references".language)), strict_word_similarity(?, "references".year::text), author_rank.score)',
-                [$search, $search, $search, $search, $search, $search, $search],
-            );
+            ->whereRaw("{$authorScore} >= ?", [$search, $threshold])
+            ->select('fuzzy_author_targets.target_id')
+            ->selectRaw("max({$authorScore}) as score", [$search])
+            ->groupBy('fuzzy_author_targets.target_id');
     }
 
     /**

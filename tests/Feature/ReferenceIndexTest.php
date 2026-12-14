@@ -426,9 +426,20 @@ it('matches inherited author names through public works editions and parts witho
 
     expect($matchedIds)->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
 
+    $fuzzy = $service->applyPublicFuzzySearch(Reference::query()->active()->select('references.id'), 'zamharr');
+
+    expect(substr_count($fuzzy->toSql(), 'join "persons" as "reference_author_person"'))->toBe(1)
+        ->and($fuzzy->pluck('references.id')->all())->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()])
+        ->and((clone $fuzzy)->reorder()->count())->toBe(3);
+
     $edition->update(['status' => 'rejected']);
 
-    expect($service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all())->toBe([$work->getKey()]);
+    expect($service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all())->toBe([$work->getKey()])
+        ->and($fuzzy->pluck('references.id')->all())->toBe([$work->getKey()]);
+
+    $author->update(['status' => 'rejected']);
+
+    expect($fuzzy->pluck('references.id')->all())->toBeEmpty();
 });
 
 it('never renders a revoked author or authorship inherited through a nonpublic reference', function (): void {
