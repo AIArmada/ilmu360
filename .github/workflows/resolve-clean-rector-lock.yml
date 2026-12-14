@@ -1,0 +1,66 @@
+name: Resolve clean Rector dependency
+on:
+  push:
+    branches: [perf/public-discovery-modernization]
+    paths:
+      - '.github/workflows/resolve-clean-rector-lock.yml'
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
+          coverage: none
+          tools: composer:v2
+          ini-values: memory_limit=-1
+      - name: Checkout pinned Commerce
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(cat .github/commerce-revision)
+          commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
+          git init "$commerce"
+          git -C "$commerce" remote add origin https://github.com/AIArmada/commerce.git
+          git -C "$commerce" fetch --depth 1 origin "$revision"
+          git -C "$commerce" checkout -b main FETCH_HEAD
+          test "$(git -C "$commerce" rev-parse HEAD)" = "$revision"
+      - name: Resolve exact manifest constraints
+        shell: bash
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+          COMPOSER_NO_INTERACTION: '1'
+        run: |
+          set -euo pipefail
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 6 ? 0 : 1);'
+          git show f3e81f7d2760e27edbd943018fa8ad08371dc344:composer.lock > composer.lock
+          composer require --dev driftingly/rector-laravel:dev-main --no-update --no-interaction
+          composer update filament/filament filament/spatie-laravel-media-library-plugin filament/spatie-laravel-settings-plugin laravel/ai laravel/fortify laravel/mcp laravel/octane laravel/passport spatie/laravel-activitylog ysfkaya/filament-phone-input laravel/sail --with-all-dependencies --minimal-changes --no-install --no-scripts --no-interaction --no-progress
+          composer validate --no-check-publish --no-check-all
+          git diff --exit-code -- .github/commerce-revision
+          php -r '$l=json_decode(file_get_contents("composer.lock"),true,512,JSON_THROW_ON_ERROR); foreach(array_merge($l["packages"],$l["packages-dev"]) as $p) { if ($p["name"] === "symplify/rule-doc-generator-contracts") { fwrite(STDERR,"Abandoned dependency still present\n"); exit(1); } if ($p["name"] === "driftingly/rector-laravel" && $p["source"]["reference"] !== "6f77a4649796bfadd76aa31ba4302cec18cc22be") { fwrite(STDERR,"Unexpected Rector Laravel revision\n"); exit(1); } }'
+          composer audit --locked
+          test -n "$(git diff --name-only -- composer.lock)"
+      - name: Retain generated lock
+        uses: actions/upload-artifact@v7
+        with:
+          name: regenerated-composer-lock
+          path: composer.lock
+          retention-days: 1
+      - name: Commit resolved manifest and generated lock to PR branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- composer.json composer.lock
+          git commit -m "Use forward Rector Laravel snapshot without abandoned dependency"
+          git push origin HEAD:refs/heads/perf/public-discovery-modernization
