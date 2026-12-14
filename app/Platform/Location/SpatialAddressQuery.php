@@ -400,18 +400,13 @@ final readonly class SpatialAddressQuery
             $venueExists = $venueExistsSql->getValue($grammar);
 
             $query
-                ->joinSub($nearbyOwners, 'nearby_owners', function ($join) use ($venue, $venueExists, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
-                    $join->where(function ($owners) use ($venue, $venueExists, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
-                        $owners->where(function ($institution) use ($venue, $institutionIdExpression, $institutionMorphType): void {
-                            $institution->whereRaw("({$venue}) is null")
-                                ->where('nearby_owners.addressable_type', $institutionMorphType)
-                                ->whereColumn('nearby_owners.addressable_id', $institutionIdExpression);
-                        })->orWhere(function ($venueOwner) use ($venue, $venueExists, $venueMorphType): void {
-                            $venueOwner->whereRaw($venueExists)
-                                ->where('nearby_owners.addressable_type', $venueMorphType)
-                                ->whereRaw("nearby_owners.addressable_id = ({$venue})");
-                        });
-                    });
+                ->joinSub($nearbyOwners, 'nearby_owners', function ($join) use ($venue, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
+                    $join->whereRaw("nearby_owners.addressable_id = coalesce(({$venue}), {$institutionIdExpression})")
+                        ->whereRaw("nearby_owners.addressable_type = case when ({$venue}) is null then ? else ? end", [$institutionMorphType, $venueMorphType]);
+                })
+                ->where(function ($owner) use ($venueExists, $institutionMorphType): void {
+                    $owner->where('nearby_owners.addressable_type', $institutionMorphType)
+                        ->orWhereRaw($venueExists);
                 })
                 ->select($columns)
                 ->addSelect('nearby_owners.distance_km');

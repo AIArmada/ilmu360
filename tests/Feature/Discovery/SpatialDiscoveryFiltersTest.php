@@ -16,8 +16,10 @@ use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Queries\VenueDirectoryQuery;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 function spatialTestVenue(string $name, float $latitude, float $longitude): Venue
 {
@@ -221,13 +223,27 @@ it('ranks nearby events by exact distance without replacing an explicit venue wi
         'starts_at' => now()->addDays(2),
     ]);
 
-    $hits = app(EventSearchService::class)->searchNearbyIds(
-        lat: 3.15,
-        lng: 101.65,
-        radiusKm: 5,
-        filters: ['time_scope' => 'all'],
-        perPage: 10,
-    );
+    $orphanVenueEvent = spatialTestPublicEvent($near, 'Orphan explicit venue event', ['institution_id' => $institution->id]);
+    $orphanVenueEvent->forceFill(['default_venue_id' => (string) Str::uuid7()])->save();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $hits = app(EventSearchService::class)->searchNearbyIds(
+            lat: 3.15,
+            lng: 101.65,
+            radiusKm: 5,
+            filters: ['time_scope' => 'all'],
+            perPage: 10,
+        );
+        $queries = collect(DB::getQueryLog())->pluck('query');
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($queries->contains(static fn (string $sql): bool => str_contains($sql, 'nearby_owners.addressable_id = coalesce(')
+        && str_contains($sql, 'nearby_owners.addressable_type = case when')))->toBeTrue();
 
     expect($hits->eventIds)->toBe([(string) $institutionEvent->id, (string) $venueEvent->id])
         ->and($hits->total)->toBe(2)
