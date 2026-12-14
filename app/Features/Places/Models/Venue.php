@@ -158,6 +158,15 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
         $query->whereIn('status', ['verified', 'pending']);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function publiclyVisible(Builder $query): void
+    {
+        $query->active()->where('venues.visibility', 'public');
+    }
+
     public function followableName(): string
     {
         return $this->name;

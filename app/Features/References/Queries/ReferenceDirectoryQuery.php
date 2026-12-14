@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\References\Queries;
 
-use AIArmada\Persons\Enums\AssignmentStatus;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
+use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,6 +24,7 @@ final readonly class ReferenceDirectoryQuery
         private ReferenceSearchService $searchService,
         private ReferenceQueries $referenceQueries,
         private EventScheduleReads $scheduleReads,
+        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -36,7 +40,8 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage = 12,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $started = hrtime(true);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
 
@@ -46,9 +51,9 @@ final readonly class ReferenceDirectoryQuery
                 followingReferenceIds: $followingReferenceIds,
             )->orderBy('references.title')->orderBy('references.id');
 
-            $paginator = $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
+            $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
         } elseif (mb_strlen($normalizedSearch) < self::MIN_SEARCH_LENGTH) {
-            return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::recordResult($this->emptyPaginator($page, $paginationMeta, $perPage), 'rujukan', $started);
         } else {
             $directMatches = $this->directSearch(
                 $normalizedSearch,
@@ -73,7 +78,7 @@ final readonly class ReferenceDirectoryQuery
 
         $this->attachNextPublicEvents($paginator->items());
 
-        return $paginator;
+        return DirectoryPageQuery::recordResult($paginator, 'rujukan', $started);
     }
 
     /**
@@ -89,6 +94,15 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($followedOnly || ! $this->engineResolver->isRemoteEngineAvailable()) {
+            $query = $this->searchService->applyPublicSearch(
+                $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
+                $search,
+            )->orderBy('references.title')->orderBy('references.id');
+
+            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        }
+
         $matchingIds = $this->filterSearchIdsToCurrentScope(
             $this->searchService->publicSearchIds($search),
             $followedOnly,
@@ -122,8 +136,25 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($followedOnly || ! $this->engineResolver->isRemoteEngineAvailable()) {
+            $normalizedSearch = $this->searchService->normalizedSearch($search);
+
+            if ($normalizedSearch === null) {
+                return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            }
+
+            $query = $this->searchService->applyPublicFuzzySearch(
+                $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
+                $normalizedSearch,
+            );
+
+            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        }
+
+        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+
         $orderedIds = $this->filterSearchIdsToCurrentScope(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $followedOnly,
             $followingReferenceIds,
         );
@@ -213,29 +244,13 @@ final readonly class ReferenceDirectoryQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
      * @return LengthAwarePaginator<int, Reference>
      */
-    private function paginateWithWindowTotal(
+    private function paginateQuery(
         Builder $query,
         int $page,
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        $items = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
-            ->forPage($page, $perPage)
-            ->get();
-
-        $firstItem = $items->first();
-        $total = $firstItem instanceof Reference
-            ? (int) $firstItem->getAttribute('matching_total')
-            : 0;
-
-        if ($items->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $items->each(static fn (Reference $reference): Reference => $reference->makeHidden('matching_total'));
-
-        return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
+        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'rujukan');
     }
 
     /**
@@ -253,34 +268,14 @@ final readonly class ReferenceDirectoryQuery
             $followingReferenceIds,
         )
             ->select(['references.id', 'references.owner_type', 'references.owner_id', 'references.title', 'references.slug', 'references.type', 'references.parent_id', 'references.record_kind', 'references.edition_number', 'references.edition_label', 'references.publisher', 'references.year', 'references.isbn', 'references.language', 'references.url', 'references.reference_parts', 'references.metadata', 'references.status', 'references.published_at', 'references.verified_at', 'references.verified_by'])
-            // Cards only read front/back covers, so skip the gallery
-            // collection instead of loading every media row per page.
+            ->withEffectiveAuthors(publicOnly: true, includeParents: $includeParts)
             ->with([
-                'authors.titleAssignments' => static function (MorphMany $relation): void {
-                    $relation
-                        ->where('status', AssignmentStatus::Active->value)
-                        ->with('title.category');
-                },
                 'media' => static function (MorphMany $relation): void {
                     $relation->whereIn('collection_name', ['front_cover', 'back_cover']);
                 },
             ]);
 
-        if ($includeParts) {
-            $query->with([
-                'parentReference.parentReference',
-                'parentReference.authors.titleAssignments' => static function (MorphMany $relation): void {
-                    $relation
-                        ->where('status', AssignmentStatus::Active->value)
-                        ->with('title.category');
-                },
-                'parentReference.parentReference.authors.titleAssignments' => static function (MorphMany $relation): void {
-                    $relation
-                        ->where('status', AssignmentStatus::Active->value)
-                        ->with('title.category');
-                },
-            ]);
-        } else {
+        if (! $includeParts) {
             $query->root();
         }
 
@@ -313,6 +308,7 @@ final readonly class ReferenceDirectoryQuery
             return;
         }
 
+        $started = hrtime(true);
         $referenceIds = array_values(array_map(
             static fn (Reference $reference): string => (string) $reference->getKey(),
             $references,
@@ -329,6 +325,8 @@ final readonly class ReferenceDirectoryQuery
             $reference->setAttribute('next_event_title', $fact['next_event_title'] ?? null);
             $reference->setAttribute('next_event_starts_at', $fact['next_event_starts_at'] ?? null);
         }
+
+        DiscoveryPerformance::directoryCardFacts('rujukan', (hrtime(true) - $started) / 1_000_000, count($references));
     }
 
     /**

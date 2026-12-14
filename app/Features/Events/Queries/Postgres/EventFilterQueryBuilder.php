@@ -8,6 +8,9 @@ use AIArmada\Addressing\Data\AddressLocationData;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\StringSimilarity;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
@@ -31,10 +34,14 @@ use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Api\ReferenceQueries;
 use App\Platform\Location\SpatialAddressQuery;
+use App\Platform\Search\PublicSearchIdPredicate;
+use App\Shared\Discovery\PublicSearchIdsSql;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Pagination\LengthAwarePaginator as Paginator;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -58,11 +65,12 @@ final readonly class EventFilterQueryBuilder
         $filters = $criteria->filters;
         $perPage = $criteria->perPage;
         $sort = $criteria->sort;
+        $timeScope = $this->normalizeTimeScope($filters['time_scope'] ?? null);
 
         if ($query === null) {
             $queryBuilder = $this->buildDatabaseQuery(null, $filters);
 
-            $this->applyDatabaseOrdering($queryBuilder, $sort, null);
+            $this->applyDatabaseOrdering($queryBuilder, $sort, null, $timeScope);
 
             return EventDiscoveryPageProjector::fromPaginator($queryBuilder->paginate($perPage, page: $criteria->page));
         }
@@ -75,7 +83,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_persons'] ?? true),
             (bool) ($filters['search_include_references'] ?? true),
         );
-        $this->applyDatabaseOrdering($directQuery, $sort, $query);
+        $this->applyDatabaseOrdering($directQuery, $sort, $query, $timeScope);
 
         $directMatches = $directQuery->paginate($perPage, page: $criteria->page);
 
@@ -83,7 +91,7 @@ final readonly class EventFilterQueryBuilder
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
         }
 
-        return EventDiscoveryPageProjector::fromPaginator($this->fuzzySearchWithDatabase($filters, $query, $perPage, $criteria->page));
+        return EventDiscoveryPageProjector::fromPaginator($this->rankedFuzzyQuery($query, $filters, $sort)->paginate($perPage, page: $criteria->page));
     }
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
@@ -92,10 +100,11 @@ final readonly class EventFilterQueryBuilder
         $filters = $criteria->filters;
         $perPage = $criteria->perPage;
         $sort = $criteria->sort;
+        $timeScope = $this->normalizeTimeScope($filters['time_scope'] ?? null);
 
         if ($query === null) {
             $queryBuilder = $this->buildDatabaseQuery(null, $filters);
-            $this->applyDatabaseOrdering($queryBuilder, $sort, null);
+            $this->applyDatabaseOrdering($queryBuilder, $sort, null, $timeScope);
 
             return $this->hitIdsFromPaginator($queryBuilder->paginate($perPage, ['events.id'], 'page', $criteria->page));
         }
@@ -108,7 +117,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_persons'] ?? true),
             (bool) ($filters['search_include_references'] ?? true),
         );
-        $this->applyDatabaseOrdering($directQuery, $sort, $query);
+        $this->applyDatabaseOrdering($directQuery, $sort, $query, $timeScope);
 
         $directMatches = $directQuery->paginate($perPage, ['events.id'], 'page', $criteria->page);
 
@@ -116,7 +125,7 @@ final readonly class EventFilterQueryBuilder
             return $this->hitIdsFromPaginator($directMatches);
         }
 
-        return $this->fuzzySearchIdsWithDatabase($filters, $query, $perPage, $criteria->page);
+        return $this->hitIdsFromPaginator($this->rankedFuzzyQuery($query, $filters, $sort)->paginate($perPage, ['events.id'], 'page', $criteria->page));
     }
 
     public function nearby(EventDiscoveryCriteria $criteria): EventDiscoveryPage
@@ -143,6 +152,7 @@ final readonly class EventFilterQueryBuilder
             $criteria->perPage,
             ["{$eventsTable}.id"],
             $criteria->page,
+            $this->normalizeTimeScope($criteria->filters['time_scope'] ?? null),
         ));
     }
 
@@ -179,6 +189,7 @@ final readonly class EventFilterQueryBuilder
             $criteria->perPage,
             ["{$eventsTable}.id"],
             $criteria->page,
+            $this->normalizeTimeScope($criteria->filters['time_scope'] ?? null),
         ));
     }
 
@@ -190,15 +201,15 @@ final readonly class EventFilterQueryBuilder
      *
      * @param  array<string, mixed>  $filters
      */
-    public function buildPublicEventQuery(?string $query, array $filters): EventBuilder
+    public function buildPublicEventQuery(?string $query, array $filters, bool $requireOccurrence = true): EventBuilder
     {
-        return $this->buildDatabaseQuery($this->normalizeSearchQuery($query), $filters);
+        return $this->buildDatabaseQuery($this->normalizeSearchQuery($query), $filters, $requireOccurrence);
     }
 
     /**
      * @param  array<string, mixed>  $filters
      */
-    public function buildDatabaseQuery(?string $query, array $filters): EventBuilder
+    public function buildDatabaseQuery(?string $query, array $filters, bool $requireOccurrence = true): EventBuilder
     {
         $timeScope = $this->normalizeTimeScope($filters['time_scope'] ?? null);
 
@@ -208,7 +219,7 @@ final readonly class EventFilterQueryBuilder
         $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table, publicOnly: true);
         $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table, publicOnly: true);
 
-        PublicEventQuery::constrain($queryBuilder);
+        PublicEventQuery::constrain($queryBuilder, $requireOccurrence);
 
         if (array_key_exists('matching_event_id', $filters)) {
             $queryBuilder->whereKey($this->uuidFilterValues($filters['matching_event_id']));
@@ -390,8 +401,12 @@ final readonly class EventFilterQueryBuilder
         $personIds = $this->uuidFilterValues($filters['person_ids'] ?? null);
 
         if ($personIds !== []) {
-            $queryBuilder->whereHas('persons', function (Builder $personQuery) use ($personIds): void {
-                $personQuery->whereIn('persons.id', $personIds);
+            $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($personIds): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
+                $keyPersonQuery
+                    ->where('role_code', EventKeyPersonRole::Speaker->value)
+                    ->where('involveable_type', 'person')
+                    ->whereIn('involveable_id', $personIds);
             });
         }
 
@@ -399,6 +414,7 @@ final readonly class EventFilterQueryBuilder
 
         if ($keyPersonRoles !== []) {
             $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($keyPersonRoles): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
                 $keyPersonQuery->whereIn('role_code', $keyPersonRoles);
             });
         }
@@ -417,6 +433,7 @@ final readonly class EventFilterQueryBuilder
             }
 
             $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($roleSpecificIds, $role): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
                 $keyPersonQuery
                     ->where('role_code', $role->value)
                     ->where('involveable_type', 'person')
@@ -428,39 +445,18 @@ final readonly class EventFilterQueryBuilder
 
         if ($personInChargeSearch !== null) {
             $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($personInChargeSearch): void {
-                $keyPersonQuery
-                    ->where('role_code', EventKeyPersonRole::PersonInCharge->value)
-                    ->where(function (Builder $personInChargeQuery) use ($personInChargeSearch): void {
-                        $personInChargeQuery
-                            ->whereLike('event_involvements.display_name', "%{$personInChargeSearch}%")
-                            ->orWhereHas('person', function (Builder $personQuery) use ($personInChargeSearch): void {
-                                $personQuery
-                                    ->whereLike('persons.name', "%{$personInChargeSearch}%")
-                                    ->orWhereLike('persons.searchable_name', "%{$personInChargeSearch}%");
-                            });
-                    });
+                $this->constrainPublicKeyPeople($keyPersonQuery);
+                $keyPersonQuery->where('role_code', EventKeyPersonRole::PersonInCharge->value);
+                $this->applyKeyPersonNameSearch($keyPersonQuery, $personInChargeSearch);
             });
         }
 
         $personNameSearch = $this->normalizeTextFilter($filters['person_name_search'] ?? null);
 
         if ($personNameSearch !== null) {
-            $queryBuilder->where(function (Builder $personNameQuery) use ($personNameSearch): void {
-                $personNameQuery
-                    ->whereHas('persons', function (Builder $speakerQuery) use ($personNameSearch): void {
-                        $speakerQuery
-                            ->whereLike('persons.name', "%{$personNameSearch}%")
-                            ->orWhereLike('persons.searchable_name', "%{$personNameSearch}%");
-                    })
-                    ->orWhereHas('keyPeople', function (Builder $keyPersonQuery) use ($personNameSearch): void {
-                        $keyPersonQuery
-                            ->whereLike('event_involvements.display_name', "%{$personNameSearch}%")
-                            ->orWhereHas('person', function (Builder $personQuery) use ($personNameSearch): void {
-                                $personQuery
-                                    ->whereLike('persons.name', "%{$personNameSearch}%")
-                                    ->orWhereLike('persons.searchable_name', "%{$personNameSearch}%");
-                            });
-                    });
+            $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($personNameSearch): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
+                $this->applyKeyPersonNameSearch($keyPersonQuery, $personNameSearch);
             });
         }
 
@@ -506,12 +502,18 @@ final readonly class EventFilterQueryBuilder
 
         $referenceFilter = $this->resolvedReferenceFilter($filters);
 
-        if ($referenceFilter['ids'] !== []) {
+        if ($referenceFilter['ids'] !== [] || $referenceFilter['author_queries'] !== []) {
             $queryBuilder->whereHas('references', function (Builder $referenceQuery) use ($referenceFilter): void {
                 $this->publicReferenceConstraint->apply($referenceQuery)
-                    ->whereIn('references.id', $referenceFilter['ids']);
+                    ->where(function (Builder $matches) use ($referenceFilter): void {
+                        $matches->whereIn('references.id', $referenceFilter['ids']);
+
+                        foreach ($referenceFilter['author_queries'] as $authorQuery) {
+                            $matches->whereRaw(new PublicSearchIdPredicate('references.id', $authorQuery), $authorQuery->bindings, 'or');
+                        }
+                    });
             });
-        } elseif ($referenceFilter['has_author_filter'] || $referenceFilter['has_id_filter']) {
+        } elseif ($referenceFilter['has_id_filter']) {
             $queryBuilder->whereRaw('1 = 0');
         }
 
@@ -731,90 +733,121 @@ final readonly class EventFilterQueryBuilder
             static fn (string $token): bool => $token !== ''
         ));
 
-        $personIds = $includePersons ? $this->personLookup->publicSearchIds($normalizedSearch) : [];
-        $institutionIds = $includeInstitutions ? $this->institutionLookup->publicSearchIds($normalizedSearch) : [];
-        $referenceIds = $includeReferences ? $this->referenceQueries->publicSearchIds($normalizedSearch) : [];
+        $personIds = $includePersons ? $this->personLookup->publicSearchIdsSql($normalizedSearch) : null;
+        $institutionIds = $includeInstitutions ? $this->institutionLookup->publicSearchIdsSql($normalizedSearch) : null;
+        $referenceIds = $includeReferences ? $this->referenceQueries->publicSearchIdsSql($normalizedSearch) : null;
 
-        $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $personIds, $institutionIds, $referenceIds, $includePersons): void {
-            $nestedQuery->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                $titleQuery
-                    ->whereLike('title', "%{$normalizedSearch}%")
-                    ->orWhereLike('title', $collapsedWildcardSearch);
+        $occurrences = EventOccurrence::query()
+            ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+        $this->applyTitleSearch($occurrences, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
 
-                foreach ($searchTokens as $token) {
-                    if (mb_strlen($token) < 3) {
-                        continue;
-                    }
+        $occurrenceTable = $occurrences->getModel()->getTable();
+        $sessions = EventSession::query()
+            ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+        $sessionTable = $sessions->getModel()->getTable();
+        $this->applyTitleSearch($sessions, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+        $sessions->whereHas('occurrence', function (Builder $occurrence) use ($occurrenceTable, $sessionTable): void {
+            $occurrence
+                ->whereColumn("{$occurrenceTable}.event_id", "{$sessionTable}.event_id")
+                ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+                ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+        });
 
-                    $titleQuery->orWhereLike('title', "%{$token}%");
-                }
-            });
+        $matchingParents = Event::query();
+        $this->applyTitleSearch($matchingParents, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
 
-            $nestedQuery->orWhereHas('occurrences', function (Builder $occurrenceQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                $occurrenceQuery
-                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
-                    ->where(function (Builder $scheduleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                        $scheduleQuery->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                            $titleQuery
-                                ->whereLike('title', "%{$normalizedSearch}%")
-                                ->orWhereLike('title', $collapsedWildcardSearch);
+        $candidates = $matchingParents->select('events.id')->toBase()
+            ->unionAll($occurrences->select('event_id')->toBase())
+            ->unionAll($sessions->select('event_id')->toBase());
 
-                            foreach ($searchTokens as $token) {
-                                if (mb_strlen($token) < 3) {
-                                    continue;
-                                }
+        if ($institutionIds instanceof PublicSearchIdsSql) {
+            $institutions = Event::query()->select('events.id')
+                ->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
+            $candidates->unionAll($institutions->toBase());
+        }
 
-                                $titleQuery->orWhereLike('title', "%{$token}%");
-                            }
-                        })
-                            ->orWhereHas('sessions', function (Builder $sessionQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                                $sessionQuery
-                                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
-                                    ->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                                        $titleQuery
-                                            ->whereLike('title', "%{$normalizedSearch}%")
-                                            ->orWhereLike('title', $collapsedWildcardSearch);
+        if ($includePersons) {
+            $people = Relation::noConstraints(static fn () => (new Event)->keyPeople())->getQuery();
+            $this->constrainPublicKeyPeople($people);
+            $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
 
-                                        foreach ($searchTokens as $token) {
-                                            if (mb_strlen($token) < 3) {
-                                                continue;
-                                            }
+            $candidates->unionAll($people->reorder()->select('event_involvements.event_id')->toBase());
+        }
 
-                                            $titleQuery->orWhereLike('title', "%{$token}%");
-                                        }
-                                    });
-                            });
+        if ($referenceIds instanceof PublicSearchIdsSql) {
+            $relation = Relation::noConstraints(static fn () => (new Event)->references());
+            $references = $relation->getQuery();
+            $this->publicReferenceConstraint->apply($references)
+                ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
+
+            $candidates->unionAll($references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
+        }
+
+        $queryBuilder->getQuery()->whereIn('events.id', $candidates);
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $tokens
+     */
+    private function applyTitleSearch(Builder $query, string $search, string $wildcard, array $tokens): void
+    {
+        $query->where(function (Builder $titleQuery) use ($search, $wildcard, $tokens): void {
+            $patterns = array_unique([
+                "%{$search}%",
+                $wildcard,
+                ...array_map(static fn (string $token): string => "%{$token}%", array_filter($tokens, static fn (string $token): bool => mb_strlen($token) >= 3)),
+            ]);
+
+            foreach ($patterns as $pattern) {
+                $titleQuery->orWhereLike('title', $pattern);
+            }
+        });
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private function constrainPublicKeyPeople(Builder $query): void
+    {
+        $query
+            ->where('event_involvements.status', 'active')
+            ->where('event_involvements.visibility', 'public')
+            ->where(function (Builder $eligible): void {
+                $eligible
+                    ->whereNull('event_involvements.involveable_id')
+                    ->orWhere(function (Builder $linked): void {
+                        $linked
+                            ->where('event_involvements.involveable_type', 'person')
+                            ->whereHas('person', fn (Builder $personQuery) => $personQuery
+                                ->whereIn('persons.status', ['verified', 'pending']));
                     });
             });
+    }
 
-            if ($institutionIds !== []) {
-                $nestedQuery->orWhereIn('events.institution_id', $institutionIds);
-            }
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private function applyKeyPersonNameSearch(Builder $query, string $search, ?PublicSearchIdsSql $personIds = null): void
+    {
+        $query->where(function (Builder $matches) use ($search, $personIds): void {
+            $matches
+                ->whereLike('event_involvements.display_name', "%{$search}%")
+                ->orWhereHas('person', fn (Builder $personQuery) => $personQuery
+                    ->where(fn (Builder $name) => $name
+                        ->whereLike('persons.name', "%{$search}%")
+                        ->orWhereLike('persons.searchable_name', "%{$search}%")));
 
-            if ($includePersons) {
-                $nestedQuery->orWhereHas('keyPeople', function (Builder $keyPeopleQuery) use ($personIds, $normalizedSearch): void {
-                    $keyPeopleQuery->where(function (Builder $inner) use ($personIds, $normalizedSearch): void {
-                        $inner
-                            ->whereLike('event_involvements.display_name', "%{$normalizedSearch}%")
-                            ->orWhereHas('person', fn (Builder $personQuery) => $personQuery
-                                ->whereLike('name', "%{$normalizedSearch}%")
-                                ->orWhereLike('searchable_name', "%{$normalizedSearch}%")
-                            );
-
-                        if ($personIds !== []) {
-                            $inner->orWhereIn('event_involvements.involveable_id', $personIds);
-                        }
-                    });
-                });
-            }
-
-            if ($referenceIds !== []) {
-                $nestedQuery->orWhereHas('references', function (Builder $referenceQuery) use ($referenceIds): void {
-                    $this->publicReferenceConstraint->apply($referenceQuery)
-                        ->whereIn('references.id', $referenceIds);
-                });
+            if ($personIds instanceof PublicSearchIdsSql) {
+                $matches->whereRaw(new PublicSearchIdPredicate('event_involvements.involveable_id', $personIds), $personIds->bindings, 'or');
             }
         });
     }
@@ -822,18 +855,35 @@ final readonly class EventFilterQueryBuilder
     /**
      * @param  Builder<Event>  $queryBuilder
      */
-    private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query): void
+    /**
+     * @param  Builder<Event>  $queryBuilder
+     * @param  'asc'|'desc'  $direction
+     */
+    private function applyParentChronoTail(Builder $queryBuilder, string $eventsTable, string $direction): void
     {
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable(), publicOnly: true);
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true);
+
+        if ($direction === 'desc') {
+            $queryBuilder->orderBy($startsAtColumn->nullGuard());
+        }
+
+        $queryBuilder
+            ->orderBy($startsAtColumn, $direction)
+            ->orderBy("{$eventsTable}.title", $direction)
+            ->orderBy("{$eventsTable}.id", $direction);
+    }
+
+    private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query, string $timeScope = 'upcoming'): void
+    {
+        $eventsTable = $queryBuilder->getModel()->getTable();
+        $direction = $timeScope === 'past' ? 'desc' : 'asc';
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
-            $queryBuilder
-                ->orderByRaw(
-                    'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END',
-                    ["%{$query}%"],
-                )
-                ->orderBy($startsAtColumn)
-                ->orderBy('events.id');
+            $queryBuilder->orderByRaw(
+                'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END',
+                ["%{$query}%"],
+            );
+            $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
 
             return;
         }
@@ -841,113 +891,42 @@ final readonly class EventFilterQueryBuilder
         if ($sort === 'popular') {
             $queryBuilder
                 ->withCount('savedBy')
-                ->orderByDesc('saved_by_count')
-                ->orderBy($startsAtColumn)
-                ->orderBy('events.id');
+                ->orderByDesc('saved_by_count');
+            $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
 
             return;
         }
 
-        $queryBuilder->orderBy($startsAtColumn)
-            ->orderBy('events.id');
+        $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
     }
 
-    /**
-     * @param  array<string, mixed>  $filters
-     * @return LengthAwarePaginator<int, Event>
-     */
-    private function fuzzySearchWithDatabase(array $filters, string $search, int $perPage, int $currentPage): LengthAwarePaginator
+    /** @param array<string, mixed> $filters */
+    public function buildFuzzyPublicEventQuery(string $search, array $filters, bool $requireOccurrence = true): EventBuilder
     {
-        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage, $currentPage);
-        $currentPage = $ranked['currentPage'];
-        $paginationMeta = [
-            'path' => request()->url(),
-            'query' => request()->query(),
-        ];
-
-        if ($ranked['paginatedIds'] === []) {
-            return new Paginator(collect(), $ranked['total'], $perPage, $currentPage, $paginationMeta);
-        }
-
-        $paginatedIds = $ranked['paginatedIds'];
-        $positions = array_flip($paginatedIds);
-        $events = $this->buildDatabaseQuery(null, $filters)
-            ->whereIn('events.id', $paginatedIds)
-            ->get()
-            ->sortBy(static fn (Event $event): int => $positions[(string) $event->getKey()] ?? PHP_INT_MAX)
-            ->values();
-
-        return new Paginator($events, $ranked['total'], $perPage, $currentPage, $paginationMeta);
-    }
-
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    private function fuzzySearchIdsWithDatabase(array $filters, string $search, int $perPage, int $currentPage): EventSearchHitIds
-    {
-        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage, $currentPage);
-
-        return new EventSearchHitIds(
-            eventIds: $ranked['paginatedIds'],
-            distances: [],
-            total: $ranked['total'],
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $filters
-     * @return array{paginatedIds: list<string>, total: int, currentPage: int}
-     */
-    private function rankedFuzzySearchIds(array $filters, string $search, int $perPage, int $currentPage): array
-    {
+        $query = $this->buildDatabaseQuery(null, $filters, $requireOccurrence);
         $normalizedSearch = StringSimilarity::normalize($search);
-        $currentPage = max(1, $currentPage);
 
-        if ($normalizedSearch === '') {
-            $paginator = $this->buildDatabaseQuery(null, $filters)
-                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable(), publicOnly: true))
-                ->orderBy('events.id')
-                ->paginate($perPage, ['events.id'], 'page', $currentPage);
-
-            return [
-                'paginatedIds' => array_values(array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items())),
-                'total' => $paginator->total(),
-                'currentPage' => $currentPage,
-            ];
+        if (mb_strlen($normalizedSearch) < 3) {
+            return $query->whereRaw('1 = 0');
         }
 
-        $candidateQuery = $this->buildDatabaseQuery(null, $filters)
-            ->select(['events.id', 'events.title'])
-            ->tap(fn (Builder $query): Builder => $this->fuzzyMatcher->applyFuzzyTitleCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->fuzzyMatcher->applyFuzzyTitleCandidateOrdering($query, $normalizedSearch));
+        $this->fuzzyMatcher->constrain($query, $normalizedSearch);
 
-        $rankedCandidates = $candidateQuery
-            ->cursor()
-            ->map(fn (Event $event): array => [
-                'id' => (string) $event->id,
-                'score' => $this->fuzzyMatcher->eventSimilarityScore($normalizedSearch, $event),
-            ])
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
-            ->collect()
-            ->sortByDesc('score')
-            ->values();
+        return $query;
+    }
 
-        if ($rankedCandidates->isEmpty()) {
-            return [
-                'paginatedIds' => [],
-                'total' => 0,
-                'currentPage' => $currentPage,
-            ];
+    /** @param array<string, mixed> $filters */
+    private function rankedFuzzyQuery(string $search, array $filters, string $sort): EventBuilder
+    {
+        $query = $this->buildFuzzyPublicEventQuery($search, $filters);
+
+        if ($sort === 'relevance') {
+            $this->fuzzyMatcher->order($query, StringSimilarity::normalize($search));
         }
 
-        /** @var list<string> $orderedIds */
-        $orderedIds = $rankedCandidates->pluck('id')->all();
+        $this->applyDatabaseOrdering($query, $sort, null, $this->normalizeTimeScope($filters['time_scope'] ?? null));
 
-        return [
-            'paginatedIds' => array_slice($orderedIds, ($currentPage - 1) * $perPage, $perPage),
-            'total' => count($orderedIds),
-            'currentPage' => $currentPage,
-        ];
+        return $query;
     }
 
     /**
@@ -989,7 +968,7 @@ final readonly class EventFilterQueryBuilder
         int $perPage,
         int $page,
     ): LengthAwarePaginator {
-        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage, page: $page);
+        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage, page: $page, timeScope: $this->normalizeTimeScope($filters['time_scope'] ?? null));
     }
 
     /**
@@ -1014,7 +993,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_references'] ?? true),
         );
 
-        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage, page: $page);
+        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage, page: $page, timeScope: $this->normalizeTimeScope($filters['time_scope'] ?? null));
     }
 
     /**
@@ -1025,7 +1004,7 @@ final readonly class EventFilterQueryBuilder
      * @param  list<string>|null  $columns
      * @return LengthAwarePaginator<int, Event>
      */
-    private function paginateNearby(EventBuilder $queryBuilder, float $lat, float $lng, int $radiusKm, int $perPage, ?array $columns = null, ?int $page = null): LengthAwarePaginator
+    private function paginateNearby(EventBuilder $queryBuilder, float $lat, float $lng, int $radiusKm, int $perPage, ?array $columns = null, ?int $page = null, string $timeScope = 'upcoming'): LengthAwarePaginator
     {
         $eventsTable = (new Event)->getTable();
         [$effectiveVenue, $venueExists, $venueMorphType, $institutionMorphType] = $this->eventSpatialOwnerContext($eventsTable);
@@ -1043,10 +1022,35 @@ final readonly class EventFilterQueryBuilder
             $columns,
         );
 
-        return $queryBuilder
-            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true))
-            ->orderBy("{$eventsTable}.id")
-            ->paginate($perPage, page: $page);
+        $direction = $timeScope === 'past' ? 'desc' : 'asc';
+
+        $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
+
+        return $queryBuilder->paginate($perPage, page: $page);
+    }
+
+    public function applyOccurrenceNearby(QueryBuilder $query, float $latitude, float $longitude, int $radiusKm): void
+    {
+        $venue = PrimaryLocationSql::effectiveOccurrenceVenue('ev', 'occ');
+
+        $query->whereRaw('coalesce(occ.delivery_mode, ev.delivery_mode, ?) in (?, ?)', [
+            EventFormat::InPerson->value,
+            EventFormat::InPerson->value,
+            EventFormat::Hybrid->value,
+        ]);
+
+        $this->spatialAddressQuery->applyNearbyOwnerDistance(
+            $query,
+            $latitude,
+            $longitude,
+            $radiusKm,
+            'ev',
+            $venue,
+            PrimaryLocationSql::venueExistsFor($venue, $this->placeCatalog->venueTable()),
+            $this->placeCatalog->venueMorphType(),
+            $this->institutionLookup->institutionMorphType(),
+            ['occ.event_id', 'occ.id as occurrence_id'],
+        );
     }
 
     /**
@@ -1111,76 +1115,73 @@ final readonly class EventFilterQueryBuilder
         $venueMorphType = $this->placeCatalog->venueMorphType();
         $institutionMorphType = $this->institutionLookup->institutionMorphType();
 
-        $matchesOwnerAddress = static function (Builder $ownerQuery, string $ownerColumn, string $morphType) use ($addressesTable, $addressablesTable, $assignmentsTable, $criteria, $assignments): void {
-            $ownerQuery->whereExists(function ($addressQuery) use ($addressesTable, $addressablesTable, $assignmentsTable, $ownerColumn, $morphType, $criteria, $assignments): void {
-                $addressQuery
+        $connection = $queryBuilder->getModel()->getConnection();
+        $matchingAddresses = $connection->table($addressesTable)
+            ->join($addressablesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
+            ->where("{$addressablesTable}.is_primary", true)
+            ->select("{$addressablesTable}.addressable_id");
+
+        foreach ($criteria as $column => $value) {
+            $matchingAddresses->where("{$addressesTable}.{$column}", $value);
+        }
+
+        if ($assignments !== []) {
+            $matchingAddresses->whereExists(function (QueryBuilder $assignmentQuery) use ($assignmentsTable, $addressesTable, $assignments): void {
+                $assignmentQuery
                     ->selectRaw('1')
-                    ->from($addressesTable)
-                    ->join($addressablesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
-                    ->whereRaw("{$addressablesTable}.addressable_id = {$ownerColumn}")
-                    ->where("{$addressablesTable}.addressable_type", $morphType)
-                    ->where("{$addressablesTable}.is_primary", true);
-
-                foreach ($criteria as $column => $value) {
-                    $addressQuery->where("{$addressesTable}.{$column}", $value);
-                }
-
-                foreach ($assignments as $role => $areaId) {
-                    $addressQuery->whereExists(function ($assignmentQuery) use ($assignmentsTable, $addressesTable, $role, $areaId): void {
-                        $assignmentQuery
-                            ->selectRaw('1')
-                            ->from($assignmentsTable)
-                            ->whereColumn("{$assignmentsTable}.address_id", "{$addressesTable}.id")
-                            ->where("{$assignmentsTable}.role", $role)
-                            ->where("{$assignmentsTable}.address_area_id", $areaId)
-                            ->where("{$assignmentsTable}.is_primary", true);
+                    ->from($assignmentsTable)
+                    ->whereColumn("{$assignmentsTable}.address_id", "{$addressesTable}.id")
+                    ->where("{$assignmentsTable}.is_primary", true)
+                    ->where(function (QueryBuilder $matches) use ($assignmentsTable, $assignments): void {
+                        foreach ($assignments as $role => $areaId) {
+                            $matches->orWhere(static function (QueryBuilder $pair) use ($assignmentsTable, $role, $areaId): void {
+                                $pair->where("{$assignmentsTable}.role", $role)
+                                    ->where("{$assignmentsTable}.address_area_id", $areaId);
+                            });
+                        }
                     });
+
+                if (count($assignments) > 1) {
+                    $assignmentQuery->groupBy("{$assignmentsTable}.address_id")
+                        ->havingRaw('count(distinct (role, address_area_id)) = ?', [count($assignments)]);
                 }
             });
-        };
+        }
 
-        $matchesEventVenueAddress = static function (Builder $eventQuery) use ($matchesOwnerAddress, $venueTable, $venueMorphType): void {
-            // The primary package venue only places the event when no
-            // default venue wins; a set default marker suppresses this
-            // branch even when the default venue itself does not match.
-            // Only the selected canonical primary row can match: a leading
-            // no-venue row means the event is placed by its institution.
-            $eventQuery
-                ->whereNull('events.default_venue_id')
-                ->whereHas('locations', function (Builder $locationQuery) use ($matchesOwnerAddress, $venueTable, $venueMorphType): void {
-                    PrimaryLocationSql::constrainToSelected($locationQuery->getQuery());
-                    $locationQuery->whereHas('venue', function (Builder $venueQuery) use ($matchesOwnerAddress, $venueTable, $venueMorphType): void {
-                        $matchesOwnerAddress($venueQuery, "{$venueTable}.id", $venueMorphType);
-                    });
-                });
-        };
+        $venueIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $venueMorphType);
+        $institutionIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $institutionMorphType);
+        $locations = Relation::noConstraints(static fn () => (new Event)->locations())->getQuery();
+        $locationsTable = $locations->getModel()->getTable();
 
-        $queryBuilder->where(function (Builder $locationQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $institutionMorphType, $venueMorphType): void {
-            $locationQuery
-                ->where(function (Builder $venueQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $venueMorphType): void {
-                    $venueQuery
-                        ->where(function (Builder $venueLocationQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $venueMorphType): void {
-                            $venueLocationQuery
-                                ->where(function (Builder $defaultVenueQuery) use ($matchesOwnerAddress, $venueMorphType): void {
-                                    $defaultVenueQuery->whereNotNull('events.default_venue_id');
-                                    $matchesOwnerAddress($defaultVenueQuery, 'events.default_venue_id', $venueMorphType);
-                                })
-                                ->orWhere(function (Builder $eventLocationQuery) use ($matchesEventVenueAddress): void {
-                                    $matchesEventVenueAddress($eventLocationQuery);
-                                });
-                        });
-                })
-                ->orWhere(function (Builder $institutionQuery) use ($matchesOwnerAddress, $institutionMorphType): void {
-                    $institutionQuery
-                        ->whereNotNull('events.institution_id')
-                        ->whereNull('events.default_venue_id')
-                        ->whereDoesntHave('locations', function (Builder $locationQuery): void {
-                            PrimaryLocationSql::constrainToSelected($locationQuery->getQuery());
-                            $locationQuery->whereNotNull('venue_id');
-                        });
-                    $matchesOwnerAddress($institutionQuery, 'events.institution_id', $institutionMorphType);
-                });
-        });
+        $selectedWithVenue = $locations
+            ->whereIn("{$locationsTable}.id", $connection->query()
+                ->fromSub(PrimaryLocationSql::selectedRowsQuery(), 'selected_primary')
+                ->select('selected_primary.id'))
+            ->whereNotNull("{$locationsTable}.venue_id")
+            ->whereNotNull("{$locationsTable}.event_id")
+            ->reorder()
+            ->select("{$locationsTable}.event_id");
+
+        $matchingPrimaryEvents = (clone $selectedWithVenue)
+            ->whereHas('venue', static fn (Builder $venueQuery): Builder => $venueQuery->whereIn("{$venueTable}.id", clone $venueIds));
+
+        $defaultEvents = Event::query()->select('events.id');
+        $defaultEvents->getQuery()->whereIn('events.default_venue_id', $venueIds);
+
+        $primaryEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
+        $primaryEvents->getQuery()->whereIn('events.id', $matchingPrimaryEvents->toBase());
+
+        $institutionEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
+        $institutionEvents->getQuery()
+            ->whereIn('events.institution_id', $institutionIds)
+            ->whereNotExists($connection->query()
+                ->fromSub($selectedWithVenue->toBase(), 'selected_venue_events')
+                ->selectRaw('1')
+                ->whereColumn('selected_venue_events.event_id', 'events.id'));
+
+        $queryBuilder->getQuery()->whereIn('events.id', $defaultEvents->toBase()
+            ->unionAll($primaryEvents->toBase())
+            ->unionAll($institutionEvents->toBase()));
     }
 
     /**
@@ -1231,7 +1232,7 @@ final readonly class EventFilterQueryBuilder
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{ids: list<string>, has_author_filter: bool, has_id_filter: bool}
+     * @return array{ids: list<string>, author_queries: list<PublicSearchIdsSql>, has_id_filter: bool}
      */
     private function resolvedReferenceFilter(array $filters): array
     {
@@ -1240,7 +1241,7 @@ final readonly class EventFilterQueryBuilder
         $referenceIds = $referenceIdValues !== []
             ? $this->referenceQueries->expandReferenceIdsForFiltering($referenceIdValues)
             : [];
-        $hasAuthorFilter = false;
+        $authorQueries = [];
 
         foreach ($this->normalizeArrayFilter($filters['reference_author_search'] ?? null) as $authorSearch) {
             if (! is_string($authorSearch) && ! is_numeric($authorSearch)) {
@@ -1253,16 +1254,12 @@ final readonly class EventFilterQueryBuilder
                 continue;
             }
 
-            $hasAuthorFilter = true;
-            $referenceIds = array_values(array_unique([
-                ...$referenceIds,
-                ...$this->referenceQueries->publicSearchIds($authorSearch),
-            ]));
+            $authorQueries[] = $this->referenceQueries->publicSearchIdsSql($authorSearch);
         }
 
         return [
             'ids' => $referenceIds,
-            'has_author_filter' => $hasAuthorFilter,
+            'author_queries' => $authorQueries,
             'has_id_filter' => $hasIdFilter,
         ];
     }

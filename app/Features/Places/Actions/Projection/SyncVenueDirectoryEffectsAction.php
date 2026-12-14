@@ -30,25 +30,33 @@ final readonly class SyncVenueDirectoryEffectsAction
             return;
         }
 
-        if ($venue->wasRecentlyCreated || $venue->wasChanged('name')) {
-            $this->syncCurrentAndPreviousString(
-                $venue->name,
-                $venue->wasChanged('name') ? ($venue->getPrevious()['name'] ?? null) : null,
-                fn (string $name): bool => $this->venueWorkflow->syncSlugsForName($name),
-            );
-        }
+        $this->invalidateDiscovery();
 
-        $this->venueSearchCache->bumpPublicSearchVersion();
-        $this->publicListingsCache->bustMajlisListing();
-        $this->submissionOptionsCache->invalidate();
+        if ($venue->wasRecentlyCreated || $venue->wasChanged('name')) {
+            $snapshot = clone $venue;
+            $venue->getConnection()->afterCommit(function () use ($snapshot): void {
+                $this->syncCurrentAndPreviousString(
+                    $snapshot->name,
+                    $snapshot->wasChanged('name') ? ($snapshot->getPrevious()['name'] ?? null) : null,
+                    fn (string $name): bool => $this->venueWorkflow->syncSlugsForName($name),
+                );
+            });
+        }
     }
 
     public function deleted(Venue $venue): void
     {
-        // Bridge rows are removed synchronously inside Venue::delete();
-        // this after-commit observer keeps derived side effects only.
-        $this->slugRedirectCommands->purge($venue->getMorphClass(), (string) $venue->getKey());
-        $this->venueWorkflow->syncSlugsForName($venue->name);
+        $this->invalidateDiscovery();
+
+        $snapshot = clone $venue;
+        $venue->getConnection()->afterCommit(function () use ($snapshot): void {
+            $this->slugRedirectCommands->purge($snapshot->getMorphClass(), (string) $snapshot->getKey());
+            $this->venueWorkflow->syncSlugsForName($snapshot->name);
+        });
+    }
+
+    private function invalidateDiscovery(): void
+    {
         $this->venueSearchCache->bumpPublicSearchVersion();
         $this->publicListingsCache->bustMajlisListing();
         $this->submissionOptionsCache->invalidate();

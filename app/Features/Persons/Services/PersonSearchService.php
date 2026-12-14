@@ -11,15 +11,17 @@ use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Support\PersonSearchText;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class PersonSearchService implements PersonSearch, PersonSearchMaintenance
+/** @implements DirectorySearchAdapter<Person> */
+class PersonSearchService implements DirectorySearchAdapter, PersonSearch, PersonSearchMaintenance
 {
     public function __construct(
         private readonly PersonWorkflow $personWorkflow,
@@ -56,8 +58,23 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             try {
                 return $this->applyScoutSearch($query, $normalizedSearch);
             } catch (Throwable $exception) {
-                $this->logScoutFallback('Person Scout search failed, falling back to local search', $exception, $normalizedSearch);
+                $this->logScoutFallback('Person Scout search failed, falling back to local search', $exception);
             }
+        }
+
+        return $this->applyIndexedSearchWithLocalIndex($query, $normalizedSearch);
+    }
+
+    /**
+     * @param  Builder<Person>  $query
+     * @return Builder<Person>
+     */
+    public function applyPublicSearch(Builder $query, string $search): Builder
+    {
+        $normalizedSearch = $this->normalizedSearch($search);
+
+        if ($normalizedSearch === null) {
+            return $query->whereRaw('1 = 0');
         }
 
         return $this->applyIndexedSearchWithLocalIndex($query, $normalizedSearch);
@@ -115,7 +132,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                         $termQuery->selectRaw('1')
                             ->from('person_search_terms')
                             ->whereColumn('person_search_terms.person_id', $qualifiedPersonId)
-                            ->whereLike('person_search_terms.term', '%'.$token.'%');
+                            ->whereRaw('lower(person_search_terms.term::text) like ?', ['%'.mb_strtolower($token).'%']);
                     });
                 }
             })->orWhere(function (Builder $unindexedQuery) use ($search, $qualifiedPersonId): void {
@@ -141,28 +158,40 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             return [];
         }
 
-        return $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable() || $this->engineResolver->activeDriver() === 'database') {
-                try {
-                    $options = $this->engineResolver->usesTypesense() || $this->engineResolver->activeDriver() === 'database'
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'num_typos' => 0,
-                        ]
-                        : [];
+        $started = hrtime(true);
+        $reason = 'local_selected';
 
-                    $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
+                    ? [
+                        'filter_by' => 'status:=[verified,pending]',
+                        'num_typos' => 0,
+                    ]
+                    : [];
 
-                    if ($scoutIds !== []) {
-                        return $scoutIds;
-                    }
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception, $normalizedSearch);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
+
+                if ($scoutIds !== []) {
+                    DiscoveryPerformance::directoryCandidates('penceramah', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                    return $scoutIds;
                 }
-            }
 
-            return $this->publicSearchIdsFromLocalSearch($normalizedSearch);
-        });
+                $reason = 'remote_empty';
+            } catch (Throwable $exception) {
+                $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
+                $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
+            }
+        }
+
+        $ids = $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromLocalSearch($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('penceramah', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
@@ -212,113 +241,76 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             return [];
         }
 
-        return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'prioritize_exact_match' => true,
-                        ]
-                        : [];
+        $started = hrtime(true);
+        $reason = 'local_selected';
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception, $normalizedSearch);
-                }
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
+                    ? [
+                        'filter_by' => 'status:=[verified,pending]',
+                        'prioritize_exact_match' => true,
+                    ]
+                    : [];
+
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
+                DiscoveryPerformance::directoryCandidates('penceramah', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                return $scoutIds;
+            } catch (Throwable $exception) {
+                $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
+                $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
             }
+        }
 
-            $rows = Person::query()
-                ->whereIn('status', ['verified', 'pending'])
-                ->select(['id', 'name', 'middle_name', 'family_name', 'searchable_name'])
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
-
-            return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-        });
-    }
-
-    /**
-     * @param  Builder<Person>  $query
-     * @return list<string>
-     */
-    private function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
-    {
-        $model = $query->getModel();
-        $keyColumn = $model->qualifyColumn($model->getKeyName());
-
-        $rows = (clone $query)
-            ->reorder()
-            ->select([
-                $keyColumn,
-                $model->qualifyColumn('name'),
-                $model->qualifyColumn('middle_name'),
-                $model->qualifyColumn('family_name'),
-                $model->qualifyColumn('searchable_name'),
-            ])
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-    }
-
-    /**
-     * @param  Builder<Person>  $query
-     * @return list<string>
-     */
-    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
-    {
-        return $this->fuzzyMatcher->rankCandidates(
-            $query,
-            min(200, $this->engineResolver->resultLimit()),
-            0.70,
-            fn (EloquentCollection $rows): iterable => $rows->map(function (Person $person) use ($normalizedSearch): array {
-                $candidate = $this->personCandidateSearchableName($person);
-
-                if ($candidate === '') {
-                    return ['id' => (string) $person->id, 'score' => 0.0];
-                }
-
-                return [
-                    'id' => (string) $person->id,
-                    'score' => $this->fuzzyMatcher->bestScore(
-                        $normalizedSearch,
-                        [$candidate],
-                        enforceShortQuerySubstringOnTokens: true,
-                    ),
-                ];
-            }),
-        );
-    }
-
-    /**
-     * @param  Builder<Person>  $query
-     * @return Builder<Person>
-     */
-    private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
-    {
-        return $this->fuzzyMatcher->applyColumnsFilter(
-            $query,
-            ['persons.searchable_name', 'persons.name', 'persons.family_name'],
+        $ids = $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
+            Person::query()->whereIn('status', ['verified', 'pending']),
             $normalizedSearch,
-        );
+        ));
+        DiscoveryPerformance::directoryCandidates('penceramah', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
+    }
+
+    /**
+     * @param  Builder<Person>  $query
+     * @return list<string>
+     */
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
+    {
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('persons.id'), $normalizedSearch)
+            ->pluck('persons.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**
      * @param  Builder<Person>  $query
      * @return Builder<Person>
      */
-    private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
+    public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
-        $primaryColumn = 'persons.searchable_name';
+        $query->reorder();
+
+        if (mb_strlen($normalizedSearch) <= 3) {
+            $query->whereLike('persons.searchable_name', "%{$normalizedSearch}%");
+        }
 
         return $query
-            ->orderByRaw(
-                "case when lower(coalesce({$primaryColumn}, '')) = ? then 0 when lower(coalesce({$primaryColumn}, '')) like ? then 1 else 2 end",
-                [$normalizedSearch, $normalizedSearch.'%']
+            ->whereRaw(
+                'greatest(strict_word_similarity(?, lower(persons.searchable_name)), strict_word_similarity(?, lower(persons.name)), strict_word_similarity(?, lower(persons.family_name))) >= ?',
+                [$normalizedSearch, $normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
             )
-            ->orderByRaw("length(coalesce({$primaryColumn}, ''))")
-            ->orderBy($primaryColumn)
+            ->orderByRaw(
+                'greatest(strict_word_similarity(?, lower(persons.searchable_name)), strict_word_similarity(?, lower(persons.name)), strict_word_similarity(?, lower(persons.family_name))) desc',
+                [$normalizedSearch, $normalizedSearch, $normalizedSearch],
+            )
+            ->orderByRaw('case when lower(persons.searchable_name) = ? then 0 else 1 end', [$normalizedSearch])
+            ->orderByRaw("length(coalesce(persons.searchable_name, ''))")
+            ->orderBy('persons.searchable_name')
             ->orderBy('persons.id');
     }
 
@@ -348,21 +340,6 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
     {
         $limit = $this->engineResolver->resultLimit();
 
-        if ($this->engineResolver->activeDriver() === 'database') {
-            return array_values(Person::search($search)
-                ->query(static function (Builder $query) use ($options): Builder {
-                    if (($options['filter_by'] ?? null) === 'status:=[verified,pending]') {
-                        $query->whereIn('status', ['verified', 'pending']);
-                    }
-
-                    return $query;
-                })
-                ->get()
-                ->pluck('id')
-                ->map(static fn (mixed $id): string => (string) $id)
-                ->all());
-        }
-
         $scoutOptions = $this->engineResolver->usesTypesense()
             ? [
                 'query_by' => 'formatted_name,search_text,name',
@@ -388,11 +365,10 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
         return $this->hitExtractor->extractIds($rawResults);
     }
 
-    protected function logScoutFallback(string $message, Throwable $exception, string $search): void
+    protected function logScoutFallback(string $message, Throwable $exception): void
     {
         Log::warning($message, [
-            'error' => $exception->getMessage(),
-            'search' => $search,
+            'exception_type' => $exception::class,
         ]);
     }
 
@@ -467,18 +443,5 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                     });
             }
         });
-    }
-
-    private function personCandidateSearchableName(Person $person): string
-    {
-        $candidate = $person->searchable_name;
-
-        if (is_string($candidate) && $candidate !== '') {
-            return $candidate;
-        }
-
-        return $this->buildSearchableName(
-            $person->formatted_name,
-        );
     }
 }

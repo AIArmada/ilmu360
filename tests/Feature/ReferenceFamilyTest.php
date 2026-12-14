@@ -196,7 +196,11 @@ it('counts distinct public events by reference family in SQL', function (): void
         'parent_id' => $edition->getKey(),
         'status' => 'verified',
     ]);
-    $rootEvent = publicReferenceFamilyEvent(['title' => 'Root linked event']);
+    $rootEvent = publicReferenceFamilyEvent([
+        'title' => 'Root linked event',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
     $sharedEvent = publicReferenceFamilyEvent(['title' => 'Part linked event']);
     $hiddenEvent = publicReferenceFamilyEvent([
         'title' => 'Unpublished linked event',
@@ -218,6 +222,14 @@ it('counts distinct public events by reference family in SQL', function (): void
     expect($counts[(string) $work->getKey()])->toBe(2)
         ->and($counts[(string) $edition->getKey()])->toBe(1)
         ->and($counts[(string) $part->getKey()])->toBe(1);
+
+    $facts = app(EventScheduleReads::class)->referenceDirectoryFacts($families);
+
+    expect($facts[(string) $work->getKey()]['upcoming_events_count'])->toBe(2)
+        ->and($facts[(string) $work->getKey()]['next_event_id'])->toBe((string) $rootEvent->getKey())
+        ->and($facts[(string) $edition->getKey()]['upcoming_events_count'])->toBe(1)
+        ->and($facts[(string) $part->getKey()]['upcoming_events_count'])->toBe(1)
+        ->and($facts[(string) $part->getKey()]['next_event_id'])->toBe((string) $sharedEvent->getKey());
 });
 
 it('shows root reference detail events from all child parts', function () {
@@ -429,4 +441,29 @@ it('bounds large reference family selection queries without losing selected fami
     foreach ($queries as $query) {
         expect(count($query['bindings']))->toBeLessThan(510);
     }
+});
+
+it('excludes private event-reference links and hidden occurrence-only events from reference directory facts', function (): void {
+    $reference = Reference::factory()->create(['title' => 'Public Reference Facts']);
+    $public = publicReferenceFamilyEvent(['title' => 'Public Reference Event']);
+    $privateLink = publicReferenceFamilyEvent(['title' => 'Private Reference Link Event']);
+    $hiddenOccurrence = publicReferenceFamilyEvent(['title' => 'Hidden Reference Occurrence Event']);
+
+    $reference->events()->attach($public);
+    $reference->events()->attach($privateLink, ['visibility' => 'private']);
+    $reference->events()->attach($hiddenOccurrence);
+    $hiddenOccurrence->occurrences()->update(['visibility' => 'private']);
+
+    $id = (string) $reference->getKey();
+    $families = app(ReferenceQueries::class)->defaultEventReferenceIdsForMany([$id]);
+    $reads = app(EventScheduleReads::class);
+
+    expect($reads->publicEventCountsForReferenceFamilies($families)[$id])->toBe(1)
+        ->and($reads->referenceDirectoryFacts($families)[$id]['upcoming_events_count'])->toBe(1)
+        ->and($reads->referenceDirectoryFacts($families)[$id]['next_event_id'])->toBe((string) $public->getKey());
+
+    $reference->update(['status' => 'rejected']);
+
+    expect($reads->publicEventCountsForReferenceFamilies($families)[$id])->toBe(0)
+        ->and($reads->referenceDirectoryFacts($families)[$id]['upcoming_events_count'])->toBe(0);
 });

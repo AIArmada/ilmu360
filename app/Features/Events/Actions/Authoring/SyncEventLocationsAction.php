@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageWriter;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
@@ -17,12 +18,23 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class SyncEventLocationsAction implements EventLocations
 {
-    public function __construct(private PackageWriter $writer) {}
+    public function __construct(
+        private PackageWriter $writer,
+        private PublicListingsCacheInvalidator $listings,
+    ) {}
 
     /** @param list<string> $spaceIds */
     public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
     {
-        $this->writer->sync($eventId, $venueId, $spaceIds);
+        DB::transaction(function () use ($eventId, $venueId, $spaceIds): void {
+            $before = $this->locationSnapshot($eventId);
+
+            $this->writer->sync($eventId, $venueId, $spaceIds);
+
+            if ($this->locationSnapshot($eventId) !== $before) {
+                $this->listings->bustMajlisListing();
+            }
+        });
     }
 
     public function syncSelectedPrimaryLocation(Event $event): void
@@ -44,7 +56,13 @@ final readonly class SyncEventLocationsAction implements EventLocations
         return DB::transaction(function () use ($eventId): bool {
             $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
-            return $this->syncLockedPrimaryFromSelection($event);
+            $changed = $this->syncLockedPrimaryFromSelection($event);
+
+            if ($changed) {
+                $this->listings->bustMajlisListing();
+            }
+
+            return $changed;
         });
     }
 
@@ -90,5 +108,30 @@ final readonly class SyncEventLocationsAction implements EventLocations
         $this->writer->sync($eventId, $venueId, []);
 
         return true;
+    }
+
+    /**
+     * @return list<array{role: string, venue_id: string, venue_space_id: string, venue_space_type_id: string, status: string, visibility: string, sort_order: int}>
+     */
+    private function locationSnapshot(string $eventId): array
+    {
+        return array_values(EventLocation::query()
+            ->where('event_id', $eventId)
+            ->whereNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->orderBy('location_role')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['location_role', 'venue_id', 'venue_space_id', 'venue_space_type_id', 'status', 'visibility', 'sort_order'])
+            ->map(static fn (EventLocation $location): array => [
+                'role' => (string) $location->getAttribute('location_role'),
+                'venue_id' => (string) ($location->getAttribute('venue_id') ?? ''),
+                'venue_space_id' => (string) ($location->getAttribute('venue_space_id') ?? ''),
+                'venue_space_type_id' => (string) ($location->getAttribute('venue_space_type_id') ?? ''),
+                'status' => (string) ($location->getAttribute('status') ?? ''),
+                'visibility' => (string) ($location->getAttribute('visibility') ?? ''),
+                'sort_order' => (int) ($location->getAttribute('sort_order') ?? 0),
+            ])
+            ->all());
     }
 }

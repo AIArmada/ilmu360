@@ -7,6 +7,7 @@ namespace App\Features\References\Services;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferenceFamily;
+use App\Shared\Discovery\PublicSearchIdsSql;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -48,9 +49,11 @@ final readonly class ReferenceQueryService implements ReferenceQueries
         return (new Reference)->getMorphClass();
     }
 
-    public function publicSearchIds(string $search): array
+    public function publicSearchIdsSql(string $search): PublicSearchIdsSql
     {
-        return $this->search->publicSearchIds($search);
+        $query = $this->search->applyPublicSearch(Reference::query()->active()->select('references.id'), $search)->toBase();
+
+        return new PublicSearchIdsSql($query->toSql(), $query->getBindings());
     }
 
     /**

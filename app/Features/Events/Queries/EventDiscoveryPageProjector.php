@@ -7,6 +7,7 @@ namespace App\Features\Events\Queries;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
 use App\Features\Events\Models\Event;
+use App\Platform\Search\DiscoveryPageBounds;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 final readonly class EventDiscoveryPageProjector
@@ -24,15 +25,17 @@ final readonly class EventDiscoveryPageProjector
             );
         }, $paginator->items());
 
+        $lastPage = DiscoveryPageBounds::accessibleLastPage($paginator->lastPage(), $paginator->perPage());
+
         return new EventDiscoveryPage(
             items: array_values($items),
             total: $paginator->total(),
             perPage: $paginator->perPage(),
             currentPage: $paginator->currentPage(),
-            lastPage: $paginator->lastPage(),
+            lastPage: $lastPage,
             from: $paginator->firstItem(),
             to: $paginator->lastItem(),
-            hasMorePages: $paginator->hasMorePages(),
+            hasMorePages: $paginator->currentPage() < $lastPage,
         );
     }
 }

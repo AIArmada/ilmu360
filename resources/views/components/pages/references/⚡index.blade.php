@@ -12,12 +12,14 @@ use App\Shared\Auth\IntendedRedirect;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 new
+    #[Layout('layouts.public')]
     #[Title('References - ilmu360°')]
     class extends Component
     {

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Platform;
 
+use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
@@ -68,6 +70,8 @@ use App\Features\SavedSearches\FeatureServiceProvider as SavedSearchesFeatureSer
 use App\Features\ShareTracking\FeatureServiceProvider as ShareTrackingFeatureServiceProvider;
 use App\Features\SlugRedirects\FeatureServiceProvider as SlugRedirectsFeatureServiceProvider;
 use App\Models\User;
+use App\Platform\Addressing\EffectsAwareAssignmentWriter;
+use App\Platform\Addressing\EffectsAwareGeographyMaintenance;
 use App\Platform\Addressing\Observers\AddressableObserver;
 use App\Platform\Addressing\Observers\AddressAreaObserver;
 use App\Platform\Addressing\Observers\AddressAreaRelationshipObserver;
@@ -82,11 +86,14 @@ use App\Platform\Language\Observers\LanguageObserver;
 use App\Platform\Media\AuditedMediaObserver;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Search\CachedSearchHealthCheck;
+use App\Platform\Search\Commands\RefreshSearchHealthCommand;
+use App\Platform\Search\Commands\VerifyDiscoveryDatabaseCommand;
 use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
@@ -197,6 +204,8 @@ final class PlatformServiceProvider extends ServiceProvider
         Addressable::deleting(static function (Addressable $addressable): void {
             $addressable->loadMissing('address');
         });
+        $this->app->extend(AddressAssignmentWriter::class, static fn (AddressAssignmentWriter $writer, Container $app): AddressAssignmentWriter => new EffectsAwareAssignmentWriter($writer, $app));
+        $this->app->extend(GeographyReferenceMaintenance::class, static fn (GeographyReferenceMaintenance $maintenance, Container $app): GeographyReferenceMaintenance => new EffectsAwareGeographyMaintenance($maintenance, $app));
         AddressCountry::observe(AddressCountryObserver::class);
         City::observe(AddressCatalogObserver::class);
         State::observe(AddressCatalogObserver::class);
@@ -213,6 +222,8 @@ final class PlatformServiceProvider extends ServiceProvider
             $this->commands([
                 BustDiscoveryCacheCommand::class,
                 DiscoveryCacheStatusCommand::class,
+                RefreshSearchHealthCommand::class,
+                VerifyDiscoveryDatabaseCommand::class,
             ]);
         }
     }

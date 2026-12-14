@@ -370,3 +370,120 @@ it('scrolls reference pagination to the results region', function () {
         ->assertSuccessful()
         ->assertSee('const targetSelector = &#039;#reference-results&#039;;', false);
 });
+
+it('keeps the followed reference scope during typo tolerant search', function () {
+    $user = User::factory()->create();
+    $followed = Reference::factory()->create([
+        'title' => 'Bulugh al-Maram',
+        'status' => 'verified',
+    ]);
+    Reference::factory()->create([
+        'title' => 'Bulugh al-Maram Other Edition',
+        'status' => 'verified',
+    ]);
+
+    $user->follow($followed);
+
+    Livewire::actingAs($user)
+        ->test('pages.references.index')
+        ->set('followed_only', true)
+        ->set('search', 'Bulugh al Mram')
+        ->assertSee('Bulugh al-Maram')
+        ->assertDontSee('Bulugh al-Maram Other Edition');
+});
+
+it('does not match public references through a nonpublic author in direct or fuzzy search', function (): void {
+    $author = Person::factory()->create(['name' => 'Zamharir Quthub', 'status' => 'verified']);
+
+    app(ReferenceWorkflow::class)->saveFromAdmin([
+        'title' => 'Risalah Mengenal Adab',
+        'type' => 'book',
+        'record_kind' => 'work',
+        'author_ids' => [(string) $author->getKey()],
+        'status' => 'verified',
+    ]);
+
+    $service = app(ReferenceSearchService::class);
+    $query = Reference::query()->active();
+
+    expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(1)
+        ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(1);
+
+    $author->update(['status' => 'rejected']);
+
+    expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(0)
+        ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(0);
+});
+
+it('matches inherited author names through public works editions and parts without duplicate rows', function (): void {
+    $author = Person::factory()->create(['name' => 'Quthb Zamharir Unique', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Original Text', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Edited Text', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Text Volume', 'parent_id' => $edition->getKey()]);
+    $service = app(ReferenceSearchService::class);
+
+    $matchedIds = $service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all();
+
+    expect($matchedIds)->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
+
+    $edition->update(['status' => 'rejected']);
+
+    expect($service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all())->toBe([$work->getKey()]);
+});
+
+it('never renders a revoked author or authorship inherited through a nonpublic reference', function (): void {
+    $author = Person::factory()->create(['name' => 'Private Author Quthub', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Reference Visibility Work', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Reference Visibility Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Reference Visibility Part', 'parent_id' => $edition->getKey()]);
+
+    get('/rujukan?search='.urlencode('Reference Visibility'))
+        ->assertSuccessful()
+        ->assertSee('Private Author Quthub');
+
+    $author->update(['status' => 'rejected']);
+
+    get('/rujukan?search='.urlencode('Reference Visibility'))
+        ->assertSuccessful()
+        ->assertSee('Reference Visibility Work')
+        ->assertDontSee('Private Author Quthub');
+
+    get(route('references.show', $work))
+        ->assertSuccessful()
+        ->assertDontSee('Private Author Quthub');
+
+    $author->update(['status' => 'verified']);
+    $edition->update(['status' => 'rejected']);
+
+    get('/rujukan?search='.urlencode('Reference Visibility Part'))
+        ->assertSuccessful()
+        ->assertSee('Reference Visibility Part')
+        ->assertDontSee('Private Author Quthub');
+
+    get(route('references.show', $part))
+        ->assertSuccessful()
+        ->assertDontSee('Private Author Quthub');
+});
+
+it('preserves repeated-token reference matches without repeating identical SQL predicates', function (): void {
+    $reference = Reference::factory()->create(['title' => 'Quthub Study']);
+    $service = app(ReferenceSearchService::class);
+    $query = $service->applyPublicSearch(Reference::query()->active(), 'quthub quthub');
+
+    expect($query->pluck('references.id')->all())->toBe([$reference->getKey()]);
+});
+
+it('evaluates each author-name candidate set once per distinct search pattern', function (): void {
+    $author = Person::factory()->create(['name' => 'Quthub CandidateSet', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Candidate Work', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Candidate Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Candidate Part', 'parent_id' => $edition->getKey()]);
+    $query = app(ReferenceSearchService::class)->applyPublicSearch(Reference::query()->active(), 'candidateset');
+
+    expect(substr_count($query->toSql(), 'join "persons" as "reference_author_person"'))->toBe(1)
+        ->and($query->pluck('references.id')->all())->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
+
+    $edition->update(['status' => 'rejected']);
+
+    expect($query->pluck('references.id')->all())->toBe([$work->getKey()]);
+});

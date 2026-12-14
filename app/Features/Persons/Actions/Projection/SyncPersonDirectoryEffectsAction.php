@@ -13,7 +13,6 @@ use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\References\Api\ReferenceQueries;
-use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
 use App\Platform\Models\Concerns\SyncsCurrentAndPreviousValues;
@@ -30,7 +29,6 @@ final readonly class SyncPersonDirectoryEffectsAction
         protected PersonListingCacheVersion $personCacheVersion,
         protected PublicListingsCacheInvalidator $publicListingsCache,
         protected PersonSearchService $personSearchService,
-        protected ReferenceSearchCache $referenceSearchCache,
     ) {}
 
     public function saved(Person $person): void
@@ -47,38 +45,47 @@ final readonly class SyncPersonDirectoryEffectsAction
 
         if ($searchableNameChanged) {
             $this->personSearchService->syncPersonRecord($person);
-
-            OwnerContext::withOwner(null, function () use ($person): void {
-                $this->syncCurrentAndPreviousString(
-                    $person->name,
-                    $person->wasChanged('name') ? ($person->getPrevious()['name'] ?? null) : null,
-                    fn (string $name): bool => $this->personWorkflow->syncSlugsForName($name),
-                    fn (string $name): bool => $this->eventAuthoring->syncEventSlugsForPersonName($name),
-                );
-            });
-        } elseif ($person->wasChanged('status')) {
+        } elseif ($person->wasChanged(['status', 'speaker_status'])) {
             $this->personSearchService->bustPublicSearchCache();
-        }
-
-        if ($person->wasRecentlyCreated || $person->wasChanged(['name', 'middle_name', 'family_name', 'slug'])) {
-            $this->reindexAuthoredReferences($person);
         }
 
         $this->publicListingsCache->bustHomepageStats();
         $this->publicListingsCache->bustMajlisListing();
         $this->personCacheVersion->bump();
+
+        $snapshot = clone $person;
+        $person->getConnection()->afterCommit(function () use ($snapshot, $searchableNameChanged): void {
+            if ($searchableNameChanged) {
+                OwnerContext::withOwner(null, function () use ($snapshot): void {
+                    $this->syncCurrentAndPreviousString(
+                        $snapshot->name,
+                        $snapshot->wasChanged('name') ? ($snapshot->getPrevious()['name'] ?? null) : null,
+                        fn (string $name): bool => $this->personWorkflow->syncSlugsForName($name),
+                        fn (string $name): bool => $this->eventAuthoring->syncEventSlugsForPersonName($name),
+                    );
+                });
+            }
+
+            if ($snapshot->wasRecentlyCreated || $snapshot->wasChanged(['name', 'middle_name', 'family_name', 'slug', 'status'])) {
+                $this->reindexAuthoredReferences($snapshot);
+            }
+        });
     }
 
     public function deleted(Person $person): void
     {
-        $this->slugRedirectCommands->purge($person->getMorphClass(), (string) $person->getKey());
-        $this->personWorkflow->syncSlugsForName($person->name);
-        $this->eventAuthoring->syncEventSlugsForPersonId((string) $person->getKey());
-        $this->eventAuthoring->syncEventSlugsForPersonName($person->name);
         $this->personSearchService->purgePersonRecord($person);
         $this->publicListingsCache->bustHomepageStats();
         $this->publicListingsCache->bustMajlisListing();
         $this->personCacheVersion->bump();
+
+        $snapshot = clone $person;
+        $person->getConnection()->afterCommit(function () use ($snapshot): void {
+            $this->slugRedirectCommands->purge($snapshot->getMorphClass(), (string) $snapshot->getKey());
+            $this->personWorkflow->syncSlugsForName($snapshot->name);
+            $this->eventAuthoring->syncEventSlugsForPersonId((string) $snapshot->getKey());
+            $this->eventAuthoring->syncEventSlugsForPersonName($snapshot->name);
+        });
     }
 
     private function reindexAuthoredReferences(Person $person): void
@@ -94,8 +101,6 @@ final readonly class SyncPersonDirectoryEffectsAction
         if ($referenceIds === []) {
             return;
         }
-
-        $this->referenceSearchCache->bumpPublicSearchVersion();
 
         foreach (app(ReferenceQueries::class)->familyRootIds(array_values($referenceIds)) as $rootId) {
             $this->referenceWorkflow->reindexSearchFamily($rootId);
