@@ -23,3 +23,14 @@ test('public directory navigation retains Livewire after returning to the home p
         ->assertPathIs('/')
         ->assertSee('ilmu360');
 });
+
+test('public navigation loads the workspace filter assets and returns to the lightweight home shell', function () {
+    visit('/')
+        ->click('header a[href="'.route('events.index').'"][wire\\:navigate]:visible')
+        ->assertPathIs('/majlis')
+        ->click('button[aria-controls="majlis-filter-panel"]')
+        ->assertSee('Susun')
+        ->click('header a[href="'.route('home').'"][wire\\:navigate]:visible')
+        ->assertPathIs('/')
+        ->assertSee('ilmu360');
+});

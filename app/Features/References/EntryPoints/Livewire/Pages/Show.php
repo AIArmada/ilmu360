@@ -19,7 +19,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 class Show extends Component
 {
     public Reference $reference;
@@ -310,13 +310,10 @@ class Show extends Component
     private function loadReferenceRelations(): void
     {
         OwnerContext::withOwner(null, function (): void {
+            $this->reference->loadMissing(Reference::query()->withEffectiveAuthors(publicOnly: true)->getEagerLoads());
             $this->reference->loadMissing([
                 'media',
                 'socialProfiles',
-                'authors.titleAssignments.title.category',
-                'parentReference.authors.titleAssignments.title.category',
-                'parentReference.parentReference.authors.titleAssignments.title.category',
-                'parentReference' => fn ($query) => $query->active()->with(['parentReference' => fn ($parent) => $parent->active()]),
                 'childReferences' => fn ($query) => $query->active()->with(['parentReference.parentReference', 'childReferences' => fn ($parts) => $parts->active()->with('parentReference.parentReference')]),
             ]);
         });

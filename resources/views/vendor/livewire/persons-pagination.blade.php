@@ -1,4 +1,6 @@
 @php
+$accessibleLastPage = \App\Platform\Search\DiscoveryPageBounds::accessibleLastPage($paginator->lastPage(), $paginator->perPage());
+
 if (! isset($scrollTo)) {
     $scrollTo = 'body';
 }
@@ -43,7 +45,15 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
 @endphp
 
 <div>
-    @if ($paginator->hasPages())
+    @if ($paginator instanceof \App\Platform\Search\DirectoryContinuationPaginator && $paginator->isContinuation)
+        <nav role="navigation" aria-label="Pagination Navigation" class="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" wire:click="restartDirectory" wire:loading.attr="disabled" x-on:click="{{ $scrollIntoViewJsSnippet }}" class="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-medium text-emerald-800">{{ __('Start again') }}</button>
+            <span class="text-xs text-slate-500">{{ __('Page') }} {{ $paginator->currentPage() }}</span>
+            @if ($paginator->nextCursor !== null)
+                <button type="button" wire:click="continueDirectory" wire:loading.attr="disabled" x-on:click="{{ $scrollIntoViewJsSnippet }}" rel="next" class="rounded-xl bg-emerald-800 px-4 py-2 text-sm font-medium text-white">{{ __('Continue') }}</button>
+            @endif
+        </nav>
+    @elseif ($paginator->hasPages())
         <nav role="navigation" aria-label="Pagination Navigation">
             <div class="flex flex-col items-center gap-3 sm:relative sm:block">
                 <div class="flex items-center justify-center gap-2">
@@ -85,6 +95,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
 
                         @if (is_array($element))
                             @foreach ($element as $page => $url)
+                                @continue($page > $accessibleLastPage)
                                 <span wire:key="paginator-{{ $paginator->getPageName() }}-page{{ $page }}">
                                     @if ($page == $paginator->currentPage())
                                         <span aria-current="page">
@@ -108,7 +119,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                     @endforeach
 
                     {{-- Next Page Link --}}
-                    @if ($paginator->hasMorePages())
+                    @if ($paginator->currentPage() < $accessibleLastPage)
                         <button
                             type="button"
                             wire:click="nextPage('{{ $paginator->getPageName() }}')"
@@ -142,6 +153,13 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                     <span>{{ __('results') }}</span>
                 </p>
             </div>
+            @if ($paginator instanceof \App\Platform\Search\DirectoryContinuationPaginator && $paginator->currentPage() === $accessibleLastPage && $paginator->nextCursor !== null)
+                <div class="mt-3 flex justify-center">
+                    <button type="button" wire:click="continueDirectory" wire:loading.attr="disabled" x-on:click="{{ $scrollIntoViewJsSnippet }}" rel="next" class="rounded-xl bg-emerald-800 px-4 py-2 text-sm font-medium text-white">{{ __('Continue') }}</button>
+                </div>
+            @elseif ($accessibleLastPage < $paginator->lastPage())
+                <p class="mt-3 text-center text-xs text-slate-500">{{ __('Refine your search or filters to explore more results.') }}</p>
+            @endif
         </nav>
     @endif
 </div>
