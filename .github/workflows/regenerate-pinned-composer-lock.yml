@@ -30,7 +30,7 @@ jobs:
           git init "$commerce"
           git -C "$commerce" remote add origin https://github.com/AIArmada/commerce.git
           git -C "$commerce" fetch --depth 1 origin "$revision"
-          git -C "$commerce" checkout --detach FETCH_HEAD
+          git -C "$commerce" checkout -b main FETCH_HEAD
           test "$(git -C "$commerce" rev-parse HEAD)" = "$revision"
       - name: Resolve exact manifest constraints
         shell: bash
