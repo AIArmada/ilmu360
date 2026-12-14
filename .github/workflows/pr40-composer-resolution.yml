@@ -24,13 +24,15 @@ jobs:
         with:
           github-token: ${{ github.token }}
           install-dependencies: 'false'
-      - name: Resolve exact development dependency revisions
+      - name: Resolve stable Rector with bundled Laravel rules
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer require --dev 'driftingly/rector-laravel:dev-main#77f615ba14fd5d05106ac82edfff9ab2cc344243' 'rector/rector:2.9.5' --no-update --no-interaction
+          git -C "$(dirname "$GITHUB_WORKSPACE")/commerce" switch -C main
+          composer remove --dev driftingly/rector-laravel --no-update --no-interaction
+          composer require --dev 'rector/rector:2.9.5' --no-update --no-interaction
           composer update driftingly/rector-laravel rector/rector symplify/rule-doc-generator-contracts --with-dependencies --no-install --no-scripts --no-interaction --no-progress
           composer validate --no-check-publish --no-check-all
           composer audit --locked
