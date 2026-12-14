@@ -1,0 +1,102 @@
+name: Setup PHP and Composer
+description: Install PHP and restore or warm Composer dependencies
+
+inputs:
+  php-version:
+    description: PHP version
+    default: '8.5'
+  extensions:
+    description: PHP extensions
+    default: 'mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql'
+  coverage:
+    description: Coverage driver
+    default: 'none'
+  include-commerce:
+    description: Clone sibling Commerce package sources
+    default: 'true'
+  cache-mode:
+    description: Cache mode (read-write or restore-only)
+    default: 'restore-only'
+  install-dependencies:
+    description: Install Composer dependencies
+    default: 'true'
+  run-scripts:
+    description: Execute Composer scripts
+    default: 'true'
+  download-only:
+    description: Download archives without installing vendor
+    default: 'false'
+  composer-auth:
+    description: Composer authentication JSON
+    required: false
+  github-token:
+    description: GitHub token for Composer OAuth
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Obtain sibling Commerce package sources
+      if: inputs.include-commerce == 'true'
+      shell: bash
+      run: |
+        git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
+        test -f ../commerce/packages/commerce-support/composer.json
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ inputs.php-version }}
+        extensions: ${{ inputs.extensions }}
+        coverage: ${{ inputs.coverage }}
+        ini-values: memory_limit=-1
+        tools: composer:v2
+
+    - name: Get Composer cache directory
+      id: composer-cache
+      shell: bash
+      run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Composer dependencies (read-write)
+      if: inputs.cache-mode == 'read-write'
+      id: warm-cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
+        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
+
+    - name: Restore Composer dependencies cache
+      if: inputs.cache-mode == 'restore-only'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
+        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
+
+    - name: Install Composer dependencies
+      if: inputs.install-dependencies == 'true' && (inputs.download-only != 'true' || steps.warm-cache.outputs.cache-hit != 'true')
+      shell: bash
+      env:
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        DOWNLOAD_ONLY: ${{ inputs.download-only }}
+        RUN_SCRIPTS: ${{ inputs.run-scripts }}
+        COMPOSER_MAX_PARALLEL_HTTP: 4
+      run: |
+        composer config --global github-oauth.github.com "$GITHUB_TOKEN"
+        args=(install --no-interaction --no-progress --prefer-dist)
+        if [[ "$DOWNLOAD_ONLY" == true ]]; then
+          args+=(--download-only --no-scripts)
+        elif [[ "$RUN_SCRIPTS" != true ]]; then
+          args+=(--no-scripts)
+        fi
+        for attempt in 1 2 3; do
+          if composer "${args[@]}"; then
+            exit 0
+          fi
+          if [[ "$attempt" -lt 3 ]]; then
+            sleep $((attempt * 15))
+          fi
+        done
+        exit 1
