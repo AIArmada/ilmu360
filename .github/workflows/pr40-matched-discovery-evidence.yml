@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 08755623911fffbcfc0ffdbc4eba75660b8642f2
+          ref: 7e3e45a3748a2c63c7ac6ec80df725991d857a21
           fetch-depth: 0
           persist-credentials: false
 
@@ -240,7 +240,7 @@ jobs:
                   "frankenphp": subprocess.check_output(["./frankenphp", "version"], text=True),
                   "frankenphp_sha256": subprocess.check_output(["sha256sum", "frankenphp"], text=True).split()[0],
                   "cache": "isolated Redis payloads; baseline uses existing generation behavior; candidate PostgreSQL generations",
-                  "workload": "17 HTTP scenarios per round, four client workers, one concurrent two-transition canonical person-status batch every third round; first pass read-only and not guaranteed cold"
+                  "workload": "21 HTTP scenarios per round, four client workers, one concurrent two-transition canonical person-status batch every third round; first pass read-only and not guaranteed cold"
               }, output, indent=2)
           PY
           python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment
