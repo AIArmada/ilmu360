@@ -1,0 +1,117 @@
+name: PR40 generation contention evidence
+
+on:
+  push:
+    branches: [benchmark/pr40-generation-contention]
+
+permissions:
+  contents: read
+
+jobs:
+  contention:
+    name: PostgreSQL generation contention
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ilmu360_discovery_benchmark
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d ilmu360_discovery_benchmark"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      CLOCKWORK_ENABLE: 'false'
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_URL: http://127.0.0.1:8099
+      CHIP_COLLECT_API_KEY: ci-test-key
+      CHIP_COLLECT_BRAND_ID: ci-test-brand
+      DB_CONNECTION: pgsql
+      DB_URL: ''
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: ilmu360_discovery_benchmark
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
+      CACHE_STORE: array
+      DISCOVERY_CACHE_STORE: redis
+      DISCOVERY_GENERATION_STORE: database
+      DISCOVERY_SEARCH_DRIVER: database
+      SCOUT_DRIVER: database
+      DISCOVERY_PERFORMANCE_LOGGING: 'true'
+      OCTANE_SERVER: frankenphp
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: '4'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 8b125eba83e35ecb2f39c1dacbbd4062c47f68a8
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install PostGIS
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+          command -v psql
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+
+      - name: Migrate and seed disposable database
+        run: |
+          test "$(git rev-parse HEAD)" = 8b125eba83e35ecb2f39c1dacbbd4062c47f68a8
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --class='AIArmada\Addressing\Database\Seeders\AddressingSeeder' --force --no-interaction
+          php artisan db:seed --class='Database\Seeders\AIArmada\FoundationSeeder' --force --no-interaction
+          php artisan db:seed --class='Database\Seeders\LanguageSeeder' --force --no-interaction
+          php artisan discovery:verify-database --no-interaction
+          mkdir -p "$RUNNER_TEMP/contention"
+          printf '{"workload":"isolated concurrent canonical writes"}\n' > "$RUNNER_TEMP/contention/environment.json"
+          python3 scripts/seed-public-discovery.py --tier baseline --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/contention/environment.json" --output "$RUNNER_TEMP/contention/fixture.json" --confirm-disposable-environment
+
+      - name: Measure independent canonical writers
+        run: |
+          git show "$GITHUB_SHA:scripts/pr40-contention-worker.php" > "$RUNNER_TEMP/contention-worker.php"
+          git show "$GITHUB_SHA:scripts/pr40-contention-evidence.py" > "$RUNNER_TEMP/contention-evidence.py"
+          python3 "$RUNNER_TEMP/contention-evidence.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/contention" "$RUNNER_TEMP/contention-worker.php"
+
+      - name: Upload contention evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pr40-generation-contention
+          path: ${{ runner.temp }}/contention/
+          if-no-files-found: warn
+          retention-days: 90
