@@ -133,6 +133,12 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
 */
 
 $committedDatabaseTests = [
+    __DIR__.'/Feature/SearchCircuitBreakerTest.php',
+    __DIR__.'/Feature/Slice2CacheAndSearchTest.php',
+    __DIR__.'/Feature/PublicListingCacheInvalidationTest.php',
+    __DIR__.'/Feature/EventSearchTest.php',
+    __DIR__.'/Feature/DiscoveryCacheRefactoringTest.php',
+    __DIR__.'/Feature/Wave2InfrastructureTest.php',
     __DIR__.'/Feature/AiBudgetPolicyTest.php',
     __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
     __DIR__.'/Feature/InstitutionCommittedSlugTest.php',

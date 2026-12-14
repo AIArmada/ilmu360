@@ -279,7 +279,27 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     private function generationStore(): Repository
     {
-        return Cache::store((string) config('discovery.cache.generation_store', 'database'));
+        $storeName = (string) config('discovery.cache.generation_store', 'database');
+        $storeConfig = config("cache.stores.{$storeName}");
+
+        if (! is_array($storeConfig) || ($storeConfig['driver'] ?? null) !== 'database') {
+            throw new RuntimeException("Discovery generation store [{$storeName}] must be a database cache store on the primary database connection.");
+        }
+
+        $connection = $storeConfig['connection'] ?? null;
+        $primaryConnection = (string) config('database.default');
+
+        if ($connection !== null && $connection !== $primaryConnection) {
+            throw new RuntimeException("Discovery generation store [{$storeName}] must use the primary database connection [{$primaryConnection}].");
+        }
+
+        $repository = Cache::store($storeName);
+
+        if ($repository instanceof CacheRepository && ! $repository->getStore() instanceof DatabaseStore) {
+            throw new RuntimeException("Discovery generation store [{$storeName}] must be a database cache store on the primary database connection.");
+        }
+
+        return $repository;
     }
 
     private function generationTransactionOpen(Repository $repository): bool

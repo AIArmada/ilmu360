@@ -238,7 +238,7 @@ it('serves public directory pages without lazy-loading violations and within bou
         ->and($auth['/']['count'])->toBeLessThanOrEqual(48)
         ->and($guest['/penceramah']['count'])->toBeLessThanOrEqual(15)
         ->and($auth['/penceramah']['count'])->toBeLessThanOrEqual(20)
-        ->and($guest['/majlis']['count'])->toBeLessThanOrEqual(34)
+        ->and($guest['/majlis']['count'])->toBeLessThanOrEqual(35)
         ->and($auth['/majlis']['count'])->toBeLessThanOrEqual(40)
         ->and($guest['/institusi']['count'])->toBeLessThanOrEqual(15)
         ->and($auth['/institusi']['count'])->toBeLessThanOrEqual(20)

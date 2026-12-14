@@ -6,6 +6,8 @@ namespace App\Platform\Search;
 
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 final readonly class SearchCircuitBreaker
 {
@@ -15,7 +17,13 @@ final readonly class SearchCircuitBreaker
 
     public function isOpen(): bool
     {
-        $openedAt = $this->store()->get(self::OPENED_AT_KEY);
+        try {
+            $openedAt = $this->store()->get(self::OPENED_AT_KEY);
+        } catch (Throwable $exception) {
+            Log::warning('Search circuit state unavailable', ['exception_type' => $exception::class]);
+
+            return false;
+        }
 
         if (! is_int($openedAt)) {
             return false;
@@ -26,23 +34,28 @@ final readonly class SearchCircuitBreaker
 
     public function recordFailure(): void
     {
-        $store = $this->store();
-        $count = $store->increment(self::FAILURES_KEY);
+        try {
+            $store = $this->store();
+            $store->add(self::FAILURES_KEY, 0, $this->windowSeconds());
+            $count = $store->increment(self::FAILURES_KEY);
 
-        if ($count === 1) {
-            $store->put(self::FAILURES_KEY, 1, $this->windowSeconds());
-        }
-
-        if ($count >= $this->failureThreshold()) {
-            $store->put(self::OPENED_AT_KEY, now()->timestamp, $this->cooldownSeconds());
+            if ($count >= $this->failureThreshold()) {
+                $store->put(self::OPENED_AT_KEY, now()->timestamp, $this->cooldownSeconds());
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Search circuit failure recording failed', ['exception_type' => $exception::class]);
         }
     }
 
     public function recordSuccess(): void
     {
-        $store = $this->store();
-        $store->forget(self::FAILURES_KEY);
-        $store->forget(self::OPENED_AT_KEY);
+        try {
+            $store = $this->store();
+            $store->forget(self::FAILURES_KEY);
+            $store->forget(self::OPENED_AT_KEY);
+        } catch (Throwable $exception) {
+            Log::warning('Search circuit reset failed', ['exception_type' => $exception::class]);
+        }
     }
 
     private function failureThreshold(): int

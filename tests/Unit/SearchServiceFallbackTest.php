@@ -21,13 +21,14 @@ use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Tests\Support\Database\SeedsTestBaseline;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class)->use(RefreshDatabase::class);
+pest()->extend(TestCase::class)->use(DatabaseTruncation::class, SeedsTestBaseline::class);
 
 beforeEach(function (): void {
     $request = app()->make('request');

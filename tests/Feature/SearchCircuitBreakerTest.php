@@ -143,3 +143,77 @@ it('opens through resolver-recorded request failures and closes on recorded succ
     expect($resolver->isRemoteEngineAvailable())->toBeTrue()
         ->and(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
 });
+
+it('fails open when the circuit cache backend throws', function (): void {
+    $databaseStore = Cache::store('database');
+    $throwing = Mockery::mock(Illuminate\Contracts\Cache\Repository::class);
+    $throwing->shouldReceive('get')->andThrow(new RuntimeException('cache unavailable'));
+    $throwing->shouldReceive('add')->andThrow(new RuntimeException('cache unavailable'));
+    $throwing->shouldReceive('increment')->andThrow(new RuntimeException('cache unavailable'));
+    $throwing->shouldReceive('put')->andThrow(new RuntimeException('cache unavailable'));
+    $throwing->shouldReceive('forget')->andThrow(new RuntimeException('cache unavailable'));
+    Cache::shouldReceive('store')->with('database')->andReturn($databaseStore);
+    Cache::shouldReceive('store')->withNoArgs()->andReturn($throwing);
+
+    $breaker = app(SearchCircuitBreaker::class);
+
+    expect($breaker->isOpen())->toBeFalse();
+
+    $breaker->recordFailure();
+    $breaker->recordSuccess();
+
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->andReturnFalse();
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    $resolver = app(SearchEngineResolver::class);
+    $resolver->recordRemoteFailure();
+    $resolver->recordRemoteSuccess();
+
+    expect(app(CachedSearchHealthCheck::class)->refresh())->toBeFalse();
+});
+
+it('counts failures atomically under a window TTL that increments cannot reset', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-09 12:00:00', 'UTC'));
+
+    try {
+        $breaker = app(SearchCircuitBreaker::class);
+        $store = Cache::store();
+
+        $breaker->recordFailure();
+        $breaker->recordFailure();
+
+        expect($breaker->isOpen())->toBeFalse()
+            ->and($store->get('search_circuit_failures'))->toBe(2);
+
+        $breaker->recordFailure();
+
+        expect($breaker->isOpen())->toBeTrue()
+            ->and($store->get('search_circuit_failures'))->toBe(3);
+
+        $breaker->recordSuccess();
+
+        expect($breaker->isOpen())->toBeFalse()
+            ->and($store->get('search_circuit_failures'))->toBeNull();
+
+        $breaker->recordFailure();
+        $breaker->recordFailure();
+
+        $this->travel(301)->seconds();
+
+        expect($store->get('search_circuit_failures'))->toBeNull();
+
+        $breaker->recordFailure();
+
+        expect($breaker->isOpen())->toBeFalse()
+            ->and($store->get('search_circuit_failures'))->toBe(1);
+
+        $breaker->recordFailure();
+        $breaker->recordFailure();
+
+        expect($breaker->isOpen())->toBeTrue()
+            ->and($store->get('search_circuit_failures'))->toBe(3);
+    } finally {
+        $this->travelBack();
+    }
+});
