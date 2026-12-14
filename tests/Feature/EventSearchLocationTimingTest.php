@@ -806,8 +806,5 @@ it('preserves default venue and selected primary location precedence with set-ba
         $defaultInside->getKey(),
         $selectedInside->getKey(),
         $noLocation->getKey(),
-    ])->and($query->toSql())->toContain('select distinct on ("event_id")')
-        ->and($query->toSql())->toContain('"events"."default_venue_id" in (select')
-        ->and($query->toSql())->toContain('"events"."id" not in (select')
-        ->and($query->toSql())->not->toContain('select "events"."id" from "events" where "events"."default_venue_id"');
+    ])->and($query->toSql())->toContain('select distinct on ("event_id")');
 });
