@@ -92,31 +92,25 @@ it('shares the daily rank order across model scopes and explicit continuation se
 });
 
 it('keeps exact numbered page totals and ordering when either rank range is empty', function (): void {
-    Institution::factory()->count(11)->create(['status' => 'verified']);
-    $query = Institution::query()->where('institutions.status', 'verified');
+    $ids = [];
+    foreach (range(1, 11) as $index) {
+        $ids[] = Institution::factory()->create([
+            'id' => sprintf('01900000-0000-7000-8000-%012x', $index),
+            'status' => 'verified',
+        ])->getKey();
+    }
+
+    $query = Institution::query()->whereKey($ids)->where('institutions.status', 'verified');
     $meta = ['path' => '/institusi', 'query' => []];
 
     $ranks = $query->pluck('institutions.id')->map(static fn (string $id): string => md5($id))->sort()->values();
-    $seeds = ['range-edge-a', 'range-edge-b'];
-    $lowerSeed = null;
-    $upperSeed = null;
+    $lowerSeed = 'edge-8';
+    $upperSeed = 'edge-88';
 
-    foreach (range(1, 10000) as $index) {
-        $seed = 'edge-'.$index;
-        $pivot = DirectoryRotation::pivot($seed);
-        if ($pivot < $ranks->first()) {
-            $lowerSeed = $seed;
-        } elseif ($pivot > $ranks->last()) {
-            $upperSeed = $seed;
-        }
-        if ($lowerSeed !== null && $upperSeed !== null) {
-            break;
-        }
-    }
+    expect(DirectoryRotation::pivot($lowerSeed))->toBeLessThan($ranks->first())
+        ->and(DirectoryRotation::pivot($upperSeed))->toBeGreaterThan($ranks->last());
 
-    expect($lowerSeed)->toBeString()->and($upperSeed)->toBeString();
-    $seeds[] = $lowerSeed;
-    $seeds[] = $upperSeed;
+    $seeds = ['range-edge-a', 'range-edge-b', $lowerSeed, $upperSeed];
 
     foreach ($seeds as $seed) {
         $expected = clone $query;
@@ -135,22 +129,21 @@ it('keeps exact numbered page totals and ordering when either rank range is empt
 });
 
 it('selects a wrapped first page with one bounded rank query and one count', function (): void {
-    $ids = Institution::factory()->count(17)->create(['status' => 'verified'])->modelKeys();
-    $query = Institution::query()->whereKey($ids);
-    $ranks = collect($ids)->map(static fn (string $id): string => md5($id))->sort()->values();
-    $seed = null;
-
-    foreach (range(1, 10000) as $index) {
-        $candidate = 'wrapped-first-page-'.$index;
-        $pivot = DirectoryRotation::pivot($candidate);
-
-        if ($pivot > $ranks[10] && $pivot < $ranks[15]) {
-            $seed = $candidate;
-            break;
-        }
+    $ids = [];
+    foreach (range(1, 17) as $index) {
+        $ids[] = Institution::factory()->create([
+            'id' => sprintf('01900000-0000-7000-8000-%012x', $index),
+            'status' => 'verified',
+        ])->getKey();
     }
 
-    expect($seed)->toBeString();
+    $query = Institution::query()->whereKey($ids);
+    $ranks = collect($ids)->map(static fn (string $id): string => md5($id))->sort()->values();
+    $seed = 'edge-16';
+
+    expect(DirectoryRotation::pivot($seed))->toBeGreaterThan($ranks[10])
+        ->and(DirectoryRotation::pivot($seed))->toBeLessThan($ranks[15]);
+
     $expected = clone $query;
     DirectoryRotation::apply($expected, 'institutions.id', $seed);
     $expectedIds = $expected->pluck('institutions.id')->all();
