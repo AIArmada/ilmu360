@@ -33,6 +33,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\ReferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -74,6 +75,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, mixed>|null $metadata
  */
 #[RouteKey('slug')]
+#[UseFactory(ReferenceFactory::class)]
 class Reference extends PackageReference implements AuditableContract, Followable, PublicSearchIndexable
 {
     use AuditsModelChanges, HasSocialProfiles, KeepsDeletedModels, Searchable;
@@ -89,12 +91,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
 
     /** @use HasMembers<User> */
     use HasMembers;
-
-    #[\Override]
-    protected static function newFactory(): ReferenceFactory
-    {
-        return ReferenceFactory::new();
-    }
 
     #[\Override]
     public function getTable(): string

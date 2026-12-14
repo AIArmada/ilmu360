@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Persistence\CacheVersionStore;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Media\MediaEvidence;
 use Database\Factories\ReportFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\Image\Enums\Fit;
@@ -16,6 +17,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+#[UseFactory(ReportFactory::class)]
 class Report extends BaseReport implements AuditableContract, HasMedia
 {
     /** @use HasFactory<ReportFactory> */
@@ -25,11 +27,6 @@ class Report extends BaseReport implements AuditableContract, HasMedia
 
     #[\Override]
     protected $table = 'reports';
-
-    protected static function newFactory(): ReportFactory
-    {
-        return ReportFactory::new();
-    }
 
     public function registerMediaCollections(): void
     {

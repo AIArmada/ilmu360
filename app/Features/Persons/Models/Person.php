@@ -41,6 +41,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\PersonFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -73,6 +74,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property Carbon|null $updated_at
  * @property SpeakerStatus $speaker_status
  */
+#[UseFactory(PersonFactory::class)]
 class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, MembershipMutationGuard, PublicSearchIndexable, RecordsCustomAuditDifferences, RecordsCustomAuditEvents
 {
     #[\Override]
@@ -735,10 +737,5 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     public function followersCount(): int
     {
         return $this->follows()->active()->count();
-    }
-
-    protected static function newFactory(): PersonFactory
-    {
-        return PersonFactory::new();
     }
 }

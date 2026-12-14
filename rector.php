@@ -7,6 +7,7 @@ use Rector\Config\RectorConfig;
 use Rector\Php86\Rector\Class_\ConstructorReadonlyAssignToDefaultRector;
 use RectorLaravel\Rector\Class_\FillablePropertyToFillableAttributeRector;
 use RectorLaravel\Rector\Class_\HiddenPropertyToHiddenAttributeRector;
+use RectorLaravel\Rector\Class_\NewFactoryMethodToUseFactoryAttributeRector;
 use RectorLaravel\Rector\Class_\TablePropertyToTableAttributeRector;
 use RectorLaravel\Rector\Class_\WithoutIncrementingPropertyToWithoutIncrementingAttributeRector;
 use RectorLaravel\Set\LaravelSetList;
@@ -31,6 +32,15 @@ return RectorConfig::configure()
         FillablePropertyToFillableAttributeRector::class,
         HiddenPropertyToHiddenAttributeRector::class,
         WithoutIncrementingPropertyToWithoutIncrementingAttributeRector::class,
+        NewFactoryMethodToUseFactoryAttributeRector::class => [
+            __DIR__.'/app/Features/Events/Models/Event.php',
+            __DIR__.'/app/Features/Events/Models/EventChangeAnnouncement.php',
+            __DIR__.'/app/Features/Events/Models/EventSubmission.php',
+            __DIR__.'/app/Features/Events/Models/Series.php',
+            __DIR__.'/app/Features/Places/Models/Venue.php',
+            __DIR__.'/app/Features/Registration/Models/EventCheckin.php',
+            __DIR__.'/app/Features/Registration/Models/Registration.php',
+        ],
         ConstructorReadonlyAssignToDefaultRector::class => [
             __DIR__.'/app/Platform/Search/ReconcileSearchIndexJob.php',
         ],
