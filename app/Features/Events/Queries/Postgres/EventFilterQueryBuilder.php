@@ -1172,23 +1172,22 @@ final readonly class EventFilterQueryBuilder
         $matchingPrimaryEvents = (clone $selectedWithVenue)
             ->whereHas('venue', static fn (Builder $venueQuery): Builder => $venueQuery->whereIn("{$venueTable}.id", clone $venueIds));
 
-        $defaultEvents = Event::query()->select('events.id');
-        $defaultEvents->getQuery()->whereIn('events.default_venue_id', $venueIds);
+        $matchingPrimaryIds = $matchingPrimaryEvents->toBase();
+        $selectedVenueEventIds = $selectedWithVenue->toBase();
 
-        $primaryEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
-        $primaryEvents->getQuery()->whereIn('events.id', $matchingPrimaryEvents->toBase());
-
-        $institutionEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
-        $institutionEvents->getQuery()
-            ->whereIn('events.institution_id', $institutionIds)
-            ->whereNotExists($connection->query()
-                ->fromSub($selectedWithVenue->toBase(), 'selected_venue_events')
-                ->selectRaw('1')
-                ->whereColumn('selected_venue_events.event_id', 'events.id'));
-
-        $queryBuilder->getQuery()->whereIn('events.id', $defaultEvents->toBase()
-            ->unionAll($primaryEvents->toBase())
-            ->unionAll($institutionEvents->toBase()));
+        $queryBuilder->getQuery()->where(static function (QueryBuilder $scope) use ($venueIds, $matchingPrimaryIds, $selectedVenueEventIds, $institutionIds): void {
+            $scope->whereIn('events.default_venue_id', $venueIds)
+                ->orWhere(static function (QueryBuilder $withoutDefault) use ($matchingPrimaryIds, $selectedVenueEventIds, $institutionIds): void {
+                    $withoutDefault->whereNull('events.default_venue_id')
+                        ->where(static function (QueryBuilder $fallback) use ($matchingPrimaryIds, $selectedVenueEventIds, $institutionIds): void {
+                            $fallback->whereIn('events.id', $matchingPrimaryIds)
+                                ->orWhere(static function (QueryBuilder $institution) use ($selectedVenueEventIds, $institutionIds): void {
+                                    $institution->whereIn('events.institution_id', $institutionIds)
+                                        ->whereNotIn('events.id', $selectedVenueEventIds);
+                                });
+                        });
+                });
+        });
     }
 
     /**
