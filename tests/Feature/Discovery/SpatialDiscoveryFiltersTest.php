@@ -291,7 +291,21 @@ it('paginates only eligible nearby occurrences using public occurrence venue pre
     }
 
     $reader = app(EventScheduleReads::class);
-    $result = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 1, 1, 'distance', 3.15, 101.65, 5);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $result = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 1, 1, 'distance', 3.15, 101.65, 5);
+        $spatialQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'nearby_effective_venue') && str_contains($sql, 'ST_DWithin'));
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($spatialQueries)->toHaveCount(1)
+        ->and($spatialQueries->first())->toContain('count(*) over () as nearby_total');
+
     $empty = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 2, 1, 'distance', 3.15, 101.65, 5);
 
     expect($result['total'])->toBe(1)

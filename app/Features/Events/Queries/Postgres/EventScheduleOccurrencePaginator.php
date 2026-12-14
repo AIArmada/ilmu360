@@ -199,14 +199,22 @@ final readonly class EventScheduleOccurrencePaginator
         $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
         $pageQuery = (clone $occurrenceQuery)->forPage($page, $perPage);
 
+        $nearby = $latitude !== null && $longitude !== null;
+
         if ($trackBoundary) {
             $pageQuery->selectRaw("{$endEpoch} as effective_end_epoch");
+        }
+
+        if ($nearby) {
+            $pageQuery->selectRaw('count(*) over () as nearby_total');
         }
 
         $rows = $pageQuery->get();
         $validUntil = null;
 
-        if ($rows->count() < $perPage && ($page === 1 || $rows->isNotEmpty())) {
+        if ($nearby && $rows->isNotEmpty()) {
+            $total = (int) $rows->first()->nearby_total;
+        } elseif ($rows->count() < $perPage && ($page === 1 || $rows->isNotEmpty())) {
             $total = ($page - 1) * $perPage + $rows->count();
 
             if ($trackBoundary && $rows->isNotEmpty()) {
