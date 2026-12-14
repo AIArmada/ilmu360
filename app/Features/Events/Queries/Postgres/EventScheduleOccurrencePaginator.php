@@ -203,35 +203,21 @@ final readonly class EventScheduleOccurrencePaginator
         $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
         $pageQuery = (clone $occurrenceQuery)->forPage($page, $perPage);
 
-        $windowTotal = $normalizedQuery !== null || ($latitude !== null && $longitude !== null);
+        $pageQuery->selectRaw('count(*) over () as matching_total');
 
         if ($trackBoundary) {
-            $pageQuery->selectRaw("{$endEpoch} as effective_end_epoch");
-        }
-
-        if ($windowTotal) {
-            $pageQuery->selectRaw('count(*) over () as matching_total');
+            $pageQuery->selectRaw("min({$endEpoch}) over () as valid_until");
         }
 
         $rows = $pageQuery->get();
         $validUntil = null;
 
-        if ($windowTotal && $rows->isNotEmpty()) {
-            $total = (int) $rows->first()->matching_total;
-        } elseif ($rows->count() < $perPage && ($page === 1 || $rows->isNotEmpty())) {
-            $total = ($page - 1) * $perPage + $rows->count();
-
-            if ($trackBoundary && $rows->isNotEmpty()) {
-                $validUntil = (int) $rows->min('effective_end_epoch');
-            }
-        } elseif ($trackBoundary) {
-            $aggregate = (clone $occurrenceQuery)->reorder()->select([])
-                ->selectRaw("count(*) as aggregate, min({$endEpoch}) as valid_until")
-                ->first();
-            $total = (int) ($aggregate->aggregate ?? 0);
-            $validUntil = isset($aggregate->valid_until) ? (int) $aggregate->valid_until : null;
+        if ($rows->isNotEmpty()) {
+            $first = $rows->first();
+            $total = (int) $first->matching_total;
+            $validUntil = $trackBoundary && isset($first->valid_until) ? (int) $first->valid_until : null;
         } else {
-            $total = (clone $occurrenceQuery)->reorder()->count();
+            $total = $page === 1 ? 0 : (clone $occurrenceQuery)->reorder()->count();
         }
 
         return [

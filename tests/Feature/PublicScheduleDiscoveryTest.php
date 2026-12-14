@@ -1079,3 +1079,54 @@ it('paginates overlapping parent occurrence and session matches without sorting 
         ->and($queries)->not->toContain('count(*) as "aggregate"')
         ->not->toContain('select distinct "events"."id"');
 });
+
+it('shares the exact total and earliest expiry across unfiltered schedule pages without a second selection scan', function (): void {
+    $this->freezeTime();
+
+    $first = Event::factory()->create([
+        'title' => 'Long upcoming occurrence',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDays(4),
+    ]);
+    $second = Event::factory()->create([
+        'title' => 'Earlier expiry outside first page',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(3),
+    ]);
+    $filters = ['time_scope' => 'upcoming', 'matching_event_id' => [(string) $first->getKey(), (string) $second->getKey()]];
+    $reader = app(EventScheduleReads::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $page = $reader->paginatePublicScheduleOccurrences(null, $filters, 1, 1);
+        $next = $reader->paginatePublicScheduleOccurrences(null, $filters, 2, 1);
+        $queries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"'))
+            ->implode("\n");
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $empty = $reader->paginatePublicScheduleOccurrences(null, $filters, 3, 1);
+
+    expect($page['total'])->toBe(2)
+        ->and($next['total'])->toBe(2)
+        ->and($page['valid_until'])->toBe(now()->addDays(3)->timestamp)
+        ->and($next['valid_until'])->toBeNull()
+        ->and(array_column($page['rows'], 'event_id'))->toBe([(string) $first->getKey()])
+        ->and(array_column($next['rows'], 'event_id'))->toBe([(string) $second->getKey()])
+        ->and($empty['rows'])->toBeEmpty()
+        ->and($empty['total'])->toBe(2)
+        ->and(substr_count($queries, 'count(*) over () as matching_total'))->toBe(2)
+        ->and($queries)->toContain('over () as valid_until')
+        ->and($queries)->not->toContain('count(*) as "aggregate"');
+});
