@@ -34,6 +34,7 @@ jobs:
       tests: ${{ steps.filter.outputs.tests }}
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
+      discovery-release: ${{ steps.filter.outputs.discovery-release }}
       dune: ${{ steps.filter.outputs.dune }}
       composer-lock: ${{ steps.filter.outputs.composer-lock }}
       cache-warm: ${{ steps.commerce-probe.outputs.cache-hit == 'true' && steps.vendor-probe.outputs.cache-hit == 'true' }}
@@ -97,6 +98,8 @@ jobs:
           base: ${{ github.base_ref || github.ref_name }}
           predicate-quantifier: some-with-excludes
           filters: |
+            discovery-release:
+              - '.github/discovery-normalized-revision'
             php:
               - '**/*.php'
               - 'composer.json'
@@ -1396,9 +1399,17 @@ jobs:
 
       - name: Reconcile every discovered test with the shard receipts
         run: vendor/bin/dune tests:reconcile "$RUNNER_TEMP/dune-discovery" "$RUNNER_TEMP"/dune-shards/dune-test-shard-*
+  discovery-release:
+    name: Discovery release acceptance
+    needs: changes
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency'))
+    uses: ./.github/workflows/discovery-benchmarks.yml
+    with:
+      release_gate: true
+    secrets: inherit
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, dune-frontend, tests, dune-reconcile, database-seeder, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, dune-frontend, tests, dune-reconcile, database-seeder, browser, discovery-release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1407,11 +1418,15 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           FULL_SUITE: ${{ needs.changes.outputs.full-suite }}
+          DISCOVERY_EXPECTED: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency')) }}
           TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
           DUNE_EXPECTED: ${{ needs.changes.outputs.dune == 'true' || needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
+          if [[ "$DISCOVERY_EXPECTED" == true ]]; then
+            jq -e '.["discovery-release"].result == "success"' <<< "$RESULTS"
+          fi
           if [[ "$DUNE_EXPECTED" == true ]]; then
             jq -e '.phpstan.result == "success"' <<< "$RESULTS"
           fi

@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [main, refactor, develop]
     types: [labeled]
+  workflow_call:
+    inputs:
+      release_gate:
+        type: boolean
+        required: true
   workflow_dispatch:
     inputs:
       workload:
@@ -25,19 +30,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: discovery-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.mode || 'mixed' }}-${{ inputs.workload || 'release' }}
+  group: discovery-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.release_gate && 'release-gate' || inputs.mode || 'profile' }}-${{ inputs.workload || 'release' }}
   cancel-in-progress: true
 
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: inputs.release_gate || github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && '["baseline"]' || inputs.workload == 'scale' && '["scale"]' || inputs.workload == 'stress' && '["stress"]' || '["baseline","growth"]') }}
+        tier: ${{ fromJSON(inputs.release_gate && '["baseline","growth"]' || (github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && '["baseline"]' || inputs.workload == 'scale' && '["scale"]' || inputs.workload == 'stress' && '["stress"]' || '["baseline","growth"]') }}
     services:
       postgres:
         image: postgres:19
@@ -96,13 +101,26 @@ jobs:
       BCRYPT_ROUNDS: '4'
       BASELINE_REVISION: ${{ inputs.normalized_revision }}
       TIER: ${{ matrix.tier }}
-      DISCOVERY_PROFILE_ONLY: ${{ (inputs.mode == 'profile' || github.event_name == 'pull_request') && 'true' || 'false' }}
+      DISCOVERY_PROFILE_ONLY: ${{ !inputs.release_gate && (inputs.mode == 'profile' || github.event_name == 'pull_request') && 'true' || 'false' }}
+      DISCOVERY_RELEASE_GATE: ${{ inputs.release_gate && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Resolve and verify exact release comparison revision
+        if: inputs.release_gate
+        env:
+          CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_REVISION"
+          revision=$(cat .github/discovery-normalized-revision)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          test "$revision" != "$CANDIDATE_REVISION"
+          git cat-file -e "$revision^{commit}"
+          printf 'BASELINE_REVISION=%s\n' "$revision" >> "$GITHUB_ENV"
 
       - name: Verify benchmark runner failure and completeness contracts
         run: python3 scripts/test-benchmark-public-discovery.py
@@ -232,7 +250,7 @@ jobs:
           done
 
       - name: Install identical verified FrankenPHP runtime
-        if: github.event.label.name != 'verify-octane-navigation'
+        if: inputs.release_gate || github.event.label.name != 'verify-octane-navigation'
         env:
           FRANKENPHP_RELEASE_API_TOKEN: ${{ github.token }}
         run: |
@@ -244,7 +262,7 @@ jobs:
           fi
 
       - name: Load exact synthetic tier and record hardware
-        if: github.event.label.name != 'verify-octane-navigation'
+        if: inputs.release_gate || github.event.label.name != 'verify-octane-navigation'
         id: fixture
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"
@@ -269,14 +287,14 @@ jobs:
           psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
 
       - name: Verify Redis interruption and stale payload recovery
-        if: matrix.tier == 'baseline' && github.event.label.name != 'verify-octane-navigation'
+        if: matrix.tier == 'baseline' && (inputs.release_gate || github.event.label.name != 'verify-octane-navigation')
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
           REDIS_MAX_RETRIES: '0'
         run: bash scripts/verify-discovery-redis-recovery.sh
 
       - name: Compare baseline and candidate or measure isolated candidate latency
-        if: github.event.label.name != 'verify-octane-navigation'
+        if: inputs.release_gate || github.event.label.name != 'verify-octane-navigation'
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: bash scripts/compare-public-discovery.sh
@@ -290,7 +308,7 @@ jobs:
           test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
 
       - name: Publish compact comparison diagnostics
-        if: ${{ always() && github.event.label.name != 'verify-octane-navigation' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ always() && (inputs.release_gate || github.event.label.name != 'verify-octane-navigation') && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
 
       - name: Measure candidate rank expression indexes in a rolled-back transaction
@@ -331,6 +349,11 @@ jobs:
           python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
           import json, pathlib, sys
           result = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          import os, subprocess
+          if os.environ["DISCOVERY_RELEASE_GATE"] == "true":
+              expected = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+              if result.get("candidate_revision") != expected or result.get("baseline_revision") != os.environ["BASELINE_REVISION"] or result.get("tier") != os.environ["TIER"] or result.get("release_tier") is not True:
+                  raise SystemExit("Release benchmark evidence does not match the exact revisions and tier")
           if not result["http_and_mixed_write_evidence_valid"] or not result["accepted"]:
               print(json.dumps({"errors": result.get("errors"), "material_regressions": result.get("material_regressions"), "absolute_budget_misses": result.get("absolute_budget_misses")}, indent=2))
               raise SystemExit("Mixed HTTP comparison did not satisfy the practical performance gate")

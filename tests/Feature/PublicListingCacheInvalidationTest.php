@@ -154,7 +154,6 @@ it('clears majlis listing cache when event is submitted from public submit form'
         ->assertHasNoErrors()
         ->assertRedirect(route('submit-event.success'));
 
-
     assertMajlisCacheWasCleared($keys);
     assertHomepageStatsCacheWasCleared($homepageKeys);
 });
@@ -218,12 +217,10 @@ it('clears homepage stats cache when event key people are created or deleted', f
         'visibility' => 'public',
     ]);
 
-
     assertHomepageStatsCacheWasCleared($homepageKeysAfterCreate);
 
     $homepageKeysAfterDelete = primeHomepageStatsCache();
     $eventKeyPerson->delete();
-
 
     assertHomepageStatsCacheWasCleared($homepageKeysAfterDelete);
 });
