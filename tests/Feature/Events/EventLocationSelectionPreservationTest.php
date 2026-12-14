@@ -103,3 +103,34 @@ it('locks the event before reading its location invalidation snapshot', function
         ->and($snapshot)->not->toBeFalse()
         ->and($eventLock)->toBeLessThan($snapshot);
 });
+
+it('locks a changed default venue before acquiring the discovery generation lock', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    $oldVenue = Venue::factory()->create();
+    $newVenue = Venue::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'default_venue_id' => $oldVenue->getKey(),
+    ]);
+
+    $connection = $event->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $event->update(['default_venue_id' => $newVenue->getKey()]);
+        $queries = collect($connection->getQueryLog())->pluck('query');
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    $venueLock = $queries->search(static fn (string $sql): bool => str_contains($sql, 'from "venues"') && str_contains($sql, 'for update'));
+    $generationLock = $queries->search(static fn (string $sql): bool => str_contains($sql, 'pg_advisory_xact_lock'));
+
+    expect($venueLock)->not->toBeFalse()
+        ->and($generationLock)->not->toBeFalse()
+        ->and($venueLock)->toBeLessThan($generationLock);
+});

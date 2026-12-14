@@ -11,7 +11,6 @@ use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Owns event-level event_locations rows behind Event::syncLocation and the
@@ -55,7 +54,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         string $eventId,
         bool $venueChanged,
     ): bool {
-        return DB::transaction(function () use ($eventId): bool {
+        return (new Event)->getConnection()->transaction(function () use ($eventId): bool {
             $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
             $changed = $this->syncLockedPrimaryFromSelection($event);

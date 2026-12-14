@@ -444,8 +444,8 @@ class FeatureServiceProvider extends FeatureModule
             'series' => Series::class,
         ]);
 
-        Event::observe(EventLifecycleObserver::class);
         Event::observe(EventLocationSyncObserver::class);
+        Event::observe(EventLifecycleObserver::class);
         Event::observe(EventObserver::class);
         EventTerm::observe(EventTermObserver::class);
         EventKeyPerson::observe(EventKeyPersonObserver::class);

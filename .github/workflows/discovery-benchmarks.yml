@@ -320,6 +320,15 @@ jobs:
           test "$DB_DATABASE" = ilmu360_discovery_benchmark
           timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
 
+      - name: Measure candidate discovery search and selection indexes in a rolled-back transaction
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$DB_HOST" = 127.0.0.1
+          test "$PGHOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          timeout --kill-after=10s 15m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-query-indexes.sql > "$RUNNER_TEMP/discovery/query-index-experiment.txt" 2>&1
+
       - name: Verify synthetic PostgreSQL backup and restore
         if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'baseline' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         timeout-minutes: 10
