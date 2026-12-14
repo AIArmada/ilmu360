@@ -634,8 +634,7 @@ jobs:
       - name: Install Share Cards renderer runtime
         run: |
           if ! command -v pango-view >/dev/null || ! command -v fc-list >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
+            bash .github/scripts/install-ubuntu-runtime-packages.sh pango1.0-tools fontconfig
           fi
           command -v pango-view
           php -r 'if (!extension_loaded("gd")) exit(1);'
@@ -1140,8 +1139,7 @@ jobs:
       - name: Install Share Cards renderer runtime
         run: |
           if ! command -v pango-view >/dev/null || ! command -v fc-list >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
+            bash .github/scripts/install-ubuntu-runtime-packages.sh pango1.0-tools fontconfig
           fi
           command -v pango-view
           php -r 'if (!extension_loaded("gd")) exit(1);'
