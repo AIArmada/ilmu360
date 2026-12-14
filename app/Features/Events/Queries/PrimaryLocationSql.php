@@ -25,19 +25,31 @@ final readonly class PrimaryLocationSql implements Expression
         return new self("coalesce({$eventsTable}.default_venue_id, {$primaryVenue})");
     }
 
-    public static function effectiveOccurrenceVenue(string $eventsTable, string $occurrencesTable): self
+    public static function effectiveOccurrenceVenue(string $eventsTable, string $eventLocationAlias, string $occurrenceLocationAlias): self
     {
         $eventsTable = self::identifier($eventsTable);
-        $occurrencesTable = self::identifier($occurrencesTable);
-        $locationsTable = self::table();
-        $eventVenue = self::effectiveVenue($eventsTable)->sql;
-        $occurrenceVenue = "(select scoped.venue_id from {$locationsTable} as scoped"
-            ." where scoped.event_id = {$eventsTable}.id and scoped.event_occurrence_id = {$occurrencesTable}.id"
-            .' and scoped.event_session_id is null and scoped.status = \'active\' and scoped.visibility = \'public\''
-            .' and scoped.venue_id is not null'
-            .' order by case when scoped.location_role = \'primary\' then 0 else 1 end, scoped.sort_order, scoped.created_at, scoped.id limit 1)';
+        $eventLocationAlias = self::identifier($eventLocationAlias);
+        $occurrenceLocationAlias = self::identifier($occurrenceLocationAlias);
 
-        return new self("coalesce({$occurrenceVenue}, {$eventVenue})");
+        return new self("coalesce({$occurrenceLocationAlias}.venue_id, {$eventsTable}.default_venue_id, {$eventLocationAlias}.venue_id)");
+    }
+
+    public static function selectedOccurrenceRowsQuery(): QueryBuilder
+    {
+        return (new Event)->getConnection()->table(self::table())
+            ->select(['event_id', 'event_occurrence_id', 'venue_id'])
+            ->distinct('event_id', 'event_occurrence_id')
+            ->whereNotNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->where('status', 'active')
+            ->where('visibility', 'public')
+            ->whereNotNull('venue_id')
+            ->orderBy('event_id')
+            ->orderBy('event_occurrence_id')
+            ->orderByRaw("case when location_role = 'primary' then 0 else 1 end")
+            ->orderBy('sort_order')
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     public static function venueExists(string $eventsTable, string $venueTable): self

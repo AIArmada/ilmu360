@@ -1031,7 +1031,14 @@ final readonly class EventFilterQueryBuilder
 
     public function applyOccurrenceNearby(QueryBuilder $query, float $latitude, float $longitude, int $radiusKm): void
     {
-        $venue = PrimaryLocationSql::effectiveOccurrenceVenue('ev', 'occ');
+        $query
+            ->leftJoinSub(PrimaryLocationSql::selectedRowsQuery(), 'nearby_event_location', 'nearby_event_location.event_id', '=', 'ev.id')
+            ->leftJoinSub(PrimaryLocationSql::selectedOccurrenceRowsQuery(), 'nearby_occurrence_location', static function ($join): void {
+                $join->on('nearby_occurrence_location.event_id', '=', 'ev.id')
+                    ->on('nearby_occurrence_location.event_occurrence_id', '=', 'occ.id');
+            });
+
+        $venue = PrimaryLocationSql::effectiveOccurrenceVenue('ev', 'nearby_event_location', 'nearby_occurrence_location');
 
         $query->whereRaw('coalesce(occ.delivery_mode, ev.delivery_mode, ?) in (?, ?)', [
             EventFormat::InPerson->value,

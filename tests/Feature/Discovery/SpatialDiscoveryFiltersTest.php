@@ -242,8 +242,9 @@ it('ranks nearby events by exact distance without replacing an explicit venue wi
         DB::disableQueryLog();
     }
 
-    expect($queries->contains(static fn (string $sql): bool => str_contains($sql, 'nearby_owners.addressable_id = coalesce(')
-        && str_contains($sql, 'nearby_owners.addressable_type = case when')))->toBeTrue();
+    expect($queries->contains(static fn (string $sql): bool => str_contains($sql, 'join lateral')
+        && str_contains($sql, 'nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id,')
+        && str_contains($sql, 'nearby_addressables.addressable_type = case when')))->toBeTrue();
 
     expect($hits->eventIds)->toBe([(string) $institutionEvent->id, (string) $venueEvent->id])
         ->and($hits->total)->toBe(2)

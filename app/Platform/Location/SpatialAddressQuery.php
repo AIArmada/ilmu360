@@ -386,26 +386,27 @@ final readonly class SpatialAddressQuery
         $grammar = $query->getGrammar();
 
         if ($this->isPostgisActive()) {
-            $nearbyOwners = $connection->table("{$addressesTable} as nearby_addresses")
-                ->join("{$addressablesTable} as nearby_addressables", 'nearby_addressables.address_id', '=', 'nearby_addresses.id')
-                ->where('nearby_addressables.is_primary', true)
-                ->whereIn('nearby_addressables.addressable_type', [$venueMorphType, $institutionMorphType])
-                ->whereNotNull('nearby_addresses.location')
-                ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
-                ->select('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type')
-                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat])
-                ->groupBy('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type');
-
             $venue = $effectiveVenueSql->getValue($grammar);
             $venueExists = $venueExistsSql->getValue($grammar);
+            $effectiveVenue = $connection->query()
+                ->selectRaw("({$venue}) as venue_id")
+                ->offset(0);
+
+            $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
+                ->join("{$addressesTable} as nearby_addresses", 'nearby_addresses.id', '=', 'nearby_addressables.address_id')
+                ->whereRaw("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$institutionIdExpression})")
+                ->whereRaw('nearby_addressables.addressable_type = case when nearby_effective_venue.venue_id is null then ? else ? end', [$institutionMorphType, $venueMorphType])
+                ->where('nearby_addressables.is_primary', true)
+                ->whereNotNull('nearby_addresses.location')
+                ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
+                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat])
+                ->havingRaw('count(*) > 0');
 
             $query
-                ->joinSub($nearbyOwners, 'nearby_owners', function ($join) use ($venue, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
-                    $join->whereRaw("nearby_owners.addressable_id = coalesce(({$venue}), {$institutionIdExpression})")
-                        ->whereRaw("nearby_owners.addressable_type = case when ({$venue}) is null then ? else ? end", [$institutionMorphType, $venueMorphType]);
-                })
-                ->where(function ($owner) use ($venueExists, $institutionMorphType): void {
-                    $owner->where('nearby_owners.addressable_type', $institutionMorphType)
+                ->joinLateral($effectiveVenue, 'nearby_effective_venue')
+                ->joinLateral($ownerDistance, 'nearby_owners')
+                ->where(function ($owner) use ($venueExists): void {
+                    $owner->whereNull('nearby_effective_venue.venue_id')
                         ->orWhereRaw($venueExists);
                 })
                 ->select($columns)
