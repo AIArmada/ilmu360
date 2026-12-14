@@ -14,7 +14,8 @@ use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSu
 use App\Features\Events\Actions\Authoring\SyncEventAssociationsAction;
 use App\Features\Events\Actions\Scheduling\ResolveInstitutionalPrayerSlotGroupAction;
 use App\Features\Events\Api\EventAuthoring;
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Event;
+use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use RuntimeException;
@@ -49,7 +50,7 @@ final readonly class PersistNewEventSubmissionAction
 
         if ($parentCreated) {
             $event = $this->createParent($submission, $groupIdentity);
-        } elseif ($groupIdentity !== null && ! $occurrencePendingReview) {
+        } elseif (! $occurrencePendingReview) {
             $this->storeGroupIdentity($event, $groupIdentity);
         }
 
@@ -61,11 +62,13 @@ final readonly class PersistNewEventSubmissionAction
         );
 
         if (! $occurrencePendingReview) {
-            $event->forceFill([
+            if (! $event->forceFill([
                 'schedule_kind' => $event->occurrences()->whereState('status', Scheduled::class)->count() > 1
                     ? ScheduleKind::CustomChain
                     : ScheduleKind::Single,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Event schedule kind was not saved.');
+            }
         }
 
         $submissionData = [
@@ -105,7 +108,7 @@ final readonly class PersistNewEventSubmissionAction
             ? null
             : ['public_submission_group' => Arr::only($groupIdentity, ['key', 'institution_id', 'category_ids', 'prayer_slot'])];
 
-        $event = EventModel::query('event')->create(array_merge([
+        $event = Event::query()->create(array_merge([
             'title' => $title,
             'slug' => $this->authoring->eventSlug(
                 $groupIdentity['slug_title'] ?? $title,
@@ -124,13 +127,13 @@ final readonly class PersistNewEventSubmissionAction
             'metadata' => $metadata,
         ], $submission->autoApproved ? ['status' => 'pending'] : []));
 
-        if (! $event instanceof PackageEvent) {
-            throw new RuntimeException('Expected the event model to extend the events package model.');
+        if (! $event->exists) {
+            throw new RuntimeException('Event parent was not created.');
         }
 
         $primaryOrganizer = $groupIdentity === null
             ? $submission->primaryOrganizer
-            : EventModel::query('institution')->find($groupIdentity['institution_id']) ?? $submission->primaryOrganizer;
+            : Institution::query()->find($groupIdentity['institution_id']) ?? $submission->primaryOrganizer;
 
         $this->authoring->syncPrimaryOrganizer(
             (string) $event->getKey(),
@@ -167,6 +170,8 @@ final readonly class PersistNewEventSubmissionAction
             'prayer_slot',
         ]);
 
-        $event->forceFill(['metadata' => $metadata])->save();
+        if (! $event->forceFill(['metadata' => $metadata])->save()) {
+            throw new RuntimeException('Event group identity was not saved.');
+        }
     }
 }

@@ -360,6 +360,8 @@ it('rejects out-of-range coordinates and inverted bounds before building SQL', f
 });
 
 it('returns no covering areas when PostGIS is not active', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
+
     $areas = (new SpatialAddressQuery)->resolveCoveringAreas(3.1390, 101.6869, 'MY');
 
     expect($areas)->toBeEmpty()

@@ -1031,6 +1031,7 @@ class ContributionController extends FrontendController
         $contribution = ContributionRequest::query()->findOrFail($requestId);
 
         foreach ($mediaFields as $field) {
+            /** @var UploadedFile|array<array-key, mixed>|null $upload */
             $upload = $request->file($field);
             foreach (Arr::wrap($upload) as $file) {
                 if (! $file instanceof UploadedFile) {

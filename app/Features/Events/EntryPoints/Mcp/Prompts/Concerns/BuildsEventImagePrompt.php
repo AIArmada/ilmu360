@@ -219,7 +219,7 @@ trait BuildsEventImagePrompt
 
     private function imageResponseForMedia(Media $media, int &$remaining, int $perImageLimit): ?Response
     {
-        $mimeType = $media->mime_type;
+        $mimeType = $media->getAttribute('mime_type');
 
         if (! is_string($mimeType) || ! str_starts_with($mimeType, 'image/')) {
             return null;
@@ -227,7 +227,7 @@ trait BuildsEventImagePrompt
 
         $limit = min($remaining, $perImageLimit);
         $conversion = $media->hasGeneratedConversion('ai_reference') ? 'ai_reference' : '';
-        $disk = $conversion === '' ? $media->disk : $media->conversions_disk;
+        $disk = $media->getAttribute($conversion === '' ? 'disk' : 'conversions_disk');
         $path = $media->getPathRelativeToRoot($conversion);
 
         if ($path === '' || ! is_string($disk) || $disk === '') {

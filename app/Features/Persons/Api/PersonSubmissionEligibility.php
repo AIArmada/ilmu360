@@ -29,6 +29,6 @@ final readonly class PersonSubmissionEligibility
      */
     public static function ineligible(array $reasons): self
     {
-        return new self(false, array_values($reasons));
+        return new self(false, $reasons);
     }
 }

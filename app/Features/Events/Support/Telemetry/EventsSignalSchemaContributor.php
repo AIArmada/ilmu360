@@ -4,33 +4,24 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class EventsSignalSchemaContributor implements SignalSchemaContributor
+final class EventsSignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return $event === 'event.occurrence_review_requested'
-            || str_starts_with($event, 'moderation.')
-            || str_starts_with($event, 'admin.event_cover.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'admin.event_cover.generated' => ['event_id', 'event_status'],
-            'event.occurrence_review_requested' => ['event_id', 'event_occurrence_id'],
-            'moderation.event.occurrence_*' => [
-                'event_id', 'event_occurrence_id', 'submission_id', 'moderation_action',
-                'previous_status', 'current_status', 'moderator_id', 'reason_code', 'has_note',
-            ],
-            'moderation.event.*' => [
-                'event_id', 'moderation_action', 'previous_status', 'current_status',
-                'moderator_id', 'reason_code', 'has_note',
-            ],
+            'admin.event_cover.generated' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'event_status' => ['type' => 'string', 'sensitivity' => 'analytics']],
+            'event.occurrence_review_requested' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'event_occurrence_id' => ['type' => 'string', 'sensitivity' => 'analytics']],
+            'moderation.event.occurrence_approved' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'event_occurrence_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'submission_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.occurrence_rejected' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'event_occurrence_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'submission_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.submitted' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.approved' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.needs_changes_requested' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.rejected' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.cancelled' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.reconsidered' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.reverted_to_draft' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'moderation.event.remoderated' => ['event_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'moderation_action' => ['type' => 'string', 'sensitivity' => 'analytics'], 'previous_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'current_status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'reason_code' => ['type' => 'string', 'sensitivity' => 'analytics'], 'has_note' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
         ];
     }
 }

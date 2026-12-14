@@ -4,23 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class IdentitySignalSchemaContributor implements SignalSchemaContributor
+final class IdentitySignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'auth.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'auth.login' => ['method', 'created_account'],
-            'auth.signup.completed' => ['has_email', 'has_phone'],
+            'auth.login' => ['method' => ['type' => 'string', 'sensitivity' => 'analytics'], 'created_account' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
+            'auth.signup.completed' => ['has_email' => ['type' => 'boolean', 'sensitivity' => 'analytics'], 'has_phone' => ['type' => 'boolean', 'sensitivity' => 'analytics']],
             'auth.password_reset.completed' => [],
             'auth.email_verified' => [],
         ];

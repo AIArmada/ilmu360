@@ -14,7 +14,6 @@ use App\Platform\Admin\FilamentWidgetRegistry;
 use App\Platform\Api\Admin\AdminMutationHookRegistry;
 use App\Platform\Api\Admin\AdminResourceHookRegistry;
 use App\Platform\Api\Admin\RecordActionContributorRegistry;
-use App\Platform\Api\Frontend\Contributors\MobileTelemetryFormContractContributor;
 use App\Platform\Api\Frontend\FrontendFormContractRegistry;
 use App\Platform\Api\Member\MemberResourceHookRegistry;
 use App\Platform\Api\Member\MemberWorkflowToolRegistry;
@@ -79,10 +78,6 @@ class AdminRegistryServiceProvider extends ServiceProvider
         Table::configureUsing(static fn (Table $table): Table => $table
             ->paginationPageOptions([10, 25, 50, 100])
             ->defaultPaginationPageOption(25));
-
-        $contracts = $this->app->make(FrontendFormContractRegistry::class);
-
-        $contracts->register(MobileTelemetryFormContractContributor::class);
 
         $this->app->booted(function (): void {
             $this->app->make(AdminResourceHookRegistry::class)->register(

@@ -20,7 +20,6 @@ use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Models\User;
-use BackedEnum;
 use Carbon\CarbonInterface;
 
 /**
@@ -47,12 +46,8 @@ final class SubmitEventPrefill
         ]);
 
         $eventVisibility = $event->visibility;
-        $eventFormat = $event->delivery_mode instanceof EventFormat
-            ? $event->delivery_mode->value
-            : (is_string($event->delivery_mode) && $event->delivery_mode !== '' ? $event->delivery_mode : EventFormat::InPerson->value);
-        $eventGender = $event->gender instanceof EventGenderRestriction
-            ? $event->gender->value
-            : (is_string($event->gender) && $event->gender !== '' ? $event->gender : EventGenderRestriction::All->value);
+        $eventFormat = $event->delivery_mode !== null && $event->delivery_mode !== '' ? $event->delivery_mode : EventFormat::InPerson->value;
+        $eventGender = $event->gender !== null && $event->gender !== '' ? $event->gender : EventGenderRestriction::All->value;
         $classifications = $event->classifications;
 
         $defaults = [
@@ -103,9 +98,7 @@ final class SubmitEventPrefill
             'persons' => self::personState($event, $actor, includePrivate: true),
             'other_key_people' => self::otherKeyPeopleState($event, $actor, includePrivate: true),
             'languages' => self::languageState($event),
-            'visibility' => $eventVisibility instanceof EventVisibility
-                ? $eventVisibility->value
-                : (is_string($eventVisibility) && $eventVisibility !== '' ? $eventVisibility : EventVisibility::Public->value),
+            'visibility' => $eventVisibility->value ?? EventVisibility::Public->value,
         ];
 
         $firstSession = is_array($event->metadata ?? null)
@@ -150,12 +143,8 @@ final class SubmitEventPrefill
         $resolvedCountryId = $timing->resolveSubmissionCountryId($countryId);
         $conversionTimezone = $timing->defaultSubmissionTimezone($resolvedCountryId, $duplicateEvent->timezone)
             ?? config('app.timezone', 'UTC');
-        $eventFormat = $duplicateEvent->delivery_mode instanceof EventFormat
-            ? $duplicateEvent->delivery_mode->value
-            : (is_string($duplicateEvent->delivery_mode) ? $duplicateEvent->delivery_mode : EventFormat::InPerson->value);
-        $gender = $duplicateEvent->gender instanceof EventGenderRestriction
-            ? $duplicateEvent->gender->value
-            : (is_string($duplicateEvent->gender) ? $duplicateEvent->gender : EventGenderRestriction::All->value);
+        $eventFormat = $duplicateEvent->delivery_mode ?? EventFormat::InPerson->value;
+        $gender = $duplicateEvent->gender ?? EventGenderRestriction::All->value;
         $defaults = [
             'title' => $duplicateEvent->title,
             'description' => self::duplicateDescription($duplicateEvent),
@@ -249,9 +238,7 @@ final class SubmitEventPrefill
 
     public static function duplicateVisibility(Event $event): string
     {
-        return $event->visibility instanceof EventVisibility
-            ? $event->visibility->value
-            : (is_string($event->visibility) && $event->visibility !== '' ? $event->visibility : EventVisibility::Public->value);
+        return $event->visibility->value ?? EventVisibility::Public->value;
     }
 
     private static function duplicateDescription(Event $duplicateEvent): string
@@ -302,12 +289,8 @@ final class SubmitEventPrefill
             }
         }
 
-        $prayerReference = $duplicateEvent->prayer_reference instanceof BackedEnum
-            ? (string) $duplicateEvent->prayer_reference->value
-            : (is_string($duplicateEvent->prayer_reference) ? $duplicateEvent->prayer_reference : null);
-        $prayerOffset = $duplicateEvent->prayer_offset instanceof BackedEnum
-            ? (string) $duplicateEvent->prayer_offset->value
-            : (is_string($duplicateEvent->prayer_offset) ? $duplicateEvent->prayer_offset : null);
+        $prayerReference = $duplicateEvent->prayer_reference;
+        $prayerOffset = $duplicateEvent->prayer_offset;
 
         if (is_string($prayerReference) && $prayerReference !== '') {
             foreach (EventPrayerTime::cases() as $prayerTime) {
@@ -402,9 +385,7 @@ final class SubmitEventPrefill
         $access = app(SubmissionEntityAccess::class);
         $submitter = $actor;
         $defaults = [];
-        $eventFormat = $duplicateEvent->delivery_mode instanceof EventFormat
-            ? $duplicateEvent->delivery_mode->value
-            : (is_string($duplicateEvent->delivery_mode) ? $duplicateEvent->delivery_mode : EventFormat::InPerson->value);
+        $eventFormat = $duplicateEvent->delivery_mode ?? EventFormat::InPerson->value;
         $organizer = $duplicateEvent->primaryOrganizerInvolvement;
         $organizerId = $organizer?->involveable_id;
         $institutionId = is_string($duplicateEvent->institution_id) ? $duplicateEvent->institution_id : null;
@@ -442,7 +423,7 @@ final class SubmitEventPrefill
             $defaults['location_type'] = 'institution';
             $defaults['location_institution_id'] = $institutionId;
             $defaults['location_same_as_institution'] = ($defaults['primary_organizer_kind'] ?? null) === 'institution'
-                && ($defaults['primary_organizer_id'] ?? null) === $institutionId;
+                && $defaults['primary_organizer_id'] === $institutionId;
         }
 
         return $defaults;

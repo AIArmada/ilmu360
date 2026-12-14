@@ -4,23 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class DiscoverySignalSchemaContributor implements SignalSchemaContributor
+final class DiscoverySignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'search.') || str_starts_with($event, 'listing.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'search.executed' => ['interaction_type', 'surface', 'query_length', 'filter_keys', 'result_count', 'zero_results', 'saved_search_id'],
-            'listing.filtered' => ['interaction_type', 'surface', 'filter_keys', 'result_count', 'zero_results', 'saved_search_id'],
+            'search.executed' => ['interaction_type' => ['type' => 'string', 'sensitivity' => 'analytics'], 'surface' => ['type' => 'string', 'sensitivity' => 'analytics'], 'filter_keys' => ['type' => 'array', 'sensitivity' => 'analytics'], 'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics']],
+            'listing.filtered' => ['interaction_type' => ['type' => 'string', 'sensitivity' => 'analytics'], 'surface' => ['type' => 'string', 'sensitivity' => 'analytics'], 'filter_keys' => ['type' => 'array', 'sensitivity' => 'analytics'], 'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics']],
         ];
     }
 }

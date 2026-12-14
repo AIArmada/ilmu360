@@ -460,9 +460,7 @@ final class InstitutionDirectoryController extends FrontendController
         $addressModel = $institution->primaryAddress();
         $institutionMedia = $this->institutionCardMediaData($institution);
         $type = $institution->type;
-        $institutionType = $type instanceof InstitutionType
-            ? $type->value
-            : (is_string($type) ? $type : null);
+        $institutionType = $type?->value;
 
         return new InstitutionDetailData(
             id: (string) $institution->id,

@@ -27,7 +27,7 @@ final readonly class SubmittedFieldNormalizer
      */
     public static function normalizeDonationChannelRowsForComparison(array $rows): array
     {
-        return array_values(array_map(static function (mixed $row): array {
+        return array_map(static function (mixed $row): array {
             $canonical = DonationPayoutNormalizer::canonicalRow($row);
 
             if ($canonical['currency'] === null && in_array($canonical['method'], ['duitnow', 'ewallet'], true)) {
@@ -35,7 +35,7 @@ final readonly class SubmittedFieldNormalizer
             }
 
             return $canonical;
-        }, array_values(array_filter($rows, is_array(...)))));
+        }, array_values(array_filter($rows, is_array(...))));
     }
 
     public static function isPhoneContactType(mixed $type): bool

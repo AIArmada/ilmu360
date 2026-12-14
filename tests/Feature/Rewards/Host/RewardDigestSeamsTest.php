@@ -8,17 +8,13 @@ declare(strict_types=1);
 // through the Api only.
 
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
-use App\Features\Rewards\Actions\GratitudeDigests\CancelRewardDigestAction;
-use App\Features\Rewards\Actions\GratitudeDigests\DispatchDueRewardDigestsAction;
 use App\Features\Rewards\Actions\GratitudeDigests\GratitudeDigestAction;
-use App\Features\Rewards\Actions\GratitudeDigests\PlanRewardGratitudeDigestAction;
 use App\Features\Rewards\Api\GratitudeDigest;
 use App\Features\Rewards\Api\GratitudeDigestSnapshot;
 use App\Features\Rewards\FeatureServiceProvider as RewardsFeatureServiceProvider;
 use App\Features\Rewards\Models\RewardDigestSlot;
 use App\Features\Rewards\Support\DigestRewardGratitudePlanner;
 use App\Features\Rewards\Support\RewardsModel;
-use App\Platform\FeatureCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Tests\Feature\Rewards\Host\Support\RewardCharacterizationFixtures;
@@ -59,24 +55,11 @@ it('binds the gratitude digest Api to the feature action and keeps its surface s
         ->and($sources)->not->toContain('App\\Support\\');
 });
 
-it('claims reward_digest_slots with exactly the three gratitude digest writers', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
-    $manifest = json_decode(
-        (string) file_get_contents(base_path('app/Features/Rewards/feature.json')), true, 512, JSON_THROW_ON_ERROR,
-    );
-    $providers = require base_path('bootstrap/providers.php');
+it('declares the Rewards feature ownership', function (): void {
+    $manifest = json_decode((string) file_get_contents(app_path('Features/Rewards/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
-    expect($manifest['owns'] ?? null)->toBe([
-        'table:reward_digest_slots' => [
-            PlanRewardGratitudeDigestAction::class,
-            DispatchDueRewardDigestsAction::class,
-            CancelRewardDigestAction::class,
-        ],
-    ])
-        ->and($catalog['owners']['table:reward_digest_slots'] ?? null)->toBe('Rewards')
-        ->and(array_keys(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'Rewards')))
-        ->toEqualCanonicalizing(['table:reward_digest_slots', ...$manifest['package_owned']])
-        ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'Rewards'])
+        ->and($manifest['owns'])->toBe(['table:reward_digest_slots'])
         ->and(app()->getLoadedProviders())->toHaveKey(RewardsFeatureServiceProvider::class);
 });
 

@@ -12,7 +12,13 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** @property-read Event|null $event */
+/**
+ * @property-read Event|null $event
+ * @property-read EventChangeType $update_type
+ * @property-write EventChangeType|string $update_type
+ * @property-read EventChangeSeverity $severity
+ * @property-write EventChangeSeverity|string $severity
+ */
 class EventChangeAnnouncement extends EventUpdate
 {
     #[\Override]

@@ -1,18 +1,21 @@
 {
-  "schema": 1,
-  "name": "Contributions",
-  "owns": {
-    "store:verified-institution-maps-selections": [
-      "App\\Features\\Contributions\\Persistence\\CacheVerifiedInstitutionMapsSelections"
+    "schema": 1,
+    "name": "Contributions",
+    "owns": [
+        "store:verified-institution-maps-selections",
+        "table:contribution_requests"
     ],
-    "table:contribution_requests": [
-      "App\\Features\\Contributions\\Actions\\ApproveContributionRequestAction",
-      "App\\Features\\Contributions\\Actions\\CancelContributionRequestAction",
-      "App\\Features\\Contributions\\Actions\\DeleteContributionRequestsAction",
-      "App\\Features\\Contributions\\Actions\\RejectContributionRequestAction",
-      "App\\Features\\Contributions\\Actions\\SubmitContributionCreateRequestAction",
-      "App\\Features\\Contributions\\Actions\\SubmitContributionUpdateRequestAction",
-      "App\\Features\\Contributions\\Actions\\ManageContributionAccountAttributionAction"
+    "exports": [
+        "EntryPoints/ApiDocumentation/ContributionsSchemasContributor.php",
+        "EntryPoints/Http/ContributionController.php",
+        "EntryPoints/Http/ContributionRequestReviewController.php",
+        "EntryPoints/Livewire/Pages/Index.php",
+        "EntryPoints/Livewire/Pages/SubmitInstitution.php",
+        "EntryPoints/Livewire/Pages/SubmitPerson.php",
+        "EntryPoints/Livewire/Pages/SubmitReference.php",
+        "EntryPoints/Livewire/Pages/SuggestUpdate.php",
+        "Exceptions/ContributionRequestNotPendingException.php",
+        "FeatureServiceProvider.php",
+        "Models/ContributionRequest.php"
     ]
-  }
 }

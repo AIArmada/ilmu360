@@ -22,7 +22,17 @@ fi
 
 echo "==> Verifying PHP 8.6 CLI and required runtime extensions"
 php -r 'if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6 || !extension_loaded("pdo_pgsql") || !extension_loaded("redis")) { fwrite(STDERR, "PHP 8.6 with pdo_pgsql and redis is required.\n"); exit(1); }'
+echo "==> Verifying the pinned Commerce source and installing locked runtime dependencies"
+sh scripts/verify-commerce-source.sh
+composer validate --no-check-publish --no-check-all
+composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts
+php scripts/verify-commerce-install.php
 composer check-platform-reqs --no-dev
+
+echo "==> Clearing stale package manifests and discovering installed packages"
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+php artisan config:clear --ansi
+php artisan package:discover --ansi --no-interaction
 
 echo "==> Validating provisioned Passport keys and application boot"
 php artisan about --only=environment --ansi
@@ -46,7 +56,7 @@ echo "==> Clearing Laravel caches"
 php artisan optimize:clear --ansi
 
 echo "==> Running database migrations"
-php artisan migrate --force --ansi
+php artisan migrate --force --ansi --no-interaction
 
 echo "==> Publishing Filament assets for the installed packages"
 php artisan filament:assets --no-interaction --ansi

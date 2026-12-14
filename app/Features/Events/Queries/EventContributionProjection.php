@@ -184,26 +184,20 @@ final readonly class EventContributionProjection implements ContributionProjecti
             'starts_at' => $event->starts_at?->toDateTimeString(),
             'ends_at' => $event->ends_at?->toDateTimeString(),
             'timezone' => $event->timezone,
-            'timing_mode' => $event->timing_mode instanceof BackedEnum
-                ? $event->timing_mode->value
-                : (is_string($event->timing_mode) && $event->timing_mode !== '' ? $event->timing_mode : null),
-            'prayer_reference' => $event->prayer_reference instanceof BackedEnum
-                ? $event->prayer_reference->value
-                : (is_string($event->prayer_reference) && $event->prayer_reference !== '' ? $event->prayer_reference : null),
-            'prayer_offset' => $event->prayer_offset instanceof BackedEnum
-                ? $event->prayer_offset->value
-                : (is_string($event->prayer_offset) && $event->prayer_offset !== '' ? $event->prayer_offset : null),
+            'timing_mode' => $event->timing_mode !== '' ? $event->timing_mode : null,
+            'prayer_reference' => $event->prayer_reference !== '' ? $event->prayer_reference : null,
+            'prayer_offset' => $event->prayer_offset !== '' ? $event->prayer_offset : null,
             'prayer_display_text' => $event->prayer_display_text,
             // The persisted prayer day restores the form's event_date for
             // overnight starts (whose local day differs from the prayer
             // day) before helper-field derivation in UI/API/originals.
             'prayer_date' => $this->eventPrayerDate($event),
             'event_category_ids' => $event->classifications->where('taxonomy_code', EventCategoryCatalog::TAXONOMY_CODE)->pluck('event_term_id')->values()->all(),
-            'gender' => $event->gender instanceof BackedEnum ? $event->gender->value : (string) $event->gender,
+            'gender' => (string) $event->gender,
             'age_group' => $this->enumCollectionValues($event->age_group),
             'children_allowed' => (bool) $event->children_allowed,
             'is_muslim_only' => (bool) $event->is_muslim_only,
-            'event_format' => $event->delivery_mode instanceof BackedEnum ? $event->delivery_mode->value : (string) $event->delivery_mode,
+            'event_format' => (string) $event->delivery_mode,
             'visibility' => $event->visibility instanceof BackedEnum ? $event->visibility->value : (string) $event->visibility,
             'event_url' => $event->event_url,
             'live_url' => $event->live_url,

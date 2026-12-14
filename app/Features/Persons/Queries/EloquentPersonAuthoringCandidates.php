@@ -53,6 +53,10 @@ final readonly class EloquentPersonAuthoringCandidates implements PersonAuthorin
             ->exists();
     }
 
+    /**
+     * @param  list<mixed>  $personIds
+     * @return list<string>
+     */
     public function unusableIds(?AccountActor $submitter, array $personIds): array
     {
         $ids = array_values(array_unique(array_filter(

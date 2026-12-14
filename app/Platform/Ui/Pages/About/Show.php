@@ -11,7 +11,6 @@ class Show extends Component
 {
     public function render(): View
     {
-        /** @var array<string, mixed> $content */
         $content = trans('about');
 
         return view('livewire.pages.about.show', [

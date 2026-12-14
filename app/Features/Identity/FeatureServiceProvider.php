@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Identity;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Identity\Actions\RecordNewAccountAttributionAction;
 use App\Features\Identity\Api\AccountAccess;
 use App\Features\Identity\Api\AccountAdministration;
@@ -49,7 +50,7 @@ use App\Platform\Api\Frontend\FrontendFormContractRegistry;
 use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\ApiDocumentation\RequestExampleRegistry;
 use App\Platform\FeatureModule;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\AccountLifecycleContributor;
 use App\Shared\Auth\UserMorphType;
@@ -104,7 +105,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(UserResourceDefinition::class));
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new IdentitySignalSchemaContributor);
+        $this->app->make(EventCatalog::class)->register('ilmu360.identity', ['trusted'], (new IdentitySignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
         $this->app->make(RequestExampleRegistry::class)->register(new IdentityRequestExampleContributor);
         $this->app->make(FrontendFormContractRegistry::class)->register(AccountSettingsFormContractContributor::class);
     }

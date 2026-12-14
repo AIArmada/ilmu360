@@ -90,7 +90,8 @@
         "ysfkaya/filament-phone-input": "^4.2.7"
     },
     "require-dev": {
-        "driftingly/rector-laravel": "dev-main#6f77a4649796bfadd76aa31ba4302cec18cc22be",
+        "aiarmada/dune": "dev-main",
+        "driftingly/rector-laravel": "dev-main",
         "fakerphp/faker": "^1.24.1",
         "filament/blueprint": "^2.4.2",
         "itsgoingd/clockwork": "^5.3.5",
@@ -143,10 +144,8 @@
             "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan horizon:listen\" \"php artisan pail --timeout=0\" \"npm run dev\" --names=server,horizon,logs,vite --kill-others"
         ],
         "test": [
-            "./pest --parallel --tia --compact --exclude-group=real-driver"
-        ],
-        "test:drivers": [
-            "./pest --compact --group=real-driver"
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/dune tests"
         ],
         "tunnel": [
             "Composer\\Config::disableProcessTimeout",
@@ -162,8 +161,7 @@
             "@php artisan filament:upgrade"
         ],
         "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
-            "@php artisan boost:update --ansi"
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
@@ -175,11 +173,10 @@
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ],
-        "arch:boundaries": "@php tools/architecture-check.php",
-        "arch:writes": "@php -d max_memory_limit=1G vendor/bin/phpstan analyse -c tools/architecture-phpstan.neon --memory-limit=1G --no-progress",
-        "arch:check": [
-            "@arch:boundaries",
-            "@arch:writes"
+        "sync:dev": [
+            "@php artisan boost:update --ansi",
+            "@php vendor/bin/dune sync",
+            "@php vendor/bin/dune doctor"
         ]
     },
     "extra": {
@@ -210,6 +207,11 @@
             "name": "filament",
             "type": "composer",
             "url": "https://packages.filamentphp.com/composer"
+        },
+        {
+            "name": "dune",
+            "type": "vcs",
+            "url": "https://github.com/AIArmada/dune"
         }
     ]
 }

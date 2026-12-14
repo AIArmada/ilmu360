@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Support;
 
-use App\Platform\Models\MorphModelResolver;
+use App\Features\Rewards\Models\RewardDigestSlot;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Runtime model access for Rewards while its single app table model stays in the
@@ -24,15 +23,15 @@ final class RewardsModel
     public const string SLOT_CANCELLED = 'cancelled';
 
     /**
-     * @return class-string<Model>
+     * @return class-string<RewardDigestSlot>
      */
     public static function digestSlot(): string
     {
-        return MorphModelResolver::resolve('reward_digest_slot');
+        return RewardDigestSlot::class;
     }
 
     /**
-     * @return Builder<\App\Features\Rewards\Models\RewardDigestSlot>
+     * @return Builder<RewardDigestSlot>
      */
     public static function digestSlotQuery(): Builder
     {

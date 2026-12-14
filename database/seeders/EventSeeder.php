@@ -42,6 +42,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class EventSeeder extends Seeder
 {
@@ -60,7 +61,7 @@ class EventSeeder extends Seeder
         OwnerContext::withOwner(null, function (): void {
             $hadEvents = Event::query()->exists();
 
-            $this->seedIlmu360Schedule();
+            DB::transaction(fn () => $this->seedIlmu360Schedule());
 
             if (! $hadEvents) {
                 $this->seedBulkEvents();
@@ -106,7 +107,7 @@ class EventSeeder extends Seeder
                 // - non-online: institution XOR venue
                 /** @var Event $event */
                 foreach ($events as $event) {
-                    if ($event->delivery_mode === EventFormat::Online->value || $event->delivery_mode === EventFormat::Online) {
+                    if ($event->delivery_mode === EventFormat::Online->value) {
                         $event->update([
                             'institution_id' => null,
                             'default_venue_id' => null,
@@ -166,7 +167,7 @@ class EventSeeder extends Seeder
                     if ($personIds !== []) {
                         $numPersons = min(random_int(1, 3), count($personIds));
                         $selectedPersons = (array) array_rand(array_flip($personIds), $numPersons);
-                        foreach (array_values($selectedPersons) as $index => $personId) {
+                        foreach ($selectedPersons as $index => $personId) {
                             $personKeyPeople[] = [
                                 'id' => (string) Str::uuid(),
                                 'event_id' => $event->id,
@@ -452,22 +453,27 @@ class EventSeeder extends Seeder
 
             if ($event instanceof Event) {
                 $event->fill($persistedEventAttributes);
-                $event->save();
+                if (! $event->save()) {
+                    throw new RuntimeException('Scheduled event seed was vetoed.');
+                }
             } else {
                 $event = Event::query()->create($persistedEventAttributes);
+                if (! $event->exists) {
+                    throw new RuntimeException('Scheduled event seed was vetoed.');
+                }
             }
 
             $this->syncSeededEventLocation($event, institution: $institution);
 
             app(SyncEventScheduleAction::class)->execute(
                 event: $event,
-                scheduleKind: ScheduleKind::tryFrom($eventAttributes['schedule_kind']) ?? ScheduleKind::Single,
+                scheduleKind: ScheduleKind::from($eventAttributes['schedule_kind']),
                 startsAt: $startsAt,
                 endsAt: $endsAt,
                 timezone: $event->timezone,
                 timingMode: TimingMode::tryFrom((string) $eventAttributes['timing_mode']),
                 prayerReference: $eventAttributes['prayer_reference'],
-                prayerOffset: PrayerOffset::tryFrom((string) ($eventAttributes['prayer_offset'] ?? ''))?->minutes(),
+                prayerOffset: PrayerOffset::tryFrom((string) $eventAttributes['prayer_offset'])?->minutes(),
                 prayerDisplayText: $eventAttributes['prayer_display_text'],
             );
 
@@ -564,15 +570,16 @@ class EventSeeder extends Seeder
         $matchingEvents = Event::query()
             ->with(['keyPeople.person'])
             ->where('title', $eventAttributes['title'])
+            ->where('institution_id', $eventAttributes['institution_id'])
             ->whereHas('occurrences', function ($query) use ($eventAttributes): void {
                 $query->where('starts_at', $eventAttributes['starts_at']);
             })
             ->orderBy('id')
             ->get()
-            ->filter(fn (Event $event): bool => $event->schedule_kind === $eventAttributes['schedule_kind']);
+            ->filter(fn (Event $event): bool => $event->schedule_kind?->value === $eventAttributes['schedule_kind']);
 
         if (is_string($personName) && $personName !== '') {
-            $matchedEvent = $matchingEvents->first(fn (Event $event): bool => $event->keyPeople
+            $preferredEvents = $matchingEvents->filter(fn (Event $event): bool => $event->keyPeople
                 ->where('role_code', EventKeyPersonRole::Speaker->value)
                 ->contains(function (mixed $keyPerson) use ($personName): bool {
                     $person = $keyPerson->person;
@@ -581,32 +588,28 @@ class EventSeeder extends Seeder
                         || ($person instanceof Person && $person->name === $personName);
                 }));
 
-            if ($matchedEvent instanceof Event) {
-                return $matchedEvent;
+            if ($preferredEvents->isEmpty()) {
+                $preferredEvents = $matchingEvents->filter(function (Event $event) use ($personName): bool {
+                    $organizerPerson = $event->primaryOrganizerInvolvement?->involveable;
+
+                    return $organizerPerson instanceof Person && $organizerPerson->name === $personName;
+                });
             }
-
-            $organizerMatchedEvent = $matchingEvents->first(function (Event $event) use ($personName): bool {
-                $organizerPerson = $event->primaryOrganizerInvolvement?->involveable;
-
-                return $organizerPerson instanceof Person && $organizerPerson->name === $personName;
-            });
-
-            if ($organizerMatchedEvent instanceof Event) {
-                return $organizerMatchedEvent;
-            }
-        }
-
-        if (! is_string($personName) || $personName === '') {
-            $noPersonEvent = $matchingEvents->first(fn (Event $event): bool => $event->keyPeople
+        } else {
+            $preferredEvents = $matchingEvents->filter(fn (Event $event): bool => $event->keyPeople
                 ->where('role_code', EventKeyPersonRole::Speaker->value)
                 ->isEmpty());
-
-            if ($noPersonEvent instanceof Event) {
-                return $noPersonEvent;
-            }
         }
 
-        return $matchingEvents->count() === 1 ? $matchingEvents->first() : null;
+        if ($preferredEvents->isNotEmpty()) {
+            $matchingEvents = $preferredEvents;
+        }
+
+        if ($matchingEvents->count() > 1) {
+            throw new RuntimeException('Ambiguous scheduled event seed: '.$eventAttributes['title'].'.');
+        }
+
+        return $matchingEvents->first();
     }
 
     private function ensureScheduleEventHasClassifications(Event $event, string $title, ?string $topic): void

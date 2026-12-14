@@ -9,6 +9,7 @@ use App\Features\Identity\Api\AccountProfileUpdate;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Features\Identity\Api\AccountToken;
 use App\Models\User;
+use App\Platform\Telemetry\UpdateMobileTelemetryConsentAction;
 use App\Shared\Auth\AccountDirectory;
 use App\Shared\Contracts\AccountTimezoneUpdater;
 use App\Shared\Contracts\AccountTokenRevoker;
@@ -19,7 +20,10 @@ use RuntimeException;
 
 final readonly class EloquentAccountSettingsStore implements AccountSettingsStore, AccountTimezoneUpdater, AccountTokenRevoker
 {
-    public function __construct(private AccountDirectory $accounts) {}
+    public function __construct(
+        private AccountDirectory $accounts,
+        private UpdateMobileTelemetryConsentAction $mobileConsent,
+    ) {}
 
     public function updateProfile(string $accountId, AccountProfileUpdate $update): void
     {
@@ -84,7 +88,8 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
         $user = $this->user($accountId);
 
         $user->getConnection()->transaction(function () use ($user): void {
-            if (! $user->delete()) {
+            $deleted = $user->delete();
+            if ($deleted === false || ($deleted === null && User::query()->whereKey($user->getKey())->exists())) {
                 throw new RuntimeException('Account deletion was vetoed.');
             }
         });
@@ -115,23 +120,51 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function createToken(string $accountId, string $name): string
     {
-        $token = $this->user($accountId)->createToken($name);
+        return (new User)->getConnection()->transaction(function () use ($accountId, $name): string {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+            $token = $user->createToken($name);
 
-        if (! $token->accessToken->exists) {
-            throw new RuntimeException('Account token creation was vetoed.');
-        }
+            if (! $token->accessToken->exists) {
+                throw new RuntimeException('Account token creation was vetoed.');
+            }
 
-        return $token->plainTextToken;
+            return $token->plainTextToken;
+        });
     }
 
     public function revokeToken(string $accountId, int|string $tokenId): bool
     {
-        return $this->user($accountId)->tokens()->whereKey($tokenId)->delete() > 0;
+        return (new User)->getConnection()->transaction(function () use ($accountId, $tokenId): bool {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+            $token = $user->tokens()->whereKey($tokenId)->lockForUpdate()->first();
+
+            if ($token === null) {
+                return false;
+            }
+
+            $this->mobileConsent->withdrawForRevokedToken((string) $token->token);
+
+            if (! $token->delete()) {
+                throw new RuntimeException('Account token revocation was vetoed.');
+            }
+
+            return true;
+        });
     }
 
     public function revokeAllTokens(string $accountId): void
     {
-        $this->user($accountId)->tokens()->delete();
+        (new User)->getConnection()->transaction(function () use ($accountId): void {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+
+            foreach ($user->tokens()->orderBy('id')->lockForUpdate()->get() as $token) {
+                $this->mobileConsent->withdrawForRevokedToken((string) $token->token);
+
+                if (! $token->delete()) {
+                    throw new RuntimeException('Account token revocation was vetoed.');
+                }
+            }
+        });
     }
 
     private function user(string $accountId): User

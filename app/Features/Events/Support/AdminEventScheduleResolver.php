@@ -221,7 +221,7 @@ final readonly class AdminEventScheduleResolver
 
     /**
      * @param  array<string, mixed>  $state
-     * @return array{clock: string, date: string, starts_at: string, source: string, fetched_at: string, zone: string|null}|null
+     * @return array{clock: string, date: string, starts_at: string, source: string, fetched_at: string, zone: string|null, lat: float|null, lng: float|null, country: string}|null
      */
     private function resolveProviderStartClock(array $state, PrayerLocationData $location, string $countryIso): ?array
     {

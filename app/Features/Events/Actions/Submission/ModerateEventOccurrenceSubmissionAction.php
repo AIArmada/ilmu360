@@ -104,7 +104,6 @@ final readonly class ModerateEventOccurrenceSubmissionAction implements Occurren
                 'moderation_action' => $action,
                 'previous_status' => $previousStatus,
                 'current_status' => $currentStatus,
-                'moderator_id' => $moderatorId,
                 'reason_code' => $reasonCode,
                 'has_note' => filled($note),
             ],

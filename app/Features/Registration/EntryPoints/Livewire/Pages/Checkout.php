@@ -51,7 +51,7 @@ final class Checkout extends Component
 
     public int $quantity = 1;
 
-    /** @var array<int, array{name: string, email: string, phone: string, identity_document: string, is_purchaser: bool, answers: array<string, mixed>}> */
+    /** @var array<int, array<string, mixed>> */
     public array $participants = [];
 
     public bool $agreementAccepted = false;

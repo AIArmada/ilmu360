@@ -1,15 +1,11 @@
 {
-  "schema": 1,
-  "name": "Engagement",
-  "owns": {},
-  "package_owned": [
-    "table:bookmark_collection_items",
-    "table:bookmarks",
-    "table:engagement_bookmark_collection_items",
-    "table:engagement_bookmarks",
-    "table:engagement_follows",
-    "table:engagement_responses",
-    "table:follows",
-    "table:responses"
-  ]
+    "schema": 1,
+    "name": "Engagement",
+    "owns": [],
+    "exports": [
+        "EntryPoints/Http/EventGoingController.php",
+        "EntryPoints/Http/EventSaveController.php",
+        "EntryPoints/Http/FollowController.php",
+        "FeatureServiceProvider.php"
+    ]
 }

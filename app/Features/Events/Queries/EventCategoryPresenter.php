@@ -6,7 +6,6 @@ namespace App\Features\Events\Queries;
 
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Event;
-use Illuminate\Http\Request;
 
 final readonly class EventCategoryPresenter
 {
@@ -64,11 +63,7 @@ final readonly class EventCategoryPresenter
      */
     private function pathsForCurrentRequest(): array
     {
-        $request = app('request');
-
-        if (! $request instanceof Request) {
-            return $this->paths($this->catalog->tree());
-        }
+        $request = request();
 
         /** @var array<string, string>|null $cachedPaths */
         $cachedPaths = $request->attributes->get('event-category-presenter.paths');

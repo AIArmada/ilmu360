@@ -738,9 +738,7 @@ class Index extends Component
         $eventIds = [];
 
         foreach ($this->scheduleItems()->items() as $scheduleLeaf) {
-            if ($scheduleLeaf instanceof PublicScheduleLeaf) {
-                $eventIds[] = $scheduleLeaf->eventId();
-            }
+            $eventIds[] = $scheduleLeaf->eventId();
         }
 
         return $eventIds;
@@ -943,7 +941,7 @@ class Index extends Component
     }
 
     /**
-     * @param  list<string>  $values
+     * @param  list<mixed>  $values
      * @return array<string, string>
      */
     public function areaOptionLabels(array $values): array

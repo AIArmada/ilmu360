@@ -9,7 +9,6 @@ use AIArmada\Addressing\Support\ModelResolver;
 use App\Features\DonationChannels\Api\DonationChannelOptions;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Institutions\Api\ContributionProjection;
-use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionName;
@@ -146,7 +145,7 @@ final readonly class InstitutionContributionProjection implements ContributionPr
             'name' => $institution->name,
             'names' => $institution->names->map(fn (InstitutionName $n): array => [
                 'full_name' => $n->full_name,
-                'name_type' => $n->name_type instanceof InstitutionNameType ? $n->name_type->value : (string) $n->name_type,
+                'name_type' => $n->name_type->value,
                 'language_code' => $n->language_code,
                 'is_primary' => (bool) $n->is_primary,
             ])->values()->all(),

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Features\Discovery\Actions\SyncDiscoveryProjectionsAction;
 use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Models\EventDiscoveryProjection;
 use App\Features\Discovery\Models\EventOccurrenceDiscovery;
@@ -125,31 +124,22 @@ it('projects audience, link and role facets', function (): void {
         ->and($projection->getAttribute('person_in_charge_ids'))->toContain($picId);
 });
 
-it('backfills projections in keyset chunks', function (): void {
-    foreach (range(1, 3) as $index) {
-        Event::factory()->create([
-            'title' => 'Backfill Majlis '.$index,
-            'status' => 'approved',
-            'visibility' => 'public',
-            'published_at' => now()->subDay(),
-            'starts_at' => now()->addDay(),
-            'ends_at' => now()->addDay()->addHour(),
-        ]);
-    }
+it('rebuilds a single event idempotently through the canonical writer', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
 
-    EventDiscoveryProjection::query()->delete();
+    $id = (string) $event->getKey();
+    EventDiscoveryProjection::query()->whereKey($id)->delete();
+    $sync = app(DiscoveryProjectionSync::class);
+    $sync->syncEvent($id);
+    $sync->syncEvent($id);
 
-    $sync = app(SyncDiscoveryProjectionsAction::class);
-    $first = $sync->backfillChunk(2);
-
-    expect($first['processed'])->toBe(2)
-        ->and($first['last_id'])->not->toBeNull()
-        ->and(EventDiscoveryProjection::query()->count())->toBe(2);
-
-    $second = $sync->backfillChunk(2, $first['last_id']);
-
-    expect($second['processed'])->toBe(1)
-        ->and(EventDiscoveryProjection::query()->count())->toBe(3);
+    expect(EventDiscoveryProjection::query()->whereKey($id)->count())->toBe(1);
 });
 
 it('rolls back projections with the surrounding transaction', function (): void {

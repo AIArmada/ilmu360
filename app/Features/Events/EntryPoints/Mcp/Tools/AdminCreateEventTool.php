@@ -240,14 +240,14 @@ class AdminCreateEventTool extends AbstractAdminWriteTool
         ));
 
         if ($personKeys !== []) {
-            $payload['persons'] = array_values(array_map(
+            $payload['persons'] = array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'person_keys',
                     lookup: $this->personLookup->resolveIdentifier(...),
                     key: $key,
                 ),
                 $personKeys,
-            ));
+            );
         }
 
         $referenceKeys = array_values(array_filter(
@@ -259,14 +259,14 @@ class AdminCreateEventTool extends AbstractAdminWriteTool
         ));
 
         if ($referenceKeys !== []) {
-            $payload['references'] = array_values(array_map(
+            $payload['references'] = array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'reference_keys',
                     lookup: $this->referenceLookup->resolveIdentifier(...),
                     key: $key,
                 ),
                 $referenceKeys,
-            ));
+            );
         }
 
         return $payload;

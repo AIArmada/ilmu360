@@ -10,7 +10,6 @@ use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -58,7 +57,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         bool $venueChanged,
     ): bool {
         return DB::transaction(function () use ($eventId): bool {
-            $event = EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
             $changed = $this->syncLockedPrimaryFromSelection($event);
 

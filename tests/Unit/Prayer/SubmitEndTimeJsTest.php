@@ -6,9 +6,7 @@ use Tests\TestCase;
 pest()->extend(TestCase::class);
 
 it('clears end_time client-side only for custom times, never for prayer labels', function () {
-    if (! Process::run('node --version')->successful()) {
-        $this->markTestSkipped('Node.js is not available to execute the shipped form script.');
-    }
+    expect(Process::run('node --version')->successful())->toBeTrue();
 
     // Extract the shipped watcher bodies verbatim from the canonical schema
     // source — the test executes these exact bytes, not a copy.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Delete;
 
-use App\Features\Events\Support\EventModel;
+use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -26,7 +26,7 @@ final readonly class DeleteEventAction
             return false;
         }
 
-        $event = EventModel::query('event')->withoutOwnerScope()->find($eventId);
+        $event = Event::query()->withoutOwnerScope()->find($eventId);
 
         if (! $event instanceof Model) {
             return false;

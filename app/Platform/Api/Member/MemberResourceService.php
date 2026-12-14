@@ -31,10 +31,10 @@ class MemberResourceService
      */
     public function manifest(bool $compact = false): array
     {
-        $resources = array_values(array_map(
+        $resources = array_map(
             $this->registry->metadata(...),
             $this->registry->accessibleResources(),
-        ));
+        );
 
         return [
             'data' => [
@@ -62,10 +62,10 @@ class MemberResourceService
                     'Use workflow_tools for Ahli queue flows such as contribution approvals and membership applications; resources cover scoped CRUD only.',
                     'Use mcp_tools for MCP clients; panel_routes are browser destinations and are not MCP call surfaces.',
                 ],
-                'resources' => array_values(array_map(
+                'resources' => array_map(
                     fn (array $resource): array => $compact ? $this->summarizeResource($resource) : $resource,
                     $resources,
-                )),
+                ),
             ],
         ];
     }

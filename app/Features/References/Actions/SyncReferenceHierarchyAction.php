@@ -58,10 +58,6 @@ final readonly class SyncReferenceHierarchyAction
             ->lazy(100);
 
         foreach ($children as $child) {
-            if (! $child instanceof Model) {
-                continue;
-            }
-
             $this->generateReferenceSlug->syncReferenceSlug($child);
             $this->syncSearchIndex->syncRecord($child);
         }

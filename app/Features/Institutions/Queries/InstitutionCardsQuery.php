@@ -10,7 +10,6 @@ use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\Data\InstitutionListData;
-use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Api\InstitutionCards;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionName;
@@ -188,9 +187,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
     {
         $attributes = $institution->getAttributes();
         $type = $institution->type;
-        $institutionType = $type instanceof InstitutionType
-            ? $type->value
-            : (is_string($type) ? $type : null);
+        $institutionType = $type?->value;
         $media = $this->cardMedia($institution);
         $location = AddressHierarchyFormatter::format($institution->primaryAddress());
         $distanceKm = $distanceOverride ?? $this->distanceKm($attributes['distance_km'] ?? null);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Reports;
 
 use AIArmada\CommerceSupport\Features\Reporting\Models\Report as PackageReport;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Reports\Api\Frontend\ReportFormContractContributor;
 use App\Features\Reports\Api\ReportAdminContract;
 use App\Features\Reports\Api\ReportCommands as ReportCommandsContract;
@@ -33,7 +34,7 @@ use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\ApiDocumentation\RequestExampleRegistry;
 use App\Platform\FeatureModule;
 use App\Platform\Mcp\McpSurfaceRegistry;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +59,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(ReportResourceDefinition::class));
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new ReportsSignalSchemaContributor);
+        $this->app->make(EventCatalog::class)->register('ilmu360.reports', ['trusted'], (new ReportsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
         $this->app->make(RequestExampleRegistry::class)->register(new ReportsRequestExampleContributor);
 
         Gate::policy(Report::class, ReportPolicy::class);

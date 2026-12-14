@@ -104,9 +104,7 @@ it('preserves fuzzy best-match surfacing in parent relevance search', function (
 });
 
 it('orders parent nearby past ties newest-first at equal distance', function (): void {
-    if (Schema::hasColumn(AIArmada\Addressing\Support\AddressingTableResolver::resolve('addresses'), 'location') === false) {
-        $this->markTestSkipped('Requires a migrated PostGIS geography column.');
-    }
+    expect(Schema::hasColumn(AIArmada\Addressing\Support\AddressingTableResolver::resolve('addresses'), 'location'))->toBeTrue();
 
     $this->travelTo(Carbon::parse('2026-12-08 17:00:00', 'UTC'));
 

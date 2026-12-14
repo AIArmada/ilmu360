@@ -133,10 +133,10 @@ class EventSearchService implements EventSearchReader
     private function toPage(EventSearchSelection $page): EventSearchPage
     {
         $hydrationStarted = hrtime(true);
-        $items = array_values(array_map(
+        $items = array_map(
             EventListData::fromArray(...),
             $this->eventCards->forIds($page->eventIds),
-        ));
+        );
         DiscoveryPerformance::parentHydration(
             (hrtime(true) - $hydrationStarted) / 1_000_000,
             count($page->eventIds),

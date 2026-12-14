@@ -7,8 +7,6 @@ namespace App\Features\Persons\Actions;
 use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction as PackageReorder;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
-use App\Shared\Auditing\RecordsCustomAuditEvents;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,13 +28,11 @@ final readonly class ReorderFeaturedPersonsAction
             $this->packageReorder->handle(Person::class, $order, function (array $before, array $after): void {
                 $person = Person::query()->findOrFail($after[0]);
 
-                if ($person instanceof Model && $person instanceof RecordsCustomAuditEvents) {
-                    $person->recordCustomAudit(
-                        'featured_reordered',
-                        ['featured_person_ids' => $before],
-                        ['featured_person_ids' => $after],
-                    );
-                }
+                $person->recordCustomAudit(
+                    'featured_reordered',
+                    ['featured_person_ids' => $before],
+                    ['featured_person_ids' => $after],
+                );
             });
         });
     }

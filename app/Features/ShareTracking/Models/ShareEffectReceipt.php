@@ -73,12 +73,11 @@ class ShareEffectReceipt extends Model
 
     public function isTerminal(): bool
     {
-        return $this->status instanceof ShareEffectStatus
-            && in_array($this->status, [
-                ShareEffectStatus::Succeeded,
-                ShareEffectStatus::Failed,
-                ShareEffectStatus::Cancelled,
-            ], true);
+        return in_array($this->status, [
+            ShareEffectStatus::Succeeded,
+            ShareEffectStatus::Failed,
+            ShareEffectStatus::Cancelled,
+        ], true);
     }
 
     public function isLeaseExpired(): bool

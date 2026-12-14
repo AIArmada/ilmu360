@@ -18,11 +18,12 @@ final readonly class ModerationQueueBadgeCacheStore
      */
     public function rememberPendingCount(Closure $resolver): int
     {
-        $count = Cache::remember(
-            self::PENDING_BADGE_KEY,
-            self::CACHE_TTL_SECONDS,
-            $resolver,
-        );
+        $count = Cache::get(self::PENDING_BADGE_KEY);
+
+        if ($count === null) {
+            $count = $resolver();
+            Cache::put(self::PENDING_BADGE_KEY, $count, self::CACHE_TTL_SECONDS);
+        }
 
         return is_numeric($count) ? (int) $count : 0;
     }

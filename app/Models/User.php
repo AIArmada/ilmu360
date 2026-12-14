@@ -306,6 +306,7 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     #[\Override]
     public function markEmailAsVerified(): bool
     {
+        /** @var string|null $email */
         $email = $this->getEmailForVerification();
 
         if (! is_string($email) || trim($email) === '') {

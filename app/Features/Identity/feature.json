@@ -1,25 +1,24 @@
 {
-  "schema": 1,
-  "name": "Identity",
-  "owns": {
-    "table:socialite": [
-      "App\\Features\\Identity\\Actions\\LinkSocialAccountAction",
-      "App\\Features\\Identity\\Actions\\SocialAccountLifecycleAction"
+    "schema": 1,
+    "name": "Identity",
+    "owns": [
+        "store:oauth-transactions",
+        "table:signup_attributions",
+        "table:socialite",
+        "table:user_prayer_institutions"
     ],
-    "table:signup_attributions": [
-      "App\\Features\\Identity\\Actions\\ConfirmSignupAttributionAction",
-      "App\\Features\\Identity\\Actions\\LinkGuestSignupAttributionsAction",
-      "App\\Features\\Identity\\Actions\\RecordSignupAttributionAction"
-    ],
-    "table:user_prayer_institutions": [
-      "App\\Features\\Identity\\Actions\\SyncPrayerInstitutionsAction"
-    ],
-    "store:oauth-transactions": [
-      "App\\Features\\Identity\\Persistence\\OAuthTransactionStore"
+    "exports": [
+        "EntryPoints/Api/Admin/UserAdminResourceHooks.php",
+        "EntryPoints/ApiDocumentation/IdentitySchemasContributor.php",
+        "EntryPoints/Fortify/CreateNewUser.php",
+        "EntryPoints/Fortify/RecordSuccessfulLogin.php",
+        "EntryPoints/Fortify/ResetUserPassword.php",
+        "EntryPoints/Fortify/TwoFactorLoginResponse.php",
+        "EntryPoints/Http/AccountSettingsMcpTokenController.php",
+        "EntryPoints/Livewire/Pages/Dashboard/UserDashboard.php",
+        "FeatureServiceProvider.php",
+        "Notifications/ResetPasswordNotification.php",
+        "Notifications/VerifyEmailNotification.php",
+        "Persistence/HasUserRestoration.php"
     ]
-  },
-  "package_owned": [
-    "table:model_has_roles",
-    "table:model_has_permissions"
-  ]
 }

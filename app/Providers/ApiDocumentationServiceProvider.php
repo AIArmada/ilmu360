@@ -23,7 +23,6 @@ use App\Platform\ApiDocumentation\EntryPoints\Http\DocsIndexController;
 use App\Platform\ApiDocumentation\EntryPoints\Http\DocsJsonController;
 use App\Platform\ApiDocumentation\EntryPoints\Http\DocsSectionController;
 use App\Platform\ApiDocumentation\EntryPoints\Http\DocsUiController;
-use App\Platform\Telemetry\EntryPoints\ApiDocumentation\MobileTelemetrySchemasContributor;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +31,8 @@ class ApiDocumentationServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        Scramble::ignoreDefaultRoutes();
+
         $this->app->singleton(DocumentSchemaContributorRegistry::class, function (): DocumentSchemaContributorRegistry {
             $registry = new DocumentSchemaContributorRegistry;
 
@@ -45,7 +46,6 @@ class ApiDocumentationServiceProvider extends ServiceProvider
             $registry->register($this->app->make(ReportsSchemasContributor::class));
             $registry->register($this->app->make(GitHubIssuesSchemasContributor::class));
             $registry->register($this->app->make(MembershipSchemasContributor::class));
-            $registry->register($this->app->make(MobileTelemetrySchemasContributor::class));
             $registry->register($this->app->make(GlobalDocumentMetadataContributor::class));
             $registry->register($this->app->make(PublishedContractSchemasContributor::class));
 
@@ -55,8 +55,11 @@ class ApiDocumentationServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Scramble::ignoreDefaultRoutes();
         Scramble::registerExtension(ApiExceptionToResponseExtension::class);
+
+        if ($this->app->routesAreCached()) {
+            return;
+        }
 
         $apiDomain = app(ApiDocumentationUrlResolver::class)->apiDomain();
         $docsMiddleware = config('scramble.middleware', []);

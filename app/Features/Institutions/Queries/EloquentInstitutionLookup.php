@@ -71,7 +71,7 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             'id' => (string) $institution->getKey(),
             'slug' => (string) $institution->slug,
             'name' => (string) $institution->name,
-            'status' => $status instanceof BackedEnum ? (string) $status->value : (string) $status,
+            'status' => $status->value,
         ];
     }
 
@@ -249,11 +249,12 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
     private function directoryRecord(Institution $institution): InstitutionDirectoryRecord
     {
         $status = $institution->getAttribute('status');
+        $slug = $institution->getAttribute('slug');
 
         return new InstitutionDirectoryRecord(
             id: (string) $institution->getKey(),
             name: (string) $institution->name,
-            slug: is_string($institution->slug) ? $institution->slug : null,
+            slug: is_string($slug) ? $slug : null,
             status: $status instanceof BackedEnum ? (string) $status->value : (is_string($status) ? $status : null),
             description: (string) ($institution->getAttributes()['description'] ?? ''),
             memberCount: (int) ($institution->getAttributes()['members_count'] ?? 0),

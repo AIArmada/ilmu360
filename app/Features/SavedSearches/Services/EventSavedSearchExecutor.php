@@ -54,7 +54,6 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
             ], static fn (mixed $value): bool => $value !== null)),
             surface: 'saved_search.execute',
             resultCount: $events->total,
-            savedSearchId: $savedSearch->id,
         );
 
         if ($signal !== null) {
@@ -86,7 +85,7 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
         );
 
         return new SavedSearchExecutionResult(
-            items: array_values($items),
+            items: $items,
             page: $events->currentPage,
             perPage: $events->perPage,
             total: $events->total,

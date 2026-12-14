@@ -17,8 +17,6 @@ final class FrontendFormContractKey
 
     public const string SUBMIT_PERSON = 'submit-person';
 
-    public const string MOBILE_TELEMETRY = 'mobile-telemetry';
-
     public const string MEMBERSHIP_APPLICATION = 'membership-application';
 
     public const string REPORT = 'report';

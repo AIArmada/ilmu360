@@ -514,11 +514,11 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         $outcome = DB::transaction(function () use ($browserKey, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
             $selectionId = is_string($browserKey) ? $this->browserSelections->lockExisting($browserKey) : null;
-            $winner = $selectionId !== null && is_string($browserKey)
+            $winner = $selectionId !== null
                 ? $this->lockedBrowserWinner($selectionId, $browserKey)
                 : null;
 
-            if ($selectionId !== null && is_string($browserKey) && ! $winner instanceof AffiliateAttribution && $this->browserSelections->currentAttributionId($selectionId) !== null) {
+            if ($selectionId !== null && ! $winner instanceof AffiliateAttribution && $this->browserSelections->currentAttributionId($selectionId) !== null) {
                 $this->browserSelections->clear($selectionId, $browserKey);
             }
 
@@ -753,7 +753,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function isInvalidConversion(AffiliateConversion $conversion): bool
     {
-        $status = $conversion->status;
+        $status = $conversion->getAttribute('status');
 
         $value = $status instanceof ConversionStatus
             ? $status->getValue()
@@ -1391,8 +1391,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ? $link->trackedLink
             : $link->trackedLink()->first();
 
-        if ($tracked instanceof Link && is_string($tracked->slug) && $tracked->slug !== '' && $tracked->slug_prefix === null) {
-            return route('share.short', ['slug' => $tracked->slug]);
+        $slug = $tracked instanceof Link ? $tracked->getAttribute('slug') : null;
+        if ($tracked instanceof Link && is_string($slug) && $slug !== '' && $tracked->slug_prefix === null) {
+            return route('share.short', ['slug' => $slug]);
         }
 
         return $this->directAttributedUrlForLink($link);
@@ -1615,13 +1616,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             affiliateId: (string) $lockedAffiliate->getKey(),
             destinationUrl: (string) $target['destination_url'],
             attributes: [
-                'subject_type' => $target['subject_type'] ?? null,
-                'subject_key' => $target['subject_key'] ?? null,
+                'subject_type' => $target['subject_type'],
+                'subject_key' => $target['subject_key'],
                 'subject_id' => $target['subject_id'] ?? null,
                 'subject_instance' => 'default',
                 'origin' => $resolvedOrigin,
-                'subject_title_snapshot' => Str::limit((string) ($target['title_snapshot'] ?? ''), 200, ''),
-                'subject_metadata' => $target['metadata'] ?? null,
+                'subject_title_snapshot' => Str::limit($target['title_snapshot'], 200, ''),
+                'subject_metadata' => $target['metadata'],
                 'deactivated_at' => null,
                 'custom_slug' => $this->generateShareToken(),
             ],
@@ -2394,10 +2395,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     private function resolveActiveAffiliateAttribution(?Request $request = null): ?AffiliateAttribution
     {
         $request ??= request();
-
-        if (! $request instanceof Request) {
-            return null;
-        }
 
         // Browser authority: the persisted selection is the winner, never
         // the transported cookie value. A stale or reordered cookie can

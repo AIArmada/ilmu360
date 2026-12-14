@@ -353,7 +353,7 @@ final readonly class PlanRewardGratitudeDigestAction
 
         return [
             'window' => ['from' => $from->toIso8601String(), 'to' => $to->toIso8601String()],
-            'categories' => array_values($categories),
+            'categories' => $categories,
             'sections' => $sections,
             'counts' => $sections['awards']['by_component'] ?? [],
             'total' => $total,

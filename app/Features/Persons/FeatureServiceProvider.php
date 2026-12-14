@@ -9,6 +9,7 @@ use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Persons\Actions\ChangePersonMemberRoleAction;
 use App\Features\Persons\Actions\PersonSubmissionAccessAction;
 use App\Features\Persons\Actions\PruneOrphanedPersonsAction;
@@ -67,7 +68,7 @@ use App\Platform\Media\MediaChangeListener;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ResourceSearchAdapter;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class FeatureServiceProvider extends FeatureModule
@@ -130,7 +131,7 @@ class FeatureServiceProvider extends FeatureModule
         $memberRegistry->registerWriter($memberDefinition);
 
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(PersonResourceDefinition::class));
-        $this->app->make(SignalSchemaRegistry::class)->register(new PersonsSignalSchemaContributor);
+        $this->app->make(EventCatalog::class)->register('ilmu360.persons', ['trusted'], (new PersonsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
 
         parent::boot();
 

@@ -252,6 +252,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     public function rememberInt(string $versionKey, string $key, int $ttlSeconds, Closure $resolver): int
     {
+        /** @var mixed $value */
         $value = $this->remember($versionKey, $key, $ttlSeconds, $resolver);
 
         return is_numeric($value) ? (int) $value : 0;

@@ -58,6 +58,7 @@ class AddressObserver
 
         $subjects = [];
         foreach ($address->addressableLinks as $link) {
+            /** @var Model|null $addressable */
             $addressable = $link->addressable;
             if (! $addressable instanceof Model) {
                 continue;

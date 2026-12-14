@@ -17,10 +17,10 @@ final readonly class SearchSignal
         array $filters,
         string $surface,
         ?int $resultCount,
-        ?string $savedSearchId = null,
     ): ?array {
         $normalizedQuery = $query !== null ? trim($query) : null;
-        $normalizedFilters = array_filter($filters, function (mixed $value): bool {
+        $allowedFilters = array_fill_keys([...SearchFilterKeys::all(), 'status', 'visibility', 'delivery_mode', 'default_venue_id', 'starts_at_after', 'starts_at_before', 'ends_after', 'ends_before', 'person', 'series', 'lat', 'lng', 'radius_km'], true);
+        $normalizedFilters = array_filter(array_intersect_key($filters, $allowedFilters), function (mixed $value): bool {
             if ($value === null || $value === '') {
                 return false;
             }
@@ -37,6 +37,8 @@ final readonly class SearchSignal
         }
 
         $hasQuery = $normalizedQuery !== null && $normalizedQuery !== '';
+        $filterKeys = array_keys($normalizedFilters);
+        sort($filterKeys, SORT_STRING);
 
         return [
             'event_name' => $hasQuery ? 'search.executed' : 'listing.filtered',
@@ -44,11 +46,8 @@ final readonly class SearchSignal
             'properties' => [
                 'interaction_type' => $hasQuery ? 'search' : 'filter',
                 'surface' => $surface,
-                'query_length' => mb_strlen($normalizedQuery ?? ''),
-                'filter_keys' => array_values(array_map(static fn (string $key): string => $key, array_keys($normalizedFilters))),
+                'filter_keys' => $filterKeys,
                 'result_count' => $resultCount,
-                'zero_results' => $resultCount === null ? null : $resultCount === 0,
-                'saved_search_id' => $savedSearchId,
             ],
         ];
     }

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Engagement\Api\GoingWindow;
 use App\Features\Events\Models\Event;
+use Illuminate\Database\Eloquent\Collection;
 
 function engagementGoingMoment(string $value): DateTimeImmutable
 {
@@ -133,4 +135,30 @@ it('closes the grouped going window when every eligible occurrence has ended', f
     ]);
 
     expect($event->fresh()->goingWindow()->isOpenAt(now()))->toBeFalse();
+});
+
+it('excludes undated eligible occurrences from the grouped end instants', function (): void {
+    $event = Event::factory()->make([
+        'metadata' => ['public_submission_group' => ['key' => 'going-group-undated']],
+    ]);
+    $startsAt = now()->startOfSecond()->addDay();
+    $event->setRelation('occurrences', new Collection([
+        new EventOccurrence([
+            'status' => 'published',
+            'visibility' => 'public',
+            'starts_at' => null,
+            'ends_at' => null,
+        ]),
+        new EventOccurrence([
+            'status' => 'published',
+            'visibility' => 'public',
+            'starts_at' => $startsAt,
+            'ends_at' => null,
+        ]),
+    ]));
+
+    $ends = $event->eligibleOccurrenceEnds();
+
+    expect($ends)->toHaveCount(1)
+        ->and($ends[0]->equalTo($startsAt))->toBeTrue();
 });

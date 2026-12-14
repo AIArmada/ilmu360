@@ -4,22 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class PersonsSignalSchemaContributor implements SignalSchemaContributor
+final class PersonsSignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'author.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'author.quick_created' => ['person_id', 'status', 'source'],
+            'author.quick_created' => ['person_id' => ['type' => 'string', 'sensitivity' => 'analytics'], 'status' => ['type' => 'string', 'sensitivity' => 'analytics'], 'surface' => ['type' => 'string', 'sensitivity' => 'analytics']],
         ];
     }
 }

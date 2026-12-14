@@ -3,7 +3,7 @@ set -euo pipefail
 
 bin=/usr/lib/postgresql/19/bin
 
-if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "$bin/psql" || ! -x "$bin/createdb" ]]; then
+if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "$bin/psql" || ! -x "$bin/createdb" || ! -f /usr/share/postgresql/19/extension/postgis.control ]]; then
     sudo apt-get update -qq
 
     if ! apt-cache show postgresql-19 >/dev/null 2>&1; then
@@ -16,13 +16,10 @@ if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "
         sudo apt-get update -qq
     fi
 
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19 postgresql-19-postgis-3
 fi
 
-if [[ "${ADDRESSING_SPATIAL_POSTGIS:-}" == true && ! -f /usr/share/postgresql/19/extension/postgis.control ]]; then
-    sudo apt-get update -qq
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3
-fi
+test -f /usr/share/postgresql/19/extension/postgis.control
 
 for binary in postgres pg_ctl initdb psql createdb; do
     version=$("$bin/$binary" --version)

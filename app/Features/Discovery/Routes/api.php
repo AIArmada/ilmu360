@@ -44,7 +44,6 @@ Route::middleware('api')
     ->group(function (): void {
         Route::get('/manifest', [ManifestController::class, 'manifest'])->name('manifest');
         Route::prefix('forms')->name('forms.')->group(function (): void {
-            Route::get('/mobile-telemetry', [ManifestController::class, 'mobileTelemetry'])->name('mobile-telemetry');
             Route::get('/submit-event', [ManifestController::class, 'submitEvent'])->name('submit-event');
             Route::get('/contributions/institutions', [ManifestController::class, 'submitInstitution'])->name('contributions.institutions');
             Route::get('/contributions/persons', [ManifestController::class, 'submitPerson'])->name('contributions.persons');

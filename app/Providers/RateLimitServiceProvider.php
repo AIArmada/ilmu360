@@ -45,6 +45,15 @@ class RateLimitServiceProvider extends ServiceProvider
             return Limit::perHour($authenticated ? 20 : 5)->by($audience.':'.$request->ip());
         });
 
+        RateLimiter::for('mobile-telemetry-consent', function (Request $request): Limit {
+            $actor = $request->bearerToken() === null ? null : $request->user('sanctum');
+            $key = $actor === null
+                ? 'ip:'.$request->ip()
+                : 'account:'.$actor->getAuthIdentifier().'|'.$request->ip();
+
+            return Limit::perMinute(10)->by($key);
+        });
+
         RateLimiter::for('event-media-extraction', fn (Request $request): Limit => Limit::perHour(5)->by($request->ip()));
 
         // Registration: 10 per hour per IP
@@ -59,16 +68,6 @@ class RateLimitServiceProvider extends ServiceProvider
         // Guest-share claims prove ownership with a bearer capability: tight
         // ceiling keyed by both account and network address.
         RateLimiter::for('share-claim', fn (Request $request) => Limit::perMinute(10)->by(($request->user()?->id ?: 'guest').'|'.$request->ip()));
-
-        // Native mobile telemetry is batched and may be sent frequently by iOS/Android clients.
-        RateLimiter::for('mobile-telemetry', function (Request $request) {
-            $actor = $request->user('sanctum');
-            $identifier = $actor !== null
-                ? 'account:'.$actor->getAuthIdentifier()
-                : 'ip:'.$request->ip();
-
-            return Limit::perMinute(120)->by($identifier);
-        });
     }
 
     /** @return list<Limit> */

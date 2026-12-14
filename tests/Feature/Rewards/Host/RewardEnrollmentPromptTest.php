@@ -18,6 +18,7 @@ use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Models\User;
 use Livewire\Livewire;
 use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
+use Tests\Support\SignalsConsentFixture;
 
 /** @return array{0: RewardProgram, 1: RewardProgramVersion} */
 function activePromptRewardProgram(string $prefix): array
@@ -54,6 +55,8 @@ function makePromptActivityReceipt(User $user): EventCheckin
 }
 
 it('shows the prompt for an unenrolled user with an activity outcome and enrolls in one tap', function (): void {
+    SignalsConsentFixture::grant();
+
     [$program] = activePromptRewardProgram('enrollment-prompt-show');
     $user = User::factory()->create();
     makePromptActivityReceipt($user);

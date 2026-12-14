@@ -20,6 +20,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Forms\Components\CheckboxList;
 use Livewire\Livewire;
+use Tests\Support\SignalsConsentFixture;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -270,6 +271,8 @@ it('requires a status on the admin form', function (): void {
 });
 
 it('records one facilities signal when the admin form changes the own map', function (): void {
+    SignalsConsentFixture::grant();
+
     $administrator = facilitiesAdminUser();
     $institution = Institution::factory()->create(['facilities' => ['parking' => true]]);
 
@@ -293,6 +296,8 @@ it('records one facilities signal when the admin form changes the own map', func
 });
 
 it('records one facilities signal when the admin form clears the map', function (): void {
+    SignalsConsentFixture::grant();
+
     $administrator = facilitiesAdminUser();
     $institution = Institution::factory()->create(['facilities' => ['parking' => true]]);
 

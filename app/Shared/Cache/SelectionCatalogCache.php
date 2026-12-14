@@ -116,6 +116,10 @@ final readonly class SelectionCatalogCache implements SelectionCatalog
         return $rows;
     }
 
+    /**
+     * @param  list<mixed>  $areaIds
+     * @return array<string, string>
+     */
     public function addressAreaNamesByIds(array $areaIds): array
     {
         $normalizedIds = array_values(array_unique(array_filter(
@@ -172,6 +176,10 @@ final readonly class SelectionCatalogCache implements SelectionCatalog
         return $this->languageLabelsForCodes([$code])[$code] ?? null;
     }
 
+    /**
+     * @param  list<mixed>  $codes
+     * @return array<string, string>
+     */
     public function languageLabelsForCodes(array $codes): array
     {
         $wanted = [];

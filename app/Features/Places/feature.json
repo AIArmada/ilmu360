@@ -1,31 +1,15 @@
 {
-  "schema": 1,
-  "name": "Places",
-  "owns": {
-    "table:institution_space": [
-      "App\\Features\\Places\\Actions\\Spaces\\AttachInstitutionSpaceAction",
-      "App\\Features\\Places\\Actions\\Spaces\\DetachInstitutionSpaceAction",
-      "App\\Features\\Places\\Actions\\Spaces\\SyncInstitutionSpacesAction"
+    "schema": 1,
+    "name": "Places",
+    "owns": [
+        "store:venue-search",
+        "table:institution_space"
     ],
-    "table:venues": [
-      "App\\Features\\Places\\Actions\\Venues\\ChangeVenueStatusAction",
-      "App\\Features\\Places\\Actions\\Venues\\DeleteVenueAction",
-      "App\\Features\\Places\\Actions\\Venues\\GenerateVenueSlugAction",
-      "App\\Features\\Places\\Actions\\Venues\\DetachVenueVerifierAction",
-      "App\\Features\\Places\\Actions\\Venues\\RestoreVenueVerifierAction",
-      "App\\Features\\Places\\Actions\\Venues\\SaveVenueAction",
-      "App\\Features\\Places\\Persistence\\VenueWriter"
-    ],
-    "store:venue-search": [
-      "App\\Features\\Places\\Persistence\\VenueSearchCacheStore"
+    "exports": [
+        "EntryPoints/Filament/Resources/Venues/RelationManagers/SpacesRelationManager.php",
+        "EntryPoints/Http/VenueDirectoryController.php",
+        "FeatureServiceProvider.php",
+        "Models/Space.php",
+        "Models/Venue.php"
     ]
-  },
-  "aliases": {
-    "institution_space": "table:institution_space",
-    "venue": "table:venues"
-  },
-  "package_owned": [
-    "table:venue_facilities",
-    "table:venue_spaces"
-  ]
 }

@@ -38,6 +38,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Spatie\MediaLibrary\HasMedia;
+use Tests\Support\SignalsConsentFixture;
 
 beforeEach(function () {
     fakePrayerTimesApi();
@@ -86,6 +87,8 @@ function submitAtomicityRequest(): Request
 }
 
 it('persists guest contacts privately with NONE admission and a single UTC occurrence', function () {
+    SignalsConsentFixture::grant();
+
     $person = Person::factory()->create(['status' => 'verified', 'allow_public_event_submission' => true]);
     $venue = Venue::factory()->create(['status' => 'verified']);
     $eventDate = now()->addDays(5)->format('Y-m-d');

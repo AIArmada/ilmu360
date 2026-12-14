@@ -111,7 +111,7 @@ class EventBuilder extends Builder
             return $this;
         }
 
-        $normalizedValues = array_values($this->normalizeValues($values));
+        $normalizedValues = $this->normalizeValues($values);
         $start = $normalizedValues[0] ?? null;
         $end = $normalizedValues[1] ?? null;
 
@@ -242,7 +242,7 @@ class EventBuilder extends Builder
      */
     private function whereOccurrenceIn(string $column, iterable $values, string $boolean, bool $not): static
     {
-        $normalizedValues = array_values($this->normalizeValues($values));
+        $normalizedValues = $this->normalizeValues($values);
 
         if ($normalizedValues === []) {
             $this->whereRaw($not ? '1 = 1' : '1 = 0', [], $boolean);

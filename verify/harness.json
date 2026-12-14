@@ -1,0 +1,35 @@
+{
+    "schema": 1,
+    "journeys": {
+        "public-smoke": {
+            "launch": [
+                "bash",
+                "verify/cli/verify-app",
+                "launch"
+            ],
+            "doctor": [
+                "bash",
+                "verify/cli/verify-app",
+                "doctor"
+            ],
+            "drive": [
+                "bash",
+                "verify/cli/verify-app",
+                "drive"
+            ],
+            "evidence": [
+                "bash",
+                "verify/cli/verify-app",
+                "evidence"
+            ],
+            "cleanup": [
+                "bash",
+                "verify/cli/verify-app",
+                "cleanup"
+            ],
+            "artifacts": [
+                "verify/evidence/public-smoke/proof.json"
+            ]
+        }
+    }
+}

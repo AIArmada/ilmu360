@@ -8,6 +8,7 @@ use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Institutions\Api\InstitutionVenueLinks;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\InstitutionSpaceLinks;
+use App\Shared\Exceptions\ModelDeletionVetoed;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,7 +34,7 @@ final readonly class DeleteInstitutionAction
             }
 
             if (! $institution->delete()) {
-                return;
+                throw new ModelDeletionVetoed('Institution deletion was vetoed.');
             }
 
             $institutionId = (string) $institution->getKey();

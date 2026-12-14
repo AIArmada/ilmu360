@@ -1,53 +1,20 @@
 {
-  "schema": 1,
-  "name": "Persons",
-  "owns": {
-    "store:person-submission-options": [
-      "App\\Features\\Persons\\Persistence\\PersonSubmissionOptionsCacheStore"
+    "schema": 1,
+    "name": "Persons",
+    "owns": [
+        "store:person-homepage-stats",
+        "store:person-listing-cache-version",
+        "store:person-search",
+        "store:person-submission-options",
+        "table:person_search_terms"
     ],
-    "store:person-search": [
-      "App\\Features\\Persons\\Persistence\\PersonSearchCacheStore"
-    ],
-    "table:persons": [
-      "App\\Features\\Persons\\Actions\\ApplyPersonContributionAction",
-      "App\\Features\\Persons\\Actions\\ChangePersonStatusAction",
-      "App\\Features\\Persons\\Actions\\CreatePersonAction",
-      "App\\Features\\Persons\\Actions\\DeletePersonAction",
-      "App\\Features\\Persons\\Actions\\DetachPersonVerifierAction",
-      "App\\Features\\Persons\\Actions\\GeneratePersonSlugAction",
-      "App\\Features\\Persons\\Actions\\PersonSubmissionAccessAction",
-      "App\\Features\\Persons\\Actions\\ReorderFeaturedPersonsAction",
-      "App\\Features\\Persons\\Actions\\RestorePersonVerifierAction",
-      "App\\Features\\Persons\\Actions\\SavePersonAction",
-      "App\\Features\\Persons\\Actions\\SyncPersonMediaAction",
-      "App\\Features\\Persons\\Actions\\SyncPersonRelationsAction",
-      "App\\Features\\Persons\\Actions\\SyncPersonSearchProjectionAction",
-      "App\\Features\\Persons\\Actions\\VerifyPendingPersonsAction"
-    ],
-    "table:person_search_terms": [
-      "App\\Features\\Persons\\Actions\\SyncPersonSearchProjectionAction"
-    ],
-    "store:person-homepage-stats": [
-      "App\\Features\\Persons\\Persistence\\PersonHomepageStatsCacheStore"
-    ],
-    "store:person-listing-cache-version": [
-      "App\\Features\\Persons\\Persistence\\PersonListingCacheVersionStore"
+    "exports": [
+        "EntryPoints/ApiDocumentation/PersonsSchemasContributor.php",
+        "EntryPoints/Http/PersonDirectoryController.php",
+        "EntryPoints/Livewire/Pages/PersonDashboard.php",
+        "EntryPoints/Livewire/Pages/Show.php",
+        "Extensions/PersonMemberSubjectReader.php",
+        "FeatureServiceProvider.php",
+        "Models/Person.php"
     ]
-  },
-  "aliases": {
-    "person": "table:persons",
-    "person_name": "table:person_names",
-    "affiliation": "table:affiliations"
-  },
-  "extensions": {
-    "membership.subject-records": [
-      "App\\Features\\Persons\\Extensions\\PersonMemberSubjectReader"
-    ]
-  },
-  "package_owned": [
-    "table:title_assignments",
-    "table:person_names",
-    "table:affiliations",
-    "table:affiliation_roles"
-  ]
 }

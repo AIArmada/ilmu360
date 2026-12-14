@@ -11,6 +11,7 @@ use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Exceptions\ContributionRequestAlreadyReviewedException;
 use App\Features\Contributions\Exceptions\ContributionRequestNotPendingException;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Support\ContributionModel;
 use App\Features\Contributions\Support\ContributionRequestNotifier;
 use App\Features\DonationChannels\Api\DonationQrWorkflow;
@@ -18,10 +19,13 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventMedia;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Institutions\Api\InstitutionWorkflow;
+use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Persons\Api\PersonWorkflow;
+use App\Features\Persons\Models\Person;
 use App\Features\References\Api\ReferenceWorkflow;
+use App\Features\References\Models\Reference;
 use App\Platform\Concurrency\MapsIdentityLock;
 use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -57,8 +61,8 @@ class ApproveContributionRequestAction
     ) {}
 
     /**
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
-     * @return \App\Features\Contributions\Models\ContributionRequest
+     * @param  ContributionRequest  $request
+     * @return ContributionRequest
      */
     public function handle(Model $request, Model $reviewer, ?string $reviewerNote = null): Model
     {
@@ -68,7 +72,7 @@ class ApproveContributionRequestAction
 
         $approve = function () use ($request, $reviewer, $reviewerNote): void {
             DB::transaction(function () use ($request, $reviewer, $reviewerNote): void {
-                ContributionModel::query('contribution_request')->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+                ContributionRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
                 $request->refresh();
 
                 if (! $request->isPending()) {
@@ -214,7 +218,7 @@ class ApproveContributionRequestAction
      * must not re-run persistence normalization on them, which would throw on
      * stale geography and could trigger remote Maps lookups per check.
      *
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
+     * @param  ContributionRequest  $request
      * @param  array<string, mixed>  $proposed
      * @return list<array{name: mixed, address: array<string, mixed>}>
      */
@@ -223,7 +227,7 @@ class ApproveContributionRequestAction
         $entity = $request->entity;
 
         if ($request->type === ContributionRequestType::Create
-            && $entity instanceof Model
+            && $entity instanceof Institution
             && ContributionModel::isInstitution($entity)
         ) {
             $institution = ContributionModel::assert($entity, 'institution');
@@ -252,7 +256,7 @@ class ApproveContributionRequestAction
 
         if ($request->type === ContributionRequestType::Update
             && ! $hasProposedAddress
-            && $entity instanceof Model
+            && $entity instanceof Institution
             && ContributionModel::isInstitution($entity)
             && ($addresses = $this->entityProbeAddresses(ContributionModel::assert($entity, 'institution'))) !== []
         ) {
@@ -269,10 +273,9 @@ class ApproveContributionRequestAction
      * Raw stored-row address shapes; normalized by the caller with
      * {@see InstitutionClaimGuard::normalizeAddress()}.
      *
-     * @param  \App\Features\Institutions\Models\Institution  $entity
      * @return list<array<string, mixed>>
      */
-    private function entityProbeAddresses(Model $entity): array
+    private function entityProbeAddresses(Institution $entity): array
     {
         $addresses = [];
 
@@ -301,7 +304,7 @@ class ApproveContributionRequestAction
      * conflicting requests concurrently. The request excludes its own staged
      * or target entity and its own pending claim so clean approvals pass.
      *
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
+     * @param  ContributionRequest  $request
      * @param  array<string, mixed>  $state
      */
     private function assertNoConflictingInstitutionClaim(Model $request, array $state): void
@@ -328,7 +331,7 @@ class ApproveContributionRequestAction
     }
 
     /**
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
+     * @param  ContributionRequest  $request
      */
     private function approveCreateRequest(Model $request, string $reviewerId): Model
     {
@@ -369,7 +372,7 @@ class ApproveContributionRequestAction
     }
 
     /**
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
+     * @param  ContributionRequest  $request
      */
     private function applyApprovedUpdate(Model $request, Model $entity): void
     {
@@ -394,7 +397,7 @@ class ApproveContributionRequestAction
         }
     }
 
-    /** @param \App\Features\Contributions\Models\ContributionRequest $request */
+    /** @param ContributionRequest $request */
     private function recordApproval(Model $request, Model $reviewer, ?string $reviewerNote): void
     {
         $now = now();
@@ -411,7 +414,7 @@ class ApproveContributionRequestAction
         }
     }
 
-    /** @param \App\Features\Contributions\Models\ContributionRequest $request */
+    /** @param ContributionRequest $request */
     private function validateGalleryCapacity(Model $request, Model $entity): void
     {
         if ((! ContributionModel::isEvent($entity) && ! ContributionModel::isInstitution($entity))
@@ -454,7 +457,7 @@ class ApproveContributionRequestAction
     /**
      * Apply media that a non-privileged contributor staged on the pending request.
      *
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
+     * @param  ContributionRequest  $request
      */
     private function applyStagedMedia(Model $request, Model $entity): void
     {
@@ -481,6 +484,10 @@ class ApproveContributionRequestAction
             default => ContributionModel::assert($entity, 'reference'),
         };
 
+        if (! $directoryEntity instanceof HasMedia) {
+            throw new RuntimeException('The contribution subject must support media collections.');
+        }
+
         $this->mediaCollectionSync->applyStagedMedia(
             $directoryEntity,
             $staged,
@@ -501,19 +508,19 @@ class ApproveContributionRequestAction
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return \App\Features\Institutions\Models\Institution
+     * @return Institution
      */
     private function createInstitutionFromRequest(array $payload): Model
     {
         $institutionId = $this->institutionWorkflow->createVerifiedFromContribution($payload);
 
-        return ContributionModel::query('institution')->findOrFail($institutionId);
+        return Institution::query()->findOrFail($institutionId);
     }
 
     /**
-     * @param  \App\Features\Contributions\Models\ContributionRequest  $request
+     * @param  ContributionRequest  $request
      * @param  array<string, mixed>  $payload
-     * @return \App\Features\Persons\Models\Person
+     * @return Person
      */
     private function createPersonFromRequest(Model $request, array $payload): Model
     {
@@ -522,7 +529,7 @@ class ApproveContributionRequestAction
             ...$payload,
             'address' => $address,
         ]);
-        $person = ContributionModel::query('person')->findOrFail($personId);
+        $person = Person::query()->findOrFail($personId);
         $this->attachAsOwnerIfSupported($request->proposer, $person);
 
         return $person;
@@ -530,13 +537,13 @@ class ApproveContributionRequestAction
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return \App\Features\References\Models\Reference
+     * @return Reference
      */
     private function createReferenceFromRequest(array $payload, string $reviewerId): Model
     {
         $referenceId = $this->referenceWorkflow->createVerifiedFromContribution($payload, $reviewerId);
 
-        return ContributionModel::query('reference')->withoutOwnerScope()->findOrFail($referenceId);
+        return Reference::query()->withoutOwnerScope()->findOrFail($referenceId);
     }
 
     /**

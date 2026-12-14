@@ -9,7 +9,6 @@ use App\Features\ShareTracking\Api\SourceAttributionReceipts;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
 use App\Features\ShareTracking\Persistence\DatabaseSourceAttributionReceipts;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
-use App\Platform\FeatureCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -36,16 +35,11 @@ function sourceReceiptCanonicalKey(ShareOutcomeType $type = ShareOutcomeType::Ev
     ];
 }
 
-it('discovers the source receipt table claim with its persistence writer', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
+it('declares the ShareTracking feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/ShareTracking/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
-    expect($catalog['features'])->toHaveKey('ShareTracking')
-        ->and($catalog['owners']['table:share_source_attribution_receipts'] ?? null)->toBe('ShareTracking')
-        ->and($manifest['owns']['table:share_source_attribution_receipts'] ?? null)->toBe([
-            DatabaseSourceAttributionReceipts::class,
-        ])
-        ->and($catalog['writes'][DatabaseSourceAttributionReceipts::class] ?? null)->toContain('table:share_source_attribution_receipts');
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'ShareTracking'])
+        ->and($manifest['owns'])->toContain(...['table:share_source_attribution_receipts']);
 });
 
 it('binds the source receipt Api to its persistence implementation', function (): void {

@@ -34,3 +34,6 @@ tasks/*.png
 /.cloudflared/
 tests/Browser/Screenshots/
 /storage/verify/
+/.pint.cache
+/.dune/cache/
+/verify/evidence/

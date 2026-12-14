@@ -12,7 +12,7 @@ use App\Features\Contributions\Actions\SubmitContributionCreateRequestAction;
 use App\Features\Contributions\Actions\SubmitContributionUpdateRequestAction;
 use App\Features\Contributions\Api\ContributionRequestLifecycle;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
-use App\Features\Contributions\Support\ContributionModel;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Model;
@@ -118,15 +118,15 @@ final readonly class ContributionRequestLifecycleService implements Contribution
     }
 
     /**
-     * @return \App\Features\Contributions\Models\ContributionRequest
+     * @return ContributionRequest
      */
     private function request(string $requestId): Model
     {
         if (! Str::isUuid($requestId)) {
-            throw (new ModelNotFoundException)->setModel(ContributionModel::modelClass(), [$requestId]);
+            throw (new ModelNotFoundException)->setModel(ContributionRequest::class, [$requestId]);
         }
 
-        return ContributionModel::query('contribution_request')->findOrFail($requestId);
+        return ContributionRequest::query()->findOrFail($requestId);
     }
 
     private function optionalEntity(?string $entityType, ?string $entityId): ?Model

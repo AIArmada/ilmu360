@@ -17,9 +17,9 @@ use App\Features\Membership\Api\MembershipApplicationDetail;
 use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Membership\Api\MembershipSubjectCatalog;
 use App\Features\Membership\Api\SubmitMembershipApplicationInput;
+use App\Features\Membership\Models\MembershipApplication;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Media\StagedUploadFactory;
-use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -250,11 +250,11 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
     }
 
     /**
-     * @return Builder<\App\Features\Membership\Models\MembershipApplication>
+     * @return Builder<MembershipApplication>
      */
     private function query(): Builder
     {
-        $modelClass = MorphModelResolver::resolve('membership_application');
+        $modelClass = MembershipApplication::class;
 
         return $modelClass::query();
     }

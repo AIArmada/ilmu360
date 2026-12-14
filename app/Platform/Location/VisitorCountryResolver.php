@@ -153,10 +153,6 @@ final class VisitorCountryResolver implements VisitorCountryResolving
 
         $request ??= request();
 
-        if (! $request instanceof Request) {
-            return null;
-        }
-
         $code = mb_strtoupper(mb_trim((string) $request->header($header, '')));
 
         if (preg_match('/^[A-Z]{2}$/', $code) !== 1) {

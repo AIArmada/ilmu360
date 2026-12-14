@@ -4,23 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Support\Telemetry;
 
-use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
-
-final class CommunicationsSignalSchemaContributor implements SignalSchemaContributor
+final class CommunicationsSignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'notification.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, array{type: string, sensitivity: string}>> */
     public function schemas(): array
     {
         return [
-            'notification.read' => ['notification_id', 'family', 'trigger', 'action_url'],
-            'notification.read_all' => ['updated_count'],
+            'notification.read' => ['family' => ['type' => 'string', 'sensitivity' => 'analytics'], 'trigger' => ['type' => 'string', 'sensitivity' => 'analytics']],
+            'notification.read_all' => ['updated_count' => ['type' => 'integer', 'sensitivity' => 'analytics']],
         ];
     }
 }

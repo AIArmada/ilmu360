@@ -245,14 +245,14 @@ class AdminUpdateEventTool extends AbstractAdminWriteTool
         ));
 
         if (array_key_exists('person_keys', $validated) && is_array($validated['person_keys'])) {
-            $payload['persons'] = array_values(array_map(
+            $payload['persons'] = array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'person_keys',
                     lookup: $this->personLookup->resolveIdentifier(...),
                     key: $key,
                 ),
                 $personKeys,
-            ));
+            );
         }
 
         $referenceKeys = array_values(array_filter(
@@ -264,14 +264,14 @@ class AdminUpdateEventTool extends AbstractAdminWriteTool
         ));
 
         if (array_key_exists('reference_keys', $validated) && is_array($validated['reference_keys'])) {
-            $payload['references'] = array_values(array_map(
+            $payload['references'] = array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'reference_keys',
                     lookup: $this->referenceLookup->resolveIdentifier(...),
                     key: $key,
                 ),
                 $referenceKeys,
-            ));
+            );
         }
 
         return $payload;

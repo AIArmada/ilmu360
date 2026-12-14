@@ -32,6 +32,12 @@ final class ContributionModel
         return MorphModelResolver::resolve($alias)::query();
     }
 
+    /**
+     * @template TModel of Model
+     *
+     * @param  TModel  $model
+     * @return TModel
+     */
     public static function assert(Model $model, string $alias): Model
     {
         if ($model->getMorphClass() !== $alias) {

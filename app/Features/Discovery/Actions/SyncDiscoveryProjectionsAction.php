@@ -12,7 +12,6 @@ use App\Features\Discovery\Models\EventDiscoveryProjection;
 use App\Features\Discovery\Models\EventOccurrenceDiscovery;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use stdClass;
 
@@ -32,29 +31,6 @@ final readonly class SyncDiscoveryProjectionsAction
      * @var list<string>
      */
     private const array PUBLIC_VISIBILITIES = ['public', 'unlisted'];
-
-    /**
-     * @return array{processed: int, last_id: ?string}
-     */
-    public function backfillChunk(int $limit, ?string $afterId = null): array
-    {
-        $query = DB::table($this->eventsTable())->select('id')->orderBy('id');
-
-        if ($afterId !== null) {
-            $query->where('id', '>', $afterId);
-        }
-
-        $ids = $query->limit(max(1, $limit))->pluck('id')->map(static fn (mixed $id): string => (string) $id);
-
-        foreach ($ids as $id) {
-            $this->handle($id);
-        }
-
-        return [
-            'processed' => $ids->count(),
-            'last_id' => $ids->isEmpty() ? $afterId : $ids->last(),
-        ];
-    }
 
     public function sourceRevision(string $eventId): int
     {
@@ -139,7 +115,6 @@ final readonly class SyncDiscoveryProjectionsAction
         }
 
         $addressesTable = AddressingTableResolver::resolve('addresses');
-        $addressesHaveLocation = Schema::hasColumn($addressesTable, 'location');
 
         [$venueId, $geoAddress] = $this->resolvedGeo($event);
         $institutionName = $this->nameForTable('institutions', $event->institution_id ?? null);
@@ -203,7 +178,7 @@ final readonly class SyncDiscoveryProjectionsAction
         EventDiscoveryProjection::query()->whereKey($eventId)->update([
             'search_tsv' => DB::raw("to_tsvector('simple', coalesce(search_text, ''))"),
         ]);
-        if ($addressesHaveLocation && $geoAddress !== null) {
+        if ($geoAddress !== null) {
             EventDiscoveryProjection::query()->whereKey($eventId)->update([
                 'location_point' => DB::table($addressesTable)->select('location')->where('id', (string) $geoAddress->id)->limit(1),
             ]);
@@ -226,12 +201,10 @@ final readonly class SyncDiscoveryProjectionsAction
         if ($rows !== []) {
             EventOccurrenceDiscovery::query()->upsert($rows, ['occurrence_id']);
 
-            if ($addressesHaveLocation) {
-                foreach ($points as $occurrenceId => $addressId) {
-                    EventOccurrenceDiscovery::query()->whereKey($occurrenceId)->update([
-                        'location_point' => DB::table($addressesTable)->select('location')->where('id', $addressId)->limit(1),
-                    ]);
-                }
+            foreach ($points as $occurrenceId => $addressId) {
+                EventOccurrenceDiscovery::query()->whereKey($occurrenceId)->update([
+                    'location_point' => DB::table($addressesTable)->select('location')->where('id', $addressId)->limit(1),
+                ]);
             }
         }
     }

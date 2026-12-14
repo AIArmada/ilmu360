@@ -115,7 +115,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
 if (($_SERVER['ILMU360_TEST_SUITE'] ?? null) === '1') {
     $app->afterBootstrapping(LoadConfiguration::class, static function (Application $app): void {
-        if (! $app->environment('testing') || $app['config_loaded_from_cache']) {
+        if (! $app->environment('testing') || $app->configurationIsCached()) {
             throw new RuntimeException('The test suite requires uncached configuration in the testing environment.');
         }
 

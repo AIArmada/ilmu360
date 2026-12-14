@@ -29,7 +29,9 @@ use Carbon\CarbonInterface;
 use Database\Seeders\Concerns\SeedsEventLocations;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class AdvancedEventSeeder extends Seeder
 {
@@ -37,8 +39,6 @@ class AdvancedEventSeeder extends Seeder
 
     public function run(): void
     {
-        $this->seedEventSpaces();
-
         $institution = Institution::query()
             ->where('status', 'verified')
             ->inRandomOrder()
@@ -52,11 +52,27 @@ class AdvancedEventSeeder extends Seeder
             ->map(static fn (mixed $id): string => (string) $id)
             ->all());
 
-        $this->seedWeeklySeries($institution, $personIds);
-        $this->seedRamadanProgram($institution, $personIds);
-        $this->seedWeekendIntensive($institution, $personIds);
-        $this->seedMultiDayStandalone($institution, $personIds);
-        $this->seedStandaloneSpecialLecture($institution, $personIds);
+        if ($personIds !== []) {
+            $requiredRoles = [EventKeyPersonRole::Speaker->value];
+
+            if (count($personIds) > 1) {
+                $requiredRoles[] = EventKeyPersonRole::Moderator->value;
+            }
+
+            if (EventRole::query()->whereIn('code', $requiredRoles)->count() !== count($requiredRoles)) {
+                throw new RuntimeException('Advanced event seed requires the event role catalog.');
+            }
+        }
+
+        $this->seedEventSpaces();
+
+        DB::transaction(function () use ($institution, $personIds): void {
+            $this->seedWeeklySeries($institution, $personIds);
+            $this->seedRamadanProgram($institution, $personIds);
+            $this->seedWeekendIntensive($institution, $personIds);
+            $this->seedMultiDayStandalone($institution, $personIds);
+            $this->seedStandaloneSpecialLecture($institution, $personIds);
+        });
 
         $this->command?->info('  [AdvancedEventSeeder] Seeded 5 event examples with package occurrences and sessions.');
     }
@@ -79,6 +95,10 @@ class AdvancedEventSeeder extends Seeder
             startsAt: $firstFriday->copy()->utc(),
             endsAt: $firstFriday->copy()->addWeeks(4)->utc(),
         );
+
+        if (! $parent instanceof Event) {
+            return;
+        }
 
         $this->createSession($parent, 'Minggu 1: Pengenalan Hadis', $firstFriday->copy(), $firstFriday->copy()->addHours(2), $personIds);
         $this->createSession($parent, 'Minggu 2: Hadis Niat', $firstFriday->copy()->addWeek(), $firstFriday->copy()->addWeek()->addHours(2), $personIds);
@@ -103,6 +123,10 @@ class AdvancedEventSeeder extends Seeder
             startsAt: $nightOne->copy()->utc(),
             endsAt: $nightOne->copy()->addDays(14)->utc(),
         );
+
+        if (! $parent instanceof Event) {
+            return;
+        }
 
         $this->createSession(
             $parent,
@@ -151,6 +175,10 @@ class AdvancedEventSeeder extends Seeder
             startsAt: $friday->copy()->utc(),
             endsAt: $friday->copy()->addDays(2)->utc(),
         );
+
+        if (! $parent instanceof Event) {
+            return;
+        }
 
         $this->createSession($parent, 'Sesi 1: Pengantar Kitab', $friday->copy(), $friday->copy()->addHours(2), $personIds);
         $this->createSession($parent, 'Sesi 2: Fiqh Taharah', $friday->copy()->addDay()->setTime(9, 0), $friday->copy()->addDay()->setTime(12, 0), $personIds);
@@ -214,7 +242,7 @@ class AdvancedEventSeeder extends Seeder
         $occurrence = $event->primaryOccurrence;
 
         if ($occurrence === null) {
-            throw new \RuntimeException('A seeded event must have a primary occurrence before sessions are added.');
+            throw new RuntimeException('A seeded event must have a primary occurrence before sessions are added.');
         }
 
         $session = app(CreateEventSessionAction::class)->handle($occurrence, [
@@ -271,6 +299,12 @@ class AdvancedEventSeeder extends Seeder
                 ? EventKeyPersonRole::Speaker->value
                 : EventKeyPersonRole::Moderator->value;
 
+            $roleId = $roleIds->get($roleCode);
+
+            if ($roleId === null) {
+                throw new RuntimeException('Advanced event seed requires the event role catalog.');
+            }
+
             EventInvolvement::query()->updateOrCreate(
                 [
                     'event_id' => $session->event_id,
@@ -281,7 +315,7 @@ class AdvancedEventSeeder extends Seeder
                     'role_code' => $roleCode,
                 ],
                 [
-                    'event_role_id' => $roleIds->get($roleCode),
+                    'event_role_id' => $roleId,
                     'status' => 'active',
                     'visibility' => 'public',
                     'prominence' => $index === 0 ? 100 : 50,
@@ -305,7 +339,13 @@ class AdvancedEventSeeder extends Seeder
         string $tz,
         ?CarbonInterface $startsAt = null,
         ?CarbonInterface $endsAt = null,
-    ): Event {
+    ): ?Event {
+        $seedKey = 'advanced-event:'.Str::slug($title);
+
+        if (Event::query()->where('metadata->seed_key', $seedKey)->exists()) {
+            return null;
+        }
+
         $startsAt ??= Carbon::now($tz)->utc();
         $endsAt ??= $startsAt->copy()->addHours(2);
 
@@ -314,7 +354,8 @@ class AdvancedEventSeeder extends Seeder
             'institution_id' => $institution?->id,
             'default_venue_id' => null,
             'title' => $title,
-            'slug' => Str::slug($title).'-'.Str::lower(Str::random(6)),
+            'slug' => 'demo-'.Str::slug($title),
+            'metadata' => ['seed_key' => $seedKey],
             'description' => $description,
             'timezone' => $tz,
             'delivery_mode' => EventFormat::InPerson,
@@ -327,6 +368,10 @@ class AdvancedEventSeeder extends Seeder
             'published_at' => now()->subDay(),
             'schedule_kind' => $scheduleKind->value,
         ]);
+
+        if (! $event->exists) {
+            throw new RuntimeException('Advanced event seed was vetoed.');
+        }
 
         $this->syncSeededEventLocation($event, institution: $institution);
 

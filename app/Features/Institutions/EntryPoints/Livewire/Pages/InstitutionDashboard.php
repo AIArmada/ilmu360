@@ -26,6 +26,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -460,10 +461,6 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
         $roleMap = [];
 
         foreach ($this->institutionMembers()->items() as $member) {
-            if (! $member instanceof User) {
-                continue;
-            }
-
             $roleMap[$member->id] = $this->getMemberRoleNames($member);
         }
 
@@ -655,6 +652,7 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
 
     protected function findInstitutionMember(string $memberId): User
     {
+        /** @var Model|null $member */
         $member = $this->selectedInstitutionOrAbort()
             ->members()
             ->whereKey($memberId)

@@ -112,7 +112,9 @@ class EventPolicy
         }
 
         // For other users, only draft events can be deleted
-        if ($event->status === null || ! $event->status->equals(Draft::class)) {
+        $status = $event->getAttribute('status');
+
+        if ($status === null || ! $status->equals(Draft::class)) {
             return false;
         }
 

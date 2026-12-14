@@ -87,9 +87,7 @@ final readonly class InspirationAdmin implements InspirationAdminContract
         $category = $record->category;
 
         return [
-            'category' => $category instanceof InspirationCategory
-                ? $category->value
-                : (is_string($category) && $category !== '' ? $category : InspirationCategory::QuranQuote->value),
+            'category' => $category->value,
             'locale' => (string) $record->locale,
             'title' => $record->title,
             'content' => $record->content,
@@ -123,7 +121,7 @@ final readonly class InspirationAdmin implements InspirationAdminContract
 
         return new InspirationSnapshot(
             id: (string) $saved->getKey(),
-            category: $saved->category instanceof InspirationCategory ? $saved->category->value : (string) $saved->category,
+            category: $saved->category->value,
             locale: (string) $saved->locale,
             title: (string) $saved->title,
             source: is_string($saved->source) ? $saved->source : null,
@@ -189,7 +187,7 @@ final readonly class InspirationAdmin implements InspirationAdminContract
         $supportedLocales = $this->supportedLocaleValues();
         $appLocale = app()->getLocale();
 
-        if (is_string($appLocale) && in_array($appLocale, $supportedLocales, true)) {
+        if (in_array($appLocale, $supportedLocales, true)) {
             return $appLocale;
         }
 

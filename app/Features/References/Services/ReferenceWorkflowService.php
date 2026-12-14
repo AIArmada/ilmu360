@@ -105,10 +105,6 @@ final readonly class ReferenceWorkflowService implements ReferenceWorkflow
         $deleted = 0;
 
         foreach (Reference::query()->withoutOwnerScope()->whereKey($referenceIds)->get() as $reference) {
-            if (! $reference instanceof Reference) {
-                continue;
-            }
-
             $this->deleteReference->handle($reference);
             $deleted++;
         }

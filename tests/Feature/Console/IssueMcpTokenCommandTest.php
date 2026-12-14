@@ -4,6 +4,7 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use App\Platform\Mcp\McpTokenManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
 it('issues a bearer token for an admin-capable user', function () {
@@ -76,3 +77,13 @@ function tokenCommandUser(string $role): User
 
     return $user;
 }
+
+it('rejects token issuance from a deleted account instance', function () {
+    $user = tokenCommandUser('super_admin');
+    $stale = User::query()->findOrFail($user->getKey());
+    $user->delete();
+
+    expect(fn () => app(McpTokenManager::class)->issue($stale, McpTokenManager::ADMIN_SERVER, 'stale-token'))
+        ->toThrow(ModelNotFoundException::class)
+        ->and($stale->tokens()->exists())->toBeFalse();
+});

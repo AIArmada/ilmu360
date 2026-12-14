@@ -298,7 +298,7 @@ final class PrayerTimesCache
             // outrank valid incoming data for the same day: a poisoned
             // primary would otherwise block fallback repairs on both
             // layers while preview serves the incoming row directly.
-            if (is_string($date) && isset($stored[$date]) && $this->isStoredRowUnservable($stored[$date], $date, $country, $zone)) {
+            if (isset($stored[$date]) && $this->isStoredRowUnservable($stored[$date], $date, $country, $zone)) {
                 unset($stored[$date]);
             }
 
@@ -468,7 +468,7 @@ final class PrayerTimesCache
         }
 
         try {
-            if (! is_array($row['times']) || ($row['date'] ?? null) !== $expectedDate) {
+            if (! is_array($row['times']) || $row['date'] !== $expectedDate) {
                 return null;
             }
 

@@ -159,7 +159,7 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
             return null;
         }
 
-        if (! is_array($anchor) || ! isset($anchor['instant']) || ! is_string($anchor['instant'])) {
+        if (! is_array($anchor)) {
             return null;
         }
 

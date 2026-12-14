@@ -10,10 +10,12 @@ Open a public event and choose its registration or checkout flow; organizers use
 
 ## Driving it with verify-app
 
-Preconditions: A published event with an active admission configuration and test account are needed for mutations.
+Preconditions:
+
+A published event with an active admission configuration and test account are needed for mutations.
 
 ```sh
-verify/cli/verify-app http GET /majlis
+verify/cli/verify-app http GET /majlis 200
 ```
 
 Expected: HTTP 200. Run the existing registration and refund Pest suites to validate paid/free admission, idempotency, and persisted attendee/refund records.

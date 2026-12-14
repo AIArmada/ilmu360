@@ -156,7 +156,7 @@ use Illuminate\Support\Facades\Event as EventFacade;
  *
  * Must stay root (documented here so later slices do not absorb them): HTTP,
  * Livewire and route entrypoints; DTOs; analytics readers; observers;
- * `ProduceCommittedShareSignalJob`; commands and schedules; account
+ * consent-bound inbox acceptance; commands and schedules; account
  * restoration; the checkout provenance step; `SignupAttributionSourceResolver`;
  * other package affiliate models/actions and guest credential/claim primitives;
  * the narrow landing-attribution, passive-navigation, and touchpoint Actions

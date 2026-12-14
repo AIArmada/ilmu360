@@ -12,8 +12,10 @@ test "$DB_HOST" = 127.0.0.1
 test "$APP_URL" = http://127.0.0.1:8099
 test -f "$output/fixture.json"
 test -x "$root/frankenphp"
-test -x "$baseline/frankenphp"
-cmp "$root/frankenphp" "$baseline/frankenphp"
+if [[ "${DISCOVERY_PROFILE_ONLY:-false}" != true ]]; then
+    test -x "$baseline/frankenphp"
+    cmp "$root/frankenphp" "$baseline/frankenphp"
+fi
 python3 "$root/scripts/benchmark-public-discovery.py" --list-cases > "$output/scenarios.tsv"
 schedule_cases="$(awk -F '\t' '$1 ~ /^majlis-/ {n++} END {print n+0}' "$output/scenarios.tsv")"
 test "$schedule_cases" -gt 0
@@ -55,7 +57,7 @@ sample_connections() {
 initialize_candidate_projection() {
     local checkout="$1" started status=0
     started="$(date +%s)"
-    (cd "$checkout" && timeout 60m php artisan discovery:backfill-projections --no-interaction) > "$output/candidate-projection-initialization.log" 2>&1 || status=$?
+    (cd "$checkout" && timeout 60m php "$root/scripts/initialize-discovery-projection-fixture.php" "$checkout") > "$output/candidate-projection-initialization.log" 2>&1 || status=$?
     printf '{"exit":%d,"duration_seconds":%d}\n' "$status" "$(( $(date +%s) - started ))" > "$output/candidate-projection-initialization.json"
     if [[ "$status" -ne 0 ]]; then
         tail -n 40 "$output/candidate-projection-initialization.log" >&2
@@ -126,7 +128,7 @@ run_revision() {
     printf '%s HTTP exit status: %s\n' "$label" "$status"
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
-    if [[ "$label" == candidate || "${DISCOVERY_COMPARATOR:-normalized}" == normalized ]]; then
+    if [[ "$label" == candidate || "$label" == baseline ]]; then
         python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" "$(( schedule_cases * 101 ))" || status=1
     fi
     mkdir -p "$output/$label-plans"

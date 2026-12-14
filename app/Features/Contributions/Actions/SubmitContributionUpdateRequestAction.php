@@ -12,6 +12,7 @@ use App\Features\Contributions\Support\ContributionModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 class SubmitContributionUpdateRequestAction
@@ -65,6 +66,10 @@ class SubmitContributionUpdateRequestAction
                 'original_data' => $originalData,
                 'proposer_note' => $proposerNote,
             ]);
+
+            if (! $request->exists) {
+                throw new RuntimeException('Contribution request was not saved.');
+            }
 
             if ($stageMedia !== null) {
                 try {

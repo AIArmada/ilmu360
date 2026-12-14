@@ -75,7 +75,7 @@ final class OAuthTransactionStore
         if (! is_array($payload)
             || ($payload['provider'] ?? null) !== $provider
             || ! is_string($payload['verifier_hash'] ?? null)
-            || ($payload['verifier_hash'] ?? '') === ''
+            || $payload['verifier_hash'] === ''
         ) {
             return null;
         }
@@ -141,9 +141,9 @@ final class OAuthTransactionStore
         if (! is_array($payload)
             || ($payload['provider'] ?? null) !== $provider
             || ! is_string($payload['user_id'] ?? null)
-            || ($payload['user_id'] ?? '') === ''
+            || $payload['user_id'] === ''
             || ! is_string($payload['verifier_hash'] ?? null)
-            || ($payload['verifier_hash'] ?? '') === ''
+            || $payload['verifier_hash'] === ''
         ) {
             return null;
         }

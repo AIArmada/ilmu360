@@ -10,10 +10,12 @@ From public navigation choose **Institusi**; authenticated institution managers 
 
 ## Driving it with verify-app
 
-Preconditions: A test database is migrated; the public institution directory is accessible without an account.
+Preconditions:
+
+A test database is migrated; the public institution directory is accessible without an account.
 
 ```sh
-verify/cli/verify-app http GET /institusi
+verify/cli/verify-app http GET /institusi 200
 ```
 
 Expected: HTTP 200. For an institution update verify persisted name/address and refreshed public listing through separate reads.

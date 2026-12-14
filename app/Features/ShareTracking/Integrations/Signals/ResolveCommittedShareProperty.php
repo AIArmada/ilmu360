@@ -14,8 +14,11 @@ final readonly class ResolveCommittedShareProperty
 
     public function id(): string
     {
-        $property = OwnerContext::withOwner(null, fn () => $this->properties->resolve());
+        return $this->idOrNull() ?? throw new RuntimeException('No tracked property is configured for committed-share signals.');
+    }
 
-        return $property->id ?? throw new RuntimeException('No tracked property is configured for committed-share signals.');
+    public function idOrNull(): ?string
+    {
+        return OwnerContext::withOwner(null, fn () => $this->properties->resolve())?->id;
     }
 }

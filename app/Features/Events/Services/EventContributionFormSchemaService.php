@@ -1580,7 +1580,6 @@ final class EventContributionFormSchemaService implements EventContributionFormS
     private function disablesEventFormat(string $value, Get $get, EventContributionFormContext $context, array $keys): bool
     {
         $storedFormat = $this->eventFor($context)?->delivery_mode;
-        $storedFormat = $storedFormat instanceof \BackedEnum ? $storedFormat->value : $storedFormat;
 
         if ($value === EventFormat::InPerson->value
             || (is_string($storedFormat) && $storedFormat !== '' && $value === $storedFormat)) {

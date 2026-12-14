@@ -22,7 +22,7 @@ final readonly class ResourceSearchDispatcher
     ) {
         $this->adapters = is_array($adapters)
             ? array_values($adapters)
-            : array_values(iterator_to_array($adapters, false));
+            : iterator_to_array($adapters, false);
     }
 
     /**

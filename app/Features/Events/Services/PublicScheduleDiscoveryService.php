@@ -244,9 +244,7 @@ final readonly class PublicScheduleDiscoveryService
         $sessionModels = [];
 
         foreach ($sessions as $session) {
-            if ($session instanceof EventSession) {
-                $sessionModels[] = $session;
-            }
+            $sessionModels[] = $session;
         }
 
         return new PublicScheduleLeafValue($event, $occurrence, new Collection($sessionModels), $distanceKm);

@@ -395,12 +395,8 @@ final readonly class EventHomepageAndCollectionQueries
             ->where('involveable_id', $personId)
             ->where('role_code', '!=', EventKeyPersonRole::Speaker->value)
             ->where('visibility', 'public')
-            ->whereHas('event', function (Builder $query) use ($now, $past): void {
-                if ($query instanceof EventBuilder) {
-                    PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now);
-                } else {
-                    throw new \LogicException('Expected the configured event query builder.');
-                }
+            ->whereHas('event', function (EventBuilder $query) use ($now, $past): void {
+                PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now);
             });
 
         $total = (clone $query)->count();
@@ -1386,7 +1382,7 @@ final readonly class EventHomepageAndCollectionQueries
 
         foreach ($referenceFamilies as $familyId => $ids) {
             foreach (array_unique($ids) as $referenceId) {
-                if (is_string($referenceId) && $referenceId !== '') {
+                if ($referenceId !== '') {
                     $pairs[] = ['family_id' => (string) $familyId, 'reference_id' => $referenceId];
                 }
             }
@@ -1871,13 +1867,16 @@ final readonly class EventHomepageAndCollectionQueries
      */
     private function participationData(EventKeyPerson $keyPerson): array
     {
+        /** @var Event|null $event */
+        $event = $keyPerson->event;
+
         return [
             'id' => $keyPerson->id,
             'role' => (string) $keyPerson->role_code,
             'role_label' => $this->keyPersonRoleLabel($keyPerson->role_code),
             'display_name' => $keyPerson->display_name,
-            'event' => $keyPerson->event instanceof Event
-                ? $this->eventListPayloads->forEvent($keyPerson->event)->toArray()
+            'event' => $event instanceof Event
+                ? $this->eventListPayloads->forEvent($event)->toArray()
                 : null,
         ];
     }
@@ -1917,10 +1916,10 @@ final readonly class EventHomepageAndCollectionQueries
      */
     private function stringValues(array $values): array
     {
-        return array_values(array_map(
+        return array_map(
             static fn (mixed $value): string => $value instanceof BackedEnum ? (string) $value->value : (string) $value,
             $values,
-        ));
+        );
     }
 
     private function enumValue(mixed $value): mixed

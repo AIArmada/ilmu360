@@ -200,15 +200,17 @@ it('filters nearby institutions accurately using GeoDistance bounding box and ha
         'status' => InstitutionStatus::Verified,
         'name' => 'Masjid Jamek KL',
     ]);
-    $nearAddress = Address::factory()->create(['latitude' => 3.1490, 'longitude' => 101.6960]);
-    $klNear->attachAddress($nearAddress, type: 'main', isPrimary: true);
+    $nearAddress = $klNear->primaryAddress();
+    expect($nearAddress)->toBeInstanceOf(Address::class);
+    $nearAddress->update(['latitude' => 3.1490, 'longitude' => 101.6960]);
 
     $jbFar = Institution::factory()->create([
         'status' => InstitutionStatus::Verified,
         'name' => 'Masjid Sultan Abu Bakar',
     ]);
-    $farAddress = Address::factory()->create(['latitude' => 1.4556, 'longitude' => 103.7510]);
-    $jbFar->attachAddress($farAddress, type: 'main', isPrimary: true);
+    $farAddress = $jbFar->primaryAddress();
+    expect($farAddress)->toBeInstanceOf(Address::class);
+    $farAddress->update(['latitude' => 1.4556, 'longitude' => 103.7510]);
 
     $cards = app(InstitutionCards::class)->forSearch('Masjid', lat: 3.1478, lng: 101.6953, radiusKm: 10, limit: 10);
 

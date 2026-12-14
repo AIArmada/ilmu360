@@ -9,8 +9,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
+use Tests\Support\SignalsConsentFixture;
 
 it('records a safe signal when app feedback is submitted', function () {
+    SignalsConsentFixture::grant();
     Notification::fake();
 
     $user = User::factory()->create();
@@ -41,6 +43,7 @@ it('records a safe signal when app feedback is submitted', function () {
 });
 
 it('does not emit a signal when a submission is replayed', function () {
+    SignalsConsentFixture::grant();
     Notification::fake();
 
     $user = User::factory()->create();
@@ -59,6 +62,7 @@ it('does not emit a signal when a submission is replayed', function () {
 });
 
 it('keeps the feedback when signal ingestion fails', function () {
+    SignalsConsentFixture::grant();
     Notification::fake();
 
     $this->mock(SignalIngestion::class, function (MockInterface $mock): void {

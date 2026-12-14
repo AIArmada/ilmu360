@@ -43,6 +43,7 @@ class AddressableObserver
     private function syncAddressable(Addressable $addressable, ?Address $deletedAddress = null): void
     {
         $addressable->loadMissing('addressable');
+        /** @var Model|null $subject */
         $subject = $addressable->addressable;
 
         if (! $subject instanceof Model) {

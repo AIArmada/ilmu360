@@ -16,6 +16,7 @@ use App\Features\Events\EntryPoints\Filament\Pages\ModerationQueue;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Notifications\EventOccurrenceReviewedNotification;
+use App\Features\Events\Persistence\ModerationQueueBadgeCacheStore;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -27,6 +28,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -36,6 +38,26 @@ use Spatie\ModelStates\Exceptions\TransitionNotFound;
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
+});
+
+it('validates cached moderation badge counts and resolves only missing values', function (): void {
+    $store = app(ModerationQueueBadgeCacheStore::class);
+    $key = 'moderation_queue:pending_badge';
+    $unexpected = static fn (): int => throw new RuntimeException('A cached count must not invoke its resolver.');
+
+    try {
+        Cache::put($key, '12invalid', 30);
+        expect($store->rememberPendingCount($unexpected))->toBe(0);
+
+        Cache::put($key, '12', 30);
+        expect($store->rememberPendingCount($unexpected))->toBe(12);
+
+        $store->forgetPendingCount();
+        expect($store->rememberPendingCount(static fn (): int => 7))->toBe(7)
+            ->and($store->rememberPendingCount($unexpected))->toBe(7);
+    } finally {
+        $store->forgetPendingCount();
+    }
 });
 
 it('shows verification warnings in moderation queue', function () {

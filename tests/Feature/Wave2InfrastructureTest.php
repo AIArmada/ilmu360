@@ -11,11 +11,8 @@ use Illuminate\Support\Str;
 use Tests\Support\Wave2RedisProbeJob;
 
 it('coordinates real Redis fills and releases locks after contention', function (): void {
-    if (getenv('ILMU360_TEST_REDIS') !== '1') {
-        $this->markTestSkipped('Requires the isolated CI Redis service.');
-    }
-
-    expect(config('database.redis.cache.host'))->toBe('127.0.0.1');
+    expect(getenv('ILMU360_TEST_REDIS'))->toBe('1')
+        ->and(config('database.redis.cache.host'))->toBe('127.0.0.1');
 
     config()->set('discovery.cache.enabled', true);
     config()->set('discovery.cache.store', 'redis');
@@ -49,11 +46,8 @@ it('coordinates real Redis fills and releases locks after contention', function 
 });
 
 it('publishes real Redis queue jobs after commit and discards rolled back jobs', function (): void {
-    if (getenv('ILMU360_TEST_REDIS') !== '1') {
-        $this->markTestSkipped('Requires the isolated CI Redis service.');
-    }
-
-    expect(config('database.redis.default.host'))->toBe('127.0.0.1');
+    expect(getenv('ILMU360_TEST_REDIS'))->toBe('1')
+        ->and(config('database.redis.default.host'))->toBe('127.0.0.1');
 
     $queueName = 'wave2-'.Str::uuid();
     $queue = Queue::connection('redis');

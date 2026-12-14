@@ -16,11 +16,10 @@ on:
         type: choice
         options: [mixed, profile]
         default: mixed
-      comparator:
-        description: "Original historical reference or optimized normalized pre-projection candidate"
-        type: choice
-        options: [historical, normalized]
-        default: normalized
+      normalized_revision:
+        description: Exact normalized comparator commit with matching dependency pins
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -28,7 +27,7 @@ permissions:
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -91,12 +90,9 @@ jobs:
       LOG_CHANNEL: stderr
       MAIL_MAILER: array
       BCRYPT_ROUNDS: '4'
-      BASELINE_REVISION: ${{ inputs.comparator != 'historical' && '45b41fb4d1e1ecf78299e3affe93ffa45bb8ea5e' || 'db90f269864c2eb9a2fb134d4e4a82ebe065f5ac' }}
-      DISCOVERY_COMPARATOR: ${{ inputs.comparator == 'historical' && 'historical' || 'normalized' }}
-      BASELINE_ORIGINAL_COMMERCE_REVISION: ${{ inputs.comparator != 'historical' && '649c68c73344137476082bdac777663ae73e70e3' || 'ea142e10b651f8a470b26e9b44a47d4f514f64de' }}
-      COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
+      BASELINE_REVISION: ${{ inputs.normalized_revision }}
       TIER: ${{ matrix.tier }}
-      DISCOVERY_PROFILE_ONLY: ${{ (inputs.mode == 'profile' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && 'true' || 'false' }}
+      DISCOVERY_PROFILE_ONLY: ${{ (inputs.mode == 'profile' || github.event_name == 'pull_request') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -138,20 +134,22 @@ jobs:
           test "$APP_ENV" = testing
           test "$DB_HOST" = 127.0.0.1
           test "$DB_DATABASE" = ilmu360_discovery_benchmark
-          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json
-          test -z "$(git diff --name-only --diff-filter=MD "$BASELINE_REVISION" HEAD -- database/migrations)"
-          test "$(git show "$BASELINE_REVISION:.github/commerce-revision")" = "$BASELINE_ORIGINAL_COMMERCE_REVISION"
-          test "$(cat .github/commerce-revision)" = "$COMPARISON_COMMERCE_REVISION"
           commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
-          test "$(git -C "$commerce" rev-parse HEAD)" = "$COMPARISON_COMMERCE_REVISION"
+          test "$(git -C "$commerce" rev-parse HEAD)" = "$(cat .github/commerce-revision)"
           test -z "$(git -C "$commerce" status --porcelain --untracked-files=no)"
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
-          git worktree add --detach "$baseline" "$BASELINE_REVISION"
-          cp .github/commerce-revision "$baseline/.github/commerce-revision"
-          test -z "$(git -C "$baseline" diff --name-only -- . ':(exclude).github/commerce-revision')"
-          test "$(cat "$baseline/.github/commerce-revision")" = "$COMPARISON_COMMERCE_REVISION"
-          cp -a vendor "$baseline/vendor"
-          (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
+          if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then
+            if [[ ! "$BASELINE_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "Mixed comparison requires an exact synchronized normalized_revision SHA." >&2
+              exit 1
+            fi
+            git cat-file -e "$BASELINE_REVISION^{commit}"
+            git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json .github/commerce-revision
+            test -z "$(git diff --name-only --diff-filter=MD "$BASELINE_REVISION" HEAD -- database/migrations)"
+            git worktree add --detach "$baseline" "$BASELINE_REVISION"
+            cp -a vendor "$baseline/vendor"
+            (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
+          fi
           npm ci
           npm run build
           mkdir -p "$RUNNER_TEMP/discovery"
@@ -160,6 +158,7 @@ jobs:
           root = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
           baseline, commerce, destination = map(pathlib.Path, sys.argv[1:])
           lock = json.loads((root / "composer.lock").read_text())
+          profile_only = os.environ["DISCOVERY_PROFILE_ONLY"] == "true"
           paths = {}
           for package in lock["packages"] + lock.get("packages-dev", []):
               if package.get("dist", {}).get("type") != "path":
@@ -168,7 +167,7 @@ jobs:
               expected = (root / package["dist"]["url"]).resolve(strict=True)
               if not expected.is_relative_to(commerce.resolve(strict=True)):
                   raise RuntimeError(f"Unexpected path dependency: {name}")
-              for checkout in (root, baseline):
+              for checkout in ((root,) if profile_only else (root, baseline)):
                   installed = checkout / "vendor" / name
                   if not installed.is_symlink() or installed.resolve(strict=True) != expected:
                       raise RuntimeError(f"Unmatched source for {name} in {checkout}")
@@ -178,12 +177,12 @@ jobs:
           def revision(path):
               return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
           destination.write_text(json.dumps({
-              "comparison_kind": os.environ["DISCOVERY_COMPARATOR"],
-              "baseline_application_revision": revision(baseline),
+              "comparison_kind": "candidate_profile" if profile_only else "normalized",
+              "baseline_application_revision": None if profile_only else revision(baseline),
               "candidate_application_revision": revision(root),
-              "baseline_original_commerce_revision": os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"],
+              "baseline_original_commerce_revision": None if profile_only else revision(commerce),
               "shared_commerce_revision": revision(commerce),
-              "baseline_adjustment": "none" if os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"] == os.environ["COMPARISON_COMMERCE_REVISION"] else ".github/commerce-revision only",
+              "baseline_adjustment": "none",
               "composer_lock_sha256": hashlib.sha256((root / "composer.lock").read_bytes()).hexdigest(),
               "package_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
               "shared_path_packages": paths,
@@ -214,7 +213,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
-          for label in baseline candidate; do
+          labels=(candidate)
+          if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then labels=(baseline candidate); fi
+          for label in "${labels[@]}"; do
             checkout="$GITHUB_WORKSPACE"
             if [[ "$label" == baseline ]]; then
               checkout="$baseline"
@@ -233,8 +234,10 @@ jobs:
         run: |
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
           sh scripts/install-frankenphp.sh
-          cp frankenphp "$baseline/frankenphp"
-          cmp frankenphp "$baseline/frankenphp"
+          if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then
+            cp frankenphp "$baseline/frankenphp"
+            cmp frankenphp "$baseline/frankenphp"
+          fi
 
       - name: Load exact synthetic tier and record hardware
         if: github.event.label.name != 'verify-octane-navigation'
@@ -277,7 +280,9 @@ jobs:
       - name: Require successful independent worker lifecycle
         if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
         run: |
-          test "$(cat "$RUNNER_TEMP/discovery/baseline-octane-diagnostic.status")" = 0
+          if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then
+            test "$(cat "$RUNNER_TEMP/discovery/baseline-octane-diagnostic.status")" = 0
+          fi
           test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
 
       - name: Publish compact comparison diagnostics

@@ -75,13 +75,13 @@ All event classification uses the events package taxonomy store — `EventTaxono
 
 # Testing Best Practices
 
-Default to parallel Pest (`vendor/bin/pest --parallel`, + `--filter=…`/`--compact`) — parallel is isolation-safe, never sequential `php artisan test`. Follow `.ai/rules/tests.md` for the toolchain (TIA, agent probes, PHPStan, Rector); invoke `testing-best-practices` when designing tests and `pest-testing` for Pest syntax.
+Use `vendor/bin/dune tests` for mandatory complete execution and reconciliation. Use focused Pest or TIA only during local iteration; follow `.ai/rules/tests.md`.
 
 ---
 
-# Static Analysis (Runtime Extensions + PHPStan 6)
+# Static Analysis (Dune)
 
-Behavior safety beats analysis convenience: never remove a seemingly-undefined method (e.g. `->closeOnSelect()`, `->quickAdd()`) without checking `macro()`/`hasMacro()`, mixins/traits, and plugin extensions (e.g. Filament quick-add) — if runtime-provided, keep it and silence PHPStan narrowly (stub/focused ignore + documented reason); remove only when no implementation source or feature dependency exists. All new/modified code must pass PHPStan level 6 (`vendor/bin/phpstan analyse --ansi`): real fixes over ignores, no new errors, no broad baselines.
+Preserve runtime extensions and native Laravel behavior. Verify macros, mixins, traits and plugin extensions before changing a diagnostic site. Use Dune's canonical Level 8 gate (`vendor/bin/dune check`); model verified types accurately, never suppress diagnostics or weaken analysis.
 
 ---
 

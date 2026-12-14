@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Http\Request;
 use Throwable;
@@ -16,7 +20,9 @@ final readonly class ProductSignalRecorder implements SignalRecorder
     public function __construct(
         private SignalIngestion $ingestSignalEvent,
         private ProductSignalsClientContext $clientContext,
-        private ProductSignalSchemaRegistry $schemaRegistry,
+        private ProductSignalProperties $eventProperties,
+        private BrowserPropertyResolver $properties,
+        private ConsentTokenResolver $tokens,
     ) {}
 
     /**
@@ -30,47 +36,44 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         ?Request $request = null,
         ?string $anonymousId = null,
     ): ?IngestedSignalEvent {
-        $discovery = in_array($eventName, ['search.executed', 'listing.filtered'], true);
-
         try {
-            $trackedProperty = TrackedProperty::query()
-                ->withoutOwnerScope()
-                ->whereNull('owner_type')
-                ->whereNull('owner_id')
-                ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
-                ->first();
+            $trackedProperty = OwnerContext::withOwner(null, fn (): ?BrowserProperty => $this->properties->resolve());
 
-            if (! $trackedProperty instanceof TrackedProperty) {
+            if (! $trackedProperty instanceof BrowserProperty) {
+                return null;
+            }
+
+            $token = $this->tokens->resolve($trackedProperty->id, []);
+
+            if ($token === null) {
                 return null;
             }
 
             $payload = [
+                'consent_token' => $token,
                 'event_name' => $eventName,
                 'event_category' => $eventCategory,
                 'external_id' => $actorId,
                 'anonymous_id' => $anonymousId ?? $this->resolveAnonymousId($request),
                 'session_identifier' => $this->resolveSessionIdentifier($request),
                 'path' => $this->resolvePath($request),
-                'url' => $discovery ? $request?->url() : $request?->fullUrl(),
-                'referrer' => $discovery ? null : $request?->headers->get('referer'),
-                'source' => $discovery ? null : $request?->query('utm_source'),
-                'medium' => $discovery ? null : $request?->query('utm_medium'),
-                'campaign' => $discovery ? null : $request?->query('utm_campaign'),
-                'content' => $discovery ? null : $request?->query('utm_content'),
-                'term' => $discovery ? null : $request?->query('utm_term'),
+                'source' => $request?->query('utm_source'),
+                'medium' => $request?->query('utm_medium'),
+                'campaign' => $request?->query('utm_campaign'),
+                'content' => $request?->query('utm_content'),
+                'term' => $request?->query('utm_term'),
                 'properties' => $this->normalizeProperties($eventName, $request, $properties),
             ];
 
-            return $this->ingestSignalEvent->handle((string) $trackedProperty->getKey(), $payload, trusted: true);
+            return OwnerContext::withOwner(null, fn (): IngestedSignalEvent => $this->ingestSignalEvent->handle($trackedProperty->id, $payload, trusted: true));
+        } catch (SignalConsentDenied) {
+            return null;
         } catch (Throwable $exception) {
-            if (! $discovery) {
-                report($exception);
-            }
             logger()->warning('Signals product telemetry skipped after ingestion failure.', [
                 'event_name' => $eventName,
                 'event_category' => $eventCategory,
                 'route_name' => $request?->route()?->getName(),
-                'exception_type' => $exception::class,
+                'exception' => $exception::class,
             ]);
 
             return null;
@@ -85,17 +88,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
 
         $cookieIdentifier = trim((string) $request->cookies->get((string) config('signals.integrations.browser.identifiers.session_cookie_name', 'sig_sid')));
 
-        if ($cookieIdentifier !== '') {
-            return $cookieIdentifier;
-        }
-
-        if (! $request->hasSession()) {
-            return null;
-        }
-
-        $session = $request->session();
-
-        return $session->isStarted() ? $session->getId() : null;
+        return $cookieIdentifier !== '' ? $cookieIdentifier : null;
     }
 
     private function resolveAnonymousId(?Request $request): ?string
@@ -106,31 +99,18 @@ final readonly class ProductSignalRecorder implements SignalRecorder
 
         $cookieAnonymousId = trim((string) $request->cookies->get((string) config('signals.integrations.browser.identifiers.visitor_cookie_name', 'sig_vid')));
 
-        if ($cookieAnonymousId !== '') {
-            return $cookieAnonymousId;
-        }
-
-        $sessionIdentifier = $this->resolveSessionIdentifier($request);
-
-        if (is_string($sessionIdentifier) && $sessionIdentifier !== '') {
-            return 'session:'.$sessionIdentifier;
-        }
-
-        $fingerprint = implode('|', [
-            (string) ($request->ip() ?? 'unknown-ip'),
-            trim((string) ($request->userAgent() ?? 'unknown-agent')),
-        ]);
-
-        return 'guest:'.substr(hash('sha256', $fingerprint), 0, 40);
+        return $cookieAnonymousId !== '' ? $cookieAnonymousId : null;
     }
 
     private function resolvePath(?Request $request): ?string
     {
-        if (! $request instanceof Request) {
+        $uri = $request?->route()?->uri();
+
+        if (! is_string($uri)) {
             return null;
         }
 
-        $path = trim($request->path(), '/');
+        $path = trim($uri, '/');
 
         return $path === '' ? '/' : '/'.$path;
     }
@@ -147,20 +127,10 @@ final readonly class ProductSignalRecorder implements SignalRecorder
             'route_name' => is_string($routeName) && $routeName !== '' ? $routeName : null,
             'request_method' => $request?->getMethod(),
             ...$this->clientContext->properties($request),
-        ], function (mixed $value): bool {
-            if ($value === null || $value === '') {
-                return false;
-            }
-
-            if (is_array($value)) {
-                return $value !== [];
-            }
-
-            return true;
-        });
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
 
         return [
-            ...$this->schemaRegistry->normalize($eventName, $properties),
+            ...$this->eventProperties->normalize($eventName, $properties),
             ...$context,
         ];
     }

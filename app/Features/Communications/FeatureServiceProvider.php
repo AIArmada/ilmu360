@@ -8,6 +8,7 @@ use AIArmada\Communications\Contracts\ConsentResolver;
 use AIArmada\Communications\Contracts\PreferenceResolver;
 use AIArmada\Communications\Contracts\QuietHoursResolver;
 use AIArmada\Communications\Contracts\RecipientSnapshotResolver;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Communications\Api\ManagedNotificationDelivery;
 use App\Features\Communications\Api\NotificationDispatch;
@@ -33,7 +34,7 @@ use App\Features\Communications\Support\Integration\AppRecipientSnapshotResolver
 use App\Features\Communications\Support\Telemetry\CommunicationsSignalSchemaContributor;
 use App\Platform\ApiDocumentation\RequestExampleRegistry;
 use App\Platform\FeatureModule;
-use App\Platform\Telemetry\SignalSchemaRegistry;
+use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Notification;
@@ -67,7 +68,7 @@ final class FeatureServiceProvider extends FeatureModule
     {
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new CommunicationsSignalSchemaContributor);
+        $this->app->make(EventCatalog::class)->register('ilmu360.communications', ['trusted'], (new CommunicationsSignalSchemaContributor)->schemas(), ProductSignalsClientContext::catalogProperties());
         $this->app->make(RequestExampleRegistry::class)->register(new CommunicationsRequestExampleContributor);
 
         Notification::extend(

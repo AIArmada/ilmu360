@@ -769,3 +769,35 @@ it('restores staged media and suppresses review notifications when an outer cont
         ->and($request->getPendingMedia())->toHaveCount(1)
         ->and(Illuminate\Support\Facades\Storage::disk('public')->exists($path))->toBeTrue();
 })->with(['cancel', 'reject']);
+
+it('rejects vetoed contribution creation instead of returning an unsaved request', function (): void {
+    $proposer = User::factory()->create();
+
+    ContributionRequest::creating(static fn (): bool => false);
+
+    expect(fn () => SubmitContributionCreateRequestAction::run(
+        ContributionSubjectType::Institution,
+        $proposer,
+        ['name' => 'Vetoed contribution'],
+    ))->toThrow(RuntimeException::class, 'not saved')
+        ->and(ContributionRequest::query()->where('proposer_id', $proposer->getKey())->exists())->toBeFalse();
+});
+
+it('does not stage media when contribution update creation is vetoed', function (): void {
+    $proposer = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $staged = false;
+
+    ContributionRequest::creating(static fn (): bool => false);
+
+    expect(fn () => SubmitContributionUpdateRequestAction::run(
+        $institution,
+        $proposer,
+        ['name' => 'Vetoed contribution'],
+        stageMedia: function () use (&$staged): void {
+            $staged = true;
+        },
+    ))->toThrow(RuntimeException::class, 'not saved')
+        ->and($staged)->toBeFalse()
+        ->and(ContributionRequest::query()->where('proposer_id', $proposer->getKey())->exists())->toBeFalse();
+});

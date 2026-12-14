@@ -193,9 +193,7 @@ class ContributionRequestNotificationService implements ContributionRequestNotif
             return false;
         }
 
-        $type = $request->type instanceof ContributionRequestType
-            ? $request->type
-            : (is_string($request->type) ? ContributionRequestType::tryFrom($request->type) : null);
+        $type = $request->type;
 
         return match ($type) {
             ContributionRequestType::Create => in_array($subjectType, [
@@ -215,17 +213,7 @@ class ContributionRequestNotificationService implements ContributionRequestNotif
 
     private function normalizedSubjectType(ContributionRequest $request): ?ContributionSubjectType
     {
-        $subjectType = $request->subject_type;
-
-        if ($subjectType instanceof ContributionSubjectType) {
-            return $subjectType;
-        }
-
-        if (! is_string($subjectType)) {
-            return null;
-        }
-
-        return ContributionSubjectType::tryFrom($subjectType);
+        return $request->subject_type;
     }
 
     private function subjectLabel(ContributionRequest $request): string

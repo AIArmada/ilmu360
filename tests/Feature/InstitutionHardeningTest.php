@@ -20,6 +20,7 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionImportExclusion;
+use App\Features\Institutions\Models\InstitutionName;
 use App\Features\Institutions\Models\InstitutionVenue;
 use App\Features\Institutions\Support\InstitutionFacilities;
 use App\Features\Places\Actions\Venues\DeleteVenueAction;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\SignalsConsentFixture;
 
 it('defaults new institutions to pending with an enum cast', function (): void {
     $institution = Institution::factory()->create(['status' => InstitutionStatus::Pending]);
@@ -235,6 +237,8 @@ it('emits no facilities signal when the save rolls back', function (): void {
 });
 
 it('emits the facilities signal only after the enclosing transaction commits', function (): void {
+    SignalsConsentFixture::grant();
+
     $actor = User::factory()->create();
     $institution = Institution::factory()->create(['facilities' => ['parking' => true]]);
 
@@ -721,4 +725,17 @@ it('restores the original venue links and primary flags when an enclosing transa
         throw new RuntimeException('Force venue-link rollback.');
     }))->toThrow(RuntimeException::class, 'Force venue-link rollback.')
         ->and($snapshot())->toBe($before);
+});
+
+it('preserves institution names when a replacement name is vetoed', function (): void {
+    $institution = Institution::factory()->create();
+    $action = app(SyncInstitutionNamesAction::class);
+    $action->handle($institution, [['full_name' => 'Existing name', 'is_primary' => true]]);
+    $before = $institution->names()->pluck('id')->all();
+
+    InstitutionName::creating(static fn (): bool => false);
+
+    expect(fn () => $action->handle($institution, [['full_name' => 'Replacement name']]))
+        ->toThrow(RuntimeException::class, 'not saved')
+        ->and($institution->names()->pluck('id')->all())->toBe($before);
 });

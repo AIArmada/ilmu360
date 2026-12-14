@@ -185,7 +185,7 @@ final class RecordCheckoutShareProvenanceStep extends AbstractCheckoutStep
             }
         }
 
-        $createdAt = $session->created_at;
+        $createdAt = $session->getAttribute('created_at');
 
         if ($createdAt instanceof CarbonInterface) {
             return CarbonImmutable::createFromInterface($createdAt);
@@ -196,7 +196,7 @@ final class RecordCheckoutShareProvenanceStep extends AbstractCheckoutStep
 
     private function fallbackOccurredAt(CheckoutSession $session, RegistrationSnapshot $registration): CarbonInterface
     {
-        $createdAt = $session->created_at;
+        $createdAt = $session->getAttribute('created_at');
 
         if ($createdAt instanceof CarbonInterface) {
             return CarbonImmutable::createFromInterface($createdAt);

@@ -85,7 +85,7 @@ class RefreshPrayerTimes implements ShouldQueue
     ): void {
         $zone = strtoupper((string) ($this->scope['zone'] ?? ''));
         $yearMonth = (string) ($this->scope['year_month'] ?? '');
-        $country = strtoupper((string) ($this->scope['country'] ?? ''));
+        $country = strtoupper((string) $this->scope['country']);
 
         if ($zone === '' || $yearMonth === '' || $country === '') {
             return;
@@ -177,7 +177,7 @@ class RefreshPrayerTimes implements ShouldQueue
     private function refreshDaily(PrayerProviderRegistry $registry, PrayerTimesCache $cache): void
     {
         $providerKey = (string) ($this->scope['provider'] ?? '');
-        $country = strtoupper((string) ($this->scope['country'] ?? ''));
+        $country = strtoupper((string) $this->scope['country']);
         $cell = (string) ($this->scope['cell'] ?? '');
         $date = (string) ($this->scope['date'] ?? '');
         $timezone = $this->scope['timezone'] ?? null;
@@ -234,10 +234,6 @@ class RefreshPrayerTimes implements ShouldQueue
         }
 
         try {
-            // Re-checked after the lock: a sibling may have warmed the day
-            // while this job waited on acquisition. PHPStan assumes pure
-            // calls, but cache state mutates across processes.
-            // @phpstan-ignore if.alwaysFalse
             if ($this->dayIsCovered($cache, $providerKey, $cell, $date)) {
                 return;
             }
@@ -258,6 +254,7 @@ class RefreshPrayerTimes implements ShouldQueue
         }
     }
 
+    /** @phpstan-impure */
     private function dayIsCovered(PrayerTimesCache $cache, string $providerKey, string $cell, string $date): bool
     {
         return $cache->getDaily($providerKey, $cell, $date) instanceof PrayerTimesDTO

@@ -35,6 +35,40 @@ use AIArmada\Orders\Models\OrderPayment;
 use AIArmada\Orders\Models\OrderRefund;
 use AIArmada\Organizations\Models\Organization;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use App\Features\Ai\FeatureServiceProvider as AiFeatureServiceProvider;
+use App\Features\Communications\FeatureServiceProvider as CommunicationsFeatureServiceProvider;
+use App\Features\Community\FeatureServiceProvider as CommunityFeatureServiceProvider;
+use App\Features\Contributions\FeatureServiceProvider as ContributionsFeatureServiceProvider;
+use App\Features\Discovery\FeatureServiceProvider as DiscoveryFeatureServiceProvider;
+use App\Features\DonationChannels\FeatureServiceProvider as DonationChannelsFeatureServiceProvider;
+use App\Features\Engagement\FeatureServiceProvider as EngagementFeatureServiceProvider;
+use App\Features\Events\Extensions\EventMemberSubjectReader;
+use App\Features\Events\FeatureServiceProvider as EventsFeatureServiceProvider;
+use App\Features\Feedback\FeatureServiceProvider as FeedbackFeatureServiceProvider;
+use App\Features\GitHubIssues\FeatureServiceProvider as GitHubIssuesFeatureServiceProvider;
+use App\Features\Identity\FeatureServiceProvider as IdentityFeatureServiceProvider;
+use App\Features\Inspirations\FeatureServiceProvider as InspirationsFeatureServiceProvider;
+use App\Features\Institutions\Extensions\InstitutionMemberSubjectReader;
+use App\Features\Institutions\FeatureServiceProvider as InstitutionsFeatureServiceProvider;
+use App\Features\Mcp\FeatureServiceProvider as McpFeatureServiceProvider;
+use App\Features\Membership\FeatureServiceProvider as MembershipFeatureServiceProvider;
+use App\Features\Moderation\FeatureServiceProvider as ModerationFeatureServiceProvider;
+use App\Features\Organizations\Extensions\OrganizationDonationOwnerCountry;
+use App\Features\Organizations\Extensions\OrganizationMemberSubjectReader;
+use App\Features\Organizations\FeatureServiceProvider as OrganizationsFeatureServiceProvider;
+use App\Features\Persons\Extensions\PersonMemberSubjectReader;
+use App\Features\Persons\FeatureServiceProvider as PersonsFeatureServiceProvider;
+use App\Features\Places\FeatureServiceProvider as PlacesFeatureServiceProvider;
+use App\Features\Prayer\FeatureServiceProvider as PrayerFeatureServiceProvider;
+use App\Features\References\Extensions\ReferenceMemberSubjectReader;
+use App\Features\References\FeatureServiceProvider as ReferencesFeatureServiceProvider;
+use App\Features\Referrals\FeatureServiceProvider as ReferralsFeatureServiceProvider;
+use App\Features\Registration\FeatureServiceProvider as RegistrationFeatureServiceProvider;
+use App\Features\Reports\FeatureServiceProvider as ReportsFeatureServiceProvider;
+use App\Features\Rewards\FeatureServiceProvider as RewardsFeatureServiceProvider;
+use App\Features\SavedSearches\FeatureServiceProvider as SavedSearchesFeatureServiceProvider;
+use App\Features\ShareTracking\FeatureServiceProvider as ShareTrackingFeatureServiceProvider;
+use App\Features\SlugRedirects\FeatureServiceProvider as SlugRedirectsFeatureServiceProvider;
 use App\Models\User;
 use App\Platform\Addressing\EffectsAwareAssignmentWriter;
 use App\Platform\Addressing\EffectsAwareGeographyMaintenance;
@@ -47,8 +81,6 @@ use App\Platform\Addressing\Observers\AddressObserver;
 use App\Platform\Cache\Commands\BustDiscoveryCacheCommand;
 use App\Platform\Cache\Commands\DiscoveryCacheStatusCommand;
 use App\Platform\Cache\ManagedDiscoveryCache;
-use App\Platform\Console\CacheCommand;
-use App\Platform\Console\ClearCommand;
 use App\Platform\Language\Models\Language;
 use App\Platform\Language\Observers\LanguageObserver;
 use App\Platform\Media\AuditedMediaObserver;
@@ -67,7 +99,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
-use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 final class PlatformServiceProvider extends ServiceProvider
@@ -79,19 +110,52 @@ final class PlatformServiceProvider extends ServiceProvider
         $this->app->bind(SearchEngineResolver::class, ScoutSearchEngineResolver::class);
         $this->app->singleton(PublicSlugRegistry::class, static fn (): PublicSlugRegistry => new PublicSlugRegistry([]));
 
-        $catalog = FeatureCatalog::load($this->app->basePath());
-
         $this->app->singleton(
             ExtensionRegistry::class,
-            fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']),
+            fn ($app): ExtensionRegistry => new ExtensionRegistry($app, [
+                'donation-channel.owner-country' => [
+                    OrganizationDonationOwnerCountry::class,
+                ],
+                'membership.subject-records' => [
+                    EventMemberSubjectReader::class,
+                    InstitutionMemberSubjectReader::class,
+                    OrganizationMemberSubjectReader::class,
+                    PersonMemberSubjectReader::class,
+                    ReferenceMemberSubjectReader::class,
+                ],
+            ]),
         );
 
-        foreach (array_keys($catalog['features']) as $feature) {
-            $provider = "App\\Features\\{$feature}\\FeatureServiceProvider";
-            if (! is_subclass_of($provider, FeatureModule::class)) {
-                throw new RuntimeException("{$provider} must extend ".FeatureModule::class.'.');
-            }
-
+        foreach ([
+            AiFeatureServiceProvider::class,
+            CommunicationsFeatureServiceProvider::class,
+            CommunityFeatureServiceProvider::class,
+            ContributionsFeatureServiceProvider::class,
+            DiscoveryFeatureServiceProvider::class,
+            DonationChannelsFeatureServiceProvider::class,
+            EngagementFeatureServiceProvider::class,
+            EventsFeatureServiceProvider::class,
+            FeedbackFeatureServiceProvider::class,
+            GitHubIssuesFeatureServiceProvider::class,
+            IdentityFeatureServiceProvider::class,
+            InspirationsFeatureServiceProvider::class,
+            InstitutionsFeatureServiceProvider::class,
+            McpFeatureServiceProvider::class,
+            MembershipFeatureServiceProvider::class,
+            ModerationFeatureServiceProvider::class,
+            OrganizationsFeatureServiceProvider::class,
+            PersonsFeatureServiceProvider::class,
+            PlacesFeatureServiceProvider::class,
+            PrayerFeatureServiceProvider::class,
+            ReferencesFeatureServiceProvider::class,
+            ReferralsFeatureServiceProvider::class,
+            RegistrationFeatureServiceProvider::class,
+            ReportsFeatureServiceProvider::class,
+            RewardsFeatureServiceProvider::class,
+            SavedSearchesFeatureServiceProvider::class,
+            ShareTrackingFeatureServiceProvider::class,
+            SlugRedirectsFeatureServiceProvider::class,
+        ] as $provider) {
             $this->app->register($provider);
         }
     }
@@ -156,14 +220,11 @@ final class PlatformServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands([
-                CacheCommand::class,
-                ClearCommand::class,
                 BustDiscoveryCacheCommand::class,
                 DiscoveryCacheStatusCommand::class,
                 RefreshSearchHealthCommand::class,
                 VerifyDiscoveryDatabaseCommand::class,
             ]);
-            $this->optimizes(optimize: 'platform:cache', clear: 'platform:clear', key: 'platform');
         }
     }
 }
