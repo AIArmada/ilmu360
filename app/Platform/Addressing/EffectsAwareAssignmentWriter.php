@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Platform\Addressing;
 
 use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
 use AIArmada\Addressing\Support\ModelResolver;
 use App\Shared\Contracts\AddressChangeEffects;
 use Illuminate\Contracts\Container\Container;
+use InvalidArgumentException;
 
 final readonly class EffectsAwareAssignmentWriter implements AddressAssignmentWriter
 {
@@ -19,11 +22,17 @@ final readonly class EffectsAwareAssignmentWriter implements AddressAssignmentWr
 
     public function execute(string $addressId, array $assignments, ?string $stateId = null, array $metadata = [], ?string $addressModelClass = null): void
     {
-        $before = $this->snapshot($addressId);
+        $addressClass = $addressModelClass ?? ModelResolver::addressClass();
+        if (! is_a($addressClass, Address::class, true)) {
+            throw new InvalidArgumentException('Address assignment model must extend Address.');
+        }
 
-        $this->delegate->execute($addressId, $assignments, $stateId, $metadata, $addressModelClass);
-
-        $this->bumpIfChanged($addressId, $before);
+        (new $addressClass)->getConnection()->transaction(function () use ($addressId, $assignments, $stateId, $metadata, $addressClass): void {
+            AddressOwnerGuard::lockAddressForWrite($addressId, $addressClass);
+            $before = $this->snapshot($addressId);
+            $this->delegate->execute($addressId, $assignments, $stateId, $metadata, $addressClass);
+            $this->bumpIfChanged($addressId, $before);
+        });
     }
 
     public function validate(?string $countryCode, ?string $persistedStateId, array $assignments, ?string $stateId = null): array
@@ -33,11 +42,14 @@ final readonly class EffectsAwareAssignmentWriter implements AddressAssignmentWr
 
     public function pruneIncompatibleAssignments(string $addressId): void
     {
-        $before = $this->snapshot($addressId);
+        $addressClass = ModelResolver::addressClass();
 
-        $this->delegate->pruneIncompatibleAssignments($addressId);
-
-        $this->bumpIfChanged($addressId, $before);
+        (new $addressClass)->getConnection()->transaction(function () use ($addressId, $addressClass): void {
+            AddressOwnerGuard::lockAddressForWrite($addressId, $addressClass);
+            $before = $this->snapshot($addressId);
+            $this->delegate->pruneIncompatibleAssignments($addressId);
+            $this->bumpIfChanged($addressId, $before);
+        });
     }
 
     public function narrowToValidAssignments(?string $countryCode, ?string $persistedStateId, array $assignments): array

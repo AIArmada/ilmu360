@@ -9,6 +9,7 @@ use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
 use App\Shared\Cache\DiscoveryCache;
+use App\Shared\Contracts\AddressChangeEffects;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -181,4 +182,47 @@ it('bumps generation when the assignment primary flag flips through the writer',
     ]);
 
     expect(assignmentInvalidationGenerations()['institution'])->not->toBe($initial['institution']);
+});
+
+it('rolls back assignment writes when generation invalidation fails', function (): void {
+    $country = ensureTestMalaysiaCountry();
+    $geography = createTestPackageGeography('Selangor', 'Petaling', 'Petaling Jaya', country: $country);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $address = syncPrimaryAddressForTest($institution, [
+        'country_id' => (string) $country->getKey(),
+        'state_id' => (string) $geography['state']->getKey(),
+        'line1' => '5 Jalan Uji',
+    ]);
+    $addressId = (string) $address->getKey();
+    $writer = app(AddressAssignmentWriter::class);
+    $writer->execute($addressId, []);
+    $effects = Mockery::mock(AddressChangeEffects::class);
+    $effects->shouldReceive('bumpAffectedDirectoryVersions')->once()->andThrow(new RuntimeException('invalidation failed'));
+    app()->instance(AddressChangeEffects::class, $effects);
+
+    expect(fn () => $writer->execute($addressId, [
+        'administrative_district' => (string) $geography['district']->getKey(),
+    ]))->toThrow(RuntimeException::class, 'invalidation failed');
+
+    expect(AddressAreaAssignment::query()->where('address_id', $addressId)->count())->toBe(0);
+});
+
+it('rolls back geography reference changes when generation invalidation fails', function (): void {
+    $country = ensureTestMalaysiaCountry();
+    $geography = createTestPackageGeography('Selangor', 'Petaling', 'Petaling Jaya', country: $country);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $address = syncPrimaryAddressForTest($institution, [
+        'country_id' => (string) $country->getKey(),
+        'state_id' => (string) $geography['state']->getKey(),
+        'line1' => '6 Jalan Uji',
+    ]);
+    $stateId = (string) $geography['state']->getKey();
+    $effects = Mockery::mock(AddressChangeEffects::class);
+    $effects->shouldReceive('bumpAffectedDirectoryVersions')->once()->andThrow(new RuntimeException('invalidation failed'));
+    app()->instance(AddressChangeEffects::class, $effects);
+
+    expect(fn () => app(GeographyReferenceMaintenance::class)->clearState($stateId))
+        ->toThrow(RuntimeException::class, 'invalidation failed');
+
+    expect((string) $address->refresh()->state_id)->toBe($stateId);
 });
