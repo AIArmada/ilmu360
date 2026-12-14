@@ -15,7 +15,7 @@ if (getenv('GITHUB_ACTIONS') !== 'true'
     || getenv('APP_ENV') !== 'testing'
     || getenv('DB_DATABASE') !== 'ilmu360_discovery_benchmark'
     || getenv('DB_HOST') !== '127.0.0.1'
-    || count($argv) !== 7) {
+    || count($argv) !== 6) {
     fwrite(STDERR, "Semantic comparison requires the disposable discovery benchmark runner.\n");
     exit(1);
 }

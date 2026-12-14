@@ -392,20 +392,17 @@ final readonly class SpatialAddressQuery
 
             $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
                 ->join("{$addressesTable} as nearby_addresses", 'nearby_addresses.id', '=', 'nearby_addressables.address_id')
-                ->whereIn('nearby_addressables.addressable_type', [$institutionMorphType, $venueMorphType])
+                ->whereRaw(SpatialAddressSql::effectiveOwnerId($eventsTable))
+                ->whereRaw('nearby_addressables.addressable_type = case when nearby_effective_venue.venue_id is null then ? else ? end', [$institutionMorphType, $venueMorphType])
                 ->where('nearby_addressables.is_primary', true)
                 ->whereNotNull('nearby_addresses.location')
                 ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
-                ->select('nearby_addressables.addressable_type', 'nearby_addressables.addressable_id')
                 ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat])
-                ->groupBy('nearby_addressables.addressable_type', 'nearby_addressables.addressable_id');
+                ->havingRaw('count(*) > 0');
 
             $query
                 ->joinLateral($effectiveVenue, 'nearby_effective_venue')
-                ->joinSub($ownerDistance, 'nearby_owners', static function ($join) use ($eventsTable, $institutionMorphType, $venueMorphType): void {
-                    $join->whereRaw(SpatialAddressSql::effectiveOwnerId($eventsTable))
-                        ->whereRaw('nearby_owners.addressable_type = case when nearby_effective_venue.venue_id is null then ? else ? end', [$institutionMorphType, $venueMorphType]);
-                })
+                ->joinLateral($ownerDistance, 'nearby_owners')
                 ->where(function ($owner) use ($venueExistsSql): void {
                     $owner->whereNull('nearby_effective_venue.venue_id')
                         ->orWhereRaw($venueExistsSql);
