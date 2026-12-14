@@ -133,6 +133,11 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
 */
 
 $committedDatabaseTests = [
+    __DIR__.'/Feature/Laravel13CacheSerializationTest.php',
+    __DIR__.'/Feature/PersonContributionOptimizationTest.php',
+    __DIR__.'/Feature/PersonSearchCacheTest.php',
+    __DIR__.'/Feature/SecurityHardeningRegressionTest.php',
+    __DIR__.'/Feature/SubmitEventInstitutionOptionsCacheTest.php',
     __DIR__.'/Feature/SearchCircuitBreakerTest.php',
     __DIR__.'/Feature/Slice2CacheAndSearchTest.php',
     __DIR__.'/Feature/PublicListingCacheInvalidationTest.php',
