@@ -147,7 +147,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             return $resolver();
         }
 
-        if (! $acquired || $lock === null) {
+        if (! $acquired) {
             DiscoveryPerformance::cacheOutcome('lock_unavailable');
 
             return $resolver();

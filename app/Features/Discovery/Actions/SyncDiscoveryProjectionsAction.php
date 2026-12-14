@@ -614,7 +614,7 @@ final readonly class SyncDiscoveryProjectionsAction
         $referenceIds = $linkedIds;
         $cursor = $linkedIds;
 
-        for ($depth = 0; $depth < 10 && ! empty($cursor); $depth++) {
+        for ($depth = 0; $depth < 10; $depth++) {
             $parentRows = DB::table('references')
                 ->whereIn('id', $cursor)
                 ->whereIn('status', ['verified', 'pending'])

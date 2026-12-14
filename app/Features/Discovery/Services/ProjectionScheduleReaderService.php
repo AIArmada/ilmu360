@@ -553,7 +553,7 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
             'ev.age_groups' => '(ev.age_groups @> ?::jsonb OR (?::jsonb @> ev.age_groups AND ev.age_groups <> \'[]\'::jsonb))',
         };
 
-        $encoded = json_encode(array_values($values), JSON_THROW_ON_ERROR);
+        $encoded = json_encode($values, JSON_THROW_ON_ERROR);
         $query->whereRaw($fragment, [$encoded, $encoded]);
     }
 
