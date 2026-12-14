@@ -74,9 +74,21 @@ final class DirectoryRotation
         $offset = ($page - 1) * $perPage;
         $range = (clone $query)->withoutEagerLoads()->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
         $upper = (clone $range)->whereRaw("{$rank} >= ?", [$pivot]);
-        $items = (clone $upper)->offset($offset)->limit($perPage)->get();
+        if ($offset === 0) {
+            $lower = (clone $range)->whereRaw("{$rank} < ?", [$pivot])->limit($perPage);
+            $firstPage = (clone $upper)->limit($perPage)->toBase()->unionAll($lower->toBase());
+            $items = $query->getModel()->newModelQuery()
+                ->fromSub($firstPage, $query->getModel()->getTable())
+                ->orderByRaw("({$rank} < ?) asc", [$pivot])
+                ->orderByRaw("{$rank} asc")
+                ->orderBy($key)
+                ->limit($perPage)
+                ->get();
+        } else {
+            $items = (clone $upper)->offset($offset)->limit($perPage)->get();
+        }
 
-        if ($items->count() < $perPage) {
+        if ($offset > 0 && $items->count() < $perPage) {
             $lowerOffset = $offset > 0 && $items->isEmpty()
                 ? max(0, $offset - (clone $upper)->reorder()->count())
                 : 0;

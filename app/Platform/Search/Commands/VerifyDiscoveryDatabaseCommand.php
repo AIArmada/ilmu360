@@ -40,10 +40,30 @@ final class VerifyDiscoveryDatabaseCommand extends Command
                 return self::FAILURE;
             }
 
-            $rankIndexes = (int) DB::scalar("select count(*) from pg_indexes where indexname in ('institutions_md5_rank_idx', 'persons_md5_rank_idx')");
+            $rankIndexes = (int) DB::scalar(<<<'SQL'
+                select count(*)
+                from pg_index i
+                join pg_class idx on idx.oid = i.indexrelid
+                join pg_class tbl on tbl.oid = i.indrelid
+                join pg_am am on am.oid = idx.relam
+                join pg_namespace ns on ns.oid = tbl.relnamespace
+                where ns.nspname = current_schema()
+                  and idx.relnamespace = tbl.relnamespace
+                  and (tbl.relname, idx.relname) in (
+                      ('institutions', 'institutions_md5_rank_idx'),
+                      ('persons', 'persons_md5_rank_idx')
+                  )
+                  and i.indisvalid and i.indisready and i.indislive
+                  and i.indpred is null and i.indnkeyatts = 2 and i.indnatts = 2
+                  and am.amname = 'btree'
+                  and pg_get_indexdef(i.indexrelid, 1, false) = 'md5((id)::text)'
+                  and pg_get_indexdef(i.indexrelid, 2, false) = 'id'
+                  and i.indcollation[0] = 'pg_catalog."C"'::regcollation
+                  and i.indoption[0] = 0 and i.indoption[1] = 0
+                SQL);
 
             if ($rankIndexes !== 2) {
-                $this->error('Both md5 directory rank expression indexes must exist (institutions_md5_rank_idx, persons_md5_rank_idx).');
+                $this->error('Both md5 directory rank expression indexes must be valid and match the directory query (institutions_md5_rank_idx, persons_md5_rank_idx).');
 
                 return self::FAILURE;
             }

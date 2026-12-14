@@ -4,7 +4,18 @@ set -euo pipefail
 bin=/usr/lib/postgresql/19/bin
 
 if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "$bin/psql" || ! -x "$bin/createdb" || ! -f /usr/share/postgresql/19/extension/postgis.control ]]; then
-    sudo apt-get update -qq
+    source_dir=$(mktemp -d)
+    trap 'rm -rf "$source_dir"' EXIT
+    chmod 0755 "$source_dir"
+
+    for source in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.list; do
+        if [[ -f "$source" ]]; then
+            cp "$source" "$source_dir/"
+        fi
+    done
+
+    apt_options=(-o "Dir::Etc::sourceparts=$source_dir" -o Acquire::Retries=3)
+    sudo apt-get "${apt_options[@]}" update -qq
 
     if ! apt-cache show postgresql-19 >/dev/null 2>&1; then
         . /etc/os-release
@@ -12,11 +23,11 @@ if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "
         curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc \
             | sudo tee /usr/share/keyrings/ilmu360-postgresql.asc >/dev/null
         printf 'deb [signed-by=/usr/share/keyrings/ilmu360-postgresql.asc] https://apt.postgresql.org/pub/repos/apt %s-pgdg main\n' "$VERSION_CODENAME" \
-            | sudo tee /etc/apt/sources.list.d/ilmu360-postgresql.list >/dev/null
-        sudo apt-get update -qq
+            > "$source_dir/ilmu360-postgresql.list"
+        sudo apt-get "${apt_options[@]}" update -qq
     fi
 
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19 postgresql-19-postgis-3
+    sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y --no-install-recommends postgresql-19 postgresql-client-19 postgresql-19-postgis-3
 fi
 
 test -f /usr/share/postgresql/19/extension/postgis.control

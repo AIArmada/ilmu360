@@ -30,9 +30,9 @@ it('fails when a directory rank expression index is missing', function (): void 
 
     DB::shouldReceive('scalar')->once()->with('show server_version_num')->andReturn(190000);
     DB::shouldReceive('scalar')->once()->with("select count(*) from pg_extension where extname in ('pg_trgm', 'postgis')")->andReturn(2);
-    DB::shouldReceive('scalar')->once()->with("select count(*) from pg_indexes where indexname in ('institutions_md5_rank_idx', 'persons_md5_rank_idx')")->andReturn(1);
+    DB::shouldReceive('scalar')->once()->with(Mockery::on(static fn (string $sql): bool => str_contains($sql, 'i.indisvalid') && str_contains($sql, 'pg_get_indexdef') && str_contains($sql, 'current_schema()')))->andReturn(1);
 
     $this->artisan('discovery:verify-database')
-        ->expectsOutput('Both md5 directory rank expression indexes must exist (institutions_md5_rank_idx, persons_md5_rank_idx).')
+        ->expectsOutput('Both md5 directory rank expression indexes must be valid and match the directory query (institutions_md5_rank_idx, persons_md5_rank_idx).')
         ->assertFailed();
 });

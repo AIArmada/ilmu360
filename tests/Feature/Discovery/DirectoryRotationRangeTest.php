@@ -132,3 +132,39 @@ it('keeps exact numbered page totals and ordering when either rank range is empt
     $empty = DirectoryRotation::paginate((clone $query)->whereRaw('false'), 'institutions.id', 'fixed-seed', 2, 3, $meta, 'institusi');
     expect($empty->total())->toBe(0)->and($empty->getCollection()->all())->toBeEmpty();
 });
+
+it('selects a wrapped first page with one bounded rank query and one count', function (): void {
+    $ids = Institution::factory()->count(17)->create(['status' => 'verified'])->modelKeys();
+    $query = Institution::query()->whereKey($ids);
+    $ranks = collect($ids)->map(static fn (string $id): string => md5($id))->sort()->values();
+    $seed = null;
+
+    foreach (range(1, 10000) as $index) {
+        $candidate = 'wrapped-first-page-'.$index;
+        $pivot = DirectoryRotation::pivot($candidate);
+
+        if ($pivot > $ranks[10] && $pivot < $ranks[15]) {
+            $seed = $candidate;
+            break;
+        }
+    }
+
+    expect($seed)->toBeString();
+    $expected = clone $query;
+    DirectoryRotation::apply($expected, 'institutions.id', $seed);
+    $expectedIds = $expected->pluck('institutions.id')->all();
+
+    \Illuminate\Support\Facades\DB::enableQueryLog();
+    \Illuminate\Support\Facades\DB::flushQueryLog();
+
+    try {
+        $result = DirectoryRotation::paginate($query, 'institutions.id', $seed, 1, 12, ['path' => '/institusi', 'query' => []], 'institusi');
+        $queries = \Illuminate\Support\Facades\DB::getQueryLog();
+    } finally {
+        \Illuminate\Support\Facades\DB::disableQueryLog();
+    }
+
+    expect($result->getCollection()->modelKeys())->toBe(array_slice($expectedIds, 0, 12))
+        ->and($result->total())->toBe(17)
+        ->and($queries)->toHaveCount(2);
+});
