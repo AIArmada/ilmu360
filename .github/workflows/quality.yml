@@ -1375,11 +1375,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install PostgreSQL 19 PostGIS in the disposable service
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: bash .github/scripts/install-postgis-tests.sh
-
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
