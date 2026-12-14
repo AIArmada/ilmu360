@@ -54,14 +54,14 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
             return $query->whereRaw('1 = 0');
         }
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) !== null) {
             try {
                 $result = $this->applyScoutSearch($query, $normalizedSearch);
-                $this->engineResolver->recordRemoteSuccess();
+                $this->engineResolver->recordRemoteSuccess($admission);
 
                 return $result;
             } catch (Throwable $exception) {
-                $this->engineResolver->recordRemoteFailure();
+                $this->engineResolver->recordRemoteFailure($admission);
                 $this->logScoutFallback('Person Scout search failed, falling back to local search', $exception);
             }
         }
@@ -304,7 +304,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
      */
     public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
     {
-        if (! $this->engineResolver->isRemoteEngineAvailable()) {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
             return ['ids' => null, 'reason' => 'local_selected'];
         }
 
@@ -321,7 +321,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                 : [];
 
             $ids = $this->searchIdsWithScout($normalizedSearch, $options);
-            $this->engineResolver->recordRemoteSuccess();
+            $this->engineResolver->recordRemoteSuccess($admission);
 
             if (! $fuzzy && $ids === []) {
                 return ['ids' => null, 'reason' => 'remote_empty'];
@@ -331,7 +331,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
 
             return ['ids' => $ids, 'reason' => 'remote_selected'];
         } catch (Throwable $exception) {
-            $this->engineResolver->recordRemoteFailure();
+            $this->engineResolver->recordRemoteFailure($admission);
             $this->logScoutFallback(
                 $fuzzy ? 'Person Scout fuzzy search failed, falling back to local fuzzy search' : 'Person Scout public search failed, falling back to local search',
                 $exception,

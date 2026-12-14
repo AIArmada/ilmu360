@@ -49,20 +49,29 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         }
 
         if ($driver === 'typesense') {
-            return $this->healthCheck->isAvailable() && $this->breaker->admitSearch();
+            return $this->healthCheck->isAvailable();
         }
 
         return in_array($driver, ['meilisearch', 'algolia'], true);
     }
 
-    public function recordRemoteSuccess(): void
+    public function admitRemoteSearch(): ?string
     {
-        $this->breaker->recordSuccess();
+        if (! $this->isRemoteEngineAvailable()) {
+            return null;
+        }
+
+        return $this->usesTypesense() ? $this->breaker->admitSearch() : '';
     }
 
-    public function recordRemoteFailure(): void
+    public function recordRemoteSuccess(string $admission): void
     {
-        $this->breaker->recordFailure();
+        $this->breaker->recordSuccess($admission);
+    }
+
+    public function recordRemoteFailure(string $admission): void
+    {
+        $this->breaker->recordFailure($admission);
     }
 
     public function resultLimit(): int

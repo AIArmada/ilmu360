@@ -39,14 +39,14 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return $query->whereRaw('1 = 0');
         }
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) !== null) {
             try {
                 $result = $this->applyScoutSearch($query, $normalizedSearch);
-                $this->engineResolver->recordRemoteSuccess();
+                $this->engineResolver->recordRemoteSuccess($admission);
 
                 return $result;
             } catch (Throwable $exception) {
-                $this->engineResolver->recordRemoteFailure();
+                $this->engineResolver->recordRemoteFailure($admission);
                 $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception);
             }
         }
@@ -294,7 +294,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
     {
-        if (! $this->engineResolver->isRemoteEngineAvailable()) {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
             return ['ids' => null, 'reason' => 'local_selected'];
         }
 
@@ -311,13 +311,13 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                 : [];
 
             $ids = $this->searchIdsWithScout($normalizedSearch, $options);
-            $this->engineResolver->recordRemoteSuccess();
+            $this->engineResolver->recordRemoteSuccess($admission);
 
             DiscoveryPerformance::directoryCandidates('institusi', $mode, $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($ids));
 
             return ['ids' => $ids, 'reason' => 'remote_selected'];
         } catch (Throwable $exception) {
-            $this->engineResolver->recordRemoteFailure();
+            $this->engineResolver->recordRemoteFailure($admission);
             $this->logScoutFallback(
                 $fuzzy ? 'Institution Scout fuzzy search failed, falling back to database fuzzy search' : 'Institution Scout public search failed, falling back to database search',
                 $exception,

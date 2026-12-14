@@ -69,9 +69,14 @@ function remoteAvailableEngineResolver(int $limit = 250): SearchEngineResolver
             return true;
         }
 
-        public function recordRemoteSuccess(): void {}
+        public function admitRemoteSearch(): ?string
+        {
+            return 'test-admission';
+        }
 
-        public function recordRemoteFailure(): void {}
+        public function recordRemoteSuccess(string $admission): void {}
+
+        public function recordRemoteFailure(string $admission): void {}
 
         public function resultLimit(): int
         {

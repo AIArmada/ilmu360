@@ -11,6 +11,7 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 final readonly class SearchCircuitBreaker
@@ -19,150 +20,180 @@ final readonly class SearchCircuitBreaker
 
     private const string OPENED_AT_KEY = '{search_circuit}:opened_at';
 
+    private const string GENERATION_KEY = '{search_circuit}:generation';
+
+    private const string LOCK_KEY = '{search_circuit}:state';
+
     public function isOpen(): bool
     {
         try {
             $openedAt = $this->store()->get(self::OPENED_AT_KEY);
+
+            return is_numeric($openedAt) && now()->timestamp < (int) $openedAt + $this->cooldownSeconds();
         } catch (Throwable $exception) {
             Log::warning('Search circuit state unavailable', ['exception_type' => $exception::class]);
 
             return false;
         }
-
-        $openedAt = is_numeric($openedAt) ? (int) $openedAt : null;
-
-        if ($openedAt === null) {
-            return false;
-        }
-
-        return now()->timestamp < $openedAt + $this->cooldownSeconds();
     }
 
-    public function admitSearch(): bool
+    public function admitSearch(): ?string
     {
         try {
             $store = $this->store();
+            $candidate = (string) Str::uuid();
 
             if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
                 $lua = <<<'LUA'
                 local opened = redis.call('GET', KEYS[1])
-                if not opened then return 1 end
-                if tonumber(ARGV[1]) < tonumber(opened) + tonumber(ARGV[2]) then return 0 end
-                redis.call('SET', KEYS[1], ARGV[1])
-                return 1
+                if opened then
+                  if tonumber(ARGV[1]) < tonumber(opened) + tonumber(ARGV[2]) then return false end
+                  redis.call('SET', KEYS[1], ARGV[1])
+                  redis.call('SET', KEYS[2], ARGV[3])
+                  return ARGV[3]
+                end
+                local generation = redis.call('GET', KEYS[2])
+                if generation then return generation end
+                redis.call('SET', KEYS[2], ARGV[3])
+                return ARGV[3]
                 LUA;
 
-                return $this->evaluate($redis, $lua, 1, [
+                $admission = $this->evaluate($redis, $lua, 2, [
                     $redis->getPrefix().self::OPENED_AT_KEY,
+                    $redis->getPrefix().self::GENERATION_KEY,
                     (int) now()->timestamp,
                     $this->cooldownSeconds(),
-                ]) === 1;
-            }
+                    $candidate,
+                ]);
 
-            $openedAt = $store->get(self::OPENED_AT_KEY);
-
-            if (! is_numeric($openedAt)) {
-                return true;
-            }
-
-            if (now()->timestamp < (int) $openedAt + $this->cooldownSeconds()) {
-                return false;
+                return is_string($admission) ? $admission : null;
             }
 
             if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
-                return false;
+                return '';
             }
 
-            $lock = $store->getStore()->lock('{search_circuit}:admission', 5);
-
-            if (! $lock->get()) {
-                return false;
-            }
-
-            try {
+            $lock = $store->getStore()->lock(self::LOCK_KEY, 5);
+            $admission = $lock->block(1, function () use ($store, $candidate): ?string {
                 $openedAt = $store->get(self::OPENED_AT_KEY);
+                if (is_numeric($openedAt)) {
+                    if (now()->timestamp < (int) $openedAt + $this->cooldownSeconds()) {
+                        return null;
+                    }
 
-                if (! is_numeric($openedAt)) {
-                    return true;
+                    $store->forever(self::OPENED_AT_KEY, now()->timestamp);
+                    $store->forever(self::GENERATION_KEY, $candidate);
+
+                    return $candidate;
                 }
 
-                return now()->timestamp >= (int) $openedAt + $this->cooldownSeconds()
-                    && $store->forever(self::OPENED_AT_KEY, now()->timestamp);
-            } finally {
-                $lock->release();
-            }
+                $generation = $store->get(self::GENERATION_KEY);
+                if (is_string($generation) && $generation !== '') {
+                    return $generation;
+                }
+
+                $store->forever(self::GENERATION_KEY, $candidate);
+
+                return $candidate;
+            });
+
+            return is_string($admission) ? $admission : null;
         } catch (Throwable $exception) {
             Log::warning('Search circuit admission unavailable', ['exception_type' => $exception::class]);
 
-            return true;
+            return '';
         }
     }
 
-    public function recordFailure(): void
+    public function recordFailure(string $admission): void
     {
-        try {
-            $store = $this->store();
+        $this->complete($admission, false);
+    }
 
-            if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
-                $this->recordRedisFailure($redis);
+    public function recordSuccess(string $admission): void
+    {
+        $this->complete($admission, true);
+    }
 
-                return;
-            }
-
-            $store->add(self::FAILURES_KEY, 0, $this->windowSeconds());
-            $count = (int) $store->increment(self::FAILURES_KEY);
-
-            if ($count >= $this->failureThreshold() || is_numeric($store->get(self::OPENED_AT_KEY))) {
-                $store->forever(self::OPENED_AT_KEY, now()->timestamp);
-            }
-        } catch (Throwable $exception) {
-            Log::warning('Search circuit failure recording failed', ['exception_type' => $exception::class]);
+    private function complete(string $admission, bool $success): void
+    {
+        if ($admission === '') {
+            return;
         }
-    }
 
-    private function recordRedisFailure(RedisStore $store): void
-    {
-        $lua = <<<'LUA'
-        local count = redis.call('INCR', KEYS[1])
-        if count == 1 then
-          redis.call('EXPIRE', KEYS[1], ARGV[1])
-        end
-        if count >= tonumber(ARGV[2]) or redis.call('EXISTS', KEYS[2]) == 1 then
-          redis.call('SET', KEYS[2], ARGV[3])
-        end
-        LUA;
-
-        $arguments = [
-            $store->getPrefix().self::FAILURES_KEY,
-            $store->getPrefix().self::OPENED_AT_KEY,
-            $this->windowSeconds(),
-            $this->failureThreshold(),
-            (int) now()->timestamp,
-        ];
-
-        $this->evaluate($store, $lua, 2, $arguments);
-    }
-
-    public function recordSuccess(): void
-    {
         try {
             $store = $this->store();
+            $candidate = (string) Str::uuid();
+
             if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
-                $lua = "return redis.call('DEL', KEYS[1], KEYS[2])";
-                $keys = [
+                $lua = <<<'LUA'
+                if redis.call('GET', KEYS[3]) ~= ARGV[1] then return 0 end
+                local opened = redis.call('GET', KEYS[2])
+                if opened and tonumber(ARGV[2]) >= tonumber(opened) + tonumber(ARGV[3]) then return 0 end
+                if ARGV[4] == '1' then
+                  redis.call('DEL', KEYS[1], KEYS[2])
+                  if opened then redis.call('SET', KEYS[3], ARGV[7]) end
+                  return 1
+                end
+                local count = redis.call('INCR', KEYS[1])
+                if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[5]) end
+                if opened or count >= tonumber(ARGV[6]) then
+                  redis.call('SET', KEYS[2], ARGV[2])
+                  redis.call('SET', KEYS[3], ARGV[7])
+                end
+                return 1
+                LUA;
+
+                $this->evaluate($redis, $lua, 3, [
                     $redis->getPrefix().self::FAILURES_KEY,
                     $redis->getPrefix().self::OPENED_AT_KEY,
-                ];
-
-                $this->evaluate($redis, $lua, 2, $keys);
+                    $redis->getPrefix().self::GENERATION_KEY,
+                    $admission,
+                    (int) now()->timestamp,
+                    $this->cooldownSeconds(),
+                    $success ? 1 : 0,
+                    $this->windowSeconds(),
+                    $this->failureThreshold(),
+                    $candidate,
+                ]);
 
                 return;
             }
 
-            $store->forget(self::FAILURES_KEY);
-            $store->forget(self::OPENED_AT_KEY);
+            if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
+                return;
+            }
+
+            $store->getStore()->lock(self::LOCK_KEY, 5)->block(1, function () use ($store, $admission, $success, $candidate): void {
+                if ($store->get(self::GENERATION_KEY) !== $admission) {
+                    return;
+                }
+
+                $openedAt = $store->get(self::OPENED_AT_KEY);
+                $opened = is_numeric($openedAt);
+                if ($opened && now()->timestamp >= (int) $openedAt + $this->cooldownSeconds()) {
+                    return;
+                }
+
+                if ($success) {
+                    $store->forget(self::FAILURES_KEY);
+                    $store->forget(self::OPENED_AT_KEY);
+                    if ($opened) {
+                        $store->forever(self::GENERATION_KEY, $candidate);
+                    }
+
+                    return;
+                }
+
+                $store->add(self::FAILURES_KEY, 0, $this->windowSeconds());
+                $count = (int) $store->increment(self::FAILURES_KEY);
+                if ($opened || $count >= $this->failureThreshold()) {
+                    $store->forever(self::OPENED_AT_KEY, now()->timestamp);
+                    $store->forever(self::GENERATION_KEY, $candidate);
+                }
+            });
         } catch (Throwable $exception) {
-            Log::warning('Search circuit reset failed', ['exception_type' => $exception::class]);
+            Log::warning('Search circuit completion failed', ['exception_type' => $exception::class]);
         }
     }
 
