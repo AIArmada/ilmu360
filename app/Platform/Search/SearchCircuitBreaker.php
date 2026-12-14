@@ -7,16 +7,15 @@ namespace App\Platform\Search;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\Repository;
-use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final readonly class SearchCircuitBreaker
 {
-    private const string FAILURES_KEY = 'search_circuit_failures';
+    private const string FAILURES_KEY = '{search_circuit}:failures';
 
-    private const string OPENED_AT_KEY = 'search_circuit_opened_at';
+    private const string OPENED_AT_KEY = '{search_circuit}:opened_at';
 
     public function isOpen(): bool
     {
@@ -41,7 +40,14 @@ final readonly class SearchCircuitBreaker
     {
         try {
             $store = $this->store();
-            $count = $this->incrementFailures($store);
+            if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
+                $this->recordRedisFailure($redis);
+
+                return;
+            }
+
+            $store->add(self::FAILURES_KEY, 0, $this->windowSeconds());
+            $count = (int) $store->increment(self::FAILURES_KEY);
 
             if ($count >= $this->failureThreshold()) {
                 $store->put(self::OPENED_AT_KEY, now()->timestamp, $this->cooldownSeconds());
@@ -51,42 +57,45 @@ final readonly class SearchCircuitBreaker
         }
     }
 
-    private function incrementFailures(Repository $store): int
+    private function recordRedisFailure(RedisStore $store): void
     {
-        if ($store instanceof CacheRepository && $store->getStore() instanceof RedisStore) {
-            $connection = $store->getStore()->connection();
-            $key = $this->prefixedKey($store, self::FAILURES_KEY);
-            $lua = <<<'LUA'
-            local count = redis.call('INCR', KEYS[1])
-            if count == 1 then
-              redis.call('EXPIRE', KEYS[1], ARGV[1])
-            end
-            return count
-            LUA;
+        $lua = <<<'LUA'
+        local count = redis.call('INCR', KEYS[1])
+        if count == 1 then
+          redis.call('EXPIRE', KEYS[1], ARGV[1])
+        end
+        if count >= tonumber(ARGV[2]) then
+          redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
+        end
+        LUA;
 
-            $count = $connection instanceof PhpRedisConnection
-                ? $connection->eval($lua, 1, $key, $this->windowSeconds())
-                : $connection->command('eval', [$lua, [$key, $this->windowSeconds()], 1]);
-
-            return (int) $count;
-        }
-
-        $store->add(self::FAILURES_KEY, 0, $this->windowSeconds());
-
-        return (int) $store->increment(self::FAILURES_KEY);
-    }
-
-    private function prefixedKey(CacheRepository $store, string $key): string
-    {
-        $prefix = $store->getStore()->getPrefix();
-
-        return $prefix.$key;
+        $store->connection()->eval(
+            $lua,
+            2,
+            $store->getPrefix().self::FAILURES_KEY,
+            $store->getPrefix().self::OPENED_AT_KEY,
+            $this->windowSeconds(),
+            $this->failureThreshold(),
+            now()->timestamp,
+            $this->cooldownSeconds(),
+        );
     }
 
     public function recordSuccess(): void
     {
         try {
             $store = $this->store();
+            if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
+                $redis->connection()->eval(
+                    "return redis.call('DEL', KEYS[1], KEYS[2])",
+                    2,
+                    $redis->getPrefix().self::FAILURES_KEY,
+                    $redis->getPrefix().self::OPENED_AT_KEY,
+                );
+
+                return;
+            }
+
             $store->forget(self::FAILURES_KEY);
             $store->forget(self::OPENED_AT_KEY);
         } catch (Throwable $exception) {
