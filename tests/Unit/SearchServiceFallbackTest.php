@@ -6,12 +6,15 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Persons\Enums\PersonNameType;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Api\InstitutionSearchCache;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Api\PersonSearchCache;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
+use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
@@ -775,4 +778,31 @@ it('records the existing empty remote person fallback without changing local eli
                 'zero_candidates' => false,
             ]),
     )->once();
+});
+
+it('keeps remote directory failure fallback inside scoped SQL pagination', function (): void {
+    Person::factory()->count(4)->create(['name' => 'BoundedRemotePerson', 'status' => 'verified', 'speaker_status' => 'active']);
+    Institution::factory()->count(4)->create(['name' => 'BoundedRemoteInstitution', 'status' => 'verified']);
+
+    $personService = makeFailingPersonSearchService();
+    $institutionService = makeFailingInstitutionSearchService();
+    $persons = new PersonDirectoryQuery($personService, app(EventScheduleReads::class));
+    $institutions = new InstitutionDirectoryQuery($institutionService, app(EventScheduleReads::class));
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $personPage = $persons->paginate('BoundedRemotePerson', null, null, null, null, false, false, [], 1, ['path' => '/penceramah', 'query' => []], perPage: 2);
+        $institutionPage = $institutions->paginate('BoundedRemoteInstitution', [], false, [], 1, ['path' => '/institusi', 'query' => []], perPage: 2);
+        $queries = collect(DB::getQueryLog())->pluck('query');
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($personPage->total())->toBe(4)
+        ->and($personPage->count())->toBe(2)
+        ->and($institutionPage->total())->toBe(4)
+        ->and($institutionPage->count())->toBe(2)
+        ->and($queries->filter(static fn (string $sql): bool => str_starts_with($sql, 'select "persons"."id" from "persons"') || str_starts_with($sql, 'select "institutions"."id" from "institutions"')))->toBeEmpty();
 });

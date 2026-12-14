@@ -10,7 +10,6 @@ use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\DiscoveryPerformance;
-use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -20,7 +19,6 @@ final readonly class InstitutionDirectoryQuery
     public function __construct(
         private InstitutionSearchService $searchService,
         private EventScheduleReads $scheduleReads,
-        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -100,9 +98,13 @@ final readonly class InstitutionDirectoryQuery
         int $perPage,
         string $directorySeed,
     ): LengthAwarePaginator {
-        if (! $followedOnly && ! $this->hasLocationFilter($locationIds) && $this->engineResolver->isRemoteEngineAvailable()) {
+        $remoteIds = $followedOnly || $this->hasLocationFilter($locationIds)
+            ? null
+            : $this->searchService->remotePublicSearchIds($search)['ids'];
+
+        if ($remoteIds !== null) {
             $orderedIds = $this->filterSearchIdsToCurrentScope(
-                $this->searchService->publicSearchIds($search),
+                $remoteIds,
                 $locationIds,
                 false,
                 $followingInstitutionIds,
@@ -168,7 +170,11 @@ final readonly class InstitutionDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($followedOnly || $this->hasLocationFilter($locationIds) || ! $this->engineResolver->isRemoteEngineAvailable()) {
+        $candidateIds = $followedOnly || $this->hasLocationFilter($locationIds)
+            ? null
+            : $this->searchService->remotePublicSearchIds($search, fuzzy: true)['ids'];
+
+        if ($candidateIds === null) {
             $query = $this->searchService->applyPublicFuzzySearch(
                 $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds),
                 $search,
@@ -176,8 +182,6 @@ final readonly class InstitutionDirectoryQuery
 
             return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
         }
-
-        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(
             $candidateIds,

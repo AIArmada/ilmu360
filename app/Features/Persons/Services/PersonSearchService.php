@@ -159,34 +159,13 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
         }
 
         $started = hrtime(true);
-        $reason = 'local_selected';
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: false);
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
-                $options = $engine === 'typesense'
-                    ? [
-                        'filter_by' => 'status:=[verified,pending]',
-                        'num_typos' => 0,
-                    ]
-                    : [];
-
-                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
-                $this->engineResolver->recordRemoteSuccess();
-
-                if ($scoutIds !== []) {
-                    DiscoveryPerformance::directoryCandidates('penceramah', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
-
-                    return $scoutIds;
-                }
-
-                $reason = 'remote_empty';
-            } catch (Throwable $exception) {
-                $reason = 'remote_error';
-                $this->engineResolver->recordRemoteFailure();
-                $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
         }
+
+        $reason = $remote['reason'];
 
         $ids = $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromLocalSearch($normalizedSearch));
         DiscoveryPerformance::directoryCandidates('penceramah', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
@@ -242,29 +221,13 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
         }
 
         $started = hrtime(true);
-        $reason = 'local_selected';
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: true);
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
-                $options = $engine === 'typesense'
-                    ? [
-                        'filter_by' => 'status:=[verified,pending]',
-                        'prioritize_exact_match' => true,
-                    ]
-                    : [];
-
-                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
-                $this->engineResolver->recordRemoteSuccess();
-                DiscoveryPerformance::directoryCandidates('penceramah', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
-
-                return $scoutIds;
-            } catch (Throwable $exception) {
-                $reason = 'remote_error';
-                $this->engineResolver->recordRemoteFailure();
-                $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
         }
+
+        $reason = $remote['reason'];
 
         $ids = $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
             Person::query()->whereIn('status', ['verified', 'pending']),
@@ -330,6 +293,48 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
         }
 
         return $query->whereIn($query->getModel()->qualifyColumn('id'), $ids);
+    }
+
+    /**
+     * @return array{ids: ?list<string>, reason: 'local_selected'|'remote_selected'|'remote_error'|'remote_empty'}
+     */
+    public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
+    {
+        if (! $this->engineResolver->isRemoteEngineAvailable()) {
+            return ['ids' => null, 'reason' => 'local_selected'];
+        }
+
+        $started = hrtime(true);
+        $mode = $fuzzy ? 'fuzzy' : 'direct';
+
+        try {
+            $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+            $options = $engine === 'typesense'
+                ? [
+                    'filter_by' => 'status:=[verified,pending]',
+                    ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+                ]
+                : [];
+
+            $ids = $this->searchIdsWithScout($normalizedSearch, $options);
+            $this->engineResolver->recordRemoteSuccess();
+
+            if (! $fuzzy && $ids === []) {
+                return ['ids' => null, 'reason' => 'remote_empty'];
+            }
+
+            DiscoveryPerformance::directoryCandidates('penceramah', $mode, $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($ids));
+
+            return ['ids' => $ids, 'reason' => 'remote_selected'];
+        } catch (Throwable $exception) {
+            $this->engineResolver->recordRemoteFailure();
+            $this->logScoutFallback(
+                $fuzzy ? 'Person Scout fuzzy search failed, falling back to local fuzzy search' : 'Person Scout public search failed, falling back to local search',
+                $exception,
+            );
+
+            return ['ids' => null, 'reason' => 'remote_error'];
+        }
     }
 
     /**

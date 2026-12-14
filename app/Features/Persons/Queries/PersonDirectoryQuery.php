@@ -12,7 +12,6 @@ use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\DiscoveryPerformance;
-use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -26,7 +25,6 @@ final readonly class PersonDirectoryQuery
     public function __construct(
         private PersonSearchService $searchService,
         private EventScheduleReads $scheduleReads,
-        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -162,7 +160,12 @@ final readonly class PersonDirectoryQuery
     ): LengthAwarePaginator {
         $requiresLocalSearch = $this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly);
 
-        if ($requiresLocalSearch || ! $this->engineResolver->isRemoteEngineAvailable()) {
+        $normalized = $this->searchService->normalizedSearch($search);
+        $matchingIds = $requiresLocalSearch || $normalized === null
+            ? null
+            : $this->searchService->remotePublicSearchIds($normalized)['ids'];
+
+        if ($matchingIds === null) {
             $query = $this->searchService->applyPublicSearch(
                 $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                 $search,
@@ -189,8 +192,6 @@ final readonly class PersonDirectoryQuery
                 ),
             );
         }
-
-        $matchingIds = $this->searchService->publicSearchIds($search);
 
         if ($matchingIds === []) {
             return $this->emptyPaginator($page, $paginationMeta, $perPage);
@@ -234,13 +235,17 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || ! $this->engineResolver->isRemoteEngineAvailable()) {
-            $normalizedSearch = $this->searchService->normalizedSearch($search);
+        $normalizedSearch = $this->searchService->normalizedSearch($search);
 
-            if ($normalizedSearch === null) {
-                return $this->emptyPaginator($page, $paginationMeta, $perPage);
-            }
+        if ($normalizedSearch === null) {
+            return $this->emptyPaginator($page, $paginationMeta, $perPage);
+        }
 
+        $candidateIds = $this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly)
+            ? null
+            : $this->searchService->remotePublicSearchIds($normalizedSearch, fuzzy: true)['ids'];
+
+        if ($candidateIds === null) {
             $query = $this->searchService->applyPublicFuzzySearch(
                 $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                 $normalizedSearch,
@@ -260,8 +265,6 @@ final readonly class PersonDirectoryQuery
 
             return $this->attachUpcomingEventCountsToPaginator($this->paginateQuery($query, $page, $paginationMeta, $perPage));
         }
-
-        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
 
         return $this->orderedIdPaginator(
             $candidateIds,
