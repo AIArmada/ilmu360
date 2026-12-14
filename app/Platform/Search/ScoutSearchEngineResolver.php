@@ -49,7 +49,7 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         }
 
         if ($driver === 'typesense') {
-            return $this->healthCheck->isAvailable();
+            return $this->healthCheck->isAvailable() && $this->breaker->admitSearch();
         }
 
         return in_array($driver, ['meilisearch', 'algolia'], true);

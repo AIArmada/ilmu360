@@ -41,8 +41,12 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                return $this->applyScoutSearch($query, $normalizedSearch);
+                $result = $this->applyScoutSearch($query, $normalizedSearch);
+                $this->engineResolver->recordRemoteSuccess();
+
+                return $result;
             } catch (Throwable $exception) {
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception);
             }
         }

@@ -6,8 +6,8 @@ namespace App\Platform\Search;
 
 use Illuminate\Cache\RedisStore;
 use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
-use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -37,6 +37,68 @@ final readonly class SearchCircuitBreaker
         return now()->timestamp < $openedAt + $this->cooldownSeconds();
     }
 
+    public function admitSearch(): bool
+    {
+        try {
+            $store = $this->store();
+
+            if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
+                $lua = <<<'LUA'
+                local opened = redis.call('GET', KEYS[1])
+                if not opened then return 1 end
+                if tonumber(ARGV[1]) < tonumber(opened) + tonumber(ARGV[2]) then return 0 end
+                redis.call('SET', KEYS[1], ARGV[1])
+                return 1
+                LUA;
+
+                return $redis->connection()->eval(
+                    $lua,
+                    1,
+                    $redis->getPrefix().self::OPENED_AT_KEY,
+                    now()->timestamp,
+                    $this->cooldownSeconds(),
+                ) === 1;
+            }
+
+            $openedAt = $store->get(self::OPENED_AT_KEY);
+
+            if (! is_numeric($openedAt)) {
+                return true;
+            }
+
+            if (now()->timestamp < (int) $openedAt + $this->cooldownSeconds()) {
+                return false;
+            }
+
+            if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
+                return false;
+            }
+
+            $lock = $store->getStore()->lock('{search_circuit}:admission', 5);
+
+            if (! $lock->get()) {
+                return false;
+            }
+
+            try {
+                $openedAt = $store->get(self::OPENED_AT_KEY);
+
+                if (! is_numeric($openedAt)) {
+                    return true;
+                }
+
+                return now()->timestamp >= (int) $openedAt + $this->cooldownSeconds()
+                    && $store->forever(self::OPENED_AT_KEY, now()->timestamp);
+            } finally {
+                $lock->release();
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Search circuit admission unavailable', ['exception_type' => $exception::class]);
+
+            return true;
+        }
+    }
+
     public function recordFailure(): void
     {
         try {
@@ -51,8 +113,8 @@ final readonly class SearchCircuitBreaker
             $store->add(self::FAILURES_KEY, 0, $this->windowSeconds());
             $count = (int) $store->increment(self::FAILURES_KEY);
 
-            if ($count >= $this->failureThreshold()) {
-                $store->put(self::OPENED_AT_KEY, now()->timestamp, $this->cooldownSeconds());
+            if ($count >= $this->failureThreshold() || is_numeric($store->get(self::OPENED_AT_KEY))) {
+                $store->forever(self::OPENED_AT_KEY, now()->timestamp);
             }
         } catch (Throwable $exception) {
             Log::warning('Search circuit failure recording failed', ['exception_type' => $exception::class]);
@@ -66,8 +128,8 @@ final readonly class SearchCircuitBreaker
         if count == 1 then
           redis.call('EXPIRE', KEYS[1], ARGV[1])
         end
-        if count >= tonumber(ARGV[2]) then
-          redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
+        if count >= tonumber(ARGV[2]) or redis.call('EXISTS', KEYS[2]) == 1 then
+          redis.call('SET', KEYS[2], ARGV[3])
         end
         LUA;
 
@@ -78,12 +140,9 @@ final readonly class SearchCircuitBreaker
             $this->windowSeconds(),
             $this->failureThreshold(),
             now()->timestamp,
-            $this->cooldownSeconds(),
         ];
 
-        $connection->command('eval', $connection instanceof PhpRedisConnection
-            ? [$lua, $arguments, 2]
-            : [$lua, 2, ...$arguments]);
+        $connection->eval($lua, 2, ...$arguments);
     }
 
     public function recordSuccess(): void
@@ -98,9 +157,7 @@ final readonly class SearchCircuitBreaker
                     $redis->getPrefix().self::OPENED_AT_KEY,
                 ];
 
-                $connection->command('eval', $connection instanceof PhpRedisConnection
-                    ? [$lua, $keys, 2]
-                    : [$lua, 2, ...$keys]);
+                $connection->eval($lua, 2, ...$keys);
 
                 return;
             }

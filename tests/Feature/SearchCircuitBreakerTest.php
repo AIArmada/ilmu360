@@ -28,7 +28,7 @@ beforeEach(function (): void {
     ]);
 });
 
-it('blocks availability once consecutive probe failures reach the threshold', function (): void {
+it('blocks availability once consecutive search failures reach the threshold', function (): void {
     $probe = Mockery::mock(SearchHealthProbe::class);
     $probe->shouldReceive('isHealthy')->once()->andReturn(true);
     app()->instance(SearchHealthProbe::class, $probe);
@@ -49,7 +49,7 @@ it('blocks availability once consecutive probe failures reach the threshold', fu
     expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
 });
 
-it('closes the circuit on a successful probe after failures', function (): void {
+it('recovers endpoint observations without treating failed probes as search failures', function (): void {
     $probe = Mockery::mock(SearchHealthProbe::class);
     $probe->shouldReceive('isHealthy')->times(5)->andReturn(false, false, false, false, true);
     app()->instance(SearchHealthProbe::class, $probe);
@@ -71,30 +71,47 @@ it('closes the circuit on a successful probe after failures', function (): void 
     expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
 });
 
-it('keeps the circuit open through cooldown and reopens on a failed half-open probe', function (): void {
+it('preserves the search cooldown despite healthy probes and admits a single recovery search', function (): void {
+    config()->set('scout.driver', 'typesense');
     $this->travelTo(Carbon::parse('2026-12-09 12:00:00', 'UTC'));
 
     try {
         $probe = Mockery::mock(SearchHealthProbe::class);
-        $probe->shouldReceive('isHealthy')->times(5)->andReturn(true, false, false, false, false);
+        $probe->shouldReceive('isHealthy')->times(4)->andReturn(true);
         app()->instance(SearchHealthProbe::class, $probe);
 
         $health = app(CachedSearchHealthCheck::class);
+        $resolver = app(SearchEngineResolver::class);
         $health->refresh();
 
-        expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
+        expect($resolver->isRemoteEngineAvailable())->toBeTrue();
+
+        foreach (range(1, 3) as $failure) {
+            $resolver->recordRemoteFailure();
+        }
 
         $health->refresh();
-        $health->refresh();
-        $health->refresh();
-
-        expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+        expect($health->isAvailable())->toBeFalse()
+            ->and($resolver->isRemoteEngineAvailable())->toBeFalse();
 
         $this->travel(121)->seconds();
-
         $health->refresh();
 
-        expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+        expect($resolver->isRemoteEngineAvailable())->toBeTrue()
+            ->and($resolver->isRemoteEngineAvailable())->toBeFalse();
+
+        $resolver->recordRemoteFailure();
+        expect($resolver->isRemoteEngineAvailable())->toBeFalse();
+
+        $this->travel(121)->seconds();
+        $health->refresh();
+
+        expect($resolver->isRemoteEngineAvailable())->toBeTrue()
+            ->and($resolver->isRemoteEngineAvailable())->toBeFalse();
+
+        $resolver->recordRemoteSuccess();
+        expect($resolver->isRemoteEngineAvailable())->toBeTrue()
+            ->and($resolver->isRemoteEngineAvailable())->toBeTrue();
     } finally {
         $this->travelBack();
     }
@@ -272,15 +289,18 @@ it('serializes concurrent Redis failures and success resets across independent p
     config()->set('discovery.search.circuit_window_seconds', 300);
     Illuminate\Support\Facades\Cache::store('redis')->getStore()->setPrefix($argv[1]);
     $breaker = app(App\Platform\Search\SearchCircuitBreaker::class);
-    if ($argv[2] === 'success') {
+    if ($argv[2] === 'admit') {
+        echo $breaker->admitSearch() ? '1' : '0';
+    } elseif ($argv[2] === 'success') {
         $breaker->recordSuccess();
     } else {
         $breaker->recordFailure();
     }
     PHP;
 
-    $run = static function (array $operations) use ($worker, $prefix): void {
+    $run = static function (array $operations) use ($worker, $prefix): array {
         $processes = [];
+        $outputs = [];
         try {
             foreach ($operations as $operation) {
                 $process = new Process([PHP_BINARY, '-r', $worker, '--', $prefix, $operation], base_path(), ['APP_ENV' => 'testing']);
@@ -291,7 +311,10 @@ it('serializes concurrent Redis failures and success resets across independent p
             foreach ($processes as $process) {
                 $process->wait();
                 expect($process->isSuccessful())->toBeTrue($process->getErrorOutput());
+                $outputs[] = trim($process->getOutput());
             }
+
+            return $outputs;
         } finally {
             foreach ($processes as $process) {
                 $process->stop();
@@ -305,6 +328,10 @@ it('serializes concurrent Redis failures and success resets across independent p
 
         expect((int) $store->get('{search_circuit}:failures'))->toBe(8)
             ->and($breaker->isOpen())->toBeTrue();
+
+        Cache::store('redis')->forever('{search_circuit}:opened_at', now()->timestamp - 121);
+        $admissions = $run(array_fill(0, 8, 'admit'));
+        expect(array_count_values($admissions))->toEqual(['1' => 1, '0' => 7]);
 
         $breaker->recordSuccess();
         $breaker->recordFailure();
