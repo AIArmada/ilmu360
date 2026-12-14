@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Platform\Search\DirectoryRotation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 it('paginates the rank ring across both ranges without gaps or duplicates', function (): void {
@@ -154,14 +155,14 @@ it('selects a wrapped first page with one bounded rank query and one count', fun
     DirectoryRotation::apply($expected, 'institutions.id', $seed);
     $expectedIds = $expected->pluck('institutions.id')->all();
 
-    \Illuminate\Support\Facades\DB::enableQueryLog();
-    \Illuminate\Support\Facades\DB::flushQueryLog();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
 
     try {
         $result = DirectoryRotation::paginate($query, 'institutions.id', $seed, 1, 12, ['path' => '/institusi', 'query' => []], 'institusi');
-        $queries = \Illuminate\Support\Facades\DB::getQueryLog();
+        $queries = DB::getQueryLog();
     } finally {
-        \Illuminate\Support\Facades\DB::disableQueryLog();
+        DB::disableQueryLog();
     }
 
     expect($result->getCollection()->modelKeys())->toBe(array_slice($expectedIds, 0, 12))

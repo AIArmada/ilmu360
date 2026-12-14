@@ -89,7 +89,7 @@ final class DirectoryRotation
         }
 
         if ($offset > 0 && $items->count() < $perPage) {
-            $lowerOffset = $offset > 0 && $items->isEmpty()
+            $lowerOffset = $items->isEmpty()
                 ? max(0, $offset - (clone $upper)->reorder()->count())
                 : 0;
             $items = $items->concat((clone $range)
