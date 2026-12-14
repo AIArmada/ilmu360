@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use App\Features\Events\Services\PublicScheduleDiscoveryService;
-use App\Features\Events\Support\EventListingFilterState;
+use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
@@ -71,29 +70,25 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
     try {
         $request = Request::create('http://127.0.0.1:8099'.$path, 'GET');
         $app->instance('request', $request);
-        $state = EventListingFilterState::fromUrl($request->query());
         $page = max(1, (int) $request->query('page', 1));
         Paginator::currentPageResolver(static fn (): int => $page);
-        $filters = [
-            'time_scope' => $state['time_scope'],
-            'search_include_institutions' => false,
-            'search_include_persons' => false,
-            'search_include_references' => false,
-        ];
 
-        if ($state['event_format'] !== []) {
-            $filters['event_format'] = $state['event_format'];
+        $component = app(Index::class);
+        foreach ($request->query() as $key => $value) {
+            if ($key === 'page') {
+                continue;
+            }
+
+            if (! in_array($key, ['search', 'event_format', 'filters_panel', 'lat', 'lng', 'radius_km', 'sort'], true)
+                || ! is_string($value)) {
+                throw new RuntimeException('Unsupported schedule scenario query parameter: '.$key);
+            }
+
+            $component->{$key} = $key === 'radius_km' ? (int) $value : $value;
         }
 
-        $result = app(PublicScheduleDiscoveryService::class)->search(
-            query: $state['search'],
-            filters: $filters,
-            perPage: 12,
-            sort: $state['sort'],
-            latitude: $state['lat'] === null ? null : (float) $state['lat'],
-            longitude: $state['lng'] === null ? null : (float) $state['lng'],
-            radiusKm: (int) $state['radius_km'],
-        );
+        $component->mount();
+        $result = $component->scheduleItems();
 
         $rows = [];
         foreach ($result->items() as $leaf) {
