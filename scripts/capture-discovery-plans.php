@@ -160,5 +160,74 @@ foreach ($selects as $query) {
     }
 }
 
+
+if (getenv('TIER') === 'growth'
+    && getenv('DISCOVERY_REQUIRE_FUZZY_PLAN') === 'true'
+    && in_array($scenario, ['majlis-browse', 'majlis-jawi', 'majlis-nearby'], true)) {
+    $schedule = null;
+    foreach ($selects as $select) {
+        if (str_contains($select['query'], 'from "event_occurrences" as "occ"')
+            && str_contains($select['query'], 'count(*) over () as matching_total')) {
+            $schedule = $select;
+            break;
+        }
+    }
+
+    if ($schedule !== null) {
+        $sql = $schedule['query'];
+        $variants = [
+            'native' => [$sql, []],
+            'distinct_membership' => [str_replace(' union all ', ' union ', $sql), []],
+            'hash_or_merge_preferred' => [$sql, ['enable_nestloop' => 'off']],
+            'distinct_membership_hash_or_merge_preferred' => [str_replace(' union all ', ' union ', $sql), ['enable_nestloop' => 'off']],
+        ];
+        $experiment = [];
+        $expected = null;
+
+        foreach ($variants as $name => [$variantSql, $settings]) {
+            $trial = ['settings' => $settings, 'matches_native' => false, 'runs_ms' => []];
+
+            try {
+                $connection->beginTransaction();
+                $connection->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+                $connection->statement("SET LOCAL statement_timeout = '8s'");
+                foreach ($settings as $setting => $value) {
+                    $connection->select('select set_config(?, ?, true)', [$setting, $value]);
+                }
+
+                $rows = $connection->select($variantSql, $schedule['bindings']);
+                $identity = hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR));
+                if ($name === 'native') {
+                    $expected = $identity;
+                }
+                $trial['matches_native'] = $expected !== null && $identity === $expected;
+                $trial['row_count'] = count($rows);
+
+                if ($trial['matches_native']) {
+                    for ($iteration = 0; $iteration < 3; $iteration++) {
+                        $started = hrtime(true);
+                        $plan = $connection->select('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$variantSql, $schedule['bindings']);
+                        $trial['runs_ms'][] = (hrtime(true) - $started) / 1_000_000;
+                        $trial['plan'] = json_decode((string) array_values((array) $plan[0])[0], true, 512, JSON_THROW_ON_ERROR);
+                    }
+                }
+            } catch (Throwable $exception) {
+                $trial['error'] = $exception->getMessage();
+            } finally {
+                if ($connection->transactionLevel() > 0) {
+                    $connection->rollBack();
+                }
+            }
+
+            $experiment[$name] = $trial;
+            file_put_contents($output.'.planner-experiment.json', json_encode([
+                'scenario' => $scenario,
+                'revision' => trim((string) shell_exec('git rev-parse HEAD')),
+                'trials' => $experiment,
+            ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
+        }
+    }
+}
+
 file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
 exit($failed ? 1 : 0);
