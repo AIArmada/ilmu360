@@ -162,6 +162,10 @@ final class PlatformServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (! $this->app->environment('testing')) {
+            ManagedDiscoveryCache::assertValidGenerationConfiguration();
+        }
+
         // Canonical package and root morph types are infrastructure-owned.
         Relation::morphMap([
             'address' => Address::class,

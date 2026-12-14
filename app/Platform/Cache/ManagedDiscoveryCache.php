@@ -7,7 +7,6 @@ namespace App\Platform\Cache;
 use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
-use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -23,19 +22,9 @@ use Throwable;
  */
 final class ManagedDiscoveryCache implements DiscoveryCache
 {
-    /** @var array<string, string> */
-    private array $versionMemo = [];
-
     public function version(string $versionKey): string
     {
-        $store = $this->generationStore();
-        $memoize = $this->shouldMemoize($store);
-
-        if ($memoize && isset($this->versionMemo[$versionKey])) {
-            return $this->versionMemo[$versionKey];
-        }
-
-        return $this->readVersion($store, $versionKey, $memoize);
+        return $this->readVersion($this->generationStore(), $versionKey);
     }
 
     public function existingVersion(string $versionKey): ?string
@@ -45,38 +34,24 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         return is_string($value) && $value !== '' ? $value : null;
     }
 
-    private function readVersion(Repository $store, string $versionKey, bool $memoize): string
+    private function readVersion(Repository $store, string $versionKey): string
     {
         $existing = $store->get($versionKey);
 
         if (is_string($existing) && $existing !== '') {
-            if ($memoize) {
-                $this->versionMemo[$versionKey] = $existing;
-            }
-
             return $existing;
         }
 
         $candidate = (string) Str::ulid();
 
         if ($store->add($versionKey, $candidate)) {
-            if ($memoize) {
-                $this->versionMemo[$versionKey] = $candidate;
-            }
-
             return $candidate;
         }
 
         $raced = $store->get($versionKey);
 
         if (! is_string($raced) || $raced === '') {
-            unset($this->versionMemo[$versionKey]);
-
             throw new RuntimeException('Discovery cache generation could not be established.');
-        }
-
-        if ($memoize) {
-            $this->versionMemo[$versionKey] = $raced;
         }
 
         return $raced;
@@ -84,17 +59,11 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     public function bump(string $versionKey): string
     {
-        unset($this->versionMemo[$versionKey]);
-
         $store = $this->generationStore();
         $version = (string) Str::ulid();
 
         if (! $store->forever($versionKey, $version)) {
             throw new RuntimeException('Discovery cache generation could not be invalidated.');
-        }
-
-        if ($this->shouldMemoize($store)) {
-            $this->versionMemo[$versionKey] = $version;
         }
 
         return $version;
@@ -126,7 +95,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
         try {
             $store = $this->store();
-            $version = $this->readVersion($generations, $versionKey, $this->shouldMemoize($generations));
+            $version = $this->readVersion($generations, $versionKey);
             $cacheKey = "{$key}:{$version}";
             $cached = $store->get($cacheKey);
 
@@ -223,7 +192,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         $store = $this->store();
-        $version = $this->readVersion($generations, $versionKey, $this->shouldMemoize($generations));
+        $version = $this->readVersion($generations, $versionKey);
         $key .= ':'.$version;
 
         if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
@@ -263,11 +232,6 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         $this->store()->forget($key);
     }
 
-    public function resetRequestMemo(): void
-    {
-        $this->versionMemo = [];
-    }
-
     private function store(): Repository
     {
         $storeName = config('discovery.cache.store');
@@ -277,7 +241,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             : Cache::store();
     }
 
-    private function generationStore(): Repository
+    public static function assertValidGenerationConfiguration(): void
     {
         $storeName = (string) config('discovery.cache.generation_store', 'database');
         $storeConfig = config("cache.stores.{$storeName}");
@@ -292,7 +256,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         if ($connection !== null && $connection !== $primaryConnection) {
             throw new RuntimeException("Discovery generation store [{$storeName}] must use the primary database connection [{$primaryConnection}].");
         }
+    }
 
+    private function generationStore(): Repository
+    {
+        self::assertValidGenerationConfiguration();
+
+        $storeName = (string) config('discovery.cache.generation_store', 'database');
         $repository = Cache::store($storeName);
 
         if ($repository instanceof CacheRepository && ! $repository->getStore() instanceof DatabaseStore) {
@@ -311,16 +281,5 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         $store = $repository->getStore();
 
         return $store instanceof DatabaseStore && $store->getConnection()->transactionLevel() > 0;
-    }
-
-    private function shouldMemoize(Repository $store): bool
-    {
-        if (! $store instanceof CacheRepository) {
-            return false;
-        }
-
-        $backend = $store->getStore();
-
-        return ! $backend instanceof ArrayStore && ! $backend instanceof DatabaseStore;
     }
 }

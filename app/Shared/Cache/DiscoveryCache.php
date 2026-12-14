@@ -32,6 +32,4 @@ interface DiscoveryCache
     public function refreshBoolObservation(string $versionKey, string $key, int $ttl, Closure $resolver): bool;
 
     public function forget(string $key): void;
-
-    public function resetRequestMemo(): void;
 }

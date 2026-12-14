@@ -184,12 +184,12 @@ it('counts failures atomically under a window TTL that increments cannot reset',
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeFalse()
-            ->and($store->get('search_circuit_failures'))->toBe(2);
+            ->and((int) $store->get('search_circuit_failures'))->toBe(2);
 
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeTrue()
-            ->and($store->get('search_circuit_failures'))->toBe(3);
+            ->and((int) $store->get('search_circuit_failures'))->toBe(3);
 
         $breaker->recordSuccess();
 
@@ -212,8 +212,39 @@ it('counts failures atomically under a window TTL that increments cannot reset',
         $breaker->recordFailure();
 
         expect($breaker->isOpen())->toBeTrue()
-            ->and($store->get('search_circuit_failures'))->toBe(3);
+            ->and((int) $store->get('search_circuit_failures'))->toBe(3);
     } finally {
         $this->travelBack();
     }
+});
+
+it('increments the Redis failure counter atomically with its window TTL', function (): void {
+    expect(getenv('ILMU360_TEST_REDIS'))->toBe('1');
+
+    config()->set('discovery.cache.store', 'redis');
+    $store = Cache::store('redis');
+    $store->forget('search_circuit_failures');
+    $store->forget('search_circuit_opened_at');
+
+    $breaker = app(SearchCircuitBreaker::class);
+    $breaker->recordFailure();
+    $breaker->recordFailure();
+
+    expect($breaker->isOpen())->toBeFalse()
+        ->and((int) $store->get('search_circuit_failures'))->toBe(2);
+
+    $ttl = $store->getStore()->connection()->ttl($store->getStore()->getPrefix().'search_circuit_failures');
+
+    expect($ttl)->toBeGreaterThan(0)
+        ->and($ttl)->toBeLessThanOrEqual(300);
+
+    $breaker->recordFailure();
+
+    expect($breaker->isOpen())->toBeTrue()
+        ->and((int) $store->get('search_circuit_failures'))->toBe(3);
+
+    $breaker->recordSuccess();
+
+    expect($breaker->isOpen())->toBeFalse()
+        ->and($store->get('search_circuit_failures'))->toBeNull();
 });

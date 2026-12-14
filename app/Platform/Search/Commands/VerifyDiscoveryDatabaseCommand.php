@@ -40,6 +40,14 @@ final class VerifyDiscoveryDatabaseCommand extends Command
                 return self::FAILURE;
             }
 
+            $rankIndexes = (int) DB::scalar("select count(*) from pg_indexes where indexname in ('institutions_md5_rank_idx', 'persons_md5_rank_idx')");
+
+            if ($rankIndexes !== 2) {
+                $this->error('Both md5 directory rank expression indexes must exist (institutions_md5_rank_idx, persons_md5_rank_idx).');
+
+                return self::FAILURE;
+            }
+
             $this->components->twoColumnDetail('PostGIS version', (string) DB::scalar('select postgis_lib_version()'));
 
             $valid = (int) DB::scalar(<<<'SQL'

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Platform\Cache\ManagedDiscoveryCache;
-use App\Platform\Cache\ResetDiscoveryCacheMemo;
 use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Repository as RepositoryContract;
@@ -11,7 +10,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Laravel\Octane\Events\RequestTerminated;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class);
@@ -104,8 +102,6 @@ it('supports store override, rememberInt, forget, and authoritative database gen
 
     // Database generations are authoritative: an external clear is visible immediately.
     $generationStore->forget($versionKey);
-    expect(config('octane.listeners.'.RequestTerminated::class))->toContain(ResetDiscoveryCacheMemo::class);
-    app(ResetDiscoveryCacheMemo::class)->handle();
     $v2 = $cache->version($versionKey);
     expect($v2)->not->toBe($v1)
         ->and($generationStore->get($versionKey))->toBe($v2);
