@@ -210,7 +210,6 @@ it('removes projections when the source event is gone', function (): void {
         ->and(EventOccurrenceDiscovery::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });
 
-
 it('rolls back the whole rebuild when occurrence replacement fails', function (): void {
     $event = Event::factory()->create([
         'title' => 'Atomic Projection Original',

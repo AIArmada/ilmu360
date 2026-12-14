@@ -155,7 +155,6 @@ it('does not claim rows locked by another connection', function (): void {
     expect(app(ProcessDiscoveryProjectionOutboxAction::class)->handle(10))->toBe(1);
 });
 
-
 it('does not lose another change while the earlier rebuild is processing', function (): void {
     $event = outboxPublicEvent();
     $eventId = (string) $event->getKey();
