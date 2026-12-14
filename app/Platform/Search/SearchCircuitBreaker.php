@@ -7,6 +7,7 @@ namespace App\Platform\Search;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -40,6 +41,7 @@ final readonly class SearchCircuitBreaker
     {
         try {
             $store = $this->store();
+
             if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
                 $this->recordRedisFailure($redis);
 
@@ -69,16 +71,19 @@ final readonly class SearchCircuitBreaker
         end
         LUA;
 
-        $store->connection()->eval(
-            $lua,
-            2,
+        $connection = $store->connection();
+        $arguments = [
             $store->getPrefix().self::FAILURES_KEY,
             $store->getPrefix().self::OPENED_AT_KEY,
             $this->windowSeconds(),
             $this->failureThreshold(),
             now()->timestamp,
             $this->cooldownSeconds(),
-        );
+        ];
+
+        $connection->command('eval', $connection instanceof PhpRedisConnection
+            ? [$lua, $arguments, 2]
+            : [$lua, 2, ...$arguments]);
     }
 
     public function recordSuccess(): void
@@ -86,12 +91,16 @@ final readonly class SearchCircuitBreaker
         try {
             $store = $this->store();
             if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
-                $redis->connection()->eval(
-                    "return redis.call('DEL', KEYS[1], KEYS[2])",
-                    2,
+                $connection = $redis->connection();
+                $lua = "return redis.call('DEL', KEYS[1], KEYS[2])";
+                $keys = [
                     $redis->getPrefix().self::FAILURES_KEY,
                     $redis->getPrefix().self::OPENED_AT_KEY,
-                );
+                ];
+
+                $connection->command('eval', $connection instanceof PhpRedisConnection
+                    ? [$lua, $keys, 2]
+                    : [$lua, 2, ...$keys]);
 
                 return;
             }
