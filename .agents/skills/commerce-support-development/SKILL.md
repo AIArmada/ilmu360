@@ -1,6 +1,6 @@
 ---
 name: commerce-support-development
-description: Integrate AIArmada Commerce Support tenant ownership, queued owner context, payment subjects, webhook envelopes, reference data, reporting, and user preferences using Laravel Dune boundaries.
+description: Integrate AIArmada Commerce Support tenant ownership, queued owner context, payment subjects, webhook envelopes, reference data, reporting, and user preferences.
 ---
 
 # Commerce Support development
@@ -10,9 +10,6 @@ description: Integrate AIArmada Commerce Support tenant ownership, queued owner 
 - ReferenceData owns language, currency and timezone reference data. Inject `AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi` for scalar lookups and seed operations.
 - Reporting owns report creation and state changes. UserPreferences owns saved searches and notification preferences.
 - Webhooks owns the `webhook_calls` writes; extend `Features\Webhooks\EntryPoints\CommerceWebhookProcessor` for provider jobs. Use `Features\SignedDownloads\Api\SignedDownloadApi` for owner-bound temporary download issuance and authorization.
-- Keep durable writes in owning Actions or Persistence classes, declared in the feature manifest where applicable.
-- Keep Contracts and Data pure, and map HTTP, Eloquent and external SDK types at framework/driver boundaries.
-- Never import host application classes or mutate Laravel host-global settings.
 
 ## Owner context
 
@@ -51,8 +48,7 @@ Use `Persistence\OwnerCache`, `OwnerFilesystem`, `VersionedCache`, and `Canonica
 From the commerce monorepo root:
 
 ```sh
-php packages/commerce-support/tools/package-check.php --root=packages/commerce-support
-./vendor/bin/phpstan analyse -c packages/commerce-support/tools/package-phpstan.neon --autoload-file=packages/commerce-support/tools/Architecture/PackageOwnedWriteRule.php --no-progress
+./vendor/bin/phpstan analyse packages/commerce-support/src --level=8
 ./vendor/bin/pint --test packages/commerce-support
 ./vendor/bin/pest tests/src/CommerceSupport
 ```

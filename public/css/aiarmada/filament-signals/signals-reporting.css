@@ -1,0 +1,48 @@
+/* Scoped reporting surfaces; independent of host Tailwind compilation. */
+.signals-report { min-width: 0; }
+.signals-report :where(.grid.grid-cols-1) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 1rem; }
+.signals-report :where(.signals-dashboard-grid) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 1024px) {
+    .signals-report :where(.signals-dashboard-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .signals-report :where(.signals-full-width) { grid-column: 1 / -1; }
+}
+.signals-report :where(.grid, .signals-dashboard-grid) > * { min-width: 0; }
+.signals-report :where(.grid.grid-cols-10) { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .25rem; }
+.signals-report :where(.aspect-square) { aspect-ratio: 1; overflow: hidden; }
+.signals-report :where(.overflow-x-auto) { overflow-x: auto; max-width: 100%; }
+.signals-report :where(.w-full) { width: 100%; }
+.signals-report :where(table) { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.signals-report :where(th, td) { padding: .5rem .75rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.signals-report :where(thead) { border-bottom: 1px solid rgb(128 128 128 / .25); }
+.signals-report :where(tbody tr + tr) { border-top: 1px solid rgb(128 128 128 / .15); }
+.signals-report :where(.text-right) { text-align: right; }
+.signals-report :where(.text-center) { text-align: center; }
+.signals-report :where(.flex) { display: flex; min-width: 0; gap: .5rem; }
+.signals-report :where(.flex-wrap) { flex-wrap: wrap; }
+.signals-report :where(.justify-between) { justify-content: space-between; }
+.signals-report :where(.justify-center) { justify-content: center; }
+.signals-report :where(.items-center) { align-items: center; }
+.signals-report :where(.space-y-1) > * + * { margin-top: .25rem; }
+.signals-report :where(.space-y-2) > * + * { margin-top: .5rem; }
+.signals-report :where(.space-y-3) > * + * { margin-top: .75rem; }
+.signals-report :where(.space-y-4) > * + * { margin-top: 1rem; }
+.signals-report :where(.space-y-6) > * + * { margin-top: 1.5rem; }
+.signals-report :where(.text-xs) { font-size: .75rem; line-height: 1.5; }
+.signals-report :where(.text-sm) { font-size: .875rem; line-height: 1.5; }
+.signals-report :where(.text-lg) { font-size: 1.125rem; line-height: 1.4; }
+.signals-report :where(.text-xl) { font-size: 1.25rem; line-height: 1.4; }
+.signals-report :where(.text-2xl) { font-size: 1.5rem; line-height: 1.3; }
+.signals-report :where(.font-medium) { font-weight: 500; }
+.signals-report :where(.font-semibold) { font-weight: 600; }
+.signals-report :where(.text-gray-500) { color: #64748b; }
+.dark .signals-report :where(.text-gray-500) { color: #a1a1aa; }
+.signals-report :where(.rounded) { border-radius: .25rem; }
+.signals-report :where(.p-2) { padding: .5rem; }
+.signals-report :where(.h-2, .h-3) { background-color: rgb(128 128 128 / .16); overflow: hidden; border-radius: .375rem; }
+.signals-report :where(.h-2) { height: .5rem; }
+.signals-report :where(.h-3) { height: .75rem; }
+.signals-report :where(.h-full.bg-primary-500, .h-full.bg-danger-500) { height: 100%; }
+.signals-report :where(.h-full.bg-primary-500) { background: #0e7490; }
+.signals-report :where(.h-full.bg-danger-500) { background: #dc2626; }
+.signals-report :where(svg[viewBox]) { max-width: 100%; }
+.signals-report :where(.tabular-nums) { font-variant-numeric: tabular-nums; }
