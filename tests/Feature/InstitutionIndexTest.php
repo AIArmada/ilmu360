@@ -362,7 +362,7 @@ it('paginates a short direct institution search page without a separate count or
     ))->toBeEmpty();
 
     $paginatedQueries = $queries->filter(
-        static fn (string $query): bool => str_contains($query, 'from "institutions"') && preg_match('/limit (?:[1-9]|1[0-2]) offset 0\b/', $query) === 1,
+        static fn (string $query): bool => str_contains($query, 'from "institutions"') && preg_match('/limit (?:[1-9]|1[0-2])(?: offset 0)?$/', $query) === 1,
     );
 
     expect($paginatedQueries->count())->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(2)
@@ -905,7 +905,9 @@ it('shows the nearest upcoming public majlis on state-filtered cards with one ba
 
     $listingSql = $listingQueries->implode("\n");
 
-    expect($listingSql)->toContain('limit 12 offset 0')
+    expect($listingSql)->toEndWith('limit 12')
+        ->and(substr_count($listingSql, 'union all'))->toBe(1)
+        ->and(substr_count($listingSql, 'limit 12'))->toBe(3)
         ->and($listingSql)->not->toContain('count(*) over ()')
         ->and($listingSql)->not->toContain('as "next_event_id"')
         ->and($listingSql)->not->toContain('as "next_event_slug"')
@@ -991,7 +993,7 @@ it('does not show a next-event card when only private future occurrences exist',
         ->not->toContain('data-next-event');
 });
 
-it('issues single like predicates for single-word institution search', function () {
+it('issues single like predicates per bounded rotation branch for single-word institution search', function () {
     Institution::factory()->create([
         'name' => 'Masjid Shah Alam Ujian',
         'status' => 'verified',
@@ -1011,8 +1013,15 @@ it('issues single like predicates for single-word institution search', function 
     expect($searchQueries->count())->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(2);
 
     foreach ($searchQueries as $searchSql) {
-        expect(preg_match_all('/"institutions"\."name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $searchSql))->toBe(1)
-            ->and(preg_match_all('/"full_name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $searchSql))->toBe(1);
+        $branches = explode(' union all ', $searchSql);
+
+        expect($branches)->toHaveCount(2)
+            ->and(substr_count($searchSql, 'limit 12'))->toBe(3);
+
+        foreach ($branches as $branch) {
+            expect(preg_match_all('/"institutions"\."name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $branch))->toBe(1)
+                ->and(preg_match_all('/"full_name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $branch))->toBe(1);
+        }
     }
 });
 

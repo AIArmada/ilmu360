@@ -198,19 +198,20 @@ it('builds PostGIS dual-owner ST_DWithin, ST_MakeEnvelope, and ST_GeomFromText S
     $nearbySql = $nearbyEvents->toSql();
     expect($nearbySql)->toContain('ST_DWithin(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, false)')
         ->and($nearbySql)->toContain('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false))')
-        ->and($nearbySql)->toContain('group by "nearby_addressables"."addressable_id", "nearby_addressables"."addressable_type"')
+        ->and($nearbySql)->toContain('join lateral')
+        ->and($nearbySql)->toContain('nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, events.institution_id)')
+        ->and($nearbySql)->toContain('nearby_addressables.addressable_type = case when nearby_effective_venue.venue_id is null then ? else ? end')
+        ->and($nearbySql)->toContain('having count(*) > 0')
         ->and($nearbySql)->toContain('nearby_owners')
         ->and($nearbyEvents->getBindings())->toBe([
             101.6869,
             3.1390,
-            true,
-            'venue',
             'institution',
+            'venue',
+            true,
             101.6869,
             3.1390,
             20000.0,
-            'institution',
-            'venue',
         ]);
 
     $boundsEvents = makePostgresEloquentBuilder(Event::class);
