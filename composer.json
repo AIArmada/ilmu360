@@ -91,7 +91,6 @@
     },
     "require-dev": {
         "aiarmada/dune": "dev-main",
-        "driftingly/rector-laravel": "dev-main",
         "fakerphp/faker": "1.24.1",
         "filament/blueprint": "2.4.2",
         "itsgoingd/clockwork": "5.3.5",
@@ -113,7 +112,7 @@
         "pestphp/pest-plugin-phpstan": "5.4.0",
         "pestphp/pest-plugin-rector": "5.1.0",
         "phpstan/phpstan": "2.4.0",
-        "rector/rector": "2.9.3",
+        "rector/rector": "2.9.5",
         "spatie/guidelines-skills": "1.1.0"
     },
     "autoload": {
