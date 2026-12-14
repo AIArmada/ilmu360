@@ -3,7 +3,6 @@
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
-use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
@@ -155,32 +154,28 @@ it('clears majlis listing cache when event is submitted from public submit form'
         ->assertHasNoErrors()
         ->assertRedirect(route('submit-event.success'));
 
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
 
     assertMajlisCacheWasCleared($keys);
     assertHomepageStatsCacheWasCleared($homepageKeys);
 });
 
 it('clears majlis listing cache when events are edited or deleted', function () {
-    $event = Event::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Public,
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(7),
+    ]);
 
     $keysAfterPrimeForUpdate = primeMajlisListingCache();
     $homepageKeysAfterPrimeForUpdate = primeHomepageStatsCache();
     $event->update(['title' => 'Updated '.Str::random(8)]);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterPrimeForUpdate);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterPrimeForUpdate);
 
     $keysAfterPrimeForDelete = primeMajlisListingCache();
     $homepageKeysAfterPrimeForDelete = primeHomepageStatsCache();
     $event->delete();
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterPrimeForDelete);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterPrimeForDelete);
 });
@@ -189,31 +184,21 @@ it('clears majlis listing cache when admin-managed related records are created',
     $keysAfterInstitutionPrime = primeMajlisListingCache();
     $homepageKeysAfterInstitutionPrime = primeHomepageStatsCache();
     Institution::factory()->create(['status' => 'verified']);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterInstitutionPrime);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterInstitutionPrime);
 
     $keysAfterPersonPrime = primeMajlisListingCache();
     $homepageKeysAfterPersonPrime = primeHomepageStatsCache();
     Person::factory()->create(['status' => 'verified']);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterPersonPrime);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterPersonPrime);
 
     $keysAfterTagPrime = primeMajlisListingCache();
     submitEventTerm('issue');
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterTagPrime);
 
     $keysAfterVenuePrime = primeMajlisListingCache();
     Venue::factory()->create(['status' => 'verified']);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterVenuePrime);
 });
 
@@ -233,23 +218,17 @@ it('clears homepage stats cache when event key people are created or deleted', f
         'visibility' => 'public',
     ]);
 
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
 
     assertHomepageStatsCacheWasCleared($homepageKeysAfterCreate);
 
     $homepageKeysAfterDelete = primeHomepageStatsCache();
     $eventKeyPerson->delete();
 
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
 
     assertHomepageStatsCacheWasCleared($homepageKeysAfterDelete);
 });
 
 it('clears majlis listing cache when geography records are created updated or deleted', function () {
-    $cache = app(PublicListingsCacheInvalidator::class);
-
     $keysAfterCountryCreate = primeMajlisListingCache();
     $country = ensureTestAddressCountry(
         iso2: 'TL',
@@ -258,62 +237,50 @@ it('clears majlis listing cache when geography records are created updated or de
         timezones: ['UTC'],
         phoneCode: '999',
     );
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryCreate);
 
     $keysAfterCountryUpdate = primeMajlisListingCache();
     $country->update(['name' => 'Updated Testland']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryUpdate);
 
     $keysAfterStateCreate = primeMajlisListingCache();
     $state = createTestAddressArea('Alpha State', 1, country: $country);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterStateCreate);
 
     $keysAfterStateUpdate = primeMajlisListingCache();
     $state->update(['name' => 'Updated Alpha State']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterStateUpdate);
 
     $keysAfterDistrictCreate = primeMajlisListingCache();
     $district = createTestAddressArea('Alpha District', 2, parent: $state, country: $country);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterDistrictCreate);
 
     $keysAfterDistrictUpdate = primeMajlisListingCache();
     $district->update(['name' => 'Updated Alpha District']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterDistrictUpdate);
 
     $keysAfterSubdistrictCreate = primeMajlisListingCache();
     $subdistrict = createTestAddressArea('Alpha Subdistrict', 3, parent: $district, country: $country);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterSubdistrictCreate);
 
     $keysAfterSubdistrictUpdate = primeMajlisListingCache();
     $subdistrict->update(['name' => 'Updated Alpha Subdistrict']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterSubdistrictUpdate);
 
     $keysAfterSubdistrictDelete = primeMajlisListingCache();
     $subdistrict->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterSubdistrictDelete);
 
     $keysAfterDistrictDelete = primeMajlisListingCache();
     $district->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterDistrictDelete);
 
     $keysAfterStateDelete = primeMajlisListingCache();
     $state->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterStateDelete);
 
     $keysAfterCountryDelete = primeMajlisListingCache();
     $country->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryDelete);
 });
 
