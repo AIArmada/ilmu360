@@ -8,6 +8,7 @@ use Illuminate\Cache\RedisStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -51,13 +52,11 @@ final readonly class SearchCircuitBreaker
                 return 1
                 LUA;
 
-                return $redis->connection()->eval(
-                    $lua,
-                    1,
+                return $this->evaluate($redis, $lua, 1, [
                     $redis->getPrefix().self::OPENED_AT_KEY,
                     now()->timestamp,
                     $this->cooldownSeconds(),
-                ) === 1;
+                ]) === 1;
             }
 
             $openedAt = $store->get(self::OPENED_AT_KEY);
@@ -133,7 +132,6 @@ final readonly class SearchCircuitBreaker
         end
         LUA;
 
-        $connection = $store->connection();
         $arguments = [
             $store->getPrefix().self::FAILURES_KEY,
             $store->getPrefix().self::OPENED_AT_KEY,
@@ -142,7 +140,7 @@ final readonly class SearchCircuitBreaker
             now()->timestamp,
         ];
 
-        $connection->eval($lua, 2, ...$arguments);
+        $this->evaluate($store, $lua, 2, $arguments);
     }
 
     public function recordSuccess(): void
@@ -150,14 +148,13 @@ final readonly class SearchCircuitBreaker
         try {
             $store = $this->store();
             if ($store instanceof CacheRepository && ($redis = $store->getStore()) instanceof RedisStore) {
-                $connection = $redis->connection();
                 $lua = "return redis.call('DEL', KEYS[1], KEYS[2])";
                 $keys = [
                     $redis->getPrefix().self::FAILURES_KEY,
                     $redis->getPrefix().self::OPENED_AT_KEY,
                 ];
 
-                $connection->eval($lua, 2, ...$keys);
+                $this->evaluate($redis, $lua, 2, $keys);
 
                 return;
             }
@@ -167,6 +164,18 @@ final readonly class SearchCircuitBreaker
         } catch (Throwable $exception) {
             Log::warning('Search circuit reset failed', ['exception_type' => $exception::class]);
         }
+    }
+
+    /**
+     * @param  list<int|string>  $arguments
+     */
+    private function evaluate(RedisStore $store, string $script, int $keyCount, array $arguments): mixed
+    {
+        $connection = $store->connection();
+
+        return $connection->command('eval', $connection instanceof PhpRedisConnection
+            ? [$script, $arguments, $keyCount]
+            : [$script, $keyCount, ...$arguments]);
     }
 
     private function failureThreshold(): int
