@@ -120,7 +120,7 @@ run_revision() {
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
         local report="$output/$label-plans/$scenario.json"
-        timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$path" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
+        DISCOVERY_REQUIRE_FUZZY_PLAN="$([[ "$label" == candidate ]] && echo true || echo false)" timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$path" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
         if ! test -s "$report"; then
             printf '%s: missing execution-plan report for %s\n' "$label" "$scenario" >&2
             status=1

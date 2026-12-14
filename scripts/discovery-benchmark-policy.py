@@ -1,6 +1,6 @@
 import math
 
-POLICY_VERSION = "discovery-v3"
+POLICY_VERSION = "discovery-v4"
 RELEASE_TIERS = ("baseline", "growth")
 CAPACITY_TIERS = ("scale", "stress")
 # (acceptable, excellent, stretch) origin TTFB p95 in milliseconds.
@@ -18,7 +18,7 @@ SCENARIO_KINDS = {
     **{name + "-search": "text" for name in ("majlis", "institusi", "penceramah", "rujukan", "tempat")},
     "majlis-arabic": "text",
     "majlis-jawi": "text",
-    "majlis-typo": "fuzzy",
+    **{name + "-typo": "fuzzy" for name in ("majlis", "institusi", "penceramah", "rujukan", "tempat")},
     "majlis-page-2": "browse",
     "homepage": "homepage",
     "majlis-structured": "structured",

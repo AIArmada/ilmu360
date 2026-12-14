@@ -30,6 +30,8 @@ class BenchmarkTest(unittest.TestCase):
         ids = [case["id"] for case in cases]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(set(ids), summary.EXPECTED_SCENARIOS)
+        self.assertEqual({case["id"] for case in cases if case["id"].endswith("-typo")},
+                         {"majlis-typo", "institusi-typo", "penceramah-typo", "rujukan-typo", "tempat-typo"})
         self.assertEqual(sum(case["path"] == "/majlis" for case in cases), summary.POLICY["SCHEDULE_CASE_COUNT"])
         for name in ids:
             self.assertGreater(profile.policy.budgets_for(name, "warm")["acceptable"], 0)

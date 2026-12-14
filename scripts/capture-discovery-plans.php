@@ -76,7 +76,10 @@ $connection->disableQueryLog();
 $kernel->terminate($request, $response);
 
 $selects = array_values(array_filter($queries, static fn (array $query): bool => $isDomainSelect($query['query'])));
-usort($selects, static fn (array $a, array $b): int => $b['time'] <=> $a['time']);
+$requireFuzzyPlan = getenv('DISCOVERY_REQUIRE_FUZZY_PLAN') === 'true' && str_ends_with($scenario, '-typo');
+$isFuzzy = static fn (array $query): bool => str_contains(strtolower($query['query']), 'strict_word_similarity(');
+$fuzzyCount = count(array_filter($selects, $isFuzzy));
+usort($selects, static fn (array $a, array $b): int => ($requireFuzzyPlan ? (int) $isFuzzy($b) <=> (int) $isFuzzy($a) : 0) ?: ($b['time'] <=> $a['time']));
 
 $querySummary = summarizeDiscoveryQueryShapes($queries, $attempted);
 $queryShapes = $querySummary['shapes'];
@@ -91,11 +94,13 @@ $report = [
     'distinct_query_shapes' => count($queryShapes),
     'query_shapes' => array_slice($queryShapes, 0, 100),
     'peak_php_bytes' => memory_get_peak_usage(true),
-    'selection_policy' => 'three slowest distinct domain SELECT statements observed during the actual guest request',
+    'fuzzy_query_count' => $fuzzyCount,
+    'fuzzy_plan_required' => $requireFuzzyPlan,
+    'selection_policy' => $requireFuzzyPlan ? 'prioritize actual fuzzy ranking SELECT statements, then slowest distinct domain SELECT statements' : 'three slowest distinct domain SELECT statements observed during the actual guest request',
     'plans' => [],
 ];
 $seen = [];
-$failed = $response->getStatusCode() !== 200 || $selects === [];
+$failed = $response->getStatusCode() !== 200 || $selects === [] || ($requireFuzzyPlan && $fuzzyCount === 0);
 $report['uncompleted_queries'] = [];
 
 foreach ($querySummary['uncompleted'] as $sql => $completed) {

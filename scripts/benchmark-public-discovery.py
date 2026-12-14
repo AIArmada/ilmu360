@@ -98,6 +98,8 @@ def discovery_cases():
     cases = [{"id": surface[1:] + "-browse", "path": surface, "query": {}} for surface in SURFACES]
     for surface, term in zip(SURFACES, ("kuliah maghrib", "masjid seksyen 7", "ust azhar", "Riyadhus Salihin", "masjid")):
         cases.append({"id": surface[1:] + "-search", "path": surface, "query": {"search": term}})
+    for surface, term in zip(SURFACES[1:], ("masjd", "azharr", "salihn", "masjd")):
+        cases.append({"id": surface[1:] + "-typo", "path": surface, "query": {"search": term}})
     for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
         cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
     cases.extend([
