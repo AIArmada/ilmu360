@@ -956,7 +956,23 @@ jobs:
           jq -e 'length == 0 or (length == 2 and (map(.uri) | sort) == ["docs/api", "docs/api.json"])' "$evidence/retired-default-scramble-routes.json" > /dev/null
           jq -e 'all(.[]; .uri != "docs/api" and .uri != "docs/api.json")' "$evidence/head.sorted.json"
           cat "$evidence/retired-default-scramble-routes.json"
-          jq -S --slurpfile retired "$evidence/retired-default-scramble-routes.json" '. - $retired[0]' "$evidence/base.sorted.json" > "$evidence/base.expected.json"
+          jq -eS --slurpfile retired "$evidence/retired-default-scramble-routes.json" '
+            ["api.client.catalogs.administrative-districts","api.client.catalogs.administrative-subdivisions","api.client.catalogs.cities","api.client.catalogs.countries","api.client.catalogs.donation-banks","api.client.catalogs.institution-roles","api.client.catalogs.languages","api.client.catalogs.membership-application-subjects","api.client.catalogs.prayer-institutions","api.client.catalogs.reference-authors","api.client.catalogs.references","api.client.catalogs.spaces","api.client.catalogs.states","api.client.catalogs.submit-institutions","api.client.catalogs.submit-persons","api.client.catalogs.taxonomy-terms","api.client.catalogs.venues"] as $catalog_names
+            | "Illuminate\\Routing\\Middleware\\ThrottleRequests:discovery-catalog" as $throttle
+            | "Illuminate\\Routing\\Middleware\\SubstituteBindings" as $bindings
+            | . - $retired[0]
+            | if (map(.name as $name | select($catalog_names | index($name) != null) | .name) | sort) != $catalog_names
+              then error("Discovery catalog baseline names differ") else . end
+            | if any(.[]; .name == "events.filter-options" or .uri == "discovery/event-filter-options")
+              then error("Discovery filter route already exists in baseline") else . end
+            | map(. as $route | if ($catalog_names | index($route.name)) != null then
+                if .method != "GET|HEAD" or .domain != null or (.middleware | index($throttle)) != null or ([.middleware[] | select(. == $bindings)] | length) != 1
+                then error("Unexpected catalog baseline: " + .name)
+                else .middleware |= map(if . == $bindings then $throttle, . else . end) end
+              else . end)
+            | . + [{"action":"App\\Features\\Events\\EntryPoints\\Http\\EventFilterOptionsController","domain":null,"method":"GET|HEAD","middleware":["Illuminate\\Cookie\\Middleware\\EncryptCookies","Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse","Illuminate\\Session\\Middleware\\StartSession","Illuminate\\View\\Middleware\\ShareErrorsFromSession","Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery","Illuminate\\Routing\\Middleware\\ThrottleRequests:search","Illuminate\\Routing\\Middleware\\SubstituteBindings","App\\Platform\\Api\\Http\\Middleware\\RejectMcpApiToken","App\\Platform\\Language\\Http\\Middleware\\SetLocale","App\\Features\\ShareTracking\\EntryPoints\\Http\\Middleware\\TrackShareAttribution","App\\Platform\\Time\\Http\\Middleware\\SetFilamentTimezone","App\\Platform\\Time\\Http\\Middleware\\PersistAccountTimezone","AIArmada\\Affiliates\\Features\\Attribution\\EntryPoints\\Middleware\\HydratePublicAffiliateReferralContext","AIArmada\\FilamentAuthz\\Http\\Middleware\\ImpersonationBannerMiddleware","AIArmada\\Signals\\Features\\Browser\\EntryPoints\\Http\\Middleware\\BootstrapSignalsBrowserContext"],"name":"events.filter-options","path":null,"uri":"discovery/event-filter-options"}]
+            | sort_by([.domain // "", .method, .uri, .name // "", .action])
+          ' "$evidence/base.sorted.json" > "$evidence/base.expected.json"
           diff -u "$evidence/base.expected.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
 
       - name: Preserve native route comparison evidence

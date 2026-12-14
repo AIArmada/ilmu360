@@ -75,6 +75,7 @@ use BackedEnum;
 use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -160,6 +161,7 @@ use Spatie\ModelStates\HasStates;
  * @property Carbon|null $updated_at
  * @property Carbon|null $created_at
  */
+#[UseEloquentBuilder(EventBuilder::class)]
 class Event extends PackageEvent implements AuditableContract, Bookmarkable, OwnerScopeConfigurable, PublicSearchIndexable, Respondable
 {
     #[\Override]
@@ -337,12 +339,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'metadata' => 'array',
             'issue_passes_for_free' => 'boolean',
         ]);
-    }
-
-    #[\Override]
-    public function newEloquentBuilder($query): EventBuilder
-    {
-        return new EventBuilder($query);
     }
 
     #[\Override]

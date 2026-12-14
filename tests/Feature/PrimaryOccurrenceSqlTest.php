@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
 
@@ -11,7 +12,8 @@ it('compiles schedule expressions with bound comparison values', function (): vo
         ->where(PrimaryOccurrenceSql::forColumn('starts_at'), '>=', $date)
         ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at'));
 
-    expect($query->toSql())->toContain('case when')
+    expect($query)->toBeInstanceOf(EventBuilder::class)
+        ->and($query->toSql())->toContain('case when')
         ->and($query->getBindings())->toContain($date);
 });
 
