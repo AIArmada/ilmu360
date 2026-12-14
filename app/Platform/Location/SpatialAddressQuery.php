@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Database\Query\Expression as RawExpression;
 use InvalidArgumentException;
 
 final readonly class SpatialAddressQuery
@@ -387,15 +386,13 @@ final readonly class SpatialAddressQuery
         $grammar = $query->getGrammar();
 
         if ($this->isPostgisActive()) {
-            $venue = $effectiveVenueSql->getValue($grammar);
-            $venueExists = $venueExistsSql->getValue($grammar);
             $effectiveVenue = $query->newQuery()
-                ->select(new RawExpression("({$venue}) as venue_id"))
+                ->select(SpatialAddressSql::effectiveVenueSelect($effectiveVenueSql, $grammar))
                 ->offset(0);
 
             $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
                 ->join("{$addressesTable} as nearby_addresses", 'nearby_addresses.id', '=', 'nearby_addressables.address_id')
-                ->whereRaw(new RawExpression("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$institutionIdExpression})"))
+                ->whereRaw(SpatialAddressSql::effectiveOwnerId($eventsTable))
                 ->whereRaw('nearby_addressables.addressable_type = case when nearby_effective_venue.venue_id is null then ? else ? end', [$institutionMorphType, $venueMorphType])
                 ->where('nearby_addressables.is_primary', true)
                 ->whereNotNull('nearby_addresses.location')
@@ -406,9 +403,9 @@ final readonly class SpatialAddressQuery
             $query
                 ->joinLateral($effectiveVenue, 'nearby_effective_venue')
                 ->joinLateral($ownerDistance, 'nearby_owners')
-                ->where(function ($owner) use ($venueExists): void {
+                ->where(function ($owner) use ($venueExistsSql): void {
                     $owner->whereNull('nearby_effective_venue.venue_id')
-                        ->orWhereRaw($venueExists);
+                        ->orWhereRaw($venueExistsSql);
                 })
                 ->select($columns)
                 ->addSelect('nearby_owners.distance_km');

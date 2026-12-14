@@ -224,7 +224,7 @@ it('ranks nearby events by exact distance without replacing an explicit venue wi
     ]);
 
     $orphanVenueEvent = spatialTestPublicEvent($near, 'Orphan explicit venue event', ['institution_id' => $institution->id]);
-    $orphanVenueEvent->forceFill(['default_venue_id' => (string) Str::uuid7()])->save();
+    DB::table('events')->where('id', $orphanVenueEvent->getKey())->update(['default_venue_id' => (string) Str::uuid7()]);
 
     DB::enableQueryLog();
     DB::flushQueryLog();

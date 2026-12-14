@@ -18,6 +18,18 @@ final readonly class SpatialAddressSql implements Expression
         return $this->sql;
     }
 
+    public static function effectiveVenueSelect(Expression $venue, Grammar $grammar): self
+    {
+        return new self('('.$venue->getValue($grammar).') as venue_id');
+    }
+
+    public static function effectiveOwnerId(string $eventsTable): self
+    {
+        $eventsTable = self::identifier($eventsTable);
+
+        return new self("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$eventsTable}.institution_id)");
+    }
+
     public static function postgisWithin(string $alias): self
     {
         $alias = self::identifier($alias);

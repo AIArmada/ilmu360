@@ -148,7 +148,8 @@ destination.write_text("\n".join(selected) + "\n")
 PY
         printf '%s: failed workload; capturing targeted diagnostics, not release evidence\n' "$label"
     fi
-    while IFS=
+    while IFS=$'\t' read -r scenario path; do
+        printf '%s: capture SQL plan %s\n' "$label" "$scenario"
         timeout --kill-after=2s 30s docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && timeout --kill-after=2s 30s php artisan cache:clear database --no-interaction) || return 1
         local report="$output/$label-plans/$scenario.json"
@@ -158,33 +159,6 @@ PY
             status=1
         fi
     done < "$scenarios"
-    return "$status"
-}
-
-if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
-    run_revision candidate "$root"
-    exit $?
-fi
-
-baseline_status=0
-candidate_status=0
-run_revision baseline "$baseline" || baseline_status=$?
-cleanup
-run_revision candidate "$root" || candidate_status=$?
-cleanup
-printf '{"baseline_exit":%d,"candidate_exit":%d}\n' "$baseline_status" "$candidate_status" > "$output/result.json"
-test "$baseline_status" -eq 0 && test "$candidate_status" -eq 0
-\t' read -r scenario path; do
-        printf '%s: capture SQL plan %s\n' "$label" "$scenario"
-        docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
-        (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
-        local report="$output/$label-plans/$scenario.json"
-        DISCOVERY_REQUIRE_FUZZY_PLAN="$([[ "$label" == candidate ]] && echo true || echo false)" timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$path" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
-        if ! test -s "$report"; then
-            printf '%s: missing execution-plan report for %s\n' "$label" "$scenario" >&2
-            status=1
-        fi
-    done < "$output/scenarios.tsv"
     return "$status"
 }
 
