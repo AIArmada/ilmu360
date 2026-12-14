@@ -22,13 +22,18 @@ def compare_reports(baseline, candidate, schedule_content=None, baseline_content
     schedule_valid = SCHEDULE_EVIDENCE["valid_schedule_content"](schedule_content or {}, expected)
     if not schedule_valid:
         errors.append("Missing or invalid populated schedule content evidence")
-    baseline_content_valid = SCHEDULE_EVIDENCE["valid_schedule_content"](baseline_content or {}, expected)
+    baseline_requests = baseline.get("requests_per_case")
+    baseline_expected = (baseline_requests + 1) * POLICY["SCHEDULE_CASE_COUNT"] if type(baseline_requests) is int else 0
+    baseline_content_valid = SCHEDULE_EVIDENCE["valid_schedule_content"](baseline_content or {}, baseline_expected)
     if not baseline_content_valid:
         errors.append("Missing or invalid normalized comparator schedule content evidence")
     for field in ("tier", "fixture_report", "workers", "requests_per_case", "duration_limit_seconds", "request_timeout_seconds", "client_platform"):
         if field not in baseline or baseline.get(field) != candidate.get(field):
             errors.append(f"Unmatched {field}")
+    candidate_error_start = len(errors)
     for label, report in (("baseline", baseline), ("candidate", candidate)):
+        if label == "candidate":
+            candidate_error_start = len(errors)
         tier = report.get("tier")
         fixture = report.get("fixture_report", {})
         if not isinstance(tier, str) or tier not in TIERS or not isinstance(fixture, dict) or fixture.get("counts") != TIERS[tier]:
@@ -84,27 +89,37 @@ def compare_reports(baseline, candidate, schedule_content=None, baseline_content
             for name, row in samples.items():
                 if row.get("errors") != 0 or row.get("requests") != expected or row.get("status_counts") != {"200": expected}:
                     errors.append(f"{label}: {group}/{name} invalid HTTP evidence")
+    candidate_valid = schedule_valid and len(errors) == candidate_error_start
     for name in sorted(EXPECTED_SCENARIOS):
         before = baseline.get("concurrent", {}).get(name, {})
         after = candidate.get("concurrent", {}).get(name, {})
         row = {}
         for metric in ("p95_ms", "ttfb_p95_ms"):
             old, new = before.get(metric), after.get(metric)
-            if any(type(value) not in (int, float) or not math.isfinite(value) or value < 0 for value in (old, new)):
+            old_valid = type(old) in (int, float) and math.isfinite(old) and old >= 0
+            new_valid = type(new) in (int, float) and math.isfinite(new) and new >= 0
+            if not new_valid:
+                candidate_valid = False
+            if not old_valid or not new_valid:
                 errors.append(f"{name}: invalid {metric}")
+                if new_valid:
+                    row[metric] = {"candidate": new}
                 continue
             row[metric] = {"baseline": old, "candidate": new, "delta_ms": round(new - old, 3)}
         rows[name] = row
     regressions = []
     misses = []
+    if candidate_valid:
+        for name, row in rows.items():
+            for metric, values in row.items():
+                limit = POLICY["MIXED_HTTP_LIMIT_MS"] if metric == "p95_ms" else POLICY["MIXED_TTFB_LIMIT_MS"]
+                if values["candidate"] > limit:
+                    misses.append(f"{name}/{metric}")
     if not errors:
         for name, row in rows.items():
             for metric, values in row.items():
                 if POLICY["materially_regressed"](values["baseline"], values["candidate"]):
                     regressions.append(f"{name}/{metric}")
-                limit = POLICY["MIXED_HTTP_LIMIT_MS"] if metric == "p95_ms" else POLICY["MIXED_TTFB_LIMIT_MS"]
-                if values["candidate"] > limit:
-                    misses.append(f"{name}/{metric}")
             row["faster"] = row["p95_ms"]["candidate"] < row["p95_ms"]["baseline"]
     return {
         "policy_version": POLICY["POLICY_VERSION"],
@@ -114,11 +129,12 @@ def compare_reports(baseline, candidate, schedule_content=None, baseline_content
         "candidate_revision": candidate.get("revision"),
         "schedule_evidence_valid": schedule_valid,
         "baseline_content_valid": baseline_content_valid,
+        "candidate_evidence_valid": candidate_valid,
         "http_and_mixed_write_evidence_valid": not errors,
         "accepted": not errors and not regressions and not misses,
         "errors": errors,
         "material_regressions": regressions if not errors else None,
-        "absolute_budget_misses": misses if not errors else None,
+        "absolute_budget_misses": misses if candidate_valid else None,
         "mixed_budgets_ms": {"p95_ms": POLICY["MIXED_HTTP_LIMIT_MS"], "ttfb_p95_ms": POLICY["MIXED_TTFB_LIMIT_MS"]},
         "scenarios": rows,
         "limitations": [
@@ -159,16 +175,17 @@ def main():
                   f"uncompleted_queries={len(plan.get('uncompleted_queries', []))}", flush=True)
     baseline_path = root / "baseline-http.json"
     candidate_path = root / "candidate-http.json"
-    if baseline_path.is_file() and candidate_path.is_file():
+    if candidate_path.is_file():
         result = compare_reports(
-            json.loads(baseline_path.read_text(encoding="utf-8")),
+            json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.is_file() else {},
             json.loads(candidate_path.read_text(encoding="utf-8")),
             SCHEDULE_EVIDENCE["load_evidence"](root / "candidate-schedule-content.json"),
             SCHEDULE_EVIDENCE["load_evidence"](root / "baseline-schedule-content.json"),
         )
     else:
-        result = {"http_and_mixed_write_evidence_valid": False, "accepted": False,
-                  "errors": ["Missing baseline or candidate HTTP evidence"]}
+        result = {"candidate_evidence_valid": False, "http_and_mixed_write_evidence_valid": False,
+                  "accepted": False, "absolute_budget_misses": None, "material_regressions": None,
+                  "errors": ["Missing candidate HTTP evidence"]}
     (root / "latency-comparison.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Mixed HTTP p95 comparison: " + json.dumps(result, sort_keys=True), flush=True)
     return 0

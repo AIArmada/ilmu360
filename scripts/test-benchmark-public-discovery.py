@@ -197,6 +197,28 @@ class ComparisonTest(unittest.TestCase):
             self.assertFalse(result["baseline_content_valid"])
             self.assertIsNone(result["material_regressions"])
 
+    def test_absolute_candidate_budgets_remain_visible_with_incomplete_comparator(self):
+        candidate = self.report(90)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
+        content, baseline_content = self.evidence()
+        baseline = self.report(100)
+        baseline["complete"] = False
+        baseline["concurrent"].pop("majlis-typo")
+        for comparator in (baseline, {}):
+            result = summary.compare_reports(comparator, candidate, content, baseline_content)
+            self.assertTrue(result["candidate_evidence_valid"])
+            self.assertFalse(result["accepted"])
+            self.assertIsNone(result["material_regressions"])
+            self.assertEqual(result["absolute_budget_misses"], ["majlis-typo/ttfb_p95_ms"])
+
+    def test_incomplete_candidate_cannot_claim_absolute_acceptance(self):
+        baseline, candidate = self.report(100), self.report(90)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = None
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
+        self.assertFalse(result["candidate_evidence_valid"])
+        self.assertFalse(result["accepted"])
+        self.assertIsNone(result["absolute_budget_misses"])
+
     def test_missing_errors_and_mismatched_fixture_fail(self):
         baseline, candidate = self.report(100), self.report(90)
         candidate["concurrent"].pop("majlis-jawi")
