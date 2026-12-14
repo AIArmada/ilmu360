@@ -54,7 +54,7 @@ final readonly class SearchCircuitBreaker
 
                 return $this->evaluate($redis, $lua, 1, [
                     $redis->getPrefix().self::OPENED_AT_KEY,
-                    now()->timestamp,
+                    (int) now()->timestamp,
                     $this->cooldownSeconds(),
                 ]) === 1;
             }
@@ -137,7 +137,7 @@ final readonly class SearchCircuitBreaker
             $store->getPrefix().self::OPENED_AT_KEY,
             $this->windowSeconds(),
             $this->failureThreshold(),
-            now()->timestamp,
+            (int) now()->timestamp,
         ];
 
         $this->evaluate($store, $lua, 2, $arguments);
