@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression as RawExpression;
 use InvalidArgumentException;
 
 final readonly class SpatialAddressQuery
@@ -388,13 +389,13 @@ final readonly class SpatialAddressQuery
         if ($this->isPostgisActive()) {
             $venue = $effectiveVenueSql->getValue($grammar);
             $venueExists = $venueExistsSql->getValue($grammar);
-            $effectiveVenue = $connection->query()
-                ->selectRaw("({$venue}) as venue_id")
+            $effectiveVenue = $query->newQuery()
+                ->select(new RawExpression("({$venue}) as venue_id"))
                 ->offset(0);
 
             $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
                 ->join("{$addressesTable} as nearby_addresses", 'nearby_addresses.id', '=', 'nearby_addressables.address_id')
-                ->whereRaw("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$institutionIdExpression})")
+                ->whereRaw(new RawExpression("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$institutionIdExpression})"))
                 ->whereRaw('nearby_addressables.addressable_type = case when nearby_effective_venue.venue_id is null then ? else ? end', [$institutionMorphType, $venueMorphType])
                 ->where('nearby_addressables.is_primary', true)
                 ->whereNotNull('nearby_addresses.location')
