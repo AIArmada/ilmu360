@@ -303,7 +303,7 @@ it('paginates only eligible nearby occurrences using public occurrence venue pre
     }
 
     expect($spatialQueries)->toHaveCount(1)
-        ->and($spatialQueries->first())->toContain('count(*) over () as nearby_total');
+        ->and($spatialQueries->first())->toContain('count(*) over () as matching_total');
 
     $empty = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 2, 1, 'distance', 3.15, 101.65, 5);
 

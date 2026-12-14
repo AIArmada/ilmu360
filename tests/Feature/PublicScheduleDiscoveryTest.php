@@ -706,7 +706,22 @@ it('paginates fuzzy occurrences in PostgreSQL after applying temporal and visibi
     });
 
     $reader = app(EventScheduleReads::class);
-    $first = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 1, 1);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $first = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 1, 1);
+        $fuzzyQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'strict_word_similarity') && str_contains($sql, 'from "event_occurrences" as "occ"'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($fuzzyQueries)->toHaveCount(1)
+        ->and($fuzzyQueries->first())->toContain('count(*) over () as matching_total');
+
     $second = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 2, 1);
     $empty = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 3, 1);
 
@@ -1060,5 +1075,7 @@ it('paginates overlapping parent occurrence and session matches without sorting 
         ->and($page['rows'][0]['occurrence_id'])->toBe((string) $first->getKey())
         ->and($next['rows'][0]['occurrence_id'])->toBe((string) $second->getKey())
         ->and($queries)->toContain('from "event_occurrences" as "occ"')
+        ->and(substr_count($queries, 'count(*) over () as matching_total'))->toBe(2)
+        ->and($queries)->not->toContain('count(*) as "aggregate"')
         ->not->toContain('select distinct "events"."id"');
 });
