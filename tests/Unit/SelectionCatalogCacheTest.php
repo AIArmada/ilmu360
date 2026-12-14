@@ -11,11 +11,11 @@ use App\Features\Events\Api\EventSubmissionOptionsCache;
 use App\Platform\Language\Models\Language;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Cache\SelectionCatalogCache;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class)->use(RefreshDatabase::class);
+pest()->extend(TestCase::class)->use(DatabaseTruncation::class);
 
 beforeEach(function (): void {
     app(SelectionCatalog::class)->bustAll();
