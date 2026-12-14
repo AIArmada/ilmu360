@@ -254,7 +254,7 @@ class WriterInventoryTest(unittest.TestCase):
     def test_platform_observers_shared_writers_and_cross_feature_calls_are_inventory_candidates(self):
         files = {
             "app/Features/Events/feature.json": json.dumps({
-                "owns": {"table:events": ["App\\Features\\Events\\Actions\\SaveEventAction"]},
+                "schema": 1, "owns": ["table:events"], "exports": ["Actions/SaveEventAction.php"],
             }),
             "app/Features/Events/Actions/SaveEventAction.php": "<?php\n$model->save();",
             "app/Platform/Addressing/Observers/AddressableObserver.php": "<?php\n$effects->apply();",
@@ -272,14 +272,14 @@ class WriterInventoryTest(unittest.TestCase):
                 target.write_text(content)
             with patch.object(writer_inventory, "git", side_effect=lambda root, *args:
                               "\0".join(files) + "\0" if args == ("ls-files", "-z") else "fixture"):
-                report = writer_inventory.inventory(root, external_writer_classes=[
-                    "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\SavePrimaryAddressAction",
+                report = writer_inventory.inventory(root, external_entrypoint_names=[
+                    "SavePrimaryAddressAction",
                 ])
         candidates = {row["source"] for row in report["additional_source_candidates"]}
         self.assertIn("app/Platform/Addressing/Observers/AddressableObserver.php", candidates)
         self.assertIn("app/Platform/Directory/EntityRelationSync.php", candidates)
         self.assertIn("database/seeders/FixtureSeeder.php", candidates)
-        references = {row["source"]: row["references"] for row in report["declared_writer_reference_candidates"]}
+        references = {row["source"]: row["references"] for row in report["export_reference_candidates"]}
         self.assertEqual(references["app/Features/Unrelated/Jobs/Dispatch.php"], [
             {"line": 2, "classes": ["SaveEventAction"]},
         ])
@@ -289,16 +289,15 @@ class WriterInventoryTest(unittest.TestCase):
         self.assertNotIn("tests/Feature/Test.php", references)
 
 
-    def test_inventory_scans_other_package_manifests_extensions_and_quiet_table_writes(self):
+    def test_inventory_scans_canonical_resource_claims_exports_and_quiet_table_writes(self):
         files = {
             "packages/events/src/Features/Catalog/feature.json": json.dumps({
-                "owns": {"table:events": ["AIArmada\\Events\\Features\\Catalog\\Actions\\SaveEvent"]},
-                "extensions": {"events.cascade-delete": ["AIArmada\\Events\\Features\\Catalog\\Extensions\\Cascade"]},
+                "schema": 1, "owns": ["table:events"], "exports": ["Actions/SaveEvent.php", "Extensions/Cascade.php"],
             }),
             "packages/events/src/Features/Catalog/Actions/SaveEvent.php": "<?php\n$model->save();",
             "packages/events/src/Features/Catalog/Extensions/Cascade.php": "<?php\n$model->delete();",
             "packages/other/src/Features/Media/feature.json": json.dumps({
-                "owns": {"table:media": ["AIArmada\\Other\\Features\\Media\\Actions\\StoreMedia"]},
+                "schema": 1, "owns": ["table:media"], "exports": ["Actions/StoreMedia.php"],
             }),
             "packages/other/src/Features/Media/Actions/StoreMedia.php": "<?php\n$model->saveQuietly();",
             "packages/unrelated/src/Import.php": "<?php\nDB::table('events')->insertOrIgnore($rows);",
@@ -315,17 +314,27 @@ class WriterInventoryTest(unittest.TestCase):
                               "\0".join(files) + "\0" if args == ("ls-files", "-z") else "fixture"):
                 report = writer_inventory.inventory(root, commerce=True)
         self.assertEqual(len(report["manifests"]), 2)
-        self.assertEqual(len(report["declared_writers"]), 2)
-        self.assertTrue(all(row["source_exists"] for row in report["declared_writers"]))
-        self.assertEqual(report["declared_writers"][1]["quiet_or_bulk_lines"], [2])
-        self.assertEqual(report["declared_extensions"][0]["slot"], "events.cascade-delete")
-        self.assertTrue(report["declared_extensions"][0]["source_exists"])
+        self.assertEqual({row["resource"] for row in report["owned_resource_claims"]}, {"table:events", "table:media"})
+        self.assertEqual({row["name"] for row in report["exported_entrypoints"]}, {"SaveEvent", "Cascade", "StoreMedia"})
         self.assertIn("references", report["core_packages_without_feature_manifests"])
         candidates = {row["source"]: row for row in report["additional_source_candidates"]}
+        self.assertEqual(candidates["packages/other/src/Features/Media/Actions/StoreMedia.php"]["quiet_or_bulk_lines"], [2])
         self.assertEqual(candidates["packages/unrelated/src/Import.php"]["quiet_or_bulk_lines"], [2])
         self.assertEqual(candidates["packages/unrelated/src/Import.php"]["resource_literal_mentions"], [{"line": 2, "resources": ["table:events"]}])
         self.assertNotIn("packages/unrelated/src/Normal.php", candidates)
-        self.assertIn("packages/unrelated/src/Caller.php", {row["source"] for row in report["declared_writer_reference_candidates"]})
+        self.assertIn("packages/unrelated/src/Caller.php", {row["source"] for row in report["export_reference_candidates"]})
+
+
+    def test_rejects_obsolete_manifest_ownership_map(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            path = "app/Features/Events/feature.json"
+            target = root / path
+            target.parent.mkdir(parents=True)
+            target.write_text(json.dumps({"schema": 1, "owns": {"table:events": []}, "exports": []}))
+            with patch.object(writer_inventory, "git", return_value=path + "\0"):
+                with self.assertRaisesRegex(ValueError, "Invalid canonical resource ownership"):
+                    writer_inventory.inventory(root)
 
 
 schedule_spec = importlib.util.spec_from_file_location("schedule_evidence", pathlib.Path(__file__).with_name("verify-discovery-benchmark.py"))
