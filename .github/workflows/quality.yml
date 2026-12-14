@@ -35,6 +35,7 @@ jobs:
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
       dune: ${{ steps.filter.outputs.dune }}
+      route_contract: ${{ steps.filter.outputs.route_contract }}
       composer-lock: ${{ steps.filter.outputs.composer-lock }}
       cache-warm: ${{ steps.commerce-probe.outputs.cache-hit == 'true' && steps.vendor-probe.outputs.cache-hit == 'true' }}
       full-suite: ${{ steps.execution.outputs.full-suite }}
@@ -162,6 +163,15 @@ jobs:
               - 'verify/feature-map/**'
               - 'verify/harness.json'
               - 'verify/cli/**'
+            route_contract:
+              - 'routes/**'
+              - 'app/Features/**/Routes/**'
+              - 'app/Features/**/FeatureServiceProvider.php'
+              - 'app/Platform/FeatureModule.php'
+              - 'bootstrap/app.php'
+              - 'bootstrap/providers.php'
+              - 'app/Providers/**'
+              - '.github/workflows/quality.yml'
             composer-lock:
               - 'composer.json'
               - 'composer.lock'
@@ -543,7 +553,7 @@ jobs:
   commerce-contract-tests:
     name: Commerce targeted integration contracts
     needs: [changes, dependencies]
-    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || (needs.changes.outputs.route_contract == 'true' && github.event_name == 'pull_request' && needs.changes.outputs.commerce_revision != 'true') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -908,7 +918,7 @@ jobs:
           php artisan optimize:clear
 
       - name: Checkout route-contract baseline
-        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        if: github.event_name == 'pull_request' && (needs.changes.outputs.dune == 'true' || needs.changes.outputs.route_contract == 'true') && needs.changes.outputs.commerce_revision != 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -916,7 +926,7 @@ jobs:
           persist-credentials: false
 
       - name: Compare native route contracts before and after Dune changes
-        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        if: github.event_name == 'pull_request' && (needs.changes.outputs.dune == 'true' || needs.changes.outputs.route_contract == 'true') && needs.changes.outputs.commerce_revision != 'true'
         env:
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}
           HEAD_REVISION: ${{ github.event.pull_request.head.sha }}
@@ -976,7 +986,7 @@ jobs:
           diff -u "$evidence/base.expected.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
 
       - name: Preserve native route comparison evidence
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.outputs.dune == 'true' || needs.changes.outputs.route_contract == 'true') && needs.changes.outputs.commerce_revision != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: dune-route-contract
