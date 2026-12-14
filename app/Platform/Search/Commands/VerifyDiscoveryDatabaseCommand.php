@@ -56,7 +56,8 @@ final class VerifyDiscoveryDatabaseCommand extends Command
                   and i.indisvalid and i.indisready and i.indislive
                   and i.indpred is null and i.indnkeyatts = 2 and i.indnatts = 2
                   and am.amname = 'btree'
-                  and pg_get_indexdef(i.indexrelid, 1, false) = 'md5((id)::text)'
+                  and i.indkey[0] = 0
+                  and pg_get_expr(i.indexprs, i.indrelid) = 'md5((id)::text)'
                   and pg_get_indexdef(i.indexrelid, 2, false) = 'id'
                   and i.indcollation[0] = 'pg_catalog."C"'::regcollation
                   and i.indoption[0] = 0 and i.indoption[1] = 0

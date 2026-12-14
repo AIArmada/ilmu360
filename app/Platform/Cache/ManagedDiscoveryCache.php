@@ -42,6 +42,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             return $existing;
         }
 
+        $this->lockTransactionalGenerationWrites($store);
         $candidate = (string) Str::ulid();
 
         if ($store->add($versionKey, $candidate)) {
@@ -60,6 +61,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     public function bump(string $versionKey): string
     {
         $store = $this->generationStore();
+        $this->lockTransactionalGenerationWrites($store);
         $version = (string) Str::ulid();
 
         if (! $store->forever($versionKey, $version)) {
@@ -270,6 +272,19 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         return $repository;
+    }
+
+    private function lockTransactionalGenerationWrites(Repository $repository): void
+    {
+        if (! $repository instanceof CacheRepository) {
+            return;
+        }
+
+        $store = $repository->getStore();
+
+        if ($store instanceof DatabaseStore && $store->getConnection()->transactionLevel() > 0) {
+            $store->getConnection()->statement("select pg_advisory_xact_lock(hashtextextended('ilmu360.discovery.generations', 0))");
+        }
     }
 
     private function generationTransactionOpen(Repository $repository): bool

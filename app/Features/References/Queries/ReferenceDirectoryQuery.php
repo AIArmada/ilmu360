@@ -11,7 +11,6 @@ use App\Features\References\Services\ReferenceSearchService;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\DiscoveryPerformance;
-use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -24,7 +23,6 @@ final readonly class ReferenceDirectoryQuery
         private ReferenceSearchService $searchService,
         private ReferenceQueries $referenceQueries,
         private EventScheduleReads $scheduleReads,
-        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -94,7 +92,12 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($followedOnly || ! $this->engineResolver->isRemoteEngineAvailable()) {
+        $normalizedSearch = $this->searchService->normalizedSearch($search);
+        $remoteIds = $followedOnly || $normalizedSearch === null
+            ? null
+            : $this->searchService->remotePublicSearchIds($normalizedSearch)['ids'];
+
+        if ($remoteIds === null) {
             $query = $this->searchService->applyPublicSearch(
                 $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
                 $search,
@@ -104,7 +107,7 @@ final readonly class ReferenceDirectoryQuery
         }
 
         $matchingIds = $this->filterSearchIdsToCurrentScope(
-            $this->searchService->publicSearchIds($search),
+            $remoteIds,
             $followedOnly,
             $followingReferenceIds,
         );
@@ -136,13 +139,17 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($followedOnly || ! $this->engineResolver->isRemoteEngineAvailable()) {
-            $normalizedSearch = $this->searchService->normalizedSearch($search);
+        $normalizedSearch = $this->searchService->normalizedSearch($search);
 
-            if ($normalizedSearch === null) {
-                return $this->emptyPaginator($page, $paginationMeta, $perPage);
-            }
+        if ($normalizedSearch === null) {
+            return $this->emptyPaginator($page, $paginationMeta, $perPage);
+        }
 
+        $candidateIds = $followedOnly
+            ? null
+            : $this->searchService->remotePublicSearchIds($normalizedSearch, fuzzy: true)['ids'];
+
+        if ($candidateIds === null) {
             $query = $this->searchService->applyPublicFuzzySearch(
                 $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
                 $normalizedSearch,
@@ -150,8 +157,6 @@ final readonly class ReferenceDirectoryQuery
 
             return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
         }
-
-        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(
             $candidateIds,

@@ -16,8 +16,10 @@ use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Features\Persons\Services\PersonSearchService;
+use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
+use App\Features\References\Queries\ReferenceDirectoryQuery;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
@@ -783,11 +785,13 @@ it('records the existing empty remote person fallback without changing local eli
 it('keeps remote directory failure fallback inside scoped SQL pagination', function (): void {
     Person::factory()->count(4)->create(['name' => 'BoundedRemotePerson', 'status' => 'verified', 'speaker_status' => 'active']);
     Institution::factory()->count(4)->create(['name' => 'BoundedRemoteInstitution', 'status' => 'verified']);
+    Reference::factory()->count(4)->create(['title' => 'BoundedRemoteReference', 'status' => 'verified', 'published_at' => now()]);
 
     $personService = makeFailingPersonSearchService();
     $institutionService = makeFailingInstitutionSearchService();
     $persons = new PersonDirectoryQuery($personService, app(EventScheduleReads::class));
     $institutions = new InstitutionDirectoryQuery($institutionService, app(EventScheduleReads::class));
+    $references = new ReferenceDirectoryQuery(makeFailingReferenceSearchService(), app(ReferenceQueries::class), app(EventScheduleReads::class));
 
     DB::enableQueryLog();
     DB::flushQueryLog();
@@ -795,6 +799,7 @@ it('keeps remote directory failure fallback inside scoped SQL pagination', funct
     try {
         $personPage = $persons->paginate('BoundedRemotePerson', null, null, null, null, false, false, [], 1, ['path' => '/penceramah', 'query' => []], perPage: 2);
         $institutionPage = $institutions->paginate('BoundedRemoteInstitution', [], false, [], 1, ['path' => '/institusi', 'query' => []], perPage: 2);
+        $referencePage = $references->paginate('BoundedRemoteReference', false, [], 1, ['path' => '/rujukan', 'query' => []], perPage: 2);
         $queries = collect(DB::getQueryLog())->pluck('query');
     } finally {
         DB::disableQueryLog();
@@ -804,5 +809,7 @@ it('keeps remote directory failure fallback inside scoped SQL pagination', funct
         ->and($personPage->count())->toBe(2)
         ->and($institutionPage->total())->toBe(4)
         ->and($institutionPage->count())->toBe(2)
-        ->and($queries->filter(static fn (string $sql): bool => str_starts_with($sql, 'select "persons"."id" from "persons"') || str_starts_with($sql, 'select "institutions"."id" from "institutions"')))->toBeEmpty();
+        ->and($referencePage->total())->toBe(4)
+        ->and($referencePage->count())->toBe(2)
+        ->and($queries->filter(static fn (string $sql): bool => str_starts_with($sql, 'select "persons"."id" from "persons"') || str_starts_with($sql, 'select "institutions"."id" from "institutions"') || str_starts_with($sql, 'select "references"."id" from "references"')))->toBeEmpty();
 });

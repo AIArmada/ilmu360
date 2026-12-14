@@ -361,3 +361,36 @@ it('rolls back generation changes with the primary database transaction', functi
 
     Cache::store('database')->forget($versionKey);
 });
+
+it('serializes generation mutations across independent database sessions until the transaction ends', function (): void {
+    $cache = app(DiscoveryCache::class);
+    $first = 'test:discovery:lock-first:'.Str::uuid();
+    $second = 'test:discovery:lock-second:'.Str::uuid();
+    $cache->version($first);
+    $cache->version($second);
+
+    $connection = DB::connection();
+    config()->set('database.connections.discovery_lock_test', $connection->getConfig());
+    $other = DB::connection('discovery_lock_test');
+    $lockSql = "select pg_try_advisory_xact_lock(hashtextextended('ilmu360.discovery.generations', 0))";
+
+    $connection->beginTransaction();
+    $other->beginTransaction();
+
+    try {
+        $cache->bump($first);
+        expect($other->scalar($lockSql))->toBeFalse();
+        $connection->transaction(fn (): string => $cache->bump($second));
+        expect($other->scalar($lockSql))->toBeFalse();
+        $connection->commit();
+        expect($other->scalar($lockSql))->toBeTrue();
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+        if ($other->transactionLevel() > 0) {
+            $other->rollBack();
+        }
+        DB::purge('discovery_lock_test');
+    }
+});

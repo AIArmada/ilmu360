@@ -121,29 +121,13 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         }
 
         $started = hrtime(true);
-        $reason = 'local_selected';
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: false);
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
-                $options = $engine === 'typesense'
-                    ? [
-                        'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
-                        'num_typos' => 0,
-                    ]
-                    : [];
-
-                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
-                $this->engineResolver->recordRemoteSuccess();
-                DiscoveryPerformance::directoryCandidates('rujukan', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
-
-                return $scoutIds;
-            } catch (Throwable $exception) {
-                $reason = 'remote_error';
-                $this->engineResolver->recordRemoteFailure();
-                $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception);
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
         }
+
+        $reason = $remote['reason'];
 
         $ids = $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
         DiscoveryPerformance::directoryCandidates('rujukan', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
@@ -183,29 +167,13 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         }
 
         $started = hrtime(true);
-        $reason = 'local_selected';
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: true);
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
-                $options = $engine === 'typesense'
-                    ? [
-                        'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
-                        'prioritize_exact_match' => true,
-                    ]
-                    : [];
-
-                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
-                $this->engineResolver->recordRemoteSuccess();
-                DiscoveryPerformance::directoryCandidates('rujukan', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
-
-                return $scoutIds;
-            } catch (Throwable $exception) {
-                $reason = 'remote_error';
-                $this->engineResolver->recordRemoteFailure();
-                $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
         }
+
+        $reason = $remote['reason'];
 
         $ids = $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
         DiscoveryPerformance::directoryCandidates('rujukan', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
@@ -360,6 +328,43 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             'year' => 'CAST("references"."year" AS TEXT)',
             default => throw new \InvalidArgumentException('Unsupported numeric reference search column.'),
         });
+    }
+
+    /**
+     * @return array{ids: ?list<string>, reason: 'local_selected'|'remote_selected'|'remote_error'}
+     */
+    public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
+    {
+        if (! $this->engineResolver->isRemoteEngineAvailable()) {
+            return ['ids' => null, 'reason' => 'local_selected'];
+        }
+
+        $started = hrtime(true);
+        $mode = $fuzzy ? 'fuzzy' : 'direct';
+
+        try {
+            $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+            $options = $engine === 'typesense'
+                ? [
+                    'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
+                    ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+                ]
+                : [];
+
+            $ids = $this->searchIdsWithScout($normalizedSearch, $options);
+            $this->engineResolver->recordRemoteSuccess();
+            DiscoveryPerformance::directoryCandidates('rujukan', $mode, $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($ids));
+
+            return ['ids' => $ids, 'reason' => 'remote_selected'];
+        } catch (Throwable $exception) {
+            $this->engineResolver->recordRemoteFailure();
+            $this->logScoutFallback(
+                $fuzzy ? 'Reference Scout fuzzy search failed, falling back to database fuzzy search' : 'Reference Scout public search failed, falling back to database search',
+                $exception,
+            );
+
+            return ['ids' => null, 'reason' => 'remote_error'];
+        }
     }
 
     /**
