@@ -3,24 +3,6 @@ set -euo pipefail
 
 test "$#" -gt 0
 
-if [[ "$#" -eq 1 && "$1" == --playwright-chromium ]]; then
-    dependency_plan=$(npx playwright install-deps --dry-run chromium)
-    packages=$(python3 -c '
-import re
-import sys
-plan = sys.stdin.read()
-matches = re.findall(r"apt-get install -y --no-install-recommends ([a-zA-Z0-9.+: -]+)", plan)
-if len(matches) != 1:
-    raise SystemExit("Unrecognized Playwright Chromium dependency plan")
-packages = matches[0].split()
-if not packages or any(not re.fullmatch(r"[a-z0-9][a-z0-9.+:-]*", name) for name in packages):
-    raise SystemExit("Invalid Playwright Chromium dependency names")
-print("\n".join(packages))
-' <<< "$dependency_plan")
-    mapfile -t chromium_packages <<< "$packages"
-    set -- "${chromium_packages[@]}"
-fi
-
 source_dir=$(mktemp -d)
 trap 'rm -rf "$source_dir"' EXIT
 chmod 0755 "$source_dir"
@@ -34,6 +16,22 @@ done
 apt_options=(-o "Dir::Etc::sourceparts=$source_dir" -o Acquire::Retries=3)
 if [[ -f "$source_dir/ubuntu.sources" || -f "$source_dir/ubuntu.list" ]]; then
     apt_options+=(-o Dir::Etc::sourcelist=/dev/null)
+fi
+
+if [[ "$#" -eq 1 && "$1" == --playwright-chromium ]]; then
+    node_path=$(command -v node)
+    playwright_cli="$PWD/node_modules/playwright/cli.js"
+    test -f "$playwright_cli"
+
+    apt_config="$source_dir/playwright-apt.conf"
+    printf 'Dir::Etc::sourceparts "%s";\nAcquire::Retries "3";\n' "$source_dir" > "$apt_config"
+    if [[ -f "$source_dir/ubuntu.sources" || -f "$source_dir/ubuntu.list" ]]; then
+        printf 'Dir::Etc::sourcelist "/dev/null";\n' >> "$apt_config"
+    fi
+    chmod 0644 "$apt_config"
+
+    sudo env APT_CONFIG="$apt_config" DEBIAN_FRONTEND=noninteractive "$node_path" "$playwright_cli" install-deps chromium
+    exit 0
 fi
 
 sudo apt-get "${apt_options[@]}" update -qq

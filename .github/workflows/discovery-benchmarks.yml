@@ -212,7 +212,9 @@ jobs:
 
       - name: Install Chromium for reference mobile UX measurement
         if: env.DISCOVERY_PROFILE_ONLY == 'true' && (matrix.tier == 'baseline' || matrix.tier == 'growth')
-        run: npx playwright install --with-deps chromium
+        run: |
+          bash .github/scripts/install-ubuntu-runtime-packages.sh --playwright-chromium
+          npx playwright install chromium
 
       - name: Capture pinned discovery writer ownership and source candidates
         if: matrix.tier == 'baseline'
