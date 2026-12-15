@@ -188,10 +188,19 @@ if (getenv('TIER') === 'growth'
                 $variants['union_all_both'] = [$allSearch.$allGeography, []];
             }
         }
+        if ($scenario === 'majlis-nearby') {
+            $grouped = groupedOccurrenceDistanceExperiment($sql, $schedule['bindings']);
+            if ($grouped !== null) {
+                $variants['grouped_owner_equijoin'] = [$grouped[0], [], $grouped[1]];
+            }
+        }
+
         $experiment = [];
         $expected = null;
 
-        foreach ($variants as $name => [$variantSql, $settings]) {
+        foreach ($variants as $name => $variant) {
+            [$variantSql, $settings] = $variant;
+            $variantBindings = $variant[2] ?? $schedule['bindings'];
             $trial = ['settings' => $settings, 'matches_native' => false, 'runs_ms' => []];
 
             try {
@@ -202,7 +211,7 @@ if (getenv('TIER') === 'growth'
                     $connection->select('select set_config(?, ?, true)', [$setting, $value]);
                 }
 
-                $rows = $connection->select($variantSql, $schedule['bindings']);
+                $rows = $connection->select($variantSql, $variantBindings);
                 $identity = hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR));
                 if ($name === 'native') {
                     $expected = $identity;
@@ -213,7 +222,7 @@ if (getenv('TIER') === 'growth'
                 if ($trial['matches_native']) {
                     for ($iteration = 0; $iteration < 3; $iteration++) {
                         $started = hrtime(true);
-                        $plan = $connection->select('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$variantSql, $schedule['bindings']);
+                        $plan = $connection->select('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$variantSql, $variantBindings);
                         $trial['runs_ms'][] = (hrtime(true) - $started) / 1_000_000;
                         $trial['plan'] = json_decode((string) array_values((array) $plan[0])[0], true, 512, JSON_THROW_ON_ERROR);
                     }
