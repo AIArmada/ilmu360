@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
-use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
