@@ -27,9 +27,10 @@
 ])
 
 @php
-    $cardFormat = $event->delivery_mode instanceof \AIArmada\Events\Data\EventFormat
-        ? $event->delivery_mode
-        : (\AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode) ?? \AIArmada\Events\Data\EventFormat::InPerson);
+    $deliveryMode = $occurrence?->delivery_mode ?? $event->delivery_mode;
+    $cardFormat = $deliveryMode instanceof \AIArmada\Events\Data\EventFormat
+        ? $deliveryMode
+        : (\AIArmada\Events\Data\EventFormat::tryFrom((string) $deliveryMode) ?? \AIArmada\Events\Data\EventFormat::InPerson);
     $cardFormatLabel = $formatLabel ?? \App\Features\Events\Api\EventFormatPresenter::label($cardFormat);
     $cardApprovalLabel = (string) $event->status === 'approved' ? __('Diluluskan') : null;
     $cardStatusLabel = $statusLabel ?? $event->public_change_badge_label;

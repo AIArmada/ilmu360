@@ -567,7 +567,7 @@ it('evaluates address ownership through one selected primary membership query', 
         'default_venue_id' => null,
     ]));
 
-    $query = app(\App\Features\Events\Queries\Postgres\EventFilterQueryBuilder::class)
+    $query = app(App\Features\Events\Queries\Postgres\EventFilterQueryBuilder::class)
         ->buildPublicEventQuery(null, ['state_id' => (string) $geography['state']->getKey(), 'time_scope' => 'all']);
 
     expect($query->pluck('events.id')->all())->toBe([(string) $event->getKey()])

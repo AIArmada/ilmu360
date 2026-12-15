@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Support;
 
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\Models\Event;
 use Carbon\CarbonImmutable;
@@ -92,6 +94,41 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
                 ->values(),
             $this->distanceKm,
         );
+    }
+
+    public function effectiveVenueId(): ?string
+    {
+        $selected = $this->occurrence->locations
+            ->filter(static fn (EventLocation $location): bool => $location->getRawOriginal('event_session_id') === null
+                && $location->getRawOriginal('status') === 'active'
+                && $location->getRawOriginal('visibility') === 'public'
+                && is_string($location->venue_id) && $location->venue_id !== '')
+            ->sortBy(static fn (EventLocation $location): array => [
+                $location->getRawOriginal('location_role') === 'primary' ? 0 : 1,
+                (int) $location->sort_order,
+                (string) $location->getRawOriginal('created_at'),
+                (string) $location->getKey(),
+            ])->first();
+
+        return $selected?->venue_id ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
+    }
+
+    public function locationName(): ?string
+    {
+        $venueId = $this->effectiveVenueId();
+
+        return $venueId === null
+            ? $this->event->resolvedLocationName()
+            : app(VenueAddressResolver::class)->nameForVenueId($venueId);
+    }
+
+    public function locationAddress(): ?Address
+    {
+        $venueId = $this->effectiveVenueId();
+
+        return $venueId === null
+            ? $this->event->resolvedLocationAddress()
+            : app(VenueAddressResolver::class)->forVenueId($venueId);
     }
 
     public function title(): string

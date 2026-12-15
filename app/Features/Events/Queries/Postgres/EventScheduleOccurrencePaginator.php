@@ -92,6 +92,14 @@ final readonly class EventScheduleOccurrencePaginator
             'starts_time_from',
             'starts_time_until',
             'has_end_time',
+            'country_id',
+            'state_id',
+            'city_id',
+            'area_assignments',
+            'venue_id',
+            'bbox',
+            'polygon',
+            'event_format',
         ] as $occurrenceTimeKey) {
             unset($parentFilters[$occurrenceTimeKey]);
         }
@@ -162,12 +170,10 @@ final readonly class EventScheduleOccurrencePaginator
             ->whereNotNull('occ.starts_at')
             ->select('occ.event_id', 'occ.id as occurrence_id');
 
-        if ($latitude !== null && $longitude !== null) {
-            $this->filterQueryBuilder->applyOccurrenceNearby($occurrenceQuery, $latitude, $longitude, (int) ($radiusKm ?? 15));
+        $this->filterQueryBuilder->applyOccurrenceLocationFilters($occurrenceQuery, $filters, $latitude, $longitude, (int) ($radiusKm ?? 15));
 
-            if ($sort === 'distance') {
-                $occurrenceQuery->orderBy('distance_km');
-            }
+        if ($latitude !== null && $longitude !== null && $sort === 'distance') {
+            $occurrenceQuery->orderBy('distance_km');
         }
 
         if ($sort === 'popular') {

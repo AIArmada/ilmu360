@@ -446,10 +446,10 @@ final readonly class SpatialAddressQuery
     /**
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>|QueryBuilder  $query
      */
     public function applyEventWithinBounds(
-        Builder $query,
+        Builder|QueryBuilder $query,
         float $west,
         float $south,
         float $east,
@@ -491,10 +491,10 @@ final readonly class SpatialAddressQuery
     /**
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>|QueryBuilder  $query
      */
     public function applyEventWithinPolygon(
-        Builder $query,
+        Builder|QueryBuilder $query,
         string $wkt,
         string $eventsTable,
         Expression $effectiveVenueSql,
@@ -556,11 +556,11 @@ final readonly class SpatialAddressQuery
     /**
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>|QueryBuilder  $query
      * @param  \Closure(QueryBuilder): void  $constrainAddress
      */
     private function applyEventDualOwnerExists(
-        Builder $query,
+        Builder|QueryBuilder $query,
         string $eventsTable,
         Expression $effectiveVenueSql,
         Expression $venueExistsSql,
@@ -570,7 +570,7 @@ final readonly class SpatialAddressQuery
         string $addressesTable,
         \Closure $constrainAddress,
     ): void {
-        $query->where(function (Builder $spatialQuery) use (
+        $query->where(function (Builder|QueryBuilder $spatialQuery) use (
             $eventsTable,
             $effectiveVenueSql,
             $venueExistsSql,
@@ -581,7 +581,7 @@ final readonly class SpatialAddressQuery
             $constrainAddress,
         ): void {
             $spatialQuery
-                ->where(function (Builder $venueBranch) use (
+                ->where(function (Builder|QueryBuilder $venueBranch) use (
                     $effectiveVenueSql,
                     $venueExistsSql,
                     $venueMorphType,

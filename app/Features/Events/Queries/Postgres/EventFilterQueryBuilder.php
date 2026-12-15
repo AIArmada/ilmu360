@@ -1049,7 +1049,7 @@ final readonly class EventFilterQueryBuilder
         return $queryBuilder->paginate($perPage, page: $page);
     }
 
-    public function applyOccurrenceNearby(QueryBuilder $query, float $latitude, float $longitude, int $radiusKm): void
+    private function joinOccurrenceLocationOwners(QueryBuilder $query): PrimaryLocationSql
     {
         $query
             ->leftJoinSub(PrimaryLocationSql::selectedRowsQuery(), 'nearby_event_location', 'nearby_event_location.event_id', '=', 'ev.id')
@@ -1058,8 +1058,69 @@ final readonly class EventFilterQueryBuilder
                     ->on('nearby_occurrence_location.event_occurrence_id', '=', 'occ.id');
             });
 
-        $venue = PrimaryLocationSql::effectiveOccurrenceVenue('ev', 'nearby_event_location', 'nearby_occurrence_location');
+        return PrimaryLocationSql::effectiveOccurrenceVenue('ev', 'nearby_event_location', 'nearby_occurrence_location');
+    }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function applyOccurrenceLocationFilters(QueryBuilder $query, array $filters, ?float $latitude, ?float $longitude, int $radiusKm): void
+    {
+        $location = $this->filterSet->location($filters);
+        $hasGeography = $location->criteria() !== [] || $location->assignments() !== [];
+        $bbox = $this->spatialAddressQuery->parseBoundingBox($filters['bbox'] ?? null);
+        $polygon = $this->spatialAddressQuery->normalizePolygonWkt($filters['polygon'] ?? null);
+        $hasNearby = $latitude !== null && $longitude !== null;
+        $venueId = $filters['venue_id'] ?? null;
+        $formats = $this->normalizeArrayFilter($filters['event_format'] ?? null);
+
+        if ($formats !== []) {
+            $query->whereIn($query->raw("coalesce(occ.delivery_mode, ev.delivery_mode, 'in_person')"), $formats);
+        }
+
+        if (! $hasGeography && $bbox === null && $polygon === null && ! $hasNearby && empty($venueId)) {
+            return;
+        }
+
+        $venue = $this->joinOccurrenceLocationOwners($query);
+        $venueExists = PrimaryLocationSql::venueExistsFor($venue, $this->placeCatalog->venueTable());
+        $venueMorphType = $this->placeCatalog->venueMorphType();
+        $institutionMorphType = $this->institutionLookup->institutionMorphType();
+
+        if ($hasGeography) {
+            $matchingAddresses = $this->matchingLocationAddresses($query, $location);
+            $addressablesTable = AddressingTableResolver::resolve('addressables');
+            $venueIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $venueMorphType);
+            $institutionIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $institutionMorphType);
+
+            $query->where(static function (QueryBuilder $matches) use ($venue, $venueExists, $venueIds, $institutionIds): void {
+                $matches->where(static function (QueryBuilder $explicit) use ($venue, $venueExists, $venueIds): void {
+                    $explicit->whereIn($venue, $venueIds)->whereRaw($venueExists);
+                })->orWhere(static function (QueryBuilder $fallback) use ($venue, $institutionIds): void {
+                    $fallback->whereNull($venue)->whereIn('ev.institution_id', $institutionIds);
+                });
+            });
+        }
+
+        if (! empty($venueId)) {
+            $query->where($venue, '=', $venueId);
+        }
+
+        if ($bbox !== null) {
+            $this->spatialAddressQuery->applyEventWithinBounds($query, $bbox['west'], $bbox['south'], $bbox['east'], $bbox['north'], 'ev', $venue, $venueExists, $venueMorphType, $institutionMorphType);
+        }
+
+        if ($polygon !== null) {
+            $this->spatialAddressQuery->applyEventWithinPolygon($query, $polygon, 'ev', $venue, $venueExists, $venueMorphType, $institutionMorphType);
+        }
+
+        if ($latitude !== null && $longitude !== null) {
+            $this->applyOccurrenceNearby($query, $latitude, $longitude, $radiusKm, $venue);
+        }
+    }
+
+    private function applyOccurrenceNearby(QueryBuilder $query, float $latitude, float $longitude, int $radiusKm, PrimaryLocationSql $venue): void
+    {
         $query->whereRaw('coalesce(occ.delivery_mode, ev.delivery_mode, ?) in (?, ?)', [
             EventFormat::InPerson->value,
             EventFormat::InPerson->value,
@@ -1126,23 +1187,14 @@ final readonly class EventFilterQueryBuilder
         return $this->parseDateFilter($filters['starts_before'] ?? null, true);
     }
 
-    private function applyLocationAddressFilter(EventBuilder $queryBuilder, AddressLocationData $location): void
+    private function matchingLocationAddresses(QueryBuilder $query, AddressLocationData $location): QueryBuilder
     {
         $criteria = $location->criteria();
         $assignments = $location->assignments();
-
-        if ($criteria === [] && $assignments === []) {
-            return;
-        }
-
         $addressesTable = AddressingTableResolver::resolve('addresses');
         $addressablesTable = AddressingTableResolver::resolve('addressables');
         $assignmentsTable = AddressingTableResolver::resolve('address_area_assignments');
-        $venueTable = $this->placeCatalog->venueTable();
-        $venueMorphType = $this->placeCatalog->venueMorphType();
-        $institutionMorphType = $this->institutionLookup->institutionMorphType();
-
-        $connection = $queryBuilder->getModel()->getConnection();
+        $connection = $query->getConnection();
         $matchingAddresses = $connection->table($addressesTable)
             ->join($addressablesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
             ->where("{$addressablesTable}.is_primary", true)
@@ -1174,6 +1226,22 @@ final readonly class EventFilterQueryBuilder
                 }
             });
         }
+
+        return $matchingAddresses;
+    }
+
+    private function applyLocationAddressFilter(EventBuilder $queryBuilder, AddressLocationData $location): void
+    {
+        if ($location->criteria() === [] && $location->assignments() === []) {
+            return;
+        }
+
+        $addressablesTable = AddressingTableResolver::resolve('addressables');
+        $venueTable = $this->placeCatalog->venueTable();
+        $venueMorphType = $this->placeCatalog->venueMorphType();
+        $institutionMorphType = $this->institutionLookup->institutionMorphType();
+        $connection = $queryBuilder->getModel()->getConnection();
+        $matchingAddresses = $this->matchingLocationAddresses($queryBuilder->getQuery(), $location);
 
         $venueIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $venueMorphType);
         $institutionIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $institutionMorphType);
