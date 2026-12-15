@@ -23,11 +23,11 @@ final readonly class SpatialAddressSql implements Expression
         return new self('('.$venue->getValue($grammar).') as venue_id');
     }
 
-    public static function effectiveOwnerId(string $eventsTable): self
+    public static function effectiveOwnerIdSelect(string $eventsTable): self
     {
         $eventsTable = self::identifier($eventsTable);
 
-        return new self("nearby_addressables.addressable_id = coalesce(nearby_effective_venue.venue_id, {$eventsTable}.institution_id)");
+        return new self("coalesce(nearby_effective_venue.venue_id, {$eventsTable}.institution_id) as owner_id");
     }
 
     public static function postgisWithin(string $alias): self

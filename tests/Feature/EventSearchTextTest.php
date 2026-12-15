@@ -50,6 +50,30 @@ describe('Event Search Filters', function () {
             ->assertDontSee('Ceramah Subuh');
     });
 
+    it('preserves token union title membership while eliminating subsumed plain phrase predicates', function (): void {
+        $first = createVisibleEventForSearch(['title' => 'Kuliah sahaja']);
+        $second = createVisibleEventForSearch(['title' => 'Maghrib sahaja']);
+        $both = createVisibleEventForSearch(['title' => 'Kuliah Maghrib']);
+        createVisibleEventForSearch(['title' => 'Ceramah Subuh']);
+        $builder = app(App\Features\Events\Queries\Postgres\EventFilterQueryBuilder::class);
+        $filters = [
+            'time_scope' => 'all',
+            'search_include_institutions' => false,
+            'search_include_persons' => false,
+            'search_include_references' => false,
+        ];
+
+        $query = $builder->buildPublicEventQuery('Kuliah Maghrib', $filters);
+        expect($query->getBindings())->not->toContain('%Kuliah Maghrib%', '%Kuliah%Maghrib%')
+            ->and($query->pluck('events.id')->all())->toEqualCanonicalizing([$first->getKey(), $second->getKey(), $both->getKey()]);
+
+        $short = $builder->buildPublicEventQuery('Al Il', $filters);
+        expect($short->getBindings())->toContain('%Al Il%', '%Al%Il%');
+
+        $wildcard = $builder->buildPublicEventQuery('Kuliah _hrib', $filters);
+        expect($wildcard->getBindings())->toContain('%Kuliah _hrib%', '%Kuliah%_hrib%');
+    });
+
     it('shows public event containers on the public events index', function () {
         $institution = Institution::factory()->create([
             'name' => 'Masjid Hierarki',

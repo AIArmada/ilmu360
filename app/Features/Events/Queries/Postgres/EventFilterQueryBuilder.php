@@ -805,13 +805,11 @@ final readonly class EventFilterQueryBuilder
      */
     private function applyTitleSearch(Builder $query, string $search, string $wildcard, array $tokens): void
     {
-        $query->where(function (Builder $titleQuery) use ($search, $wildcard, $tokens): void {
-            $patterns = array_unique([
-                "%{$search}%",
-                $wildcard,
-                ...array_map(static fn (string $token): string => "%{$token}%", array_filter($tokens, static fn (string $token): bool => mb_strlen($token) >= 3)),
-            ]);
+        $tokenPatterns = array_map(static fn (string $token): string => "%{$token}%", array_filter($tokens, static fn (string $token): bool => mb_strlen($token) >= 3));
+        $plainSearch = preg_match('/^[\p{L}\p{M}\p{N}\s]+$/uD', $search) === 1;
+        $patterns = array_unique($plainSearch && $tokenPatterns !== [] ? $tokenPatterns : ["%{$search}%", $wildcard, ...$tokenPatterns]);
 
+        $query->where(function (Builder $titleQuery) use ($patterns): void {
             foreach ($patterns as $pattern) {
                 $titleQuery->orWhereLike('title', $pattern);
             }
