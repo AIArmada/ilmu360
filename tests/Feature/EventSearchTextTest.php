@@ -51,10 +51,17 @@ describe('Event Search Filters', function () {
     });
 
     it('preserves token union title membership while eliminating subsumed plain phrase predicates', function (): void {
-        $first = createVisibleEventForSearch(['title' => 'Kuliah sahaja']);
-        $second = createVisibleEventForSearch(['title' => 'Maghrib sahaja']);
-        $both = createVisibleEventForSearch(['title' => 'Kuliah Maghrib']);
-        createVisibleEventForSearch(['title' => 'Ceramah Subuh']);
+        $public = [
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ];
+        $first = createVisibleEventForSearch([...$public, 'title' => 'Kuliah sahaja']);
+        $second = createVisibleEventForSearch([...$public, 'title' => 'Maghrib sahaja']);
+        $both = createVisibleEventForSearch([...$public, 'title' => 'Kuliah Maghrib']);
+        createVisibleEventForSearch([...$public, 'title' => 'Ceramah Subuh']);
         $builder = app(App\Features\Events\Queries\Postgres\EventFilterQueryBuilder::class);
         $filters = [
             'time_scope' => 'all',
