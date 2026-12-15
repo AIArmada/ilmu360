@@ -416,10 +416,13 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
     def test_semantic_parity_requires_exact_order_totals_and_complete_cases(self):
         import copy
         row = {"event_id": "event", "occurrence_id": "occurrence", "title": "Title",
-               "starts_at": "2026-12-09T00:00:00Z", "ends_at": None, "session_ids": []}
-        report = {"revision": "baseline", "reference_clock": "2026-12-08T00:00:00+00:00", "errors": {},
+               "starts_at": "2026-12-09T00:00:00Z", "ends_at": None, "session_ids": [],
+               "effective_venue_id": "venue", "effective_distance_km": None}
+        report = {"revision": "baseline", "reference_clock": "2026-12-08T00:00:00+00:00", "errors": {}, "nearby_native_distance_verified": True,
                   "cases": {name: {"page": 2 if name == "majlis-page-2" else 1, "per_page": 12,
-                                   "total": 24, "rows": [{**row, "occurrence_id": str(i)} for i in range(12)]}
+                                   "total": 24, "rows": [{**row, "occurrence_id": str(i),
+                                             "effective_distance_km": float(i) if name == "majlis-nearby" else None}
+                                            for i in range(12)]}
                             for name in schedule_evidence.SCHEDULE_SCENARIOS}}
         candidate = copy.deepcopy(report)
         candidate["revision"] = "candidate"
@@ -430,6 +433,13 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
         candidate["cases"]["majlis-browse"]["rows"].reverse()
         candidate["cases"]["majlis-browse"]["total"] = 25
         self.assertFalse(compare()["accepted"])
+        candidate["cases"]["majlis-browse"]["total"] = 24
+        candidate["cases"]["majlis-nearby"]["rows"][0]["effective_distance_km"] = 0.1
+        self.assertEqual(compare()["mismatches"], ["majlis-nearby"])
+        candidate["cases"]["majlis-nearby"]["rows"][0]["effective_distance_km"] = 0.0
+        candidate["nearby_native_distance_verified"] = False
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_native_distance_verified"] = True
         candidate["cases"].pop("majlis-nearby")
         self.assertFalse(compare()["accepted"])
         self.assertTrue(compare()["errors"])
@@ -437,10 +447,13 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
     def test_rendered_schedule_evidence_is_shared_and_rejects_empty_or_duplicate_cards(self):
         import gzip
         card = b'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-000000000001">'
-        self.assertEqual(benchmark.schedule_content(card, ""), "valid")
-        self.assertEqual(benchmark.schedule_content(gzip.compress(card), "gzip"), "valid")
+        page = b"".join(f'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-{index:012x}">'.encode()
+                        for index in range(1, 13))
+        self.assertEqual(benchmark.schedule_content(page, ""), "valid")
+        self.assertEqual(benchmark.schedule_content(gzip.compress(page), "gzip"), "valid")
         self.assertEqual(benchmark.schedule_content(b"<article>empty</article>", ""), "empty")
-        self.assertEqual(benchmark.schedule_content(card + card, ""), "invalid")
+        self.assertEqual(benchmark.schedule_content(card, ""), "invalid")
+        self.assertEqual(benchmark.schedule_content(page + card, ""), "invalid")
         counts = {"valid": 1, "invalid": 0, "empty": 0}
         report = {group: {name: {"requests": 1, "schedule_content": dict(counts)}
                           for name in schedule_evidence.SCHEDULE_SCENARIOS}

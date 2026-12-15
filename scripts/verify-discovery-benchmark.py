@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import math
 import runpy
 import sys
 from pathlib import Path
@@ -107,7 +108,12 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
                 errors.append(f"{label}/{name}: invalid total or page")
                 continue
             if any(not isinstance(row, dict)
-                   or set(row) != {"event_id", "occurrence_id", "title", "starts_at", "ends_at", "session_ids"}
+                   or set(row) != {"event_id", "occurrence_id", "title", "starts_at", "ends_at", "session_ids",
+                                   "effective_venue_id", "effective_distance_km"}
+                   or (row.get("effective_venue_id") is not None and (not isinstance(row["effective_venue_id"], str) or not row["effective_venue_id"]))
+                   or (name == "majlis-nearby" and (type(row.get("effective_distance_km")) not in (int, float)
+                       or not math.isfinite(row["effective_distance_km"]) or not 0 <= row["effective_distance_km"] <= 25.000001))
+                   or (name != "majlis-nearby" and row.get("effective_distance_km") is not None)
                    or any(not isinstance(row.get(key), str) or not row[key] for key in ("event_id", "occurrence_id", "starts_at"))
                    or not isinstance(row.get("title"), str)
                    or (row.get("ends_at") is not None and not isinstance(row["ends_at"], str))
@@ -120,9 +126,13 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
                 errors.append(f"{label}/{name}: duplicate occurrence identity")
     if not baseline.get("reference_clock") or baseline.get("reference_clock") != candidate.get("reference_clock"):
         errors.append("Unmatched semantic fixture clock")
-    if not errors:
-        mismatches = sorted(name for name in SCHEDULE_SCENARIOS if baseline["cases"][name] != candidate["cases"][name])
+    if candidate.get("nearby_native_distance_verified") is not True:
+        errors.append("Candidate native nearby distance proof missing")
+    comparable = set(baseline.get("cases", {})) & set(candidate.get("cases", {})) & SCHEDULE_SCENARIOS
+    mismatches = sorted(name for name in comparable if baseline["cases"][name] != candidate["cases"][name])
     return {"accepted": not errors and not mismatches, "errors": errors, "mismatches": mismatches,
+            "compared_cases": sorted(comparable),
+            "baseline_native_distance_available": baseline.get("nearby_native_distance_verified") is True,
             "baseline_revision": baseline_revision, "candidate_revision": candidate_revision,
             "expected_cases": sorted(SCHEDULE_SCENARIOS)}
 

@@ -326,3 +326,38 @@ it('paginates only eligible nearby occurrences using public occurrence venue pre
         ->and($page->items()[0]->id())->toBe((string) $nearOccurrence->getKey())
         ->and($page->items()[0]->distanceKm)->toBeLessThan(0.001);
 });
+
+it('orders nearby occurrence results across effective owner and exact radius boundaries without orphan fallback', function (): void {
+    config()->set('addressing.features.spatial.postgis', true);
+
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    syncPrimaryAddressForTest($institution, ['latitude' => 3.15, 'longitude' => 101.65]);
+    $inside = spatialTestVenue('Inside radius', 3.194, 101.65);
+    $outside = spatialTestVenue('Outside radius', 3.196, 101.65);
+
+    $base = [
+        'institution_id' => $institution->getKey(),
+        'delivery_mode' => EventFormat::InPerson->value,
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ];
+
+    $fallback = Event::factory()->create([...$base, 'default_venue_id' => null]);
+    $insideEvent = spatialTestPublicEvent($inside, 'Inside explicit venue', $base);
+    $outsideEvent = spatialTestPublicEvent($outside, 'Outside explicit venue', $base);
+    $orphan = spatialTestPublicEvent($inside, 'Orphan explicit venue', $base);
+    DB::table('events')->where('id', $orphan->getKey())->update(['default_venue_id' => (string) Str::uuid7()]);
+
+    $reader = app(EventScheduleReads::class);
+    $result = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 1, 12, 'distance', 3.15, 101.65, 5);
+    $eventIds = array_column($result['rows'], 'event_id');
+    $distances = array_column($result['rows'], 'distance_km');
+
+    expect($eventIds)->toContain((string) $fallback->getKey(), (string) $insideEvent->getKey())
+        ->not->toContain((string) $outsideEvent->getKey(), (string) $orphan->getKey())
+        ->and($distances[0])->toBeLessThan(0.001)
+        ->and($distances[count($distances) - 1])->toBeGreaterThan(4.8)
+        ->and($distances[count($distances) - 1])->toBeLessThan(5.0);
+});

@@ -42,7 +42,7 @@ def schedule_content(body, encoding):
     cards = re.findall(rb'<article\s+wire:key="schedule-occurrence-([0-9a-fA-F-]{36})"', body)
     if not cards:
         return "empty"
-    if len(cards) > 12 or len(set(cards)) != len(cards):
+    if len(cards) != 12 or len(set(cards)) != len(cards):
         return "invalid"
     return "valid"
 

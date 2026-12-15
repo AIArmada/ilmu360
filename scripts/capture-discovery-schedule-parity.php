@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Places\Models\Venue;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -56,7 +59,7 @@ config()->set('discovery.cache.enabled', false);
 OwnerContext::setForRequest(null);
 $connection->statement("SET statement_timeout = '60s'");
 
-$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => []];
+$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false];
 
 foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     [$scenario, $path] = explode("\t", $line, 2);
@@ -91,7 +94,57 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
         $result = $component->scheduleItems();
 
         $rows = [];
+        $previousDistance = null;
         foreach ($result->items() as $leaf) {
+            $event = $leaf->event();
+            $occurrenceVenue = $connection->table((string) config('events.database.tables.event_locations', 'event_locations'))
+                ->where('event_id', $leaf->eventId())
+                ->where('event_occurrence_id', $leaf->id())
+                ->whereNull('event_session_id')
+                ->where('visibility', 'public')
+                ->where('status', 'active')
+                ->whereNotNull('venue_id')
+                ->orderByRaw("case when location_role = 'primary' then 0 else 1 end")
+                ->orderBy('sort_order')->orderBy('created_at')->orderBy('id')->value('venue_id');
+            $venueId = $occurrenceVenue ?? $event->default_venue_id ?? $event->primaryLocationVenueId();
+            $distance = null;
+
+            if ($scenario === 'majlis-nearby') {
+                $ownerId = $venueId ?? $event->institution_id;
+                $ownerType = $venueId === null ? (new Institution)->getMorphClass() : (new Venue)->getMorphClass();
+                if ($ownerId === null || ($venueId !== null && ! Venue::query()->whereKey($venueId)->exists())) {
+                    throw new RuntimeException('Nearby schedule has no existing effective location owner.');
+                }
+
+                $addresses = AddressingTableResolver::resolve('addresses');
+                $addressables = AddressingTableResolver::resolve('addressables');
+                $distance = $connection->table($addressables.' as owner')
+                    ->join($addresses.' as address', 'address.id', '=', 'owner.address_id')
+                    ->where('owner.addressable_id', $ownerId)
+                    ->where('owner.addressable_type', $ownerType)
+                    ->where('owner.is_primary', true)
+                    ->whereNotNull('address.location')
+                    ->selectRaw('min(ST_Distance(address.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance', [
+                        (float) $request->query('lng'), (float) $request->query('lat'),
+                    ])->first()?->distance;
+
+                if (! is_numeric($distance) || (float) $distance > (float) $request->query('radius_km') + 0.000001
+                    || ($previousDistance !== null && (float) $distance + 0.000001 < $previousDistance)) {
+                    throw new RuntimeException('Nearby schedule violates effective-owner radius or distance order.');
+                }
+
+                $distance = (float) $distance;
+                $previousDistance = $distance;
+
+                if (property_exists($leaf, 'distanceKm')) {
+                    if (! is_numeric($leaf->distanceKm) || abs($leaf->distanceKm - $distance) > 0.000001) {
+                        throw new RuntimeException('Native nearby distance differs from independent owner-distance proof.');
+                    }
+
+                    $report['nearby_native_distance_verified'] = true;
+                }
+            }
+
             $rows[] = [
                 'event_id' => $leaf->eventId(),
                 'occurrence_id' => $leaf->id(),
@@ -99,6 +152,8 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
                 'starts_at' => $leaf->startsAt()?->utc()->format('Y-m-d\TH:i:s.u\Z'),
                 'ends_at' => $leaf->endsAt()?->utc()->format('Y-m-d\TH:i:s.u\Z'),
                 'session_ids' => $leaf->sessionIds(),
+                'effective_venue_id' => $venueId === null ? null : (string) $venueId,
+                'effective_distance_km' => $distance === null ? null : round($distance, 6),
             ];
         }
 
