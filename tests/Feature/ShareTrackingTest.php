@@ -394,6 +394,7 @@ test('explicit copy-link and native-share actions record outbound share touchpoi
         ->and(AffiliateLink::count())->toBe(1)
         ->and(AffiliateAttribution::query()->where('attribution_type', 'outbound_share')->count())->toBe(1)
         ->and(AffiliateLink::query()->firstOrFail()->clicks)->toBe(0)
+        ->and(AffiliateLink::query()->firstOrFail()->trackedLink()->firstOrFail()->human_clicks)->toBe(0)
         ->and(AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->count())->toBe(2);
 
     $providers = AffiliateTouchpoint::query()
