@@ -62,7 +62,7 @@ $connection->statement("SET statement_timeout = '60s'");
 $report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false, 'nearby_oracle' => null, 'international_nearby_oracle' => null];
 
 function verifyNearbyFixtureOracle(
-    \Illuminate\Database\Connection $connection,
+    Illuminate\Database\Connection $connection,
     Index $component,
     Request $request,
     string $clock,
