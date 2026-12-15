@@ -175,7 +175,7 @@ INSERT INTO event_locations (id, event_id, event_occurrence_id, event_session_id
 SELECT uuidv7(), s.event_id, s.event_occurrence_id, s.id, 'primary', v.id, s.visibility, 'active', 0, anchor, anchor
 FROM event_sessions s JOIN fixture_occurrence_details o ON o.id = s.event_occurrence_id
 CROSS JOIN fixture_settings JOIN fixture_venues v ON v.n = 1 + (o.n + 3) % venue_count
-WHERE o.n % 10 = 0 AND s.delivery_mode <> 'online';
+WHERE o.n % 5 = 0 AND s.delivery_mode <> 'online';
 
 INSERT INTO event_involvements (id, event_id, involveable_type, involveable_id, role_code, status, visibility, is_primary, created_at, updated_at)
 SELECT uuidv7(), e.id, 'person', p.id, 'speaker', 'active',

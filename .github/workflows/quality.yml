@@ -1168,10 +1168,9 @@ jobs:
 
       - name: Install Playwright Chromium and system dependencies
         run: |
-          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
-            npx playwright install-deps chromium
-          else
-            npx playwright install --with-deps chromium
+          bash .github/scripts/install-ubuntu-runtime-packages.sh --playwright-chromium
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]]; then
+            npx playwright install chromium
           fi
 
 
@@ -1336,10 +1335,9 @@ jobs:
 
       - name: Install Playwright Chromium and system dependencies
         run: |
-          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
-            npx playwright install-deps chromium
-          else
-            npx playwright install --with-deps chromium
+          bash .github/scripts/install-ubuntu-runtime-packages.sh --playwright-chromium
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]]; then
+            npx playwright install chromium
           fi
 
       - name: Prepare isolated HTTP verification database

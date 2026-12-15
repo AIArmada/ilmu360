@@ -3,6 +3,24 @@ set -euo pipefail
 
 test "$#" -gt 0
 
+if [[ "$#" -eq 1 && "$1" == --playwright-chromium ]]; then
+    dependency_plan=$(npx playwright install-deps --dry-run chromium)
+    packages=$(python3 -c '
+import re
+import sys
+plan = sys.stdin.read()
+matches = re.findall(r"apt-get install -y --no-install-recommends ([a-zA-Z0-9.+: -]+)", plan)
+if len(matches) != 1:
+    raise SystemExit("Unrecognized Playwright Chromium dependency plan")
+packages = matches[0].split()
+if not packages or any(not re.fullmatch(r"[a-z0-9][a-z0-9.+:-]*", name) for name in packages):
+    raise SystemExit("Invalid Playwright Chromium dependency names")
+print("\n".join(packages))
+' <<< "$dependency_plan")
+    mapfile -t chromium_packages <<< "$packages"
+    set -- "${chromium_packages[@]}"
+fi
+
 source_dir=$(mktemp -d)
 trap 'rm -rf "$source_dir"' EXIT
 chmod 0755 "$source_dir"

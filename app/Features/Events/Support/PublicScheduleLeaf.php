@@ -96,26 +96,45 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
         );
     }
 
-    public function effectiveVenueId(): ?string
+    private function occurrenceVenueId(): ?string
     {
-        $selected = $this->occurrence->locations
-            ->filter(static fn (EventLocation $location): bool => $location->getRawOriginal('event_session_id') === null
-                && $location->getRawOriginal('status') === 'active'
-                && $location->getRawOriginal('visibility') === 'public'
-                && is_string($location->venue_id) && $location->venue_id !== '')
-            ->sortBy(static fn (EventLocation $location): array => [
+        $selected = null;
+        $selectedOrder = null;
+
+        foreach ($this->occurrence->locations as $location) {
+            if (! $location instanceof EventLocation
+                || $location->getRawOriginal('event_session_id') !== null
+                || $location->getRawOriginal('status') !== 'active'
+                || $location->getRawOriginal('visibility') !== 'public'
+                || ! is_string($location->venue_id)
+                || $location->venue_id === '') {
+                continue;
+            }
+
+            $order = [
                 $location->getRawOriginal('location_role') === 'primary' ? 0 : 1,
                 (int) $location->sort_order,
                 (string) $location->getRawOriginal('created_at'),
                 (string) $location->getKey(),
-            ])->first();
+            ];
 
-        return $selected?->venue_id ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
+            if ($selectedOrder === null || $order < $selectedOrder) {
+                $selected = $location->venue_id;
+                $selectedOrder = $order;
+            }
+        }
+
+        return $selected;
+    }
+
+    public function effectiveVenueId(): ?string
+    {
+        return $this->occurrenceVenueId() ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
     }
 
     public function locationName(): ?string
     {
-        $venueId = $this->effectiveVenueId();
+        $venueId = $this->occurrenceVenueId();
 
         return $venueId === null
             ? $this->event->resolvedLocationName()
@@ -124,7 +143,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
     public function locationAddress(): ?Address
     {
-        $venueId = $this->effectiveVenueId();
+        $venueId = $this->occurrenceVenueId();
 
         return $venueId === null
             ? $this->event->resolvedLocationAddress()
