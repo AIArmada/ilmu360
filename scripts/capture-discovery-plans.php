@@ -162,7 +162,7 @@ foreach ($selects as $query) {
 
 if (getenv('TIER') === 'growth'
     && getenv('DISCOVERY_REQUIRE_FUZZY_PLAN') === 'true'
-    && in_array($scenario, ['majlis-browse', 'majlis-jawi', 'majlis-nearby'], true)) {
+    && $scenario === 'majlis-nearby') {
     $schedule = null;
     foreach ($selects as $select) {
         if (str_contains($select['query'], 'from "event_occurrences" as "occ"')
@@ -174,25 +174,10 @@ if (getenv('TIER') === 'growth'
 
     if ($schedule !== null) {
         $sql = $schedule['query'];
-        $geographyStart = strpos($sql, '"events"."id" in ((select "events"."id" from "events" where "events"."default_venue_id" in');
+        $effectiveOwner = effectiveOwnerDistanceExperiment($sql, $schedule['bindings']);
         $variants = ['native' => [$sql, []]];
-
-        if ($geographyStart !== false) {
-            $search = substr($sql, 0, $geographyStart);
-            $geography = substr($sql, $geographyStart);
-            $allSearch = str_replace(' union ', ' union all ', $search);
-            $allGeography = str_replace(' union ', ' union all ', $geography);
-            $variants['union_all_geography'] = [$search.$allGeography, []];
-            if ($search !== $allSearch) {
-                $variants['union_all_search'] = [$allSearch.$geography, []];
-                $variants['union_all_both'] = [$allSearch.$allGeography, []];
-            }
-        }
-        if ($scenario === 'majlis-nearby') {
-            $grouped = groupedOccurrenceDistanceExperiment($sql, $schedule['bindings']);
-            if ($grouped !== null) {
-                $variants['grouped_owner_equijoin'] = [$grouped[0], [], $grouped[1]];
-            }
+        if ($effectiveOwner !== null) {
+            $variants['effective_owner_parameters'] = [$effectiveOwner[0], [], $effectiveOwner[1]];
         }
 
         $experiment = [];
