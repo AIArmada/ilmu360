@@ -113,7 +113,11 @@ run_revision() {
         cleanup
         return "$status"
     fi
-    timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
+    local diagnostic_args=()
+    if [[ "$label" == baseline ]]; then
+        diagnostic_args+=(--diagnose-first-pass-errors)
+    fi
+    timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment "${diagnostic_args[@]}" || status=$?
     if ! kill -0 "$sampler" 2>/dev/null; then
         printf '%s connection sampler failed\n' "$label" >&2
         status=1
@@ -139,12 +143,14 @@ import sys
 
 report, source, destination = map(pathlib.Path, sys.argv[1:])
 try:
-    failure = json.loads(report.read_text()).get("failure") or {}
+    evidence = json.loads(report.read_text())
 except (OSError, ValueError):
-    failure = {}
-case = (failure.get("sample") or {}).get("case")
+    evidence = {}
+failure = evidence.get("failure") or {}
+cases = {sample.get("case") for sample in evidence.get("first_pass_failures", []) if isinstance(sample, dict)}
+cases.add((failure.get("sample") or {}).get("case"))
 lines = source.read_text().splitlines()
-selected = [line for line in lines if line.split("\t", 1)[0] == case]
+selected = [line for line in lines if line.split("\t", 1)[0] in cases]
 if not selected:
     selected = [line for line in lines if line.split("\t", 1)[0] == "majlis-nearby"]
 destination.write_text("\n".join(selected) + "\n")

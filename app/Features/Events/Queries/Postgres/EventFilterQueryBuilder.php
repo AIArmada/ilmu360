@@ -1091,9 +1091,13 @@ final readonly class EventFilterQueryBuilder
             $venueIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $venueMorphType);
             $institutionIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $institutionMorphType);
 
-            $query->where(static function (QueryBuilder $matches) use ($venue, $venueExists, $venueIds, $institutionIds): void {
-                $matches->where(static function (QueryBuilder $explicit) use ($venue, $venueExists, $venueIds): void {
-                    $explicit->whereIn($venue, $venueIds)->whereRaw($venueExists);
+            $query->where(static function (QueryBuilder $matches) use ($venue, $venueExists, $venueIds, $institutionIds, $hasNearby): void {
+                $matches->where(static function (QueryBuilder $explicit) use ($venue, $venueExists, $venueIds, $hasNearby): void {
+                    $explicit->whereIn($venue, $venueIds);
+
+                    if (! $hasNearby) {
+                        $explicit->whereRaw($venueExists);
+                    }
                 })->orWhere(static function (QueryBuilder $fallback) use ($venue, $institutionIds): void {
                     $fallback->whereNull($venue)->whereIn('ev.institution_id', $institutionIds);
                 });

@@ -480,6 +480,7 @@ it('uses the occurrence country rather than its parent country for international
 });
 
 it('excludes nonpublic parent locations from occurrence discovery and selects the first public primary', function (): void {
+    config()->set('addressing.features.spatial.postgis', true);
     $hidden = spatialTestVenue('Private parent location', 3.15, 101.65);
     $visible = spatialTestVenue('Public parent location', 4.5, 103.0);
     $event = spatialTestPublicEvent($hidden, 'Public parent location fallback', ['default_venue_id' => null]);

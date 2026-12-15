@@ -153,6 +153,7 @@ def main():
     parser.add_argument("--writer-checkout", help="Disposable checkout for concurrent canonical person-status transitions")
     parser.add_argument("--output", required=True)
     parser.add_argument("--confirm-disposable-environment", action="store_true", required=True)
+    parser.add_argument("--diagnose-first-pass-errors", action="store_true", help="Finish the single diagnostic first pass after an HTTP failure; never begin concurrent work on a failed first pass.")
     parser.add_argument("--requests-per-case", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=15)
@@ -173,7 +174,10 @@ def main():
     cases = discovery_cases()
     if args.writer_checkout and (parsed.hostname != "127.0.0.1" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("DB_DATABASE") != "ilmu360_discovery_benchmark"):
         parser.error("mixed writes require the dedicated loopback CI fixture")
+    if args.diagnose_first_pass_errors and (parsed.hostname != "127.0.0.1" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("DB_DATABASE") != "ilmu360_discovery_benchmark"):
+        parser.error("first-pass failure diagnostics require the dedicated loopback CI fixture")
     first_pass = []
+    first_pass_failures = []
     samples = []
     write_samples = []
     expected_write_batches = args.requests_per_case // 3 if args.writer_checkout else 0
@@ -203,6 +207,7 @@ def main():
                 "successful_write_batches": sum(row["success"] for row in write_samples),
                 "committed_writes_in_successful_batches": sum(row["committed_writes"] for row in write_samples), "batches": write_samples},
             "failure": failure,
+            "first_pass_failures": first_pass_failures,
             "expected_concurrent_requests": expected,
             "completed_concurrent_requests": len(samples),
             "missing_concurrent_requests": expected - len(samples),
@@ -221,15 +226,16 @@ def main():
     announce("start")
     for case in cases:
         if time.monotonic() >= deadline:
-            failure = {"phase": "first_pass", "reason": "deadline"}
+            failure = failure or {"phase": "first_pass", "reason": "deadline"}
             break
         sample = request(base_url, case, args.timeout)
         first_pass.append(sample)
         announce("first_pass", sample)
         if not successful(sample):
-            failure = {"phase": "first_pass", "reason": "http_error", "sample": sample}
+            first_pass_failures.append(sample)
+            failure = failure or {"phase": "first_pass", "reason": "http_error", "sample": sample}
         checkpoint()
-        if failure:
+        if failure and not args.diagnose_first_pass_errors:
             break
 
     rng = random.Random(360)

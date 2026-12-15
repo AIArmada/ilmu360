@@ -50,7 +50,7 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(result["status"], 0)
         self.assertEqual(benchmark.summarize([result])["test"]["errors"], 1)
 
-    def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True, fail_concurrent=False):
+    def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True, fail_concurrent=False, diagnose=False):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             fixture = root / "fixture.json"
@@ -59,6 +59,9 @@ class BenchmarkTest(unittest.TestCase):
             arguments = ["benchmark", "--base-url", "http://127.0.0.1", "--tier", "baseline",
                          "--fixture-report", str(fixture), "--revision", "test", "--output", str(output),
                          "--confirm-disposable-environment", "--requests-per-case", "2", "--duration-limit", "1"]
+
+            if diagnose:
+                arguments.append("--diagnose-first-pass-errors")
 
             if mixed:
                 arguments.extend(["--writer-checkout", str(root)])
@@ -106,6 +109,14 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(report["failure"]["sample"]["status"], 503)
         self.assertEqual(len(report["first_pass"]), 1)
 
+
+    def test_comparator_diagnoses_all_first_pass_failures_without_accepting_or_running_concurrently(self):
+        status, report = self.run_trial(response_status=503, diagnose=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["completed_concurrent_requests"], 0)
+        self.assertEqual(len(report["first_pass"]), len(benchmark.discovery_cases()))
+        self.assertEqual(len(report["first_pass_failures"]), len(benchmark.discovery_cases()))
 
     def test_concurrent_failure_stops_after_current_batch(self):
         status, report = self.run_trial(fail_concurrent=True)
