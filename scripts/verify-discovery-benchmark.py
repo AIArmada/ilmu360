@@ -134,6 +134,16 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
         errors.append("Unmatched semantic fixture clock")
     if candidate.get("nearby_native_distance_verified") is not True:
         errors.append("Candidate native nearby distance proof missing")
+    oracle = candidate.get("nearby_oracle")
+    nearby = candidate.get("cases")
+    nearby = nearby.get("majlis-nearby") if isinstance(nearby, dict) else None
+    total = nearby.get("total") if isinstance(nearby, dict) else None
+    if (not isinstance(oracle, dict) or oracle.get("verified") is not True
+            or type(total) is not int or total <= 12
+            or type(oracle.get("total")) is not int or oracle["total"] != total
+            or type(oracle.get("pages")) is not int or oracle["pages"] != 2
+            or type(oracle.get("verified_rows")) is not int or oracle["verified_rows"] != min(24, total)):
+        errors.append("Candidate exhaustive nearby total and two-page oracle proof missing")
     baseline_cases = baseline.get("cases")
     candidate_cases = candidate.get("cases")
     baseline_cases = baseline_cases if isinstance(baseline_cases, dict) else {}
@@ -143,6 +153,7 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
     return {"accepted": not errors and not mismatches, "errors": errors, "mismatches": mismatches,
             "compared_cases": sorted(comparable),
             "baseline_native_distance_available": baseline.get("nearby_native_distance_verified") is True,
+            "candidate_nearby_oracle": oracle,
             "baseline_revision": baseline_revision, "candidate_revision": candidate_revision,
             "expected_cases": sorted(SCHEDULE_SCENARIOS)}
 

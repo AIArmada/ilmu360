@@ -426,8 +426,15 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
                             for name in schedule_evidence.SCHEDULE_SCENARIOS}}
         candidate = copy.deepcopy(report)
         candidate["revision"] = "candidate"
+        candidate["nearby_oracle"] = {"verified": True, "total": 24, "pages": 2, "verified_rows": 24}
         compare = lambda: schedule_evidence.compare_semantics(report, candidate, "baseline", "candidate")
         self.assertTrue(compare()["accepted"])
+        candidate["nearby_oracle"]["total"] = 23
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_oracle"]["total"] = 24
+        candidate["nearby_oracle"]["verified_rows"] = 12
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_oracle"]["verified_rows"] = 24
         candidate["cases"]["majlis-browse"]["rows"].reverse()
         self.assertEqual(compare()["mismatches"], ["majlis-browse"])
         candidate["cases"]["majlis-browse"]["rows"].reverse()

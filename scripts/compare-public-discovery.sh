@@ -181,7 +181,7 @@ for label in baseline candidate; do
     checkout="$root"
     if [[ "$label" == baseline ]]; then checkout="$baseline"; fi
     revision="$(git -C "$checkout" rev-parse HEAD)"
-    timeout --kill-after=10s 12m php "$root/scripts/capture-discovery-schedule-parity.php" "$checkout" "$revision" "$output/fixture.json" "$output/scenarios.tsv" "$output/$label-schedule-parity.json" > "$output/$label-schedule-parity.log" 2>&1 || parity_status=1
+    DISCOVERY_VERIFY_NEARBY_ORACLE="$([[ "$label" == candidate ]] && echo true || echo false)" timeout --kill-after=10s 12m php "$root/scripts/capture-discovery-schedule-parity.php" "$checkout" "$revision" "$output/fixture.json" "$output/scenarios.tsv" "$output/$label-schedule-parity.json" > "$output/$label-schedule-parity.log" 2>&1 || parity_status=1
 done
 python3 "$root/scripts/verify-discovery-benchmark.py" parity "$output/baseline-schedule-parity.json" "$output/schedule-parity.json" "$output/candidate-schedule-parity.json" "$(git -C "$baseline" rev-parse HEAD)" "$(git -C "$root" rev-parse HEAD)" || parity_status=1
 printf '{"baseline_exit":%d,"candidate_exit":%d,"parity_exit":%d}\n' "$baseline_status" "$candidate_status" "$parity_status" > "$output/result.json"

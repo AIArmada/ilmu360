@@ -59,7 +59,113 @@ config()->set('discovery.cache.enabled', false);
 OwnerContext::setForRequest(null);
 $connection->statement("SET statement_timeout = '60s'");
 
-$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false];
+$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false, 'nearby_oracle' => null];
+
+function verifyNearbyFixtureOracle(
+    \Illuminate\Database\Connection $connection,
+    Index $component,
+    Request $request,
+    string $clock,
+    array $rows,
+    int $total,
+): array {
+    $countryId = $component->country_id;
+    if (! is_string($countryId) || $countryId === '' || $component->sort !== 'distance'
+        || $request->query('search') !== null || $request->query('event_format') !== null
+        || ! in_array($component->time_scope, [null, 'upcoming'], true)) {
+        throw new RuntimeException('Unexpected nearby oracle scenario contract.');
+    }
+
+    $oracleSql = <<<'SQL'
+        WITH point AS (
+            SELECT ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)::geography AS origin,
+                ?::double precision AS radius, ?::uuid AS country_id, ?::timestamptz AS clock
+        ),
+        owner_addresses AS MATERIALIZED (
+            SELECT ab.addressable_type, ab.addressable_id,
+                min(ST_Distance(a.location, p.origin, false)) FILTER (WHERE a.location IS NOT NULL) AS metres,
+                bool_or(a.country_id = p.country_id) AS in_country
+            FROM addressables ab JOIN addresses a ON a.id = ab.address_id CROSS JOIN point p
+            WHERE ab.is_primary AND ab.addressable_type IN ('venue', 'institution')
+            GROUP BY ab.addressable_type, ab.addressable_id
+        ),
+        event_locations_ranked AS (
+            SELECT event_id, venue_id, row_number() OVER (PARTITION BY event_id ORDER BY sort_order, created_at, id) AS position
+            FROM event_locations WHERE event_occurrence_id IS NULL AND event_session_id IS NULL AND location_role = 'primary'
+        ),
+        occurrence_locations_ranked AS (
+            SELECT event_id, event_occurrence_id, venue_id, row_number() OVER (
+                PARTITION BY event_id, event_occurrence_id ORDER BY CASE WHEN location_role = 'primary' THEN 0 ELSE 1 END, sort_order, created_at, id
+            ) AS position
+            FROM event_locations WHERE event_occurrence_id IS NOT NULL AND event_session_id IS NULL
+                AND status = 'active' AND visibility = 'public' AND venue_id IS NOT NULL
+        ),
+        eligible AS (
+            SELECT e.id AS event_id, o.id AS occurrence_id, o.starts_at,
+                trim(coalesce(nullif(trim(coalesce(o.title, '')), ''), e.title)) AS title,
+                coalesce(ol.venue_id, e.default_venue_id, el.venue_id) AS venue_id, e.institution_id
+            FROM events e JOIN event_occurrences o ON o.event_id = e.id CROSS JOIN point p
+            LEFT JOIN event_locations_ranked el ON el.event_id = e.id AND el.position = 1
+            LEFT JOIN occurrence_locations_ranked ol ON ol.event_id = e.id AND ol.event_occurrence_id = o.id AND ol.position = 1
+            WHERE e.status IN ('approved', 'pending', 'cancelled') AND e.visibility = 'public' AND e.published_at IS NOT NULL
+                AND o.status IN ('scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled', 'cancelled', 'completed')
+                AND o.visibility IN ('public', 'unlisted') AND o.starts_at IS NOT NULL
+                AND coalesce(o.ends_at, o.starts_at) >= p.clock
+                AND coalesce(o.delivery_mode, e.delivery_mode, 'in_person') IN ('in_person', 'hybrid')
+        )
+        SELECT e.event_id, e.occurrence_id, d.metres / 1000.0 AS distance_km, count(*) OVER () AS matching_total
+        FROM eligible e CROSS JOIN point p
+        JOIN owner_addresses d ON d.addressable_id = coalesce(e.venue_id, e.institution_id)
+            AND d.addressable_type = CASE WHEN e.venue_id IS NULL THEN 'institution' ELSE 'venue' END
+        WHERE d.in_country AND d.metres <= p.radius
+            AND (e.venue_id IS NULL OR EXISTS (SELECT 1 FROM venues v WHERE v.id = e.venue_id))
+        ORDER BY d.metres, e.starts_at, e.title, e.occurrence_id
+        LIMIT 24
+        SQL;
+
+    $oracle = $connection->select($oracleSql, [
+        (float) $request->query('lng'), (float) $request->query('lat'), (float) $request->query('radius_km') * 1000.0,
+        $countryId, $clock,
+    ]);
+    $oracleTotal = (int) ($oracle[0]->matching_total ?? 0);
+    if ($oracleTotal <= 12 || $oracleTotal !== $total || count($oracle) !== min(24, $oracleTotal)) {
+        throw new RuntimeException('Nearby oracle total differs from native selection.');
+    }
+
+    $expected = array_slice($oracle, 0, 12);
+    foreach ($expected as $index => $row) {
+        $actual = $rows[$index] ?? null;
+        if ($actual === null || $actual['event_id'] !== (string) $row->event_id
+            || $actual['occurrence_id'] !== (string) $row->occurrence_id
+            || abs($actual['effective_distance_km'] - (float) $row->distance_km) > 0.000001) {
+            throw new RuntimeException('Nearby oracle first page differs from native selection.');
+        }
+    }
+
+    Paginator::currentPageResolver(static fn (): int => 2);
+    $next = app(Index::class);
+    foreach ($request->query() as $key => $value) {
+        if ($key !== 'page') {
+            $next->{$key} = $key === 'radius_km' ? (int) $value : $value;
+        }
+    }
+    $next->mount();
+    $page = $next->scheduleItems();
+    $expected = array_slice($oracle, 12);
+    if ($page->currentPage() !== 2 || $page->total() !== $oracleTotal || count($page->items()) !== count($expected)) {
+        throw new RuntimeException('Nearby oracle second page boundary differs from native selection.');
+    }
+
+    foreach ($expected as $index => $row) {
+        $leaf = $page->items()[$index];
+        if ($leaf->id() !== (string) $row->occurrence_id || $leaf->eventId() !== (string) $row->event_id
+            || ! is_numeric($leaf->distanceKm ?? null) || abs($leaf->distanceKm - (float) $row->distance_km) > 0.000001) {
+            throw new RuntimeException('Nearby oracle second page differs from native selection.');
+        }
+    }
+
+    return ['verified' => true, 'total' => $oracleTotal, 'pages' => 2, 'verified_rows' => count($oracle)];
+}
 
 foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     [$scenario, $path] = explode("\t", $line, 2);
@@ -158,6 +264,10 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
                 'effective_venue_id' => $venueId === null ? null : (string) $venueId,
                 'effective_distance_km' => $distance === null ? null : round($distance, 6),
             ];
+        }
+
+        if ($scenario === 'majlis-nearby' && getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
+            $report['nearby_oracle'] = verifyNearbyFixtureOracle($connection, $component, $request, $clock, $rows, $result->total());
         }
 
         $report['cases'][$scenario] = [
