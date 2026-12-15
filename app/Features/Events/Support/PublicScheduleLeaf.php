@@ -144,7 +144,9 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
     public function effectiveVenueId(): ?string
     {
-        return $this->occurrenceVenueLocation()?->venue_id ?? $this->event->default_venue_id ?? $this->publicParentVenueId();
+        $location = $this->occurrenceVenueLocation();
+
+        return $location->venue_id ?? $this->event->default_venue_id ?? $this->publicParentVenueId();
     }
 
     public function locationName(): ?string

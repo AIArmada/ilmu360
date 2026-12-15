@@ -305,16 +305,12 @@ if (getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
 
         $moved = $connection->update(<<<'SQL'
             UPDATE addresses a SET country_id = ?, country_code = 'SG', state_id = NULL, city_id = NULL,
-                latitude = 1.3521 + (substring(v.slug from 'benchmark-venue-([0-9]+)
-)::integer % 100) / 10000.0,
-                longitude = 103.8198 + (substring(v.slug from 'benchmark-venue-([0-9]+)
-)::integer % 100) / 10000.0
+                latitude = 1.3521 + (substring(v.slug from 'benchmark-venue-([0-9]+)$')::integer % 100) / 10000.0,
+                longitude = 103.8198 + (substring(v.slug from 'benchmark-venue-([0-9]+)$')::integer % 100) / 10000.0
             FROM addressables ab JOIN venues v ON v.id = ab.addressable_id
             WHERE a.id = ab.address_id AND ab.addressable_type = 'venue' AND ab.is_primary
-                AND v.slug ~ '^benchmark-venue-[0-9]+
-
-                AND substring(v.slug from 'benchmark-venue-([0-9]+)
-)::integer % 17 = 0
+                AND v.slug ~ '^benchmark-venue-[0-9]+$'
+                AND substring(v.slug from 'benchmark-venue-([0-9]+)$')::integer % 17 = 0
             SQL, [$countryId]);
 
         $crossCountry = (int) $connection->scalar(<<<'SQL'
@@ -393,8 +389,7 @@ if (getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
             SELECT count(*) FROM addresses a
             JOIN addressables ab ON ab.address_id = a.id AND ab.addressable_type = 'venue' AND ab.is_primary
             JOIN venues v ON v.id = ab.addressable_id
-            WHERE v.slug ~ '^benchmark-venue-[0-9]+
- AND a.country_code = 'SG'
+            WHERE v.slug ~ '^benchmark-venue-[0-9]+$' AND a.country_code = 'SG'
             SQL);
         if ($remaining !== 0) {
             $report['errors']['international-nearby-oracle'] = 'International fixture overlay did not roll back.';
