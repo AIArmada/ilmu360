@@ -1187,28 +1187,26 @@ final readonly class EventFilterQueryBuilder
             ->whereNotNull("{$locationsTable}.venue_id")
             ->whereNotNull("{$locationsTable}.event_id")
             ->reorder()
-            ->select("{$locationsTable}.event_id");
+            ->select("{$locationsTable}.event_id", "{$locationsTable}.venue_id")
+            ->withExists(['venue as matches_geography' => static fn (Builder $venueQuery): Builder => $venueQuery->whereIn("{$venueTable}.id", clone $venueIds)]);
 
-        $matchingPrimaryEvents = (clone $selectedWithVenue)
-            ->whereHas('venue', static fn (Builder $venueQuery): Builder => $venueQuery->whereIn("{$venueTable}.id", clone $venueIds));
+        $matchingEvents = Event::query()->select('events.id')->toBase()
+            ->leftJoinSub($selectedWithVenue->toBase(), 'geography_primary', 'geography_primary.event_id', '=', 'events.id')
+            ->where(function (QueryBuilder $matches) use ($venueIds, $institutionIds): void {
+                $matches->whereIn('events.default_venue_id', $venueIds)
+                    ->orWhere(function (QueryBuilder $withoutDefault) use ($institutionIds): void {
+                        $withoutDefault->whereNull('events.default_venue_id')
+                            ->where(function (QueryBuilder $selectedOwner) use ($institutionIds): void {
+                                $selectedOwner->where('geography_primary.matches_geography', true)
+                                    ->orWhere(function (QueryBuilder $fallback) use ($institutionIds): void {
+                                        $fallback->whereNull('geography_primary.venue_id')
+                                            ->whereIn('events.institution_id', $institutionIds);
+                                    });
+                            });
+                    });
+            });
 
-        $defaultEvents = Event::query()->select('events.id');
-        $defaultEvents->getQuery()->whereIn('events.default_venue_id', $venueIds);
-
-        $primaryEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
-        $primaryEvents->getQuery()->whereIn('events.id', $matchingPrimaryEvents->toBase());
-
-        $institutionEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
-        $institutionEvents->getQuery()
-            ->whereIn('events.institution_id', $institutionIds)
-            ->whereNotExists($connection->query()
-                ->fromSub($selectedWithVenue->toBase(), 'selected_venue_events')
-                ->selectRaw('1')
-                ->whereColumn('selected_venue_events.event_id', 'events.id'));
-
-        $queryBuilder->getQuery()->whereIn('events.id', $defaultEvents->toBase()
-            ->union($primaryEvents->toBase())
-            ->union($institutionEvents->toBase()));
+        $queryBuilder->getQuery()->whereIn('events.id', $matchingEvents);
     }
 
     /**

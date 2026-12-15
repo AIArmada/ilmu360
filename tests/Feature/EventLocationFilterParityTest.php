@@ -557,3 +557,20 @@ it('reuses eager-loaded primary places without per-item queries', function (): v
     expect(count(DB::getQueryLog()))->toBeLessThan($events->count())
         ->and($locations)->each->toContain('Dewan Bound Parity');
 });
+
+it('evaluates address ownership through one selected primary membership query', function (): void {
+    $geography = createTestPackageGeography('Selangor', 'Petaling', 'Subang');
+    $institution = Institution::factory()->create();
+    syncPrimaryAddressForTest($institution, [...$geography['address'], 'country_code' => 'MY']);
+    $event = Event::factory()->create(parityPublicAttributes([
+        'institution_id' => $institution->getKey(),
+        'default_venue_id' => null,
+    ]));
+
+    $query = app(\App\Features\Events\Queries\Postgres\EventFilterQueryBuilder::class)
+        ->buildPublicEventQuery(null, ['state_id' => (string) $geography['state']->getKey(), 'time_scope' => 'all']);
+
+    expect($query->pluck('events.id')->all())->toBe([(string) $event->getKey()])
+        ->and(substr_count($query->toSql(), 'as "geography_primary"'))->toBe(1)
+        ->and(substr_count($query->toSql(), 'as "selected_primary"'))->toBe(1);
+});
