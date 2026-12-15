@@ -38,6 +38,8 @@ def verify_http(lines, expected):
 
 
 def verify_rendered_http(report, expected):
+    if not isinstance(report, dict):
+        report = {}
     observed = invalid = empty = 0
     for group in ("first_pass", "concurrent"):
         cases = report.get(group, {})
@@ -73,7 +75,7 @@ def load_evidence(path):
 
 
 def valid_schedule_content(content, expected):
-    return (content.get("accepted") is True
+    return (isinstance(content, dict) and content.get("accepted") is True
             and type(expected) is int and expected > 0
             and all(type(content.get(key)) is int and content[key] == value
                     for key, value in (("expected", expected), ("observed", expected),
@@ -92,6 +94,8 @@ def finalize_profile(report, content):
 
 
 def compare_semantics(baseline, candidate, baseline_revision, candidate_revision):
+    baseline = baseline if isinstance(baseline, dict) else {}
+    candidate = candidate if isinstance(candidate, dict) else {}
     errors = []
     mismatches = []
     for label, report, revision in (("baseline", baseline, baseline_revision), ("candidate", candidate, candidate_revision)):

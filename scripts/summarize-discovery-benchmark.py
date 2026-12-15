@@ -17,6 +17,8 @@ EXPECTED_SCENARIOS = set(POLICY["SCENARIO_KINDS"])
 def compare_reports(baseline, candidate, schedule_content=None, baseline_content=None):
     errors = []
     rows = {}
+    baseline = baseline if isinstance(baseline, dict) else {}
+    candidate = candidate if isinstance(candidate, dict) else {}
     requests = candidate.get("requests_per_case")
     expected = (requests + 1) * POLICY["SCHEDULE_CASE_COUNT"] if type(requests) is int else 0
     schedule_valid = SCHEDULE_EVIDENCE["valid_schedule_content"](schedule_content or {}, expected)
@@ -69,7 +71,10 @@ def compare_reports(baseline, candidate, schedule_content=None, baseline_content
             ("missing_concurrent_requests", 0),
         )):
             errors.append(f"{label}: incorrect total request count")
-        workload = report.get("mixed_workload", {})
+        workload = report.get("mixed_workload")
+        if not isinstance(workload, dict):
+            errors.append(f"{label}: malformed mixed write workload")
+            workload = {}
         expected_writes = requests // 3
         if expected_writes < 1 or any(workload.get(key) != expected_writes for key in (
             "expected_write_batches", "completed_write_batches", "successful_write_batches"
@@ -83,16 +88,27 @@ def compare_reports(baseline, candidate, schedule_content=None, baseline_content
         ):
             errors.append(f"{label}: invalid individual write evidence")
         for group, expected in (("first_pass", 1), ("concurrent", requests)):
-            samples = report.get(group, {})
+            samples = report.get(group)
+            if not isinstance(samples, dict):
+                errors.append(f"{label}: malformed {group} scenario collection")
+                continue
             if set(samples) != EXPECTED_SCENARIOS:
                 errors.append(f"{label}: {group} scenario coverage mismatch")
             for name, row in samples.items():
-                if row.get("errors") != 0 or row.get("requests") != expected or row.get("status_counts") != {"200": expected}:
+                if (not isinstance(row, dict) or type(row.get("errors")) is not int or row["errors"] != 0
+                        or type(row.get("requests")) is not int or row["requests"] != expected
+                        or row.get("status_counts") != {"200": expected}):
                     errors.append(f"{label}: {group}/{name} invalid HTTP evidence")
     candidate_valid = schedule_valid and len(errors) == candidate_error_start
+    baseline_samples = baseline.get("concurrent")
+    candidate_samples = candidate.get("concurrent")
+    baseline_samples = baseline_samples if isinstance(baseline_samples, dict) else {}
+    candidate_samples = candidate_samples if isinstance(candidate_samples, dict) else {}
     for name in sorted(EXPECTED_SCENARIOS):
-        before = baseline.get("concurrent", {}).get(name, {})
-        after = candidate.get("concurrent", {}).get(name, {})
+        before = baseline_samples.get(name)
+        after = candidate_samples.get(name)
+        before = before if isinstance(before, dict) else {}
+        after = after if isinstance(after, dict) else {}
         row = {}
         for metric in ("p95_ms", "ttfb_p95_ms"):
             old, new = before.get(metric), after.get(metric)
@@ -154,48 +170,54 @@ def main():
         return 0
 
     print("Discovery benchmark evidence (partial trials are not acceptance):", flush=True)
+    diagnostic_errors = []
+    reports = {}
     for label in ("baseline", "candidate"):
         path = root / f"{label}-http.json"
-        if not path.is_file():
-            print(f"{label}: HTTP report missing", flush=True)
-            continue
-        report = json.loads(path.read_text(encoding="utf-8"))
-        print(f"{label}: {report['revision']} complete={report['complete']} "
-              f"samples={report['completed_concurrent_requests']}/{report['expected_concurrent_requests']}", flush=True)
-        for scenario, row in sorted(report["concurrent"].items()):
-            print(f"{label} {scenario}: requests={row['requests']} errors={row['errors']} "
-                  f"p50_ms={row['p50_ms']} p95_ms={row['p95_ms']} p99_ms={row['p99_ms']} "
-                  f"ttfb_p95_ms={row['ttfb_p95_ms']} statuses={json.dumps(row['status_counts'], sort_keys=True)}", flush=True)
+        report = SCHEDULE_EVIDENCE["load_evidence"](path)
+        reports[label] = report
+        if not report:
+            print(f"{label}: HTTP report missing or malformed", flush=True)
+        else:
+            print(f"{label}: {report.get('revision')} complete={report.get('complete')} "
+                  f"samples={report.get('completed_concurrent_requests')}/{report.get('expected_concurrent_requests')}", flush=True)
+            samples = report.get("concurrent")
+            if isinstance(samples, dict):
+                for scenario, row in sorted(samples.items()):
+                    if not isinstance(row, dict):
+                        continue
+                    print(f"{label} {scenario}: requests={row.get('requests')} errors={row.get('errors')} "
+                          f"p50_ms={row.get('p50_ms')} p95_ms={row.get('p95_ms')} p99_ms={row.get('p99_ms')} "
+                          f"ttfb_p95_ms={row.get('ttfb_p95_ms')} statuses={json.dumps(row.get('status_counts'), sort_keys=True)}", flush=True)
         for file in sorted((root / f"{label}-plans").glob("*.json")):
-            plan = json.loads(file.read_text(encoding="utf-8"))
-            if file.name.endswith(".planner-experiment.json"):
-                if not isinstance(plan.get("scenario"), str) or not isinstance(plan.get("trials"), dict):
-                    raise ValueError(f"Malformed planner experiment: {file.name}")
-                for name, trial in sorted(plan["trials"].items()):
-                    if not isinstance(trial, dict) or type(trial.get("matches_native")) is not bool or not isinstance(trial.get("runs_ms"), list):
-                        raise ValueError(f"Malformed planner trial: {file.name}/{name}")
-                    print(f"{label} planner experiment {plan['scenario']}/{name}: "
-                          f"matches_native={trial['matches_native']} runs_ms={trial['runs_ms']} "
-                          f"error={trial.get('error') is not None}", flush=True)
-                continue
-            print(f"{label} plan {plan['scenario']}: status={plan['http_status']} "
-                  f"elapsed_ms={plan['elapsed_ms']:.3f} query_ms={plan['query_time_ms']:.3f} "
-                  f"queries={plan['query_count']} peak_php_bytes={plan['peak_php_bytes']} "
-                  f"plan_errors={sum('error' in entry for entry in plan['plans'])} "
-                  f"uncompleted_queries={len(plan.get('uncompleted_queries', []))}", flush=True)
-    baseline_path = root / "baseline-http.json"
-    candidate_path = root / "candidate-http.json"
-    if candidate_path.is_file():
-        result = compare_reports(
-            json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.is_file() else {},
-            json.loads(candidate_path.read_text(encoding="utf-8")),
-            SCHEDULE_EVIDENCE["load_evidence"](root / "candidate-schedule-content.json"),
-            SCHEDULE_EVIDENCE["load_evidence"](root / "baseline-schedule-content.json"),
-        )
-    else:
-        result = {"candidate_evidence_valid": False, "http_and_mixed_write_evidence_valid": False,
-                  "accepted": False, "absolute_budget_misses": None, "material_regressions": None,
-                  "errors": ["Missing candidate HTTP evidence"]}
+            plan = SCHEDULE_EVIDENCE["load_evidence"](file)
+            try:
+                if (not isinstance(plan.get("scenario"), str)
+                        or type(plan.get("http_status")) is not int
+                        or not POLICY["valid_latency"](plan.get("elapsed_ms"))
+                        or not POLICY["valid_latency"](plan.get("query_time_ms"))
+                        or type(plan.get("query_count")) is not int or plan["query_count"] < 0
+                        or type(plan.get("peak_php_bytes")) is not int or plan["peak_php_bytes"] < 0
+                        or not isinstance(plan.get("plans"), list)
+                        or any(not isinstance(entry, dict) for entry in plan["plans"])
+                        or not isinstance(plan.get("uncompleted_queries", []), list)):
+                    raise ValueError("Malformed execution plan")
+                print(f"{label} plan {plan['scenario']}: status={plan['http_status']} "
+                      f"elapsed_ms={plan['elapsed_ms']:.3f} query_ms={plan['query_time_ms']:.3f} "
+                      f"queries={plan['query_count']} peak_php_bytes={plan['peak_php_bytes']} "
+                      f"plan_errors={sum('error' in entry for entry in plan['plans'])} "
+                      f"uncompleted_queries={len(plan.get('uncompleted_queries', []))}", flush=True)
+            except (TypeError, ValueError) as error:
+                diagnostic_errors.append(f"{label}/{file.name}: {error}")
+    result = compare_reports(
+        reports["baseline"], reports["candidate"],
+        SCHEDULE_EVIDENCE["load_evidence"](root / "candidate-schedule-content.json"),
+        SCHEDULE_EVIDENCE["load_evidence"](root / "baseline-schedule-content.json"),
+    )
+    result["diagnostic_errors"] = diagnostic_errors
+    if diagnostic_errors:
+        result["accepted"] = False
+        result["errors"].extend(diagnostic_errors)
     (root / "latency-comparison.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Mixed HTTP p95 comparison: " + json.dumps(result, sort_keys=True), flush=True)
     return 0

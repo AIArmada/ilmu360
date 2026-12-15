@@ -146,7 +146,7 @@ class ComparisonTest(unittest.TestCase):
             "first_pass": {name: dict(case, requests=1, status_counts={"200": 1}) for name in summary.EXPECTED_SCENARIOS},
         }
 
-    def test_summary_preserves_comparison_with_planner_experiment_reports(self):
+    def test_summary_retains_structured_rejection_for_malformed_diagnostics(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             for label, latency in (("baseline", 100), ("candidate", 90)):
@@ -157,17 +157,23 @@ class ComparisonTest(unittest.TestCase):
                 (root / f"{label}-schedule-content.json").write_text(json.dumps(self.evidence()[0]))
             plans = root / "candidate-plans"
             plans.mkdir()
-            (plans / "majlis-browse.json").write_text(json.dumps({
-                "scenario": "majlis-browse", "http_status": 200, "elapsed_ms": 20.0,
-                "query_time_ms": 10.0, "query_count": 1, "peak_php_bytes": 100,
-                "plans": [], "uncompleted_queries": []}))
-            (plans / "majlis-browse.json.planner-experiment.json").write_text(json.dumps({
-                "scenario": "majlis-browse", "revision": "90",
-                "trials": {"native": {"matches_native": True, "runs_ms": [10.0, 11.0, 10.5]},
-                           "alternative": {"matches_native": False, "runs_ms": [], "error": "timeout"}}}))
+            (plans / "majlis-browse.json").write_text("null")
             with patch.object(sys, "argv", ["summary", str(root)]), patch("builtins.print"):
                 self.assertEqual(summary.main(), 0)
-            self.assertTrue(json.loads((root / "latency-comparison.json").read_text())["accepted"])
+            evidence = json.loads((root / "latency-comparison.json").read_text())
+            self.assertFalse(evidence["accepted"])
+            self.assertTrue(evidence["diagnostic_errors"])
+            self.assertTrue(evidence["candidate_evidence_valid"])
+
+    def test_malformed_nested_evidence_is_structurally_rejected(self):
+        for field, value in (("mixed_workload", None), ("first_pass", []), ("concurrent", None), ("concurrent", {"majlis-browse": 1})):
+            with self.subTest(field=field, value=value):
+                baseline, candidate = self.report(100), self.report(90)
+                candidate[field] = value
+                evidence = summary.compare_reports(baseline, candidate, *self.evidence())
+                self.assertFalse(evidence["accepted"])
+                self.assertFalse(evidence["candidate_evidence_valid"])
+                self.assertTrue(evidence["errors"])
 
     def test_small_regression_is_not_a_release_blocker_but_material_regression_is(self):
         baseline, candidate = self.report(100), self.report(90)
@@ -471,6 +477,8 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
         self.assertEqual(benchmark.schedule_content(b"<article>empty</article>", ""), "empty")
         self.assertEqual(benchmark.schedule_content(card, ""), "invalid")
         self.assertEqual(benchmark.schedule_content(page + card, ""), "invalid")
+        self.assertEqual(benchmark.schedule_content(b"not a gzip stream", "gzip"), "invalid")
+        self.assertEqual(benchmark.schedule_content(page.replace(b"01900000", b"--------"), ""), "empty")
         counts = {"valid": 1, "invalid": 0, "empty": 0}
         report = {group: {name: {"requests": 1, "schedule_content": dict(counts)}
                           for name in schedule_evidence.SCHEDULE_SCENARIOS}

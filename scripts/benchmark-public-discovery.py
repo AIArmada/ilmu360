@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 TIERS = {
     "baseline": {"events": 10000, "occurrences": 50000, "institutions": 10000, "persons": 5000},
@@ -36,13 +37,16 @@ def case_path(case):
 
 def schedule_content(body, encoding):
     if encoding == "gzip":
-        body = gzip.decompress(body)
+        try:
+            body = gzip.decompress(body)
+        except (OSError, EOFError, zlib.error):
+            return "invalid"
     elif encoding not in ("", "identity"):
         return "invalid"
-    cards = re.findall(rb'<article\s+wire:key="schedule-occurrence-([0-9a-fA-F-]{36})"', body)
+    cards = re.findall(rb'<article\s+wire:key="schedule-occurrence-([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"', body)
     if not cards:
         return "empty"
-    if len(cards) != 12 or len(set(cards)) != len(cards):
+    if len(cards) != 12 or len({card.lower() for card in cards}) != len(cards):
         return "invalid"
     return "valid"
 
