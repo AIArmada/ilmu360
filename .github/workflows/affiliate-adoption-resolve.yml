@@ -1,4 +1,4 @@
-name: Affiliates dependency resolution evidence
+name: Affiliates deep consumer audit evidence
 
 on:
   push:
@@ -8,47 +8,40 @@ permissions:
   contents: read
 
 jobs:
-  resolve:
+  inventory:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: d96dbd30ebd2e060c5f8dc3c8a634fb78c299fad
           path: ilmu360
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: AIArmada/commerce
           ref: 273d816097b8c9ec5ea3154110b22cba5b9062ee
+          fetch-depth: 0
           path: commerce
           persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.6'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, bcmath, zip
-          tools: composer:v2
-          coverage: none
-      - name: Resolve lock and inspect exact caller inventory
-        working-directory: ilmu360
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+      - name: Exact source inventory
+        shell: bash
         run: |
-          set -eu
-          git -C ../commerce switch --force-create main "$(cat .github/commerce-revision)"
-          sh scripts/verify-commerce-source.sh
-          composer validate --strict --no-check-all
-          composer update --lock --no-install --no-scripts --no-interaction --no-progress
-          composer validate --strict --no-check-all
-          sh scripts/verify-commerce-source.sh
-          mkdir -p "$RUNNER_TEMP/affiliate-adoption"
-          cp composer.lock "$RUNNER_TEMP/affiliate-adoption/"
-          git grep -l -i -E 'AIArmada\\\\(Affiliates|FilamentAffiliates)|affiliate_(program|conversion|attribution|balance|payout|link|touchpoint|commission)|affiliates\.' -- app config tests database bootstrap routes resources > "$RUNNER_TEMP/affiliate-adoption/callers.txt" || test "$?" -eq 1
-          tar -czf "$RUNNER_TEMP/affiliate-adoption/callers.tar.gz" -T "$RUNNER_TEMP/affiliate-adoption/callers.txt"
-          php tools/commerce-contract-check.php ../commerce > "$RUNNER_TEMP/affiliate-adoption/contracts.txt" 2>&1 || true
+          set -euo pipefail
+          out="$RUNNER_TEMP/affiliate-audit"
+          mkdir -p "$out"
+          cd ilmu360
+          git rev-parse HEAD > "$out/ilmu360-head"
+          git grep -l -i -F -e 'AIArmada\Affiliates\' -e 'AIArmada\FilamentAffiliates\' -e 'affiliates.' -e 'affiliate_' -e 'AFFILIATE_NETWORK_' -e 'AFFILIATES_' -- app config tests database bootstrap routes resources docs .github scripts README.md .env.example .env.testing > "$out/callers.txt" || test "$?" -eq 1
+          tar -czf "$out/callers.tar.gz" -T "$out/callers.txt"
+          git grep -n -F -e 'aiarmada/affiliate-network' -e 'AIArmada\AffiliateNetwork\' -- app config tests database bootstrap routes composer.json composer.lock docs || test "$?" -eq 1
+          cd ../commerce
+          git rev-parse HEAD > "$out/commerce-head"
+          git diff --name-status f2859f025b9e19bf7e388f5249caab116c7f58a1 HEAD -- packages > "$out/changed-packages.txt"
+          git diff --find-renames f2859f025b9e19bf7e388f5249caab116c7f58a1 HEAD -- packages/affiliates packages/filament-affiliates packages/links packages/commerce-support packages/signals > "$out/commerce.diff"
+          tar -czf "$out/commerce-affiliate-api.tar.gz" packages/affiliates/src packages/affiliates/config packages/affiliates/database/migrations packages/filament-affiliates/src packages/filament-affiliates/config packages/links/src
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
-          name: affiliate-adoption-resolution
-          path: ${{ runner.temp }}/affiliate-adoption/
-          if-no-files-found: error
+          name: deep-affiliate-audit
+          path: ${{ runner.temp }}/affiliate-audit/
           retention-days: 3
