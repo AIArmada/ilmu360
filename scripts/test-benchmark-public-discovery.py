@@ -432,7 +432,11 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
                             for name in schedule_evidence.SCHEDULE_SCENARIOS}}
         candidate = copy.deepcopy(report)
         candidate["revision"] = "candidate"
-        candidate["nearby_oracle"] = {"verified": True, "total": 24, "pages": 2, "verified_rows": 24}
+        candidate["nearby_oracle"] = {"verified": True, "total": 24, "pages": 2, "verified_rows": 24,
+                                      "ordered_occurrence_ids": [str(i) for i in range(24)]}
+        candidate["international_nearby_oracle"] = {"verified": True, "country_code": "SG", "rollback_verified": True,
+                                                    "moved_venue_addresses": 20, "cross_country_occurrences": 30,
+                                                    "total": 24, "pages": 2, "verified_rows": 24, "first_page_ms": 20.0}
         compare = lambda: schedule_evidence.compare_semantics(report, candidate, "baseline", "candidate")
         self.assertTrue(compare()["accepted"])
         candidate["nearby_oracle"]["total"] = 23
@@ -441,6 +445,12 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
         candidate["nearby_oracle"]["verified_rows"] = 12
         self.assertFalse(compare()["accepted"])
         candidate["nearby_oracle"]["verified_rows"] = 24
+        candidate["international_nearby_oracle"]["rollback_verified"] = False
+        self.assertFalse(compare()["accepted"])
+        candidate["international_nearby_oracle"]["rollback_verified"] = True
+        candidate["nearby_oracle"]["ordered_occurrence_ids"].reverse()
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_oracle"]["ordered_occurrence_ids"].reverse()
         candidate["cases"]["majlis-browse"]["rows"].reverse()
         self.assertEqual(compare()["mismatches"], ["majlis-browse"])
         candidate["cases"]["majlis-browse"]["rows"].reverse()

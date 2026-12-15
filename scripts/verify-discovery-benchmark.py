@@ -148,6 +148,25 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
             or type(oracle.get("pages")) is not int or oracle["pages"] != 2
             or type(oracle.get("verified_rows")) is not int or oracle["verified_rows"] != min(24, total)):
         errors.append("Candidate exhaustive nearby total and two-page oracle proof missing")
+    if isinstance(oracle, dict) and isinstance(nearby, dict):
+        ordered = oracle.get("ordered_occurrence_ids")
+        first_page = nearby.get("rows")
+        if (not isinstance(ordered, list) or type(total) is not int or len(ordered) != min(24, total)
+                or any(not isinstance(item, str) or not item for item in ordered)
+                or len(set(ordered)) != len(ordered)
+                or not isinstance(first_page, list) or any(not isinstance(row, dict) for row in first_page)
+                or ordered[:12] != [row.get("occurrence_id") for row in first_page]):
+            errors.append("Candidate nearby oracle ordered identities missing or inconsistent")
+    international = candidate.get("international_nearby_oracle")
+    if (not isinstance(international, dict) or international.get("verified") is not True
+            or international.get("country_code") != "SG" or international.get("rollback_verified") is not True
+            or any(type(international.get(key)) is not int or international[key] <= 0
+                   for key in ("moved_venue_addresses", "cross_country_occurrences", "total"))
+            or international["total"] <= 12 or international.get("pages") != 2
+            or international.get("verified_rows") != min(24, international["total"])
+            or type(international.get("first_page_ms")) not in (int, float)
+            or not math.isfinite(international["first_page_ms"]) or international["first_page_ms"] < 0):
+        errors.append("Candidate rollback-only international nearby oracle missing")
     baseline_cases = baseline.get("cases")
     candidate_cases = candidate.get("cases")
     baseline_cases = baseline_cases if isinstance(baseline_cases, dict) else {}
@@ -158,6 +177,7 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
             "compared_cases": sorted(comparable),
             "baseline_native_distance_available": baseline.get("nearby_native_distance_verified") is True,
             "candidate_nearby_oracle": oracle,
+            "candidate_international_nearby_oracle": international,
             "baseline_revision": baseline_revision, "candidate_revision": candidate_revision,
             "expected_cases": sorted(SCHEDULE_SCENARIOS)}
 

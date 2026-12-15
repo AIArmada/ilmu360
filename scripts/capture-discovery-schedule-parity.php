@@ -59,7 +59,7 @@ config()->set('discovery.cache.enabled', false);
 OwnerContext::setForRequest(null);
 $connection->statement("SET statement_timeout = '60s'");
 
-$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false, 'nearby_oracle' => null];
+$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false, 'nearby_oracle' => null, 'international_nearby_oracle' => null];
 
 function verifyNearbyFixtureOracle(
     \Illuminate\Database\Connection $connection,
@@ -119,7 +119,7 @@ function verifyNearbyFixtureOracle(
             AND d.addressable_type = CASE WHEN e.venue_id IS NULL THEN 'institution' ELSE 'venue' END
         WHERE d.in_country AND d.metres <= p.radius
             AND (e.venue_id IS NULL OR EXISTS (SELECT 1 FROM venues v WHERE v.id = e.venue_id))
-        ORDER BY d.metres, e.starts_at, e.title, e.occurrence_id
+        ORDER BY distance_km, e.starts_at, e.title, e.occurrence_id
         LIMIT 24
         SQL;
 
@@ -164,7 +164,13 @@ function verifyNearbyFixtureOracle(
         }
     }
 
-    return ['verified' => true, 'total' => $oracleTotal, 'pages' => 2, 'verified_rows' => count($oracle)];
+    return [
+        'verified' => true,
+        'total' => $oracleTotal,
+        'pages' => 2,
+        'verified_rows' => count($oracle),
+        'ordered_occurrence_ids' => array_map(static fn (object $row): string => (string) $row->occurrence_id, $oracle),
+    ];
 }
 
 foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
@@ -278,6 +284,117 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
         ];
     } catch (Throwable $exception) {
         $report['errors'][$scenario] = $exception->getMessage();
+    }
+
+    file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n");
+}
+
+if (getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
+    $connection->beginTransaction();
+
+    try {
+        $countryId = $connection->table('countries')->where('iso2', 'SG')->value('id');
+        if (! is_string($countryId) || $countryId === '') {
+            throw new RuntimeException('Singapore geography is unavailable in the foundational fixture.');
+        }
+
+        $moved = $connection->update(<<<'SQL'
+            UPDATE addresses a SET country_id = ?, country_code = 'SG', state_id = NULL, city_id = NULL,
+                latitude = 1.3521 + (substring(v.slug from 'benchmark-venue-([0-9]+)
+)::integer % 100) / 10000.0,
+                longitude = 103.8198 + (substring(v.slug from 'benchmark-venue-([0-9]+)
+)::integer % 100) / 10000.0
+            FROM addressables ab JOIN venues v ON v.id = ab.addressable_id
+            WHERE a.id = ab.address_id AND ab.addressable_type = 'venue' AND ab.is_primary
+                AND v.slug ~ '^benchmark-venue-[0-9]+
+
+                AND substring(v.slug from 'benchmark-venue-([0-9]+)
+)::integer % 17 = 0
+            SQL, [$countryId]);
+
+        $crossCountry = (int) $connection->scalar(<<<'SQL'
+            WITH parent_locations AS (
+                SELECT DISTINCT ON (event_id) event_id, venue_id
+                FROM event_locations
+                WHERE event_occurrence_id IS NULL AND event_session_id IS NULL AND location_role = 'primary'
+                ORDER BY event_id, sort_order, created_at, id
+            ),
+            occurrence_locations AS (
+                SELECT DISTINCT ON (event_id, event_occurrence_id) event_id, event_occurrence_id, venue_id
+                FROM event_locations
+                WHERE event_occurrence_id IS NOT NULL AND event_session_id IS NULL AND status = 'active'
+                    AND visibility = 'public' AND venue_id IS NOT NULL
+                ORDER BY event_id, event_occurrence_id, CASE WHEN location_role = 'primary' THEN 0 ELSE 1 END, sort_order, created_at, id
+            )
+            SELECT count(*) FROM occurrence_locations ol
+            JOIN event_occurrences o ON o.id = ol.event_occurrence_id AND o.event_id = ol.event_id
+            JOIN events e ON e.id = o.event_id
+            LEFT JOIN parent_locations pl ON pl.event_id = e.id
+            JOIN addressables child_ab ON child_ab.addressable_id = ol.venue_id AND child_ab.addressable_type = 'venue' AND child_ab.is_primary
+            JOIN addresses child_a ON child_a.id = child_ab.address_id
+            JOIN addressables parent_ab ON parent_ab.addressable_id = coalesce(e.default_venue_id, pl.venue_id, e.institution_id)
+                AND parent_ab.addressable_type = CASE WHEN coalesce(e.default_venue_id, pl.venue_id) IS NULL THEN 'institution' ELSE 'venue' END
+                AND parent_ab.is_primary
+            JOIN addresses parent_a ON parent_a.id = parent_ab.address_id
+            WHERE child_a.country_code = 'SG' AND parent_a.country_code = 'MY'
+                AND e.status = 'approved' AND e.visibility = 'public' AND o.visibility = 'public'
+                AND o.status = 'published' AND coalesce(o.ends_at, o.starts_at) >= ?::timestamptz
+                AND coalesce(o.delivery_mode, e.delivery_mode, 'in_person') IN ('in_person', 'hybrid')
+            SQL, [$clock]);
+
+        if ($moved <= 0 || $crossCountry <= 0) {
+            throw new RuntimeException('International overlay did not create eligible cross-country occurrences.');
+        }
+
+        $path = '/majlis?'.http_build_query([
+            'country_id' => $countryId, 'lat' => '1.3521', 'lng' => '103.8198',
+            'radius_km' => 25, 'sort' => 'distance', 'filters_panel' => 'closed',
+        ]);
+        $request = Request::create('http://127.0.0.1:8099'.$path, 'GET');
+        $app->instance('request', $request);
+        Paginator::currentPageResolver(static fn (): int => 1);
+        $component = app(Index::class);
+        foreach ($request->query() as $key => $value) {
+            $component->{$key} = $key === 'radius_km' ? (int) $value : $value;
+        }
+        $component->mount();
+        if ($component->country_id !== $countryId) {
+            throw new RuntimeException('International overlay country scope did not survive mount.');
+        }
+        $started = hrtime(true);
+        $page = $component->scheduleItems();
+        $firstPageMs = (hrtime(true) - $started) / 1_000_000;
+        $rows = [];
+        foreach ($page->items() as $leaf) {
+            $rows[] = ['event_id' => $leaf->eventId(), 'occurrence_id' => $leaf->id(), 'effective_distance_km' => $leaf->distanceKm];
+        }
+        $report['international_nearby_oracle'] = [
+            ...verifyNearbyFixtureOracle($connection, $component, $request, $clock, $rows, $page->total()),
+            'country_code' => 'SG',
+            'moved_venue_addresses' => $moved,
+            'cross_country_occurrences' => $crossCountry,
+            'first_page_ms' => $firstPageMs,
+            'rollback_verified' => false,
+        ];
+    } catch (Throwable $exception) {
+        $report['errors']['international-nearby-oracle'] = $exception->getMessage();
+    } finally {
+        $connection->rollBack();
+    }
+
+    if ($report['international_nearby_oracle'] !== null) {
+        $remaining = (int) $connection->scalar(<<<'SQL'
+            SELECT count(*) FROM addresses a
+            JOIN addressables ab ON ab.address_id = a.id AND ab.addressable_type = 'venue' AND ab.is_primary
+            JOIN venues v ON v.id = ab.addressable_id
+            WHERE v.slug ~ '^benchmark-venue-[0-9]+
+ AND a.country_code = 'SG'
+            SQL);
+        if ($remaining !== 0) {
+            $report['errors']['international-nearby-oracle'] = 'International fixture overlay did not roll back.';
+        } else {
+            $report['international_nearby_oracle']['rollback_verified'] = true;
+        }
     }
 
     file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n");
