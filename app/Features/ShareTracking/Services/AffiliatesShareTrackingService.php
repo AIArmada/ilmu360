@@ -2547,8 +2547,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             channel: $provider,
         ));
 
-        $this->trackingLinks->recordClick((string) $link->getKey());
-
         $this->outboundShareTouchpoints->recordOutboundShare(new OutboundShareTouchpointData(
             attributionId: $attribution->attributionId,
             affiliateId: (string) $link->affiliate_id,
