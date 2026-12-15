@@ -168,6 +168,16 @@ def main():
                   f"ttfb_p95_ms={row['ttfb_p95_ms']} statuses={json.dumps(row['status_counts'], sort_keys=True)}", flush=True)
         for file in sorted((root / f"{label}-plans").glob("*.json")):
             plan = json.loads(file.read_text(encoding="utf-8"))
+            if file.name.endswith(".planner-experiment.json"):
+                if not isinstance(plan.get("scenario"), str) or not isinstance(plan.get("trials"), dict):
+                    raise ValueError(f"Malformed planner experiment: {file.name}")
+                for name, trial in sorted(plan["trials"].items()):
+                    if not isinstance(trial, dict) or type(trial.get("matches_native")) is not bool or not isinstance(trial.get("runs_ms"), list):
+                        raise ValueError(f"Malformed planner trial: {file.name}/{name}")
+                    print(f"{label} planner experiment {plan['scenario']}/{name}: "
+                          f"matches_native={trial['matches_native']} runs_ms={trial['runs_ms']} "
+                          f"error={trial.get('error') is not None}", flush=True)
+                continue
             print(f"{label} plan {plan['scenario']}: status={plan['http_status']} "
                   f"elapsed_ms={plan['elapsed_ms']:.3f} query_ms={plan['query_time_ms']:.3f} "
                   f"queries={plan['query_count']} peak_php_bytes={plan['peak_php_bytes']} "

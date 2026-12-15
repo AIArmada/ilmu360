@@ -146,6 +146,29 @@ class ComparisonTest(unittest.TestCase):
             "first_pass": {name: dict(case, requests=1, status_counts={"200": 1}) for name in summary.EXPECTED_SCENARIOS},
         }
 
+    def test_summary_preserves_comparison_with_planner_experiment_reports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for label, latency in (("baseline", 100), ("candidate", 90)):
+                report = self.report(latency)
+                for row in report["concurrent"].values():
+                    row.update(p50_ms=latency, p99_ms=latency)
+                (root / f"{label}-http.json").write_text(json.dumps(report))
+                (root / f"{label}-schedule-content.json").write_text(json.dumps(self.evidence()[0]))
+            plans = root / "candidate-plans"
+            plans.mkdir()
+            (plans / "majlis-browse.json").write_text(json.dumps({
+                "scenario": "majlis-browse", "http_status": 200, "elapsed_ms": 20.0,
+                "query_time_ms": 10.0, "query_count": 1, "peak_php_bytes": 100,
+                "plans": [], "uncompleted_queries": []}))
+            (plans / "majlis-browse.json.planner-experiment.json").write_text(json.dumps({
+                "scenario": "majlis-browse", "revision": "90",
+                "trials": {"native": {"matches_native": True, "runs_ms": [10.0, 11.0, 10.5]},
+                           "alternative": {"matches_native": False, "runs_ms": [], "error": "timeout"}}}))
+            with patch.object(sys, "argv", ["summary", str(root)]), patch("builtins.print"):
+                self.assertEqual(summary.main(), 0)
+            self.assertTrue(json.loads((root / "latency-comparison.json").read_text())["accepted"])
+
     def test_small_regression_is_not_a_release_blocker_but_material_regression_is(self):
         baseline, candidate = self.report(100), self.report(90)
         result = summary.compare_reports(baseline, candidate, *self.evidence())

@@ -160,7 +160,6 @@ foreach ($selects as $query) {
     }
 }
 
-
 if (getenv('TIER') === 'growth'
     && getenv('DISCOVERY_REQUIRE_FUZZY_PLAN') === 'true'
     && in_array($scenario, ['majlis-browse', 'majlis-jawi', 'majlis-nearby'], true)) {
@@ -175,12 +174,20 @@ if (getenv('TIER') === 'growth'
 
     if ($schedule !== null) {
         $sql = $schedule['query'];
-        $variants = [
-            'native' => [$sql, []],
-            'distinct_membership' => [str_replace(' union all ', ' union ', $sql), []],
-            'hash_or_merge_preferred' => [$sql, ['enable_nestloop' => 'off']],
-            'distinct_membership_hash_or_merge_preferred' => [str_replace(' union all ', ' union ', $sql), ['enable_nestloop' => 'off']],
-        ];
+        $geographyStart = strpos($sql, '"events"."id" in ((select "events"."id" from "events" where "events"."default_venue_id" in');
+        $variants = ['native' => [$sql, []]];
+
+        if ($geographyStart !== false) {
+            $search = substr($sql, 0, $geographyStart);
+            $geography = substr($sql, $geographyStart);
+            $allSearch = str_replace(' union ', ' union all ', $search);
+            $allGeography = str_replace(' union ', ' union all ', $geography);
+            $variants['union_all_geography'] = [$search.$allGeography, []];
+            if ($search !== $allSearch) {
+                $variants['union_all_search'] = [$allSearch.$geography, []];
+                $variants['union_all_both'] = [$allSearch.$allGeography, []];
+            }
+        }
         $experiment = [];
         $expected = null;
 

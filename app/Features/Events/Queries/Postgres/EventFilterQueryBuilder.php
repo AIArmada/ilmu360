@@ -768,13 +768,13 @@ final readonly class EventFilterQueryBuilder
         $this->applyTitleSearch($matchingParents, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
 
         $candidates = $matchingParents->select('events.id')->toBase()
-            ->unionAll($occurrences->select('event_id')->toBase())
-            ->unionAll($sessions->select('event_id')->toBase());
+            ->union($occurrences->select('event_id')->toBase())
+            ->union($sessions->select('event_id')->toBase());
 
         if ($institutionIds instanceof PublicSearchIdsSql) {
             $institutions = Event::query()->select('events.id')
                 ->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
-            $candidates->unionAll($institutions->toBase());
+            $candidates->union($institutions->toBase());
         }
 
         if ($includePersons) {
@@ -782,7 +782,7 @@ final readonly class EventFilterQueryBuilder
             $this->constrainPublicKeyPeople($people);
             $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
 
-            $candidates->unionAll($people->reorder()->select('event_involvements.event_id')->toBase());
+            $candidates->union($people->reorder()->select('event_involvements.event_id')->toBase());
         }
 
         if ($referenceIds instanceof PublicSearchIdsSql) {
@@ -791,7 +791,7 @@ final readonly class EventFilterQueryBuilder
             $this->publicReferenceConstraint->apply($references)
                 ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
 
-            $candidates->unionAll($references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
+            $candidates->union($references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
         }
 
         $queryBuilder->getQuery()->whereIn('events.id', $candidates);
@@ -1207,8 +1207,8 @@ final readonly class EventFilterQueryBuilder
                 ->whereColumn('selected_venue_events.event_id', 'events.id'));
 
         $queryBuilder->getQuery()->whereIn('events.id', $defaultEvents->toBase()
-            ->unionAll($primaryEvents->toBase())
-            ->unionAll($institutionEvents->toBase()));
+            ->union($primaryEvents->toBase())
+            ->union($institutionEvents->toBase()));
     }
 
     /**
