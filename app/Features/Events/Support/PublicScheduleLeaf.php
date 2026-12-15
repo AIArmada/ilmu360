@@ -96,13 +96,15 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
         );
     }
 
-    private function occurrenceVenueId(): ?string
+    public function occurrenceVenueLocation(): ?EventLocation
     {
         $selected = null;
         $selectedOrder = null;
 
         foreach ($this->occurrence->locations as $location) {
             if (! $location instanceof EventLocation
+                || $location->getRawOriginal('event_id') !== $this->event->getKey()
+                || $location->getRawOriginal('event_occurrence_id') !== $this->occurrence->getKey()
                 || $location->getRawOriginal('event_session_id') !== null
                 || $location->getRawOriginal('status') !== 'active'
                 || $location->getRawOriginal('visibility') !== 'public'
@@ -119,7 +121,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
             ];
 
             if ($selectedOrder === null || $order < $selectedOrder) {
-                $selected = $location->venue_id;
+                $selected = $location;
                 $selectedOrder = $order;
             }
         }
@@ -129,12 +131,12 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
     public function effectiveVenueId(): ?string
     {
-        return $this->occurrenceVenueId() ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
+        return $this->occurrenceVenueLocation()?->venue_id ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
     }
 
     public function locationName(): ?string
     {
-        $venueId = $this->occurrenceVenueId();
+        $venueId = $this->occurrenceVenueLocation()?->venue_id;
 
         return $venueId === null
             ? $this->event->resolvedLocationName()
@@ -143,7 +145,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
     public function locationAddress(): ?Address
     {
-        $venueId = $this->occurrenceVenueId();
+        $venueId = $this->occurrenceVenueLocation()?->venue_id;
 
         return $venueId === null
             ? $this->event->resolvedLocationAddress()

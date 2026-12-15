@@ -787,3 +787,49 @@ it('hides placeholder sessions without title or time from the occurrence page', 
         ->assertDontSee('3 sesi')
         ->assertDontSee('Sesi Tanpa Masa');
 });
+
+it('keeps occurrence navigation and inherited session location aligned with the default venue over a conflicting event primary', function (): void {
+    $other = Venue::factory()->create(['name' => 'Conflicting primary venue']);
+    syncPrimaryAddressForTest($other, ['line1' => 'Conflicting address', 'latitude' => 4.2, 'longitude' => 103.2]);
+
+    EventLocation::query()->where('event_id', $this->event->getKey())->whereNull('event_occurrence_id')->delete();
+    EventLocation::query()->create([
+        'event_id' => $this->event->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $other->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+    ]);
+
+    EventLocation::query()->create([
+        'event_id' => $this->event->getKey(),
+        'event_occurrence_id' => $this->occurrence->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => null,
+        'label' => 'Non venue override',
+        'visibility' => 'public',
+        'status' => 'active',
+    ]);
+
+    $session = app(CreateEventSessionAction::class)->handle($this->occurrence, [
+        'title' => 'Inherited venue session',
+        'starts_at' => now()->addDays(2)->addMinutes(15),
+        'ends_at' => now()->addDays(2)->addMinutes(45),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+    $parameters = [
+        'event' => $this->event,
+        'occurrenceSlug' => PublicScheduleSlug::occurrence(slug: (string) $this->occurrence->slug, title: $this->occurrence->title, id: (string) $this->occurrence->getKey()),
+    ];
+    $this->get(route('events.occurrence', $parameters))->assertOk()
+        ->assertSee('Dewan Al-Ikhlas Test')
+        ->assertSee('destination=3.1%2C101.6', false)
+        ->assertDontSee('destination=4.2%2C103.2', false);
+
+    $parameters['sessionSlug'] = PublicScheduleSlug::session(slug: (string) $session->slug, title: $session->title, id: (string) $session->getKey());
+    $this->get(route('events.session', $parameters))->assertOk()
+        ->assertSee('Dewan Al-Ikhlas Test')
+        ->assertSee('query=3.1%2C101.6', false)
+        ->assertDontSee('query=4.2%2C103.2', false);
+});

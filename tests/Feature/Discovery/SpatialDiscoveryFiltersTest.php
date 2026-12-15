@@ -440,3 +440,41 @@ it('uses the actual public occurrence venue for state, country, spatial, venue a
     $html = view('components.events.schedule-card', ['scheduleLeaf' => $leaf])->render();
     expect($html)->toContain('Actual occurrence venue');
 });
+
+it('uses the occurrence country rather than its parent country for international schedules', function (): void {
+    config()->set('addressing.features.spatial.postgis', true);
+    $malaysiaId = testMalaysiaCountryId();
+    $singaporeId = (string) ensureTestAddressCountry('SG', 'Singapore', 'SGP', ['Asia/Singapore'], '65')->getKey();
+    $malaysiaVenue = spatialTestVenue('Malaysian parent', 3.15, 101.65);
+    $singaporeVenue = spatialTestVenue('Singapore occurrence', 1.3521, 103.8198);
+    syncPrimaryAddressForTest($malaysiaVenue, ['country_id' => $malaysiaId, 'country_code' => 'MY', 'latitude' => 3.15, 'longitude' => 101.65]);
+    syncPrimaryAddressForTest($singaporeVenue, ['country_id' => $singaporeId, 'country_code' => 'SG', 'latitude' => 1.3521, 'longitude' => 103.8198]);
+    $event = spatialTestPublicEvent($malaysiaVenue, 'International programme');
+    $occurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'مجليس Singapore',
+        'starts_at' => now()->addDays(3),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+    EventLocation::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $singaporeVenue->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+    ]);
+
+    $reader = app(EventScheduleReads::class);
+    $filters = ['time_scope' => 'upcoming', 'country_id' => $singaporeId, 'matching_event_id' => (string) $event->getKey()];
+    $nearby = $reader->paginatePublicScheduleOccurrences(null, $filters, 1, 12, 'distance', 1.3521, 103.8198, 10);
+    expect(array_column($nearby['rows'], 'occurrence_id'))->toBe([(string) $occurrence->getKey()])
+        ->and($nearby['total'])->toBe(1);
+
+    $malaysia = $reader->paginatePublicScheduleOccurrences(null, [...$filters, 'country_id' => $malaysiaId], 1, 12, 'distance', 3.15, 101.65, 10);
+    expect(array_column($malaysia['rows'], 'occurrence_id'))->not->toContain((string) $occurrence->getKey());
+
+    $page = app(PublicScheduleDiscoveryService::class)->search(filters: $filters, perPage: 12);
+    expect($page->items()[0]->effectiveVenueId())->toBe((string) $singaporeVenue->getKey())
+        ->and($page->items()[0]->locationName())->toBe('Singapore occurrence');
+});

@@ -52,16 +52,16 @@
     $occurrenceReserved = $detail->participantCount($occurrence);
     $occurrenceRemaining = $detail->effectiveCapacityRemaining($occurrence);
     $occurrenceFull = $occurrenceRemaining !== null && $occurrenceRemaining <= 0;
-    $ownLocation = $detail->primaryLocationFor($occurrence);
-    $location = $ownLocation ?? $detail->primaryLocationFor($event);
-    $locationVenue = $location?->relationLoaded('venue') ? $location->venue : null;
-    $scopedVenueName = app(\App\Features\Events\Support\VenueAddressResolver::class)->nameForVenueId($location?->venue_id);
+    $scheduleLeaf = new \App\Features\Events\Support\PublicScheduleLeaf($event, $occurrence);
+    $ownLocation = $scheduleLeaf->occurrenceVenueLocation();
+    $effectiveVenueId = $scheduleLeaf->effectiveVenueId();
+    $parentLocation = $detail->primaryLocationFor($event);
+    $location = $ownLocation ?? ($effectiveVenueId !== null && $parentLocation?->venue_id === $effectiveVenueId ? $parentLocation : null);
+    $locationVenue = $location?->relationLoaded('venue') ? $location->venue : ($effectiveVenueId !== null && $event->default_venue_id === $effectiveVenueId ? $event->venue : null);
     $locationSpace = $location?->relationLoaded('venueSpace') ? $location->venueSpace : null;
-    $locationAddress = $location?->primaryAddress() ?? app(\App\Features\Events\Support\VenueAddressResolver::class)->forVenueId($location?->venue_id);
-    $primaryAddress = $locationAddress
-        ?? ($ownLocation?->venue_id !== null ? null : $event->resolvedLocationAddress());
+    $primaryAddress = $scheduleLeaf->locationAddress();
     $addressDisplayLines = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::displayLines($primaryAddress);
-    $venueDisplayName = $scopedVenueName ?? $locationVenue?->name ?? $detail->locationLabel($location) ?? $event->resolvedLocationName();
+    $venueDisplayName = $scheduleLeaf->locationName();
     $isOnlineOnly = (string) $occurrence->delivery_mode === \AIArmada\Events\Data\EventFormat::Online->value
         && $location === null
         && $locationVenue === null
@@ -70,7 +70,7 @@
     $lat = $primaryAddress?->latitude;
     $lng = $primaryAddress?->longitude;
     $mapQuery = implode(', ', array_unique(array_filter([
-        $scopedVenueName ?? $locationVenue?->name,
+        $venueDisplayName,
         $detail->locationLabel($location),
         $primaryAddress?->line1,
         $primaryAddress?->line2,
@@ -275,7 +275,7 @@
     // The place card is the reader's visual anchor for "where is this?".
     // Prefer the actual venue/institution image, then the matching placeholder:
     // an empty media collection must not leave the card without a picture.
-    $placeVenue = $locationVenue ?? $event->venue;
+    $placeVenue = $locationVenue;
     $venuePlaceImageUrl = $placeVenue !== null
         ? ($placeVenue->getFirstMedia('main')?->getAvailableUrl(['thumb'])
             ?? $placeVenue->getFirstMedia('cover')?->getAvailableUrl(['thumb'])
