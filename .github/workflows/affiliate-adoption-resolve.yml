@@ -1,0 +1,54 @@
+name: Affiliates dependency resolution evidence
+
+on:
+  push:
+    branches: [chore/resolve-affiliates-adoption]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ilmu360
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: AIArmada/commerce
+          ref: 273d816097b8c9ec5ea3154110b22cba5b9062ee
+          path: commerce
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, bcmath, zip
+          tools: composer:v2
+          coverage: none
+      - name: Resolve lock and inspect exact caller inventory
+        working-directory: ilmu360
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          set -eu
+          git -C ../commerce switch --force-create main "$(cat .github/commerce-revision)"
+          sh scripts/verify-commerce-source.sh
+          composer validate --strict --no-check-all
+          composer update --lock --no-install --no-scripts --no-interaction --no-progress
+          composer validate --strict --no-check-all
+          sh scripts/verify-commerce-source.sh
+          mkdir -p "$RUNNER_TEMP/affiliate-adoption"
+          cp composer.lock "$RUNNER_TEMP/affiliate-adoption/"
+          git grep -l -i -E 'AIArmada\\\\(Affiliates|FilamentAffiliates)|affiliate_(program|conversion|attribution|balance|payout|link|touchpoint|commission)|affiliates\.' -- app config tests database bootstrap routes resources > "$RUNNER_TEMP/affiliate-adoption/callers.txt" || test "$?" -eq 1
+          tar -czf "$RUNNER_TEMP/affiliate-adoption/callers.tar.gz" -T "$RUNNER_TEMP/affiliate-adoption/callers.txt"
+          php tools/commerce-contract-check.php ../commerce > "$RUNNER_TEMP/affiliate-adoption/contracts.txt" 2>&1 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: affiliate-adoption-resolution
+          path: ${{ runner.temp }}/affiliate-adoption/
+          if-no-files-found: error
+          retention-days: 3
