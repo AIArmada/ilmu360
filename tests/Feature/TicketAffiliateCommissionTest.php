@@ -78,7 +78,7 @@ it('requires an explicit payer before recording any paid ticket commission', fun
     $registrationIds = array_map(static fn (Registration $registration): string => (string) $registration->getKey(), $fixture['registrations']);
     $affiliateId = (string) $fixture['affiliate']->getKey();
     $commissions = app(TicketAffiliateCommissions::class);
-    config()->set('affiliates.accounting.single_payer_reference', null);
+    config()->set('affiliates.accounting.single_payer_reference');
 
     expect(fn (): array => $commissions->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))
         ->toThrow(LogicException::class, 'Commission posting requires an explicit host-approved payer authority.')
