@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 import argparse
 import concurrent.futures
+import gzip
 import http.client
 import json
 import math
 import os
 import platform
 import random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +34,19 @@ def case_path(case):
     return case["path"] + ("?" + urllib.parse.urlencode(case["query"], doseq=True) if case["query"] else "")
 
 
+def schedule_content(body, encoding):
+    if encoding == "gzip":
+        body = gzip.decompress(body)
+    elif encoding not in ("", "identity"):
+        return "invalid"
+    cards = re.findall(rb'<article\s+wire:key="schedule-occurrence-([0-9a-fA-F-]{36})"', body)
+    if not cards:
+        return "empty"
+    if len(cards) > 12 or len(set(cards)) != len(cards):
+        return "invalid"
+    return "valid"
+
+
 def request(base_url, case, timeout):
     url = base_url + case_path(case)
     started = time.perf_counter()
@@ -39,19 +54,30 @@ def request(base_url, case, timeout):
     size = 0
     ttfb = None
     failure = None
+    body = b""
+    encoding = ""
     try:
         req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "Ilmu360DiscoveryBenchmark/1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             ttfb = (time.perf_counter() - started) * 1000
-            size = len(response.read())
+            body = response.read()
+            size = len(body)
             status = response.status
+            encoding = response.headers.get("Content-Encoding", "")
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
     except (OSError, http.client.HTTPException) as error:
         failure = type(error).__name__
     elapsed = (time.perf_counter() - started) * 1000
-    return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb, "wire_body_bytes": size, "error": failure}
+    content = None
+    if case["id"].startswith("majlis-"):
+        try:
+            content = schedule_content(body, encoding) if status == 200 else "invalid"
+        except (OSError, EOFError):
+            content = "invalid"
+    return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb,
+            "wire_body_bytes": size, "error": failure, "schedule_content": content}
 
 
 def write_pair(checkout):
@@ -91,6 +117,8 @@ def summarize(samples):
             "p99_ms": percentile(latencies, .99),
             "ttfb_p95_ms": percentile([r["ttfb_ms"] for r in successful if r["ttfb_ms"] is not None], .95),
             "wire_body_bytes_p95": percentile([r["wire_body_bytes"] for r in successful], .95),
+            "schedule_content": {value: sum(r.get("schedule_content") == value for r in rows)
+                                 for value in ("valid", "invalid", "empty")} if case.startswith("majlis-") else None,
         }
     return result
 

@@ -434,6 +434,24 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
         self.assertFalse(compare()["accepted"])
         self.assertTrue(compare()["errors"])
 
+    def test_rendered_schedule_evidence_is_shared_and_rejects_empty_or_duplicate_cards(self):
+        import gzip
+        card = b'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-000000000001">'
+        self.assertEqual(benchmark.schedule_content(card, ""), "valid")
+        self.assertEqual(benchmark.schedule_content(gzip.compress(card), "gzip"), "valid")
+        self.assertEqual(benchmark.schedule_content(b"<article>empty</article>", ""), "empty")
+        self.assertEqual(benchmark.schedule_content(card + card, ""), "invalid")
+        counts = {"valid": 1, "invalid": 0, "empty": 0}
+        report = {group: {name: {"requests": 1, "schedule_content": dict(counts)}
+                          for name in schedule_evidence.SCHEDULE_SCENARIOS}
+                  for group in ("first_pass", "concurrent")}
+        expected = 2 * len(schedule_evidence.SCHEDULE_SCENARIOS)
+        self.assertTrue(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
+        report["concurrent"]["majlis-nearby"]["schedule_content"] = {"valid": 0, "invalid": 0, "empty": 1}
+        self.assertFalse(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
+        report["concurrent"].pop("majlis-nearby")
+        self.assertFalse(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
+
     def test_requires_complete_nonempty_hydration(self):
         context = {"surface": "majlis", "engine": "postgresql", "selected_count": 12,
                    "hydrated_count": 12, "zero_results": False}

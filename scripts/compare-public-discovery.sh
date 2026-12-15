@@ -123,7 +123,10 @@ run_revision() {
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
     if [[ "$label" == candidate || "$label" == baseline ]]; then
-        python3 "$root/scripts/verify-discovery-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" "$(( schedule_cases * 101 ))" || status=1
+        python3 "$root/scripts/verify-discovery-benchmark.py" rendered-http "$output/$label-http.json" "$output/$label-schedule-content.json" "$(( schedule_cases * 101 ))" || status=1
+        if [[ "$label" == candidate ]]; then
+            python3 "$root/scripts/verify-discovery-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-telemetry.json" "$(( schedule_cases * 101 ))" || status=1
+        fi
     fi
     mkdir -p "$output/$label-plans"
     local scenarios="$output/scenarios.tsv"

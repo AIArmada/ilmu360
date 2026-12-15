@@ -36,6 +36,27 @@ def verify_http(lines, expected):
             "expected": expected, "observed": observed, "invalid": invalid, "empty_or_incomplete": empty}
 
 
+def verify_rendered_http(report, expected):
+    observed = invalid = empty = 0
+    for group in ("first_pass", "concurrent"):
+        cases = report.get(group, {})
+        for name, row in cases.items():
+            if name not in SCHEDULE_SCENARIOS:
+                continue
+            counts = row.get("schedule_content")
+            if (not isinstance(counts, dict) or set(counts) != {"valid", "invalid", "empty"}
+                    or any(type(value) is not int or value < 0 for value in counts.values())
+                    or sum(counts.values()) != row.get("requests")):
+                invalid += 1
+                continue
+            observed += sum(counts.values())
+            invalid += counts["invalid"]
+            empty += counts["empty"]
+    return {"accepted": expected > 0 and observed == expected and invalid == 0 and empty == 0,
+            "expected": expected, "observed": observed, "invalid": invalid, "empty_or_incomplete": empty,
+            "source": "rendered-occurrence-cards"}
+
+
 def load_evidence(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -111,6 +132,8 @@ def main():
     if mode == "http":
         with Path(source).open(encoding="utf-8", errors="replace") as lines:
             report = verify_http(lines, int(extra[0]))
+    elif mode == "rendered-http":
+        report = verify_rendered_http(load_evidence(source), int(extra[0]))
     elif mode == "finalize-profile":
         report = finalize_profile(load_evidence(source), load_evidence(extra[0]))
     elif mode == "parity":
