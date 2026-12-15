@@ -34,7 +34,10 @@ it('preserves current Commerce configuration options in host overrides', functio
 });
 
 it('retains canonical nested Commerce settings alongside application overrides', function (): void {
-    expect(config('affiliates.merchant.connect_timeout_seconds'))->toBe(Env::get('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3))
+    expect(config('affiliates.accounting.single_payer_reference'))->toBe(Env::get('AFFILIATES_SINGLE_PAYER_REFERENCE'))
+        ->and(config('affiliates.accounting.single_payer_reference'))->toBe('ilmu360-test-payer')
+        ->and(\Composer\InstalledVersions::isInstalled('aiarmada/affiliate-network'))->toBeFalse()
+        ->and(config('affiliates.merchant.connect_timeout_seconds'))->toBe(Env::get('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3))
         ->and(config('affiliates.tax.pdf_driver'))->toBe(Env::get('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'))
         ->and(config('authz.scopes'))->toMatchArray(['enabled' => true, 'auto_create' => true, 'enforce' => false])
         ->and(config('cart.database.tables.snapshots'))->toBe(Env::get('CART_SNAPSHOTS_TABLE', 'cart_snapshots'))
