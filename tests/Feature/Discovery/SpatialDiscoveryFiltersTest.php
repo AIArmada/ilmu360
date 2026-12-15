@@ -478,3 +478,28 @@ it('uses the occurrence country rather than its parent country for international
     expect($page->items()[0]->effectiveVenueId())->toBe((string) $singaporeVenue->getKey())
         ->and($page->items()[0]->locationName())->toBe('Singapore occurrence');
 });
+
+it('excludes nonpublic parent locations from occurrence discovery and selects the first public primary', function (): void {
+    $hidden = spatialTestVenue('Private parent location', 3.15, 101.65);
+    $visible = spatialTestVenue('Public parent location', 4.5, 103.0);
+    $event = spatialTestPublicEvent($hidden, 'Public parent location fallback', ['default_venue_id' => null]);
+    foreach ([[$hidden, 'private', 0], [$visible, 'public', 1]] as [$venue, $visibility, $order]) {
+        EventLocation::query()->create([
+            'event_id' => $event->getKey(),
+            'location_role' => 'primary',
+            'venue_id' => $venue->getKey(),
+            'visibility' => $visibility,
+            'status' => 'active',
+            'sort_order' => $order,
+        ]);
+    }
+    $filters = ['time_scope' => 'upcoming', 'matching_event_id' => (string) $event->getKey()];
+    $reader = app(EventScheduleReads::class);
+    $hiddenResults = $reader->paginatePublicScheduleOccurrences(null, $filters, 1, 12, 'distance', 3.15, 101.65, 5);
+    $visibleResults = $reader->paginatePublicScheduleOccurrences(null, $filters, 1, 12, 'distance', 4.5, 103.0, 5);
+    expect($hiddenResults['total'])->toBe(0)
+        ->and($visibleResults['total'])->toBe(1);
+    $page = app(PublicScheduleDiscoveryService::class)->search(filters: $filters, perPage: 12);
+    expect($page->items()[0]->effectiveVenueId())->toBe((string) $visible->getKey())
+        ->and($page->items()[0]->locationName())->toBe('Public parent location');
+});

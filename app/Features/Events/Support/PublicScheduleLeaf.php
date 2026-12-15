@@ -129,25 +129,46 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
         return $selected;
     }
 
+    private function publicParentVenueId(): ?string
+    {
+        $location = $this->event->primaryLocation;
+
+        return $location instanceof EventLocation
+            && $location->getRawOriginal('status') === 'active'
+            && $location->getRawOriginal('visibility') === 'public'
+            && is_string($location->venue_id)
+            && $location->venue_id !== ''
+                ? $location->venue_id
+                : null;
+    }
+
     public function effectiveVenueId(): ?string
     {
-        return $this->occurrenceVenueLocation()?->venue_id ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
+        return $this->occurrenceVenueLocation()?->venue_id ?? $this->event->default_venue_id ?? $this->publicParentVenueId();
     }
 
     public function locationName(): ?string
     {
-        $venueId = $this->occurrenceVenueLocation()?->venue_id;
+        $venueId = $this->effectiveVenueId();
 
-        return $venueId === null
+        if ($venueId === null) {
+            return $this->event->institution?->name;
+        }
+
+        return $venueId === $this->event->default_venue_id
             ? $this->event->resolvedLocationName()
             : app(VenueAddressResolver::class)->nameForVenueId($venueId);
     }
 
     public function locationAddress(): ?Address
     {
-        $venueId = $this->occurrenceVenueLocation()?->venue_id;
+        $venueId = $this->effectiveVenueId();
 
-        return $venueId === null
+        if ($venueId === null) {
+            return $this->event->institution?->primaryAddress();
+        }
+
+        return $venueId === $this->event->default_venue_id
             ? $this->event->resolvedLocationAddress()
             : app(VenueAddressResolver::class)->forVenueId($venueId);
     }

@@ -190,6 +190,9 @@ final readonly class EventScheduleHydrator
 
         return [
             ...$this->relationProvider->relations(),
+            'primaryLocation' => static function (Relation $query): void {
+                $query->where('status', 'active')->where('visibility', 'public');
+            },
             'primaryLocation.venue',
             'occurrences' => function (Relation $query) use ($publicScheduleScope): void {
                 $publicScheduleScope($query);

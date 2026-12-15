@@ -92,6 +92,7 @@ function verifyNearbyFixtureOracle(
         event_locations_ranked AS (
             SELECT event_id, venue_id, row_number() OVER (PARTITION BY event_id ORDER BY sort_order, created_at, id) AS position
             FROM event_locations WHERE event_occurrence_id IS NULL AND event_session_id IS NULL AND location_role = 'primary'
+                AND status = 'active' AND visibility = 'public'
         ),
         occurrence_locations_ranked AS (
             SELECT event_id, event_occurrence_id, venue_id, row_number() OVER (
@@ -218,7 +219,11 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
                 ->whereNotNull('venue_id')
                 ->orderByRaw("case when location_role = 'primary' then 0 else 1 end")
                 ->orderBy('sort_order')->orderBy('created_at')->orderBy('id')->value('venue_id');
-            $venueId = $occurrenceVenue ?? $event->default_venue_id ?? $event->primaryLocationVenueId();
+            $parentVenue = $connection->table((string) config('events.database.tables.event_locations', 'event_locations'))
+                ->where('event_id', $leaf->eventId())->whereNull('event_occurrence_id')->whereNull('event_session_id')
+                ->where('location_role', 'primary')->where('status', 'active')->where('visibility', 'public')
+                ->orderBy('sort_order')->orderBy('created_at')->orderBy('id')->value('venue_id');
+            $venueId = $occurrenceVenue ?? $event->default_venue_id ?? $parentVenue;
             if (method_exists($leaf, 'effectiveVenueId') && $leaf->effectiveVenueId() !== $venueId) {
                 throw new RuntimeException('Rendered schedule location disagrees with canonical effective venue.');
             }
@@ -317,6 +322,7 @@ if (getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
                 SELECT DISTINCT ON (event_id) event_id, venue_id
                 FROM event_locations
                 WHERE event_occurrence_id IS NULL AND event_session_id IS NULL AND location_role = 'primary'
+                AND status = 'active' AND visibility = 'public'
                 ORDER BY event_id, sort_order, created_at, id
             ),
             occurrence_locations AS (

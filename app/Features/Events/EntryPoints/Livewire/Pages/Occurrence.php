@@ -203,7 +203,9 @@ class Occurrence extends Show
             'seatMaps' => $this->publicSeatMapScope(),
             'seatMaps.sections',
             'accessPolicy',
-            'primaryLocation' => $locationScope,
+            'primaryLocation' => static function (Relation $query): void {
+                $query->where('status', 'active')->where('visibility', 'public');
+            },
             'primaryLocation.venue.media',
             'primaryLocation.venueSpace',
             'occurrences.media',
