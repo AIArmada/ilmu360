@@ -180,13 +180,15 @@ if (getenv('TIER') === 'growth'
             $variants['effective_owner_parameters'] = [$effectiveOwner[0], [], $effectiveOwner[1]];
         }
 
-        $experiment = [];
+        $experiment = $effectiveOwner === null
+            ? ['effective_owner_parameters' => ['status' => 'unsupported_sql_shape', 'matches_native' => false, 'runs_ms' => [], 'error' => 'The captured SQL did not match the effective-owner transformation.']]
+            : [];
         $expected = null;
 
         foreach ($variants as $name => $variant) {
             [$variantSql, $settings] = $variant;
             $variantBindings = $variant[2] ?? $schedule['bindings'];
-            $trial = ['settings' => $settings, 'matches_native' => false, 'runs_ms' => []];
+            $trial = ['status' => 'running', 'settings' => $settings, 'matches_native' => false, 'runs_ms' => []];
 
             try {
                 $connection->beginTransaction();
@@ -203,6 +205,7 @@ if (getenv('TIER') === 'growth'
                 }
                 $trial['matches_native'] = $expected !== null && $identity === $expected;
                 $trial['row_count'] = count($rows);
+                $trial['status'] = $trial['matches_native'] ? 'matched' : 'different_rows';
 
                 if ($trial['matches_native']) {
                     for ($iteration = 0; $iteration < 3; $iteration++) {
@@ -213,6 +216,7 @@ if (getenv('TIER') === 'growth'
                     }
                 }
             } catch (Throwable $exception) {
+                $trial['status'] = str_contains($exception->getMessage(), 'statement timeout') ? 'timed_out' : 'failed';
                 $trial['error'] = $exception->getMessage();
             } finally {
                 if ($connection->transactionLevel() > 0) {
@@ -227,6 +231,15 @@ if (getenv('TIER') === 'growth'
                 'trials' => $experiment,
             ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
         }
+    } else {
+        file_put_contents($output.'.planner-experiment.json', json_encode([
+            'scenario' => $scenario,
+            'revision' => trim((string) shell_exec('git rev-parse HEAD')),
+            'trials' => [
+                'native' => ['status' => 'missing_schedule_query', 'matches_native' => false, 'runs_ms' => [], 'error' => 'No completed windowed schedule SELECT was captured.'],
+                'effective_owner_parameters' => ['status' => 'not_run', 'matches_native' => false, 'runs_ms' => [], 'error' => 'Native schedule SELECT unavailable.'],
+            ],
+        ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
     }
 }
 

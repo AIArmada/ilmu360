@@ -41,8 +41,14 @@ def verify_rendered_http(report, expected):
     observed = invalid = empty = 0
     for group in ("first_pass", "concurrent"):
         cases = report.get(group, {})
+        if not isinstance(cases, dict):
+            invalid += 1
+            continue
         for name, row in cases.items():
             if name not in SCHEDULE_SCENARIOS:
+                continue
+            if not isinstance(row, dict):
+                invalid += 1
                 continue
             counts = row.get("schedule_content")
             if (not isinstance(counts, dict) or set(counts) != {"valid", "invalid", "empty"}
@@ -128,8 +134,12 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
         errors.append("Unmatched semantic fixture clock")
     if candidate.get("nearby_native_distance_verified") is not True:
         errors.append("Candidate native nearby distance proof missing")
-    comparable = set(baseline.get("cases", {})) & set(candidate.get("cases", {})) & SCHEDULE_SCENARIOS
-    mismatches = sorted(name for name in comparable if baseline["cases"][name] != candidate["cases"][name])
+    baseline_cases = baseline.get("cases")
+    candidate_cases = candidate.get("cases")
+    baseline_cases = baseline_cases if isinstance(baseline_cases, dict) else {}
+    candidate_cases = candidate_cases if isinstance(candidate_cases, dict) else {}
+    comparable = set(baseline_cases) & set(candidate_cases) & SCHEDULE_SCENARIOS
+    mismatches = sorted(name for name in comparable if baseline_cases[name] != candidate_cases[name])
     return {"accepted": not errors and not mismatches, "errors": errors, "mismatches": mismatches,
             "compared_cases": sorted(comparable),
             "baseline_native_distance_available": baseline.get("nearby_native_distance_verified") is True,

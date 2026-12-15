@@ -444,6 +444,16 @@ class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
         self.assertFalse(compare()["accepted"])
         self.assertTrue(compare()["errors"])
 
+    def test_semantic_evidence_rejects_malformed_case_collections_without_raising(self):
+        for cases in (None, 1, [], ["majlis-browse"], "bad"):
+            with self.subTest(cases=cases):
+                baseline = {"revision": "before", "reference_clock": "clock", "errors": {}, "cases": cases}
+                candidate = {"revision": "after", "reference_clock": "clock", "errors": {}, "cases": cases}
+                result = schedule_evidence.compare_semantics(baseline, candidate, "before", "after")
+                self.assertFalse(result["accepted"])
+                self.assertEqual(result["compared_cases"], [])
+                self.assertTrue(result["errors"])
+
     def test_rendered_schedule_evidence_is_shared_and_rejects_empty_or_duplicate_cards(self):
         import gzip
         card = b'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-000000000001">'

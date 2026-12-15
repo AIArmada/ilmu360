@@ -60,7 +60,13 @@ def main():
         'additional_counts', json_build_object('references', (select count(*) from "references"),
             'venues', (select count(*) from venues), 'addresses', (select count(*) from addresses),
             'event_involvements', (select count(*) from event_involvements),
-            'event_references', (select count(*) from event_references)),
+            'event_references', (select count(*) from event_references),
+            'event_sessions', (select count(*) from event_sessions),
+            'public_sessions', (select count(*) from event_sessions where visibility = 'public'),
+            'private_sessions', (select count(*) from event_sessions where visibility = 'private'),
+            'occurrence_locations', (select count(*) from event_locations where event_occurrence_id is not null and event_session_id is null),
+            'session_locations', (select count(*) from event_locations where event_session_id is not null),
+            'private_occurrence_locations', (select count(*) from event_locations where event_occurrence_id is not null and event_session_id is null and visibility = 'private')),
         'postgres', json_build_object('version', current_setting('server_version'),
             'postgis', postgis_lib_version(), 'shared_buffers', current_setting('shared_buffers'),
             'work_mem', current_setting('work_mem'), 'max_connections', current_setting('max_connections'),
@@ -69,6 +75,12 @@ def main():
     expected = {"events": event_count, "occurrences": event_count * 5, "institutions": institution_count, "persons": person_count}
     if report["counts"] != expected:
         raise SystemExit(f"Actual counts do not match the tier: {report['counts']}")
+    additional = report["additional_counts"]
+    if any(type(additional.get(key)) is not int or additional[key] <= 0 for key in (
+        "event_sessions", "public_sessions", "private_sessions", "occurrence_locations",
+        "session_locations", "private_occurrence_locations",
+    )):
+        raise SystemExit(f"Representative occurrence/session location fixture missing: {additional}")
     report["environment"] = {**environment, "postgres": report.pop("postgres"), "fixture_client_platform": platform.platform()}
     report["tier"] = args.tier
     report["reference_clock"] = clock.isoformat()

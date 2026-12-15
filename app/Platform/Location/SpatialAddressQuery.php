@@ -604,7 +604,7 @@ final readonly class SpatialAddressQuery
                             $constrainAddress($subQuery);
                         });
                 })
-                ->orWhere(function (Builder $institutionBranch) use (
+                ->orWhere(function (Builder|QueryBuilder $institutionBranch) use (
                     $eventsTable,
                     $effectiveVenueSql,
                     $institutionMorphType,

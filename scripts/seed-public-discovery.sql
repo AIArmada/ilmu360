@@ -147,6 +147,36 @@ FROM fixture_events e CROSS JOIN fixture_settings
 JOIN fixture_venues v ON v.n = 1 + (e.n - 1) % venue_count
 WHERE e.format <> 'online' AND e.n % 3 = 1;
 
+CREATE TEMP TABLE fixture_occurrence_details ON COMMIT DROP AS
+SELECT o.id, o.event_id, e.n, o.starts_at, o.ends_at, o.status, o.visibility, o.delivery_mode,
+    row_number() OVER (PARTITION BY o.event_id ORDER BY o.starts_at, o.id) AS slot
+FROM event_occurrences o JOIN fixture_events e ON e.id = o.event_id;
+CREATE INDEX ON fixture_occurrence_details (event_id);
+
+INSERT INTO event_sessions (id, event_id, event_occurrence_id, title, starts_at, ends_at, timezone, status, visibility, delivery_mode, sort_order, created_at, updated_at)
+SELECT uuidv7(), o.event_id, o.id, 'Benchmark session ' || part,
+    o.starts_at + make_interval(mins => 30 * (part - 1)), o.starts_at + make_interval(mins => 30 * part),
+    'Asia/Kuala_Lumpur', o.status,
+    CASE WHEN part = 2 AND o.n % 11 = 0 THEN 'private' ELSE o.visibility END,
+    o.delivery_mode, part, anchor, anchor
+FROM fixture_occurrence_details o CROSS JOIN fixture_settings CROSS JOIN generate_series(1, 2) AS part
+WHERE o.n % 5 = 0 AND o.slot = 2;
+
+INSERT INTO event_locations (id, event_id, event_occurrence_id, location_role, venue_id, visibility, status, sort_order, created_at, updated_at)
+SELECT uuidv7(), o.event_id, o.id, role.name, v.id,
+    CASE WHEN role.name = 'additional' AND o.n % 7 = 0 THEN 'private' ELSE 'public' END,
+    'active', role.priority, anchor, anchor
+FROM fixture_occurrence_details o CROSS JOIN fixture_settings
+CROSS JOIN (VALUES ('primary', 0), ('additional', 1)) AS role(name, priority)
+JOIN fixture_venues v ON v.n = 1 + (o.n + o.slot::integer + role.priority) % venue_count
+WHERE o.n % 7 = 0 AND o.slot IN (2, 4) AND o.delivery_mode <> 'online';
+
+INSERT INTO event_locations (id, event_id, event_occurrence_id, event_session_id, location_role, venue_id, visibility, status, sort_order, created_at, updated_at)
+SELECT uuidv7(), s.event_id, s.event_occurrence_id, s.id, 'primary', v.id, s.visibility, 'active', 0, anchor, anchor
+FROM event_sessions s JOIN fixture_occurrence_details o ON o.id = s.event_occurrence_id
+CROSS JOIN fixture_settings JOIN fixture_venues v ON v.n = 1 + (o.n + 3) % venue_count
+WHERE o.n % 10 = 0 AND s.delivery_mode <> 'online';
+
 INSERT INTO event_involvements (id, event_id, involveable_type, involveable_id, role_code, status, visibility, is_primary, created_at, updated_at)
 SELECT uuidv7(), e.id, 'person', p.id, 'speaker', 'active',
     CASE WHEN e.n % 37 = 0 THEN 'private' ELSE 'public' END, true, anchor, anchor

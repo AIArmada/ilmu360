@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchFilterRules;
@@ -360,4 +361,82 @@ it('orders nearby occurrence results across effective owner and exact radius bou
         ->and($distances[0])->toBeLessThan(0.001)
         ->and($distances[count($distances) - 1])->toBeGreaterThan(4.8)
         ->and($distances[count($distances) - 1])->toBeLessThan(5.0);
+});
+
+it('uses the actual public occurrence venue for state, country, spatial, venue and delivery filters and card location', function (): void {
+    config()->set('addressing.features.spatial.postgis', true);
+    $selangor = createTestPackageGeography('Selangor', 'Petaling', 'Subang');
+    $pahang = createTestPackageGeography('Pahang', 'Kuantan');
+    $near = spatialTestVenue('Actual occurrence venue', 3.15, 101.65);
+    $far = spatialTestVenue('Parent venue elsewhere', 4.5, 103.0);
+    syncPrimaryAddressForTest($near, [...$selangor['address'], 'country_code' => 'MY', 'latitude' => 3.15, 'longitude' => 101.65]);
+    syncPrimaryAddressForTest($far, [...$pahang['address'], 'country_code' => 'MY', 'latitude' => 4.5, 'longitude' => 103.0]);
+    $event = spatialTestPublicEvent($far, 'Geography override fixture', ['delivery_mode' => EventFormat::InPerson->value]);
+    $occurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Public override fixture',
+        'starts_at' => now()->addDays(3),
+        'status' => 'published',
+        'visibility' => 'public',
+        'delivery_mode' => EventFormat::Hybrid->value,
+    ]);
+
+    foreach ([
+        [$far, 'additional', 'public', 0],
+        [$far, 'primary', 'private', 0],
+        [$near, 'primary', 'public', 1],
+    ] as [$venue, $role, $visibility, $order]) {
+        EventLocation::query()->create([
+            'event_id' => $event->getKey(),
+            'event_occurrence_id' => $occurrence->getKey(),
+            'location_role' => $role,
+            'venue_id' => $venue->getKey(),
+            'visibility' => $visibility,
+            'status' => 'active',
+            'sort_order' => $order,
+        ]);
+    }
+
+    $session = app(CreateEventSessionAction::class)->handle($occurrence, [
+        'title' => 'Session at a different venue',
+        'starts_at' => now()->addDays(3),
+        'ends_at' => now()->addDays(3)->addMinutes(30),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+    EventLocation::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'event_session_id' => $session->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $far->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+        'sort_order' => 0,
+    ]);
+
+    $reader = app(EventScheduleReads::class);
+    $filters = ['time_scope' => 'upcoming', 'state_id' => (string) $selangor['state']->getKey()];
+    $expected = [(string) $occurrence->getKey()];
+
+    foreach ([
+        $filters,
+        [...$filters, 'venue_id' => (string) $near->getKey()],
+        [...$filters, 'event_format' => 'hybrid'],
+        [...$filters, 'bbox' => '101.5,3.0,101.8,3.3'],
+        [...$filters, 'polygon' => 'POLYGON((101.5 3,101.8 3,101.8 3.3,101.5 3.3,101.5 3))'],
+    ] as $criteria) {
+        $result = $reader->paginatePublicScheduleOccurrences(null, $criteria, 1, 12);
+        expect(array_column($result['rows'], 'occurrence_id'))->toBe($expected);
+    }
+
+    $nearby = $reader->paginatePublicScheduleOccurrences(null, $filters, 1, 12, 'distance', 3.15, 101.65, 5);
+    expect(array_column($nearby['rows'], 'occurrence_id'))->toBe($expected);
+
+    $page = app(PublicScheduleDiscoveryService::class)->search(filters: $filters, perPage: 12);
+    $leaf = $page->items()[0];
+    expect($leaf->id())->toBe($expected[0])
+        ->and($leaf->effectiveVenueId())->toBe((string) $near->getKey())
+        ->and($leaf->locationName())->toBe('Actual occurrence venue');
+    $html = view('components.events.schedule-card', ['scheduleLeaf' => $leaf])->render();
+    expect($html)->toContain('Actual occurrence venue');
 });

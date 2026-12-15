@@ -107,6 +107,9 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
                 ->orderByRaw("case when location_role = 'primary' then 0 else 1 end")
                 ->orderBy('sort_order')->orderBy('created_at')->orderBy('id')->value('venue_id');
             $venueId = $occurrenceVenue ?? $event->default_venue_id ?? $event->primaryLocationVenueId();
+            if (method_exists($leaf, 'effectiveVenueId') && $leaf->effectiveVenueId() !== $venueId) {
+                throw new RuntimeException('Rendered schedule location disagrees with canonical effective venue.');
+            }
             $distance = null;
 
             if ($scenario === 'majlis-nearby') {
