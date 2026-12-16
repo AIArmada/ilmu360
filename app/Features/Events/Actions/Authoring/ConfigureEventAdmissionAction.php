@@ -56,9 +56,13 @@ final readonly class ConfigureEventAdmissionAction
                 throw new InvalidArgumentException('Every ticket type needs a name.');
             }
 
-            $price = $pricingMode === PricingMode::Free
-                ? 0
-                : MoneyNormalizer::toCents($this->majorToMinorUnits((string) ($ticket['price'] ?? '0.00')));
+            $major = (string) ($ticket['price'] ?? '0.00');
+
+            if ($pricingMode !== PricingMode::Free && preg_match('/\A\d+(?:\.\d{1,2})?\z/', $major) !== 1) {
+                throw new InvalidArgumentException('Ticket prices must be nonnegative decimal amounts with at most two fractional digits.');
+            }
+
+            $price = $pricingMode === PricingMode::Free ? 0 : MoneyNormalizer::fromDecimal($major);
 
             if ($pricingMode === PricingMode::Paid && $price <= 0) {
                 throw new InvalidArgumentException('Paid ticket types must have a price greater than zero.');
@@ -82,16 +86,5 @@ final readonly class ConfigureEventAdmissionAction
         }
 
         return $normalized;
-    }
-
-    /**
-     * Convert a validated major-unit decimal string to integer minor units
-     * using exact string math (the form guarantees /^\d+(?:\.\d{1,2})?$/).
-     */
-    private function majorToMinorUnits(string $major): int
-    {
-        [$whole, $fraction] = array_pad(explode('.', $major, 2), 2, '0');
-
-        return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0');
     }
 }
