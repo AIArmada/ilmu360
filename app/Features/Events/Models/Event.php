@@ -1613,7 +1613,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
     public function primaryLocationVenueId(): ?string
     {
-        $venueId = $this->loadedPrimaryLocation()?->venue_id;
+        $venueId = $this->resolvedPublicPrimaryLocation()?->venue_id;
 
         return is_string($venueId) && $venueId !== '' ? $venueId : null;
     }
@@ -1716,7 +1716,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      * package venue relation is deliberately left unloaded because its
      * polymorphic relations are not morph-mapped.
      */
-    private function loadedPrimaryLocation(): ?EventLocation
+    public function resolvedPublicPrimaryLocation(): ?EventLocation
     {
         if ($this->relationLoaded('publicPrimaryLocation')) {
             return $this->publicPrimaryLocation;

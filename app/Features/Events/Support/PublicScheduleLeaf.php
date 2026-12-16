@@ -153,24 +153,11 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
         return $selected;
     }
 
-    private function publicParentVenueId(): ?string
-    {
-        $location = $this->event->primaryLocation;
-
-        return $location instanceof EventLocation
-            && $location->getRawOriginal('status') === 'active'
-            && $location->getRawOriginal('visibility') === 'public'
-            && is_string($location->venue_id)
-            && $location->venue_id !== ''
-                ? $location->venue_id
-                : null;
-    }
-
     public function effectiveVenueId(): ?string
     {
         $location = $this->occurrenceVenueLocation();
 
-        return $location->venue_id ?? $this->event->default_venue_id ?? $this->publicParentVenueId();
+        return $location->venue_id ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
     }
 
     public function locationName(): ?string
@@ -196,11 +183,11 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
             return $occurrenceLocation;
         }
 
-        if (! $this->event->relationLoaded('primaryLocation')) {
+        if (! $this->event->relationLoaded('primaryLocation') && ! $this->event->relationLoaded('publicPrimaryLocation')) {
             return null;
         }
 
-        $primaryLocation = $this->event->getRelation('primaryLocation');
+        $primaryLocation = $this->event->resolvedPublicPrimaryLocation();
 
         if (! $primaryLocation instanceof EventLocation
             || (string) $primaryLocation->getRawOriginal('status') !== 'active'

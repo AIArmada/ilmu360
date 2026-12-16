@@ -62,18 +62,11 @@ class EventPayloadData extends Data
     {
         $referenceModelClass = MorphModelResolver::resolve('reference');
 
-        if ($event->relationLoaded('primaryLocation') && $event->primaryLocation !== null
-            && ($event->primaryLocation->getAttribute('status') !== 'active' || $event->primaryLocation->getAttribute('visibility') !== 'public')) {
-            $event->unsetRelation('primaryLocation');
-            $event->unsetRelation('primaryLocationVenue');
-        }
-
         $event->loadMissing([
             'latestPublishedChangeAnnouncement.replacementEvent',
             'latestPublishedReplacementAnnouncement.replacementEvent',
             'publishedChangeAnnouncements.replacementEvent',
-            'primaryLocation' => static fn (Relation $query): Relation => $query->where('status', 'active')->where('visibility', 'public'),
-            'primaryLocation.venueSpace',
+            'publicPrimaryLocation.venueSpace',
             'displayOccurrence.media',
             'displayOccurrence.classifications.term',
             'displayOccurrence.languages',
@@ -178,6 +171,7 @@ class EventPayloadData extends Data
             'event_format',
             'venue_id',
             'primary_location',
+            'public_primary_location',
             'primary_location_venue',
             'locations',
             'latest_published_change_announcement',
@@ -207,7 +201,7 @@ class EventPayloadData extends Data
                 is_array($payload['institution'] ?? null) ? $payload['institution'] : [],
             );
 
-            $location = $event->primaryLocation;
+            $location = $event->publicPrimaryLocation;
             $space = $location?->venueSpace;
             $publicSpaceName = PublicSpaceName::forLocation($location);
 
@@ -235,7 +229,7 @@ class EventPayloadData extends Data
                 ->all();
         }
 
-        $location = $event->primaryLocation;
+        $location = $event->publicPrimaryLocation;
         $space = $location?->venueSpace;
         $publicSpaceName = PublicSpaceName::forLocation($location);
 

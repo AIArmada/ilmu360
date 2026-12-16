@@ -1,7 +1,9 @@
 <?php
 
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
@@ -107,7 +109,13 @@ it('locks the event before reading its location invalidation snapshot', function
 it('preserves the owner-visible primary location while resolving the public primary venue', function (): void {
     $privateVenue = Venue::factory()->create();
     $publicVenue = Venue::factory()->create();
-    $event = Event::factory()->create(['default_venue_id' => null]);
+    $event = Event::factory()->create([
+        'default_venue_id' => null,
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
     foreach ($event->locations()->get() as $location) {
         $location->delete();
     }
@@ -128,12 +136,22 @@ it('preserves the owner-visible primary location while resolving the public prim
         'sort_order' => 1,
     ]);
 
-    $event->load('primaryLocation');
+    $event->load(['institution', 'primaryLocation']);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $occurrence->load('locations');
+    $leaf = new PublicScheduleLeaf($event, $occurrence);
 
     expect($event->primaryLocation?->getKey())->toBe($private->getKey())
+        ->and($leaf->effectiveVenueId())->toBe($publicVenue->getKey())
         ->and($event->primaryLocationVenueId())->toBe($publicVenue->getKey())
         ->and($event->primaryLocation?->getKey())->toBe($private->getKey())
         ->and($event->publicPrimaryLocation?->venue_id)->toBe($publicVenue->getKey());
+
+    $payload = EventPayloadData::fromModel($event)->toArray();
+
+    expect($payload)->not->toHaveKey('primary_location')
+        ->and($payload)->not->toHaveKey('public_primary_location')
+        ->and($event->primaryLocation?->getKey())->toBe($private->getKey());
 
     $event->syncLocation((string) $privateVenue->getKey());
 
