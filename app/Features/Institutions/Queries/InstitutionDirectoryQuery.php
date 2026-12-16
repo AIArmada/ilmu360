@@ -177,6 +177,7 @@ final readonly class InstitutionDirectoryQuery
                 'institusi',
                 $search,
                 ! $followedOnly && ! $this->hasLocationFilter($locationIds),
+                ranked: true,
             );
         }
 

@@ -289,3 +289,45 @@ it('matches tokens across distinct institution aliases without correlated nickna
         ->and($search->toSql())->toContain('"institutions"."id" in (select "institution_id" from "institution_names"')
         ->not->toContain('"institutions"."id" = "institution_names"."institution_id"');
 });
+
+it('selects an exact ranked institution page and total without repeating the ranking scan', function (): void {
+    config()->set('discovery.search.driver', 'database');
+    $first = Institution::factory()->create(['name' => 'Masjid Al Hidayah Alpha', 'status' => 'verified']);
+    $second = Institution::factory()->create(['name' => 'Masjid Al Hidayah Beta', 'status' => 'verified']);
+    $directory = app(InstitutionDirectoryQuery::class);
+    $paginate = fn (int $page) => $directory->paginate(
+        search: 'Hidayh',
+        locationIds: [],
+        followedOnly: true,
+        followingInstitutionIds: [(string) $first->getKey(), (string) $second->getKey()],
+        page: $page,
+        paginationMeta: institutionDirectoryPaginationMeta(),
+        perPage: 1,
+    );
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $page = $paginate(1);
+        $ranked = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'institution_alias_scores'));
+        $next = $paginate(2);
+        $empty = $paginate(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page->total())->toBe(2)
+        ->and($page->count())->toBe(1)
+        ->and($next->total())->toBe(2)
+        ->and($next->count())->toBe(1)
+        ->and($page->items()[0]->getKey())->not->toBe($next->items()[0]->getKey())
+        ->and($empty->total())->toBe(2)
+        ->and($empty->items())->toBeEmpty()
+        ->and($ranked)->toHaveCount(1)
+        ->and($ranked->first())->toContain('count(*) over () as matching_total')
+        ->and($page->items()[0]->getAttributes())->not->toHaveKey('matching_total')
+        ->and($page->items()[0]->getRawOriginal())->not->toHaveKey('matching_total');
+});

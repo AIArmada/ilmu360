@@ -152,7 +152,7 @@ final readonly class ReferenceDirectoryQuery
             $base = $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds);
             $query = $this->searchService->applyPublicFuzzySearch(clone $base, $normalizedSearch);
 
-            return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'rujukan', $normalizedSearch, ! $followedOnly);
+            return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'rujukan', $normalizedSearch, ! $followedOnly, ranked: true);
         }
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(

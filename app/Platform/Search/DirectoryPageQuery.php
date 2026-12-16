@@ -40,12 +40,12 @@ final class DirectoryPageQuery
      * @param  'institusi'|'rujukan'|'tempat'  $surface
      * @return LengthAwarePaginator<int, TModel>
      */
-    public static function paginateSearch(Builder $query, Builder $hydrationQuery, int $page, int $perPage, array $paginationMeta, string $surface, string $search, bool $cacheable = true): LengthAwarePaginator
+    public static function paginateSearch(Builder $query, Builder $hydrationQuery, int $page, int $perPage, array $paginationMeta, string $surface, string $search, bool $cacheable = true, bool $ranked = false): LengthAwarePaginator
     {
         $page = DiscoveryPageBounds::validate($page, $perPage);
 
         if (! $cacheable || ! (bool) config('discovery.cache.enabled', true) || $page !== 1 || $perPage > 50 || mb_strlen($search) > 200 || OwnerContext::resolve() instanceof Model || $query->getModel()->getConnection()->transactionLevel() > 0) {
-            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+            return self::paginateLiveSearch($query, $page, $perPage, $paginationMeta, $surface, $ranked);
         }
 
         $started = hrtime(true);
@@ -56,7 +56,7 @@ final class DirectoryPageQuery
         };
 
         if (! is_string($versionKey) || $versionKey === '') {
-            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+            return self::paginateLiveSearch($query, $page, $perPage, $paginationMeta, $surface, $ranked);
         }
 
         $model = $query->getModel();
@@ -70,7 +70,7 @@ final class DirectoryPageQuery
         try {
             $generation = $cache->version($versionKey);
         } catch (Throwable) {
-            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+            return self::paginateLiveSearch($query, $page, $perPage, $paginationMeta, $surface, $ranked);
         }
 
         $countMs = 0.0;
@@ -81,7 +81,13 @@ final class DirectoryPageQuery
             $versionKey,
             $key,
             (int) config('discovery.cache.ttls.search_public', 300),
-            static function () use ($selection, $query, $column, $perPage, &$countMs, &$countExecuted): array {
+            static function () use ($selection, $query, $column, $perPage, $ranked, &$countMs, &$countExecuted): array {
+                if ($ranked) {
+                    $countExecuted = true;
+
+                    return self::rankedPageSelection($query, $perPage);
+                }
+
                 $ids = (clone $selection)->limit($perPage)->pluck($column)
                     ->map(static fn (mixed $id): string => (string) $id)->values()->all();
                 $countStarted = hrtime(true);
@@ -106,12 +112,70 @@ final class DirectoryPageQuery
         }
 
         if ($currentGeneration !== $generation || $items->count() !== count($result['ids'])) {
-            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+            return self::paginateLiveSearch($query, $page, $perPage, $paginationMeta, $surface, $ranked);
         }
 
         DiscoveryPerformance::directoryPage($surface, max(0.0, (hrtime(true) - $started) / 1_000_000 - $countMs), $countMs, $items->count(), $result['total'], $countExecuted);
 
         return new LengthAwarePaginator($items, $result['total'], $perPage, $page, $paginationMeta);
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
+     * @param  'institusi'|'rujukan'|'tempat'  $surface
+     * @return LengthAwarePaginator<int, TModel>
+     */
+    private static function paginateLiveSearch(Builder $query, int $page, int $perPage, array $paginationMeta, string $surface, bool $ranked): LengthAwarePaginator
+    {
+        if (! $ranked) {
+            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+        }
+
+        $started = hrtime(true);
+        $selection = clone $query;
+
+        if ($selection->getQuery()->columns === null) {
+            $selection->select($selection->getModel()->qualifyColumn('*'));
+        }
+
+        $items = $selection->selectRaw('count(*) over () as matching_total')->forPage($page, $perPage)->get();
+        $first = $items->first();
+        $total = $first instanceof Model
+            ? (int) $first->getAttribute('matching_total')
+            : ($page === 1 ? 0 : (clone $query)->reorder()->count());
+
+        foreach ($items as $item) {
+            $item->offsetUnset('matching_total');
+            $item->syncOriginal();
+        }
+
+        DiscoveryPerformance::directoryPage($surface, (hrtime(true) - $started) / 1_000_000, 0.0, $items->count(), $total, true);
+
+        return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
+    }
+
+    /**
+     * @param  Builder<*>  $query
+     * @return array{ids: list<string>, total: int}
+     */
+    private static function rankedPageSelection(Builder $query, int $perPage): array
+    {
+        $model = $query->getModel();
+        $column = $model->qualifyColumn($model->getKeyName());
+        $rows = (clone $query)->withoutEagerLoads()->select($column.' as discovery_id')->toBase()
+            ->selectRaw('count(*) over () as matching_total')
+            ->limit($perPage)
+            ->get();
+        $first = $rows->first();
+        $total = $first !== null ? (int) $first->matching_total : 0;
+
+        return [
+            'ids' => $rows->map(static fn (object $row): string => (string) $row->discovery_id)->values()->all(),
+            'total' => $total,
+        ];
     }
 
     /**

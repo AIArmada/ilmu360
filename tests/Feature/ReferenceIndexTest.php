@@ -5,6 +5,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
+use App\Features\References\Queries\ReferenceDirectoryQuery;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -497,4 +498,45 @@ it('evaluates each author-name candidate set once per distinct search pattern', 
     $edition->update(['status' => 'rejected']);
 
     expect($query->pluck('references.id')->all())->toBe([$work->getKey()]);
+});
+
+it('selects an exact ranked reference page and total without repeating author ranking', function (): void {
+    config()->set('discovery.search.driver', 'database');
+    $first = Reference::factory()->create(['title' => 'Bulugh al Maram Alpha', 'status' => 'verified', 'published_at' => now()]);
+    $second = Reference::factory()->create(['title' => 'Bulugh al Maram Beta', 'status' => 'verified', 'published_at' => now()]);
+    $directory = app(ReferenceDirectoryQuery::class);
+    $paginate = fn (int $page) => $directory->paginate(
+        search: 'Bulugh al Mram',
+        followedOnly: true,
+        followingReferenceIds: [(string) $first->getKey(), (string) $second->getKey()],
+        page: $page,
+        paginationMeta: ['path' => '/rujukan', 'query' => []],
+        perPage: 1,
+    );
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $page = $paginate(1);
+        $ranked = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'fuzzy_author_scores'));
+        $next = $paginate(2);
+        $empty = $paginate(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page->total())->toBe(2)
+        ->and($page->count())->toBe(1)
+        ->and($next->total())->toBe(2)
+        ->and($next->count())->toBe(1)
+        ->and($page->items()[0]->getKey())->not->toBe($next->items()[0]->getKey())
+        ->and($empty->total())->toBe(2)
+        ->and($empty->items())->toBeEmpty()
+        ->and($ranked)->toHaveCount(1)
+        ->and($ranked->first())->toContain('count(*) over () as matching_total')
+        ->and($page->items()[0]->getAttributes())->not->toHaveKey('matching_total')
+        ->and($page->items()[0]->getRawOriginal())->not->toHaveKey('matching_total');
 });
