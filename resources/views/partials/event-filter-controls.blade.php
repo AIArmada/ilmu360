@@ -24,7 +24,7 @@
     <div class="contents" x-show="draft.timing_mode === 'absolute'" x-cloak>
         @foreach(['starts_time_from' => __('Masa Dari'), 'starts_time_until' => __('Masa Hingga')] as $field => $label)
             <label class="block text-xs font-bold text-slate-700">{{ $label }}
-                <input type="time" wire:model.live="filterData.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
+                <input type="time" x-model="draft.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
             </label>
         @endforeach
     </div>
