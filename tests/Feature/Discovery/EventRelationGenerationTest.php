@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageSyncEventLocationsAction;
+use AIArmada\Events\Features\Venues\Api\EventLocationSelection;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Events\Actions\Authoring\SyncEventAssociationsAction;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Actions\Authoring\SyncEventLanguagesAction;
@@ -128,6 +132,107 @@ it('bumps schedule generation when event primary location changes, and only then
         $action->sync((string) $event->getKey(), (string) $venue->getKey());
 
         expect(eventRelationScheduleVersion())->toBe($afterSync);
+    });
+});
+
+it('bumps schedule generation when occurrence locations change, and only then', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    OwnerContext::withOwner(null, function (): void {
+        $event = eventRelationPublicEvent();
+        $occurrence = $event->occurrences()->firstOrFail();
+        $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+        $writer = app(PackageSyncEventLocationsAction::class);
+        $initial = eventRelationScheduleVersion();
+
+        $writer->syncScope($occurrence, [new EventLocationSelection((string) $venue->getKey(), null)]);
+
+        $afterSync = eventRelationScheduleVersion();
+
+        expect($afterSync)->not->toBe($initial);
+
+        $writer->syncScope($occurrence, [new EventLocationSelection((string) $venue->getKey(), null)]);
+
+        expect(eventRelationScheduleVersion())->toBe($afterSync);
+
+        $writer->syncScope($occurrence, []);
+
+        expect(eventRelationScheduleVersion())->not->toBe($afterSync);
+    });
+});
+
+it('bumps schedule generation when session locations change', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    OwnerContext::withOwner(null, function (): void {
+        $session = EventSession::factory()->create();
+        $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+        $writer = app(PackageSyncEventLocationsAction::class);
+        $initial = eventRelationScheduleVersion();
+
+        $writer->syncScope($session, [new EventLocationSelection((string) $venue->getKey(), null)]);
+
+        expect(eventRelationScheduleVersion())->not->toBe($initial);
+    });
+});
+
+it('rolls back occurrence location generation bumps with the outer transaction', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    OwnerContext::withOwner(null, function (): void {
+        $event = eventRelationPublicEvent();
+        $occurrence = $event->occurrences()->firstOrFail();
+        $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+        $initial = eventRelationScheduleVersion();
+
+        DB::beginTransaction();
+
+        try {
+            app(PackageSyncEventLocationsAction::class)
+                ->syncScope($occurrence, [new EventLocationSelection((string) $venue->getKey(), null)]);
+
+            expect(eventRelationScheduleVersion())->not->toBe($initial);
+        } finally {
+            DB::rollBack();
+        }
+
+        expect(eventRelationScheduleVersion())->toBe($initial)
+            ->and(EventLocation::query()
+                ->where('event_occurrence_id', $occurrence->getKey())
+                ->exists())->toBeFalse();
+    });
+});
+
+it('bumps schedule generation when event locations are written or deleted directly', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    OwnerContext::withOwner(null, function (): void {
+        $event = eventRelationPublicEvent();
+        $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+        $initial = eventRelationScheduleVersion();
+
+        $location = EventLocation::factory()->create([
+            'event_id' => $event->getKey(),
+            'venue_id' => $venue->getKey(),
+        ]);
+
+        $afterCreate = eventRelationScheduleVersion();
+
+        expect($afterCreate)->not->toBe($initial);
+
+        $location->update(['sort_order' => 1]);
+
+        $afterUpdate = eventRelationScheduleVersion();
+
+        expect($afterUpdate)->not->toBe($afterCreate);
+
+        $location->delete();
+
+        expect(eventRelationScheduleVersion())->not->toBe($afterUpdate);
     });
 });
 

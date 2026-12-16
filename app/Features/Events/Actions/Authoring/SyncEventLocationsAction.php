@@ -7,34 +7,27 @@ namespace App\Features\Events\Actions\Authoring;
 use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageWriter;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Platform\EventWriteGuard;
-use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * Owns event-level event_locations rows behind Event::syncLocation and the
- * default-venue selection observer.
+ * default-venue selection observer. Listing invalidation for every scope
+ * (event, occurrence, session) is owned by EventLocationObserver so the
+ * generation bump commits or rolls back with the location write itself.
  */
 final readonly class SyncEventLocationsAction implements EventLocations
 {
-    public function __construct(
-        private PackageWriter $writer,
-        private PublicListingsCacheInvalidator $listings,
-    ) {}
+    public function __construct(private PackageWriter $writer) {}
 
     /** @param list<string> $spaceIds */
     public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
     {
         (new Event)->getConnection()->transaction(function () use ($eventId, $venueId, $spaceIds): void {
             EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
-            $before = $this->locationSnapshot($eventId);
 
             $this->writer->sync($eventId, $venueId, $spaceIds);
-
-            if ($this->locationSnapshot($eventId) !== $before) {
-                $this->listings->bustMajlisListing();
-            }
         });
     }
 
@@ -57,13 +50,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         return (new Event)->getConnection()->transaction(function () use ($eventId): bool {
             $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
-            $changed = $this->syncLockedPrimaryFromSelection($event);
-
-            if ($changed) {
-                $this->listings->bustMajlisListing();
-            }
-
-            return $changed;
+            return $this->syncLockedPrimaryFromSelection($event);
         });
     }
 
@@ -109,30 +96,5 @@ final readonly class SyncEventLocationsAction implements EventLocations
         $this->writer->sync($eventId, $venueId, []);
 
         return true;
-    }
-
-    /**
-     * @return list<array{role: string, venue_id: string, venue_space_id: string, venue_space_type_id: string, status: string, visibility: string, sort_order: int}>
-     */
-    private function locationSnapshot(string $eventId): array
-    {
-        return array_values(EventLocation::query()
-            ->where('event_id', $eventId)
-            ->whereNull('event_occurrence_id')
-            ->whereNull('event_session_id')
-            ->orderBy('location_role')
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get(['location_role', 'venue_id', 'venue_space_id', 'venue_space_type_id', 'status', 'visibility', 'sort_order'])
-            ->map(static fn (EventLocation $location): array => [
-                'role' => (string) $location->getAttribute('location_role'),
-                'venue_id' => (string) ($location->getAttribute('venue_id') ?? ''),
-                'venue_space_id' => (string) ($location->getAttribute('venue_space_id') ?? ''),
-                'venue_space_type_id' => (string) ($location->getAttribute('venue_space_type_id') ?? ''),
-                'status' => (string) ($location->getAttribute('status') ?? ''),
-                'visibility' => (string) ($location->getAttribute('visibility') ?? ''),
-                'sort_order' => (int) ($location->getAttribute('sort_order') ?? 0),
-            ])
-            ->all());
     }
 }

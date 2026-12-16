@@ -11,6 +11,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\FilamentEvents\Resources\EventAttendanceResource;
 use AIArmada\FilamentEvents\Resources\EventChangeLogResource;
 use AIArmada\FilamentEvents\Resources\EventOccurrenceResource;
@@ -165,6 +166,7 @@ use App\Features\Events\Notifications\EventNotificationService;
 use App\Features\Events\Notifications\EventOccurrenceReviewNotifier;
 use App\Features\Events\Observers\EventKeyPersonObserver;
 use App\Features\Events\Observers\EventLifecycleObserver;
+use App\Features\Events\Observers\EventLocationObserver;
 use App\Features\Events\Observers\EventLocationSyncObserver;
 use App\Features\Events\Observers\EventObserver;
 use App\Features\Events\Observers\EventOccurrenceFeaturedObserver;
@@ -444,6 +446,7 @@ class FeatureServiceProvider extends FeatureModule
             'series' => Series::class,
         ]);
 
+        EventLocation::observe(EventLocationObserver::class);
         Event::observe(EventLocationSyncObserver::class);
         Event::observe(EventLifecycleObserver::class);
         Event::observe(EventObserver::class);
