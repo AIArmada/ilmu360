@@ -9,6 +9,14 @@ on:
       release_gate:
         type: boolean
         required: true
+      postgres_image:
+        description: Immutable official PostgreSQL image reference selected by the caller preflight
+        type: string
+        required: true
+      redis_image:
+        description: Immutable official Redis image reference selected by the caller preflight
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       workload:
@@ -51,9 +59,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  preflight:
+    name: Registry preflight
+    if: ${{ !inputs.release_gate && (github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    uses: ./.github/workflows/registry-preflight.yml
+    with:
+      runner: ${{ inputs.runner || 'ubuntu-latest' }}
+
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: inputs.release_gate || github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: preflight
+    if: ${{ always() && !cancelled() && (inputs.release_gate || needs.preflight.result == 'success') && (inputs.release_gate || github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 240
     strategy:
@@ -62,7 +78,7 @@ jobs:
         tier: ${{ fromJSON(inputs.release_gate && '["baseline","growth"]' || (github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && '["baseline"]' || inputs.workload == 'scale' && '["scale"]' || inputs.workload == 'stress' && '["stress"]' || '["baseline","growth"]') }}
     services:
       postgres:
-        image: postgres:19
+        image: ${{ inputs.release_gate && inputs.postgres_image || needs.preflight.outputs.postgres_image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -76,7 +92,7 @@ jobs:
           --health-timeout 2s
           --health-retries 30
       redis:
-        image: redis:8
+        image: ${{ inputs.release_gate && inputs.redis_image || needs.preflight.outputs.redis_image }}
         ports:
           - 6379:6379
         options: >-
@@ -126,7 +142,16 @@ jobs:
       DISCOVERY_REQUESTED_REPETITIONS: ${{ inputs.repetitions || '1' }}
       DISCOVERY_MODE: ${{ inputs.mode || 'mixed' }}
       DISCOVERY_CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+      POSTGRES_IMAGE: ${{ inputs.release_gate && inputs.postgres_image || needs.preflight.outputs.postgres_image }}
+      REDIS_IMAGE: ${{ inputs.release_gate && inputs.redis_image || needs.preflight.outputs.redis_image }}
     steps:
+      - name: Record selected service images
+        run: |
+          test -n "$POSTGRES_IMAGE"
+          test -n "$REDIS_IMAGE"
+          echo "postgres_image=$POSTGRES_IMAGE"
+          echo "redis_image=$REDIS_IMAGE"
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}

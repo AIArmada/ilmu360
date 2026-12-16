@@ -101,6 +101,8 @@ jobs:
             discovery-release:
               - '.github/discovery-normalized-revision'
               - '.github/workflows/discovery-benchmarks.yml'
+              - '.github/workflows/registry-preflight.yml'
+              - '.github/scripts/resolve-registry-images.sh'
               - 'scripts/*discovery*'
             php:
               - '**/*.php'
@@ -204,6 +206,12 @@ jobs:
           lookup-only: true
 
 
+  preflight:
+    name: Registry preflight
+    needs: changes
+    if: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency'))) }}
+    uses: ./.github/workflows/registry-preflight.yml
+
   workflow-lint:
     name: Validate workflow configuration
     needs: changes
@@ -227,6 +235,7 @@ jobs:
       - name: Verify discovery benchmark contracts
         run: |
           python3 scripts/test-benchmark-public-discovery.py
+          bash -n .github/scripts/resolve-registry-images.sh
           php scripts/test-discovery-plan-query-shapes.php
           for script in scripts/*discovery*; do
             case "$script" in
@@ -554,13 +563,13 @@ jobs:
 
   commerce-contract-tests:
     name: Commerce targeted integration contracts
-    needs: [changes, dependencies]
-    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+    needs: [changes, dependencies, preflight]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && needs.preflight.result == 'success' && needs.preflight.outputs.postgres_image != '' && needs.preflight.outputs.redis_image != '' && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:19
+        image: ${{ needs.preflight.outputs.postgres_image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -575,7 +584,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
       redis:
-        image: redis:8
+        image: ${{ needs.preflight.outputs.redis_image }}
         ports:
           - 6379:6379
         options: >-
@@ -1065,13 +1074,13 @@ jobs:
 
   tests:
     name: Dune test shard ${{ matrix.shard }}/12
-    needs: [changes, dependencies, dune-discovery, dune-frontend]
-    if: always() && !cancelled() && needs.dune-discovery.result == 'success' && needs.dune-frontend.result == 'success'
+    needs: [changes, dependencies, dune-discovery, dune-frontend, preflight]
+    if: always() && !cancelled() && needs.dune-discovery.result == 'success' && needs.dune-frontend.result == 'success' && needs.preflight.result == 'success' && needs.preflight.outputs.postgres_image != '' && needs.preflight.outputs.redis_image != ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:19
+        image: ${{ needs.preflight.outputs.postgres_image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1086,7 +1095,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
       redis:
-        image: redis:8
+        image: ${{ needs.preflight.outputs.redis_image }}
         ports:
           - 6379:6379
         options: >-
@@ -1202,13 +1211,13 @@ jobs:
           if-no-files-found: error
   database-seeder:
     name: Verify DatabaseSeeder
-    needs: [changes, dependencies]
-    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.full-suite == 'true'
+    needs: [changes, dependencies, preflight]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && needs.preflight.result == 'success' && needs.preflight.outputs.postgres_image != '' && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:19
+        image: ${{ needs.preflight.outputs.postgres_image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1266,16 +1275,17 @@ jobs:
 
   browser:
     name: Runtime browser and HTTP prerequisites
-    needs: [changes, dependencies, dune-frontend]
+    needs: [changes, dependencies, dune-frontend, preflight]
     if: >-
-      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      && needs.preflight.result == 'success' && needs.preflight.outputs.postgres_image != ''
       && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
       && needs.changes.outputs.full-suite == 'true' && needs.dune-frontend.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:19
+        image: ${{ needs.preflight.outputs.postgres_image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1406,15 +1416,17 @@ jobs:
         run: vendor/bin/dune tests:reconcile "$RUNNER_TEMP/dune-discovery" "$RUNNER_TEMP"/dune-shards/dune-test-shard-*
   discovery-release:
     name: Discovery release acceptance
-    needs: changes
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency'))
+    needs: [changes, preflight]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.preflight.outputs.postgres_image != '' && needs.preflight.outputs.redis_image != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency')) }}
     uses: ./.github/workflows/discovery-benchmarks.yml
     with:
       release_gate: true
+      postgres_image: ${{ needs.preflight.outputs.postgres_image }}
+      redis_image: ${{ needs.preflight.outputs.redis_image }}
     secrets: inherit
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, dune-frontend, tests, dune-reconcile, database-seeder, browser, discovery-release]
+    needs: [changes, preflight, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, dune-frontend, tests, dune-reconcile, database-seeder, browser, discovery-release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1427,10 +1439,21 @@ jobs:
           DISCOVERY_TRUSTED: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
           WORKFLOWS_EXPECTED: ${{ needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch' }}
           TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
+          PREFLIGHT_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency'))) }}
+          POSTGRES_IMAGE: ${{ needs.preflight.outputs.postgres_image }}
+          REDIS_IMAGE: ${{ needs.preflight.outputs.redis_image }}
           DUNE_EXPECTED: ${{ needs.changes.outputs.dune == 'true' || needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
+          if [[ "$PREFLIGHT_EXPECTED" == true ]]; then
+            jq -e '.preflight.result == "success"' <<< "$RESULTS"
+            test -n "$POSTGRES_IMAGE"
+            test -n "$REDIS_IMAGE"
+          fi
+          if [[ "$TESTS_EXPECTED" == true ]]; then
+            jq -e '.["commerce-contract-tests"].result == "success"' <<< "$RESULTS"
+          fi
           if [[ "$WORKFLOWS_EXPECTED" == true ]]; then
             jq -e '.["workflow-lint"].result == "success"' <<< "$RESULTS"
           fi

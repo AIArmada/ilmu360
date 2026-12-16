@@ -1739,6 +1739,135 @@ exit "${FAKE_PSQL_EXIT:-0}"
             self.assertIn("Hosted GitHub runners cannot emit controlled-hardware certification", process.stderr)
 
 
+class RegistryPreflightTest(unittest.TestCase):
+    repo_root = pathlib.Path(__file__).resolve().parents[1]
+    script_path = repo_root / ".github" / "scripts" / "resolve-registry-images.sh"
+
+    def run_resolver(self, scenario):
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            bin_dir = base / "bin"
+            bin_dir.mkdir()
+            stub = pathlib.Path(bin_dir / "docker")
+            stub.write_text("""#!/usr/bin/env bash
+echo "docker $*" >> "$FAKE_CALL_LOG"
+scenario="${FAKE_REGISTRY_SCENARIO:-ecr_ok}"
+if [[ "$1" == "pull" ]]; then
+    ref="$2"
+    case "$scenario" in
+        both_fail) echo "pull access denied" >&2; exit 1 ;;
+        hub_fallback) [[ "$ref" == public.ecr.aws/* ]] && { echo "dial tcp: i/o timeout" >&2; exit 1; } ;;
+    esac
+    exit 0
+fi
+if [[ "$1" == "image" && "$2" == "inspect" ]]; then
+    arguments="$*"
+    ref="${!#}"
+    if [[ "$arguments" == *"RepoDigests"* ]]; then
+        repo="${ref%:*}"
+        name="${repo##*/}"
+        if [[ "$scenario" == "malformed_digest" && "$ref" == public.ecr.aws/* ]]; then
+            printf '%s@sha256:not-hex\n' "$repo"
+            exit 0
+        fi
+        if [[ "$scenario" == "hub_fallback" ]]; then
+            printf 'docker.io/library/hello-world@sha256:%s\n' "$(printf 'c%.0s' "$(seq 64)")"
+            printf '%s@sha256:%s\n' "$name" "$(printf 'b%.0s' "$(seq 64)")"
+            exit 0
+        fi
+        printf '%s@sha256:%s\n' "$repo" "$(printf 'a%.0s' "$(seq 64)")"
+        exit 0
+    fi
+    if [[ "$arguments" == *"{{.Os}}"* ]]; then echo linux; exit 0; fi
+    if [[ "$arguments" == *"{{.Architecture}}"* ]]; then echo amd64; exit 0; fi
+    exit 0
+fi
+if [[ "$1" == "run" ]]; then
+    arguments="$*"
+    if [[ "$arguments" == *"postgres --version"* ]]; then
+        if [[ "$scenario" == "version_mismatch" ]]; then echo "postgres (PostgreSQL) 18.1"; else echo "postgres (PostgreSQL) 19.1"; fi
+        exit 0
+    fi
+    if [[ "$arguments" == *"redis-server --version"* ]]; then echo "Redis server v=8.0.0"; exit 0; fi
+    exit 0
+fi
+exit 0
+""")
+            stub.chmod(0o755)
+            output = base / "github-output"
+            output.write_text("")
+            call_log = base / "calls.log"
+            env = {
+                "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
+                "FAKE_CALL_LOG": str(call_log),
+                "FAKE_REGISTRY_SCENARIO": scenario,
+                "GITHUB_OUTPUT": str(output),
+                "REGISTRY_PULL_ATTEMPTS": "1",
+                "REGISTRY_RETRY_DELAY_SECONDS": "0",
+                "REGISTRY_PULL_TIMEOUT": "10",
+                "REGISTRY_OP_TIMEOUT": "10",
+            }
+            process = subprocess.run(
+                ["bash", str(self.script_path)], env=env, capture_output=True, text=True, check=False,
+            )
+            return process, output.read_text(), call_log.read_text() if call_log.exists() else ""
+
+    def test_ecr_preferred_and_outputs_immutable_refs(self):
+        process, output, calls = self.run_resolver("ecr_ok")
+
+        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+        self.assertIn(f"postgres_image=public.ecr.aws/docker/library/postgres@sha256:{'a' * 64}", output)
+        self.assertIn(f"redis_image=public.ecr.aws/docker/library/redis@sha256:{'a' * 64}", output)
+        self.assertNotIn("docker.io", calls)
+        self.assertIn("--pull=never", calls)
+
+    def test_hub_fallback_normalizes_familiar_name_and_skips_foreign_repodigests(self):
+        process, output, calls = self.run_resolver("hub_fallback")
+
+        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+        self.assertIn(f"postgres_image=docker.io/library/postgres@sha256:{'b' * 64}", output)
+        self.assertIn(f"redis_image=docker.io/library/redis@sha256:{'b' * 64}", output)
+        self.assertIn("public.ecr.aws/docker/library/postgres:19", calls)
+
+    def test_malformed_ecr_digest_falls_back_to_hub(self):
+        process, output, _calls = self.run_resolver("malformed_digest")
+
+        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+        self.assertIn(f"postgres_image=docker.io/library/postgres@sha256:{'a' * 64}", output)
+
+    def test_version_mismatch_fails_closed_without_outputs(self):
+        process, output, _calls = self.run_resolver("version_mismatch")
+
+        self.assertNotEqual(process.returncode, 0)
+        self.assertNotIn("postgres_image=", output)
+
+    def test_both_registries_failing_fails_closed_without_outputs(self):
+        process, output, _calls = self.run_resolver("both_fail")
+
+        self.assertNotEqual(process.returncode, 0)
+        self.assertNotIn("postgres_image=", output)
+        self.assertIn("failed to resolve an official postgres:19", process.stderr)
+
+    def test_workflows_gate_services_on_preflight_immutable_refs(self):
+        quality = (self.repo_root / ".github/workflows/quality.yml").read_text()
+        discovery = (self.repo_root / ".github/workflows/discovery-benchmarks.yml").read_text()
+        preflight = (self.repo_root / ".github/workflows/registry-preflight.yml").read_text()
+
+        for text in (quality, discovery):
+            self.assertNotIn("image: postgres:19", text)
+            self.assertNotIn("image: redis:8", text)
+            self.assertIn("needs.preflight.outputs.postgres_image", text)
+            self.assertIn("needs.preflight.outputs.redis_image", text)
+        self.assertIn("uses: ./.github/workflows/registry-preflight.yml", quality)
+        self.assertIn("uses: ./.github/workflows/registry-preflight.yml", discovery)
+        self.assertGreaterEqual(quality.count("needs.preflight.result == 'success'"), 5)
+        self.assertIn("postgres_image: ${{ needs.preflight.outputs.postgres_image }}", quality)
+        self.assertIn("inputs.postgres_image", discovery)
+        self.assertIn("inputs.redis_image", discovery)
+        self.assertIn("contents: read", preflight)
+        self.assertNotIn("services:", preflight)
+
+
 class WriterInventoryTest(unittest.TestCase):
     def test_platform_observers_shared_writers_and_cross_feature_calls_are_inventory_candidates(self):
         files = {
