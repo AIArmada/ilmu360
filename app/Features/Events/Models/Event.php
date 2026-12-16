@@ -1670,7 +1670,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $primaryLocationVenueId = $this->primaryLocationVenueId();
 
         if ($primaryLocationVenueId !== null) {
-            if ($this->relationLoaded('primaryLocationVenue')) {
+            if ($this->relationLoaded('primaryLocationVenue') && (string) $this->primaryLocationVenue?->getKey() === $primaryLocationVenueId) {
                 return $this->primaryLocationVenue?->primaryAddress();
             }
 
@@ -1697,7 +1697,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $primaryLocationVenueId = $this->primaryLocationVenueId();
 
         if ($primaryLocationVenueId !== null) {
-            if ($this->relationLoaded('primaryLocationVenue')) {
+            if ($this->relationLoaded('primaryLocationVenue') && (string) $this->primaryLocationVenue?->getKey() === $primaryLocationVenueId) {
                 return $this->primaryLocationVenue?->name;
             }
 
