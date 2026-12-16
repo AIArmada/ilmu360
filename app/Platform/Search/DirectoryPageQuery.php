@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Platform\Search;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +28,72 @@ final class DirectoryPageQuery
         $items = (clone $query)->forPage($page, $perPage)->get();
 
         return self::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started);
+    }
+
+
+    /**
+     * @template TModel of Model
+     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>  $hydrationQuery
+     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
+     * @param  'rujukan'|'tempat'  $surface
+     * @return LengthAwarePaginator<int, TModel>
+     */
+    public static function paginateSearch(Builder $query, Builder $hydrationQuery, int $page, int $perPage, array $paginationMeta, string $surface, string $search, bool $cacheable = true): LengthAwarePaginator
+    {
+        $page = DiscoveryPageBounds::validate($page, $perPage);
+
+        if (! $cacheable || $page !== 1 || $perPage > 50 || mb_strlen($search) > 200 || OwnerContext::resolve() instanceof Model) {
+            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+        }
+
+        $started = hrtime(true);
+        $versionKey = $surface === 'rujukan'
+            ? config('discovery.cache.versions.references_search', 'discovery:v:references:search')
+            : config('discovery.cache.versions.venues_search', 'discovery:v:venues:search');
+
+        if (! is_string($versionKey) || $versionKey === '') {
+            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+        }
+
+        $model = $query->getModel();
+        $column = $model->qualifyColumn($model->getKeyName());
+        $selection = (clone $query)->withoutEagerLoads()->select($column)->toBase();
+        $key = 'discovery:directory:search-page:'.$surface.':'.hash('sha256', serialize([
+            $selection->toSql(), $selection->getBindings(), $perPage,
+        ]));
+        $countMs = 0.0;
+        $countExecuted = false;
+
+        $result = app(DiscoveryCache::class)->remember(
+            $versionKey,
+            $key,
+            (int) config('discovery.cache.ttls.search_public', 300),
+            static function () use ($selection, $query, $column, $perPage, &$countMs, &$countExecuted): array {
+                $ids = (clone $selection)->limit($perPage)->pluck($column)
+                    ->map(static fn (mixed $id): string => (string) $id)->values()->all();
+                $countStarted = hrtime(true);
+                $countExecuted = count($ids) === $perPage;
+                $total = $countExecuted ? (clone $query)->reorder()->count() : count($ids);
+                $countMs = (hrtime(true) - $countStarted) / 1_000_000;
+
+                return ['ids' => $ids, 'total' => $total];
+            },
+        );
+
+        $positions = array_flip($result['ids']);
+        $items = $result['ids'] === []
+            ? $model->newCollection()
+            : (clone $hydrationQuery)->whereIn($column, $result['ids'])->get()
+                ->sortBy(static fn (Model $item): int => $positions[(string) $item->getKey()] ?? PHP_INT_MAX)->values();
+
+        if ($items->count() !== count($result['ids'])) {
+            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+        }
+
+        DiscoveryPerformance::directoryPage($surface, max(0.0, (hrtime(true) - $started) / 1_000_000 - $countMs), $countMs, $items->count(), $result['total'], $countExecuted);
+
+        return new LengthAwarePaginator($items, $result['total'], $perPage, $page, $paginationMeta);
     }
 
     /**

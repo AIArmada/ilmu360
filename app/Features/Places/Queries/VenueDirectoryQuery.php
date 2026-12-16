@@ -125,11 +125,12 @@ final readonly class VenueDirectoryQuery
         ?array $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
-        $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
-        $query = $this->searchService->applyPublicSearch($query, $search)
+        $base = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
+        $query = $this->searchService->applyPublicSearch(clone $base, $search)
             ->orderBy('venues.name')->orderBy('venues.id');
 
-        return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'tempat', $search, $latitude === null && $longitude === null && $bounds === null && $polygon === null)
+            ->appends($paginationMeta['query']);
     }
 
     /**
@@ -153,9 +154,11 @@ final readonly class VenueDirectoryQuery
         ?array $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
-        $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
+        $base = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
+        $query = $this->searchService->applyPublicFuzzySearch(clone $base, $search);
 
-        return $this->paginateQuery($this->searchService->applyPublicFuzzySearch($query, $search), $page, $paginationMeta, $perPage);
+        return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'tempat', $search, $latitude === null && $longitude === null && $bounds === null && $polygon === null)
+            ->appends($paginationMeta['query']);
     }
 
     /**

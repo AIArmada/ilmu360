@@ -29,6 +29,7 @@ use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
 use App\Platform\Language\Models\Language;
+use App\Platform\Search\DirectoryPageQuery;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
@@ -665,4 +666,46 @@ it('invalidates address-dependent generations during canonical address attachmen
     }
 
     expect(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('caches only bounded public search page keys and totals and reselects after committed mutations', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $first = Reference::factory()->create(['title' => 'Cache Probe Alpha', 'status' => 'verified', 'published_at' => now()]);
+    $second = Reference::factory()->create(['title' => 'Cache Probe Beta', 'status' => 'verified', 'published_at' => now()]);
+    $base = Reference::query()->active();
+    $query = (clone $base)->where('references.title', 'like', 'Cache Probe%')->orderBy('references.title')->orderBy('references.id');
+    $paginate = fn () => DirectoryPageQuery::paginateSearch($query, $base, 1, 1, ['path' => '/', 'query' => []], 'rujukan', 'Cache Probe');
+    $cold = $paginate();
+
+    expect($cold->total())->toBe(2)
+        ->and($cold->items()[0]->getKey())->toBe($first->getKey());
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $warm = $paginate();
+        $searchQueries = array_filter(DB::getQueryLog(), static fn (array $entry): bool => in_array('Cache Probe%', $entry['bindings'], true));
+
+        expect($warm->total())->toBe(2)
+            ->and($warm->items()[0]->getKey())->toBe($first->getKey())
+            ->and($searchQueries)->toBeEmpty();
+
+        DB::transaction(function () use ($first, $paginate, $second): void {
+            $first->update(['status' => 'rejected']);
+            $inside = $paginate();
+
+            expect($inside->total())->toBe(1)
+                ->and($inside->items()[0]->getKey())->toBe($second->getKey());
+        });
+
+        $updated = $paginate();
+        expect($updated->total())->toBe(1)
+            ->and($updated->items()[0]->getKey())->toBe($second->getKey());
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 });

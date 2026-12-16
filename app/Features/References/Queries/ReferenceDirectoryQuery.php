@@ -98,12 +98,11 @@ final readonly class ReferenceDirectoryQuery
             : $this->searchService->remotePublicSearchIds($normalizedSearch)['ids'];
 
         if ($remoteIds === null) {
-            $query = $this->searchService->applyPublicSearch(
-                $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
-                $search,
-            )->orderBy('references.title')->orderBy('references.id');
+            $base = $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds);
+            $query = $this->searchService->applyPublicSearch(clone $base, $search)
+                ->orderBy('references.title')->orderBy('references.id');
 
-            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'rujukan', $search, ! $followedOnly);
         }
 
         $matchingIds = $this->filterSearchIdsToCurrentScope(
@@ -150,12 +149,10 @@ final readonly class ReferenceDirectoryQuery
             : $this->searchService->remotePublicSearchIds($normalizedSearch, fuzzy: true)['ids'];
 
         if ($candidateIds === null) {
-            $query = $this->searchService->applyPublicFuzzySearch(
-                $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
-                $normalizedSearch,
-            );
+            $base = $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds);
+            $query = $this->searchService->applyPublicFuzzySearch(clone $base, $normalizedSearch);
 
-            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'rujukan', $normalizedSearch, ! $followedOnly);
         }
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(
