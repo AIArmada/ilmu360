@@ -449,7 +449,7 @@ it('uses the occurrence country rather than its parent country for international
     $singaporeVenue = spatialTestVenue('Singapore occurrence', 1.3521, 103.8198);
     syncPrimaryAddressForTest($malaysiaVenue, ['country_id' => $malaysiaId, 'country_code' => 'MY', 'latitude' => 3.15, 'longitude' => 101.65]);
     syncPrimaryAddressForTest($singaporeVenue, ['country_id' => $singaporeId, 'country_code' => 'SG', 'latitude' => 1.3521, 'longitude' => 103.8198]);
-    $event = spatialTestPublicEvent($malaysiaVenue, 'International programme');
+    $event = spatialTestPublicEvent($malaysiaVenue, 'International programme', ['delivery_mode' => EventFormat::InPerson->value]);
     $occurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
         'title' => 'مجليس Singapore',
         'starts_at' => now()->addDays(3),
