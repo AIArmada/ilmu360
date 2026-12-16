@@ -20,6 +20,9 @@ return new class extends Migration
         DB::statement("CREATE INDEX IF NOT EXISTS event_occurrences_title_direct_trgm_idx ON {$occurrencesTable} USING gin (title gin_trgm_ops)");
         DB::statement("CREATE INDEX IF NOT EXISTS event_sessions_title_direct_trgm_idx ON {$sessionsTable} USING gin (title gin_trgm_ops)");
         DB::statement('CREATE INDEX IF NOT EXISTS persons_searchable_name_trgm_idx ON persons USING gin (lower(searchable_name) gin_trgm_ops)');
+        DB::statement('CREATE INDEX IF NOT EXISTS persons_name_trgm_idx ON persons USING gin (name gin_trgm_ops)');
+        DB::statement('CREATE INDEX IF NOT EXISTS persons_middle_name_trgm_idx ON persons USING gin (middle_name gin_trgm_ops)');
+        DB::statement('CREATE INDEX IF NOT EXISTS persons_family_name_trgm_idx ON persons USING gin (family_name gin_trgm_ops)');
         DB::statement('CREATE INDEX IF NOT EXISTS references_title_trgm_idx ON "references" USING gin (lower(title) gin_trgm_ops)');
         DB::statement('CREATE INDEX IF NOT EXISTS venues_name_trgm_idx ON venues USING gin (lower(name) gin_trgm_ops)');
 
