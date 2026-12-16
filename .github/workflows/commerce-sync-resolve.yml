@@ -1,0 +1,58 @@
+name: Commerce exact-source resolution and consumer inventory
+
+on:
+  push:
+    branches: [chore/resolve-commerce-138-sync]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ilmu360
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: AIArmada/commerce
+          ref: 39c401cf396ea6f40b61567bde6dc31675328a3f
+          path: commerce
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, bcmath, zip
+          tools: composer:v2
+          coverage: none
+      - name: Resolve lock and inspect exact caller inventory
+        working-directory: ilmu360
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          set -eu
+          git -C ../commerce switch --force-create main "$(cat .github/commerce-revision)"
+          sh scripts/verify-commerce-source.sh
+          composer validate --strict --no-check-all
+          composer update --lock --no-install --no-scripts --no-interaction --no-progress
+          composer validate --strict --no-check-all
+          sh scripts/verify-commerce-source.sh
+          mkdir -p "$RUNNER_TEMP/commerce-sync"
+          cp composer.lock "$RUNNER_TEMP/commerce-sync/"
+          git grep -l -i -E 'AIArmada\\\\(Affiliates|FilamentAffiliates|Signals|FilamentSignals|CommerceSupport)|affiliate_(program|conversion|attribution|balance|payout|link|touchpoint|commission)|signals\.|signal_(events|sessions|inbox|identities|daily_metrics|report_exports)|affiliates\.|commerce-support\.|CurrencyConverter|MoneyFormatter|MoneyNormalizer|TargetingEngine|OwnerReference' -- app config tests database bootstrap routes resources > "$RUNNER_TEMP/commerce-sync/callers.txt" || test "$?" -eq 1
+          tar -czf "$RUNNER_TEMP/commerce-sync/callers.tar.gz" -T "$RUNNER_TEMP/commerce-sync/callers.txt"
+          php tools/commerce-contract-check.php ../commerce > "$RUNNER_TEMP/commerce-sync/contracts.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/commerce-sync/contracts.txt"
+          git grep -n -E "ProjectionActor|DailyTelemetry|TelemetryRead|EventMetricQuery|ProjectionHealth|ReportExportRead|ReverseGeocoderContract|FinancialRevenueRateProvider|ConversionStatisticsReader|CommissionSchedule|PerformanceBonusQueries|CurrencyConverter|ExchangeRateProvider|MoneyFormatter|MoneyNormalizer|TargetingEngine" -- app tests config database bootstrap routes resources > "$RUNNER_TEMP/commerce-sync/changed-contract-callers.txt" || test "$?" -eq 1
+          git -C ../commerce archive HEAD packages/signals packages/filament-signals packages/commerce-support packages/affiliates packages/filament-affiliates | gzip > "$RUNNER_TEMP/commerce-sync/upstream.tar.gz"
+          git archive HEAD app config tests database bootstrap routes resources scripts .github/workflows/quality.yml composer.json | gzip > "$RUNNER_TEMP/commerce-sync/consumer.tar.gz"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: commerce-sync-resolution
+          path: ${{ runner.temp }}/commerce-sync/
+          if-no-files-found: error
+          retention-days: 3
