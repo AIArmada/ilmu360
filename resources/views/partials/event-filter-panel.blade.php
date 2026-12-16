@@ -7,7 +7,7 @@
 
 <div class="flex flex-wrap items-center justify-end gap-3">
     <div wire:loading.delay.short.flex
-        wire:target="filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly,setSort"
+        wire:target="applyFilterDraft,filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly,setSort"
         class="hidden items-center text-xs font-semibold text-emerald-700"
         role="status"
         aria-label="{{ __('Updating results...') }}">
