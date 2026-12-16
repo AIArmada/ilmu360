@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -69,7 +70,10 @@ final readonly class SaveReferenceAction
             }
 
             if (array_key_exists('author_ids', $data) && is_array($data['author_ids'])) {
-                $authorIds = array_values(array_unique(array_filter($data['author_ids'], is_string(...))));
+                $authorIds = array_values(array_unique(array_filter(
+                    array_map(static fn (mixed $id): string => is_string($id) ? trim($id) : '', $data['author_ids']),
+                    static fn (string $id): bool => Str::isUuid($id),
+                )));
 
                 if ($authorIds !== []) {
                     $personClass = MorphModelResolver::resolve('person');
