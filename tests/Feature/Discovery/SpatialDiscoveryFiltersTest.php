@@ -299,7 +299,7 @@ it('paginates only eligible nearby occurrences using public occurrence venue pre
     try {
         $result = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 1, 1, 'distance', 3.15, 101.65, 5);
         $spatialQueries = collect(DB::getQueryLog())->pluck('query')
-            ->filter(static fn (string $sql): bool => str_contains($sql, 'nearby_effective_venue') && str_contains($sql, 'ST_DWithin'));
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'nearby_effective_owner') && str_contains($sql, 'ST_DWithin'));
     } finally {
         DB::disableQueryLog();
     }

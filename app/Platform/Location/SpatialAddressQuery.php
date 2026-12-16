@@ -386,13 +386,10 @@ final readonly class SpatialAddressQuery
         $grammar = $query->getGrammar();
 
         if ($this->isPostgisActive()) {
-            $effectiveVenue = $query->newQuery()
-                ->select(SpatialAddressSql::effectiveVenueSelect($effectiveVenueSql, $grammar))
-                ->offset(0);
-
             $effectiveOwner = $query->newQuery()
-                ->select(SpatialAddressSql::effectiveOwnerIdSelect($eventsTable))
-                ->selectRaw('case when nearby_effective_venue.venue_id is null then ? else ? end as owner_type', [$institutionMorphType, $venueMorphType])
+                ->selectRaw(SpatialAddressSql::effectiveVenueSelect($effectiveVenueSql, $grammar)->getValue($grammar))
+                ->selectRaw(SpatialAddressSql::effectiveOwnerIdSelect($effectiveVenueSql, $eventsTable, $grammar)->getValue($grammar))
+                ->selectRaw(SpatialAddressSql::effectiveOwnerTypeSelect($effectiveVenueSql, $grammar)->getValue($grammar), [$institutionMorphType, $venueMorphType])
                 ->offset(0);
 
             $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
@@ -406,11 +403,10 @@ final readonly class SpatialAddressQuery
                 ->havingRaw('count(*) > 0');
 
             $query
-                ->joinLateral($effectiveVenue, 'nearby_effective_venue')
                 ->joinLateral($effectiveOwner, 'nearby_effective_owner')
                 ->joinLateral($ownerDistance, 'nearby_owners')
                 ->where(function ($owner) use ($venueExistsSql): void {
-                    $owner->whereNull('nearby_effective_venue.venue_id')
+                    $owner->whereNull('nearby_effective_owner.venue_id')
                         ->orWhereRaw($venueExistsSql);
                 })
                 ->select($columns)
