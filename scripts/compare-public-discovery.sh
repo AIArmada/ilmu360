@@ -152,6 +152,13 @@ capture_postgres_log() {
     docker logs --since "$since" "$postgres_container" > "$destination" 2>&1
 }
 
+read_deadlock_count() {
+    local count
+    count="$(psql -X -At --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c 'SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()')" || return 1
+    [[ "$count" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "$count"
+}
+
 run_trial() {
     local label="$1" checkout="$2" revision="$3"
     trial_workload_exit=0
@@ -160,6 +167,11 @@ run_trial() {
     stop_services
     if ! reset_trial_state "$checkout"; then
         printf '%s: state reset failed\n' "$label" >&2
+        trial_checks_exit=1
+    fi
+    local deadlocks_before="" deadlocks_after=""
+    if ! deadlocks_before="$(read_deadlock_count)"; then
+        printf '%s: failed to read initial PostgreSQL deadlock count\n' "$label" >&2
         trial_checks_exit=1
     fi
     if ! start_server "$label" "$checkout"; then
@@ -217,6 +229,15 @@ run_trial() {
         fi
     fi
     stop_services
+    if ! deadlocks_after="$(read_deadlock_count)"; then
+        printf '%s: failed to read final PostgreSQL deadlock count\n' "$label" >&2
+        trial_checks_exit=1
+    fi
+    if [[ -z "$deadlocks_before" || -z "$deadlocks_after" || "$deadlocks_before" != "$deadlocks_after" ]]; then
+        printf '%s: PostgreSQL deadlock count changed or could not be verified (%s -> %s)\n' "$label" "$deadlocks_before" "$deadlocks_after" >&2
+        trial_checks_exit=1
+    fi
+    printf '{"before":%s,"after":%s}\n' "${deadlocks_before:-null}" "${deadlocks_after:-null}" > "$output/$label-deadlocks.json" || trial_checks_exit=1
     if [[ "$trial_workload_exit" -ne 0 || "$trial_checks_exit" -ne 0 ]]; then
         return 1
     fi

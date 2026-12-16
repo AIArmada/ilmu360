@@ -14,7 +14,8 @@ FrankenPHP binary and workload:
 - 21 public scenarios × 100 requests per case (2,100 concurrent requests) plus
   the deterministic first pass.
 - 33 successful concurrent canonical two-transition write batches (66
-  committed writes).
+  committed writes), with independently checked PostgreSQL deadlock counts
+  unchanged across each trial.
 - HTTP 200, populated schedule content, rendered schedule telemetry, exact
   fixture report, exact revisions, dependency lock/path provenance and schema
   migration provenance.

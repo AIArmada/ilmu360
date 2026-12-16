@@ -312,6 +312,31 @@ def timeout_report(scenario="majlis-nearby", tier="baseline", elapsed_ms=25033.0
     return report
 
 
+def concurrent_timeout_report():
+    report = timeout_report()
+    report["failure"]["phase"] = "concurrent"
+    report["first_pass_failures"] = []
+    report["first_pass"]["majlis-nearby"] = dict(report["first_pass"]["majlis-structured"])
+    for name in summary.EXPECTED_SCENARIOS:
+        requests = 100 if name in ("homepage", "majlis-nearby") else 99
+        failures = int(name == "majlis-nearby")
+        row = dict(report["first_pass"][name], requests=requests, errors=failures,
+                   status_counts={"200": requests - failures} | ({"500": 1} if failures else {}))
+        row["schedule_content"] = (
+            {"valid": requests - failures, "invalid": failures, "empty": 0}
+            if name.startswith("majlis-") else None
+        )
+        report["concurrent"][name] = row
+    report["completed_concurrent_requests"] = sum(row["requests"] for row in report["concurrent"].values())
+    report["missing_concurrent_requests"] = 2100 - report["completed_concurrent_requests"]
+    report["mixed_workload"].update(
+        completed_write_batches=33, successful_write_batches=33,
+        committed_writes_in_successful_batches=66,
+        batches=[{"success": True, "committed_writes": 2} for _ in range(33)],
+    )
+    return report
+
+
 class BenchmarkTest(unittest.TestCase):
     def test_every_user_workload_has_a_case_and_a_budget(self):
         cases = benchmark.discovery_cases()
@@ -638,6 +663,18 @@ class EvidenceIntegrityTest(unittest.TestCase):
         growth = timeout_report("rujukan-search", "growth")
         self.assertTrue(schedule_evidence.classify_workload_timeout(growth, TIMEOUT_LOG, TIMEOUT_LOG)["eligible"])
 
+    def test_concurrent_timeout_cannot_hide_other_failures_or_failed_writes(self):
+        report = concurrent_timeout_report()
+        classify = lambda: schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, TIMEOUT_LOG)
+        self.assertTrue(classify()["eligible"], classify()["errors"])
+        report["concurrent"]["homepage"]["errors"] = 1
+        report["concurrent"]["homepage"]["status_counts"] = {"200": 99, "503": 1}
+        self.assertFalse(classify()["eligible"])
+        report = concurrent_timeout_report()
+        report["mixed_workload"]["batches"][-1] = {"success": False, "committed_writes": 0}
+        report["mixed_workload"].update(successful_write_batches=32, committed_writes_in_successful_batches=64)
+        self.assertFalse(classify()["eligible"])
+
     def test_timeout_classifier_rejects_missing_forged_or_malformed_evidence(self):
         invalid_reports = []
         base = timeout_report()
@@ -824,6 +861,23 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(result["controlled_certification"]["status"], "unverified")
         self.assertTrue(result["baseline_evidence_valid"])
         self.assertTrue(result["baseline_semantic_evidence_valid"])
+
+    def test_valid_matched_scenarios_remain_regression_gates_after_concurrent_timeout(self):
+        baseline = concurrent_timeout_report()
+        candidate = release_report(100, CAND_REV)
+        options = {
+            "baseline_content": {},
+            "logs": {"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
+            "process": process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
+        }
+        result = self.compare(baseline, candidate, **options)
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertEqual(result["comparison_scope"], "matched_cases_only")
+        self.assertEqual(result["material_regressions"], [])
+        candidate["concurrent"]["homepage"]["ttfb_p95_ms"] = 141
+        result = self.compare(baseline, candidate, **options)
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertEqual(result["material_regressions"], ["homepage/ttfb_p95_ms"])
 
     def test_comparator_timeout_with_nearby_semantic_timeout_oracle_remains_functional_release_evidence(self):
         baseline = timeout_report("majlis-nearby", "baseline")
@@ -1476,6 +1530,14 @@ if [[ "$arguments" == *"select count(*) from persons"* ]]; then
     printf '1\\n'
     exit 0
 fi
+if [[ "$arguments" == *"SELECT deadlocks FROM pg_stat_database"* ]]; then
+    count=0
+    if grep -q '^benchmark-candidate$' "$FAKE_CALL_LOG"; then
+        count="${FAKE_CANDIDATE_DEADLOCK_COUNT:-0}"
+    fi
+    printf '%s\\n' "$count"
+    exit 0
+fi
 if [[ "$arguments" == *"pg_stat_activity"* ]]; then
     printf '2026-12-16 13:00:00+00,1,1,0\\n'
     exit 0
@@ -1583,6 +1645,14 @@ exit "${FAKE_PSQL_EXIT:-0}"
         self.assertEqual(result["candidate_checks_exit"], 1)
         self.assertEqual(result["candidate_exit"], 1)
         self.assertIn("benchmark-candidate", calls)
+        self.assertIn("verify-parity", calls)
+
+    def test_candidate_deadlock_count_increase_fails_independent_checks(self):
+        result, calls = self.run_orchestrator({"FAKE_CANDIDATE_DEADLOCK_COUNT": "1"})
+        self.assertEqual(result["baseline_checks_exit"], 0)
+        self.assertEqual(result["candidate_workload_exit"], 0)
+        self.assertEqual(result["candidate_checks_exit"], 1)
+        self.assertEqual(result["candidate_exit"], 1)
         self.assertIn("verify-parity", calls)
 
     def test_parity_failure_and_semantic_capture_failure_are_retained_after_both_trials(self):
