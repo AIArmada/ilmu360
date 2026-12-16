@@ -460,25 +460,8 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
                             @php
                                 $event = $scheduleLeaf->event;
                                 $occurrence = $scheduleLeaf->occurrence;
-                                $scheduleLocation = $occurrence->locations->first() ?? $scheduleLeaf->sessions->first()?->locations->first() ?? $event->primaryLocation;
-                                $venueAddressResolver = app(\App\Features\Events\Support\VenueAddressResolver::class);
-                                $venueId = $scheduleLocation?->venue_id
-                                    ?? $event->default_venue_id
-                                    ?? $event->primaryLocationVenueId();
-                                $locationName = $venueAddressResolver->nameForVenueId($venueId)
-                                    ?? $scheduleLocation?->venue?->name
-                                    ?? $scheduleLocation?->label
-                                    ?? $event->resolvedLocationName();
-                                $spaceName = app(\App\Features\Places\Api\SpaceLocation::class)->name(
-                                    (string) ($scheduleLocation?->space_name_snapshot ?? ''),
-                                    $scheduleLocation?->venueSpace?->name,
-                                );
-                                if (filled($spaceName)) {
-                                    $locationName = collect([$locationName, $spaceName])->filter()->implode(' · ');
-                                }
-                                $address = $venueAddressResolver->forVenueId($venueId);
-                                $address ??= $event->resolvedLocationAddress();
-                                $locationSecondary = AddressHierarchyFormatter::formatShort($address) ?: null;
+                                $locationName = $scheduleLeaf->locationName();
+                                $locationSecondary = AddressHierarchyFormatter::formatShort($scheduleLeaf->locationAddress()) ?: null;
                                 $startsAt = $scheduleLeaf->startsAt();
                                 $endsAt = $scheduleLeaf->endsAt();
                                 $timing = $scheduleLeaf->timingText();
