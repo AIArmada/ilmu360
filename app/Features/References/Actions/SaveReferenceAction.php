@@ -67,6 +67,15 @@ final readonly class SaveReferenceAction
             if (! $creating) {
                 $reference = $reference->newQuery()->whereKey($reference->getKey())->lockForUpdate()->firstOrFail();
             }
+
+            if (array_key_exists('author_ids', $data) && is_array($data['author_ids'])) {
+                $authorIds = array_values(array_unique(array_filter($data['author_ids'], is_string(...))));
+
+                if ($authorIds !== []) {
+                    $personClass = MorphModelResolver::resolve('person');
+                    $personClass::query()->whereKey($authorIds)->orderBy('id')->lockForUpdate()->pluck('id');
+                }
+            }
             $status = array_key_exists('status', $data)
                 ? ($data['status'] instanceof ReferenceStatus ? $data['status'] : ReferenceStatus::from((string) $data['status']))
                 : ($creating ? ReferenceStatus::Verified : $reference->status);

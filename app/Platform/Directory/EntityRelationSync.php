@@ -14,6 +14,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
+use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +43,18 @@ final readonly class EntityRelationSync
 
         if ($address instanceof Address) {
             AddressOwnerGuard::lockAddressForWrite((string) $address->getKey(), $address::class);
+
+            $addressableClass = ModelResolver::addressableClass();
+            $addressableClass::query()
+                ->forOwner()
+                ->where('addressable_type', $model->getMorphClass())
+                ->where('addressable_id', (string) $model->getKey())
+                ->where('address_id', (string) $address->getKey())
+                ->where('is_primary', true)
+                ->validNow()
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
         }
     }
 

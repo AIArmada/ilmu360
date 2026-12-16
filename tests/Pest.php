@@ -143,6 +143,8 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/PublicListingCacheInvalidationTest.php',
     __DIR__.'/Feature/EventSearchTest.php',
     __DIR__.'/Feature/DiscoveryCacheRefactoringTest.php',
+    __DIR__.'/Feature/DiscoveryLockOrderingTest.php',
+    __DIR__.'/Browser/PlaywrightSmokeTest.php',
     __DIR__.'/Feature/Wave2InfrastructureTest.php',
     __DIR__.'/Feature/AiBudgetPolicyTest.php',
     __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
@@ -172,8 +174,11 @@ pest()->in(...$databaseFreeTests)->beforeEach(function (): void {
 // Tier 3: committed-state integration with native truncation and reseeding.
 pest()->use(DatabaseTruncation::class, SeedsTestBaseline::class)->in(...$committedDatabaseTests);
 pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in(
-    'Browser',
-    ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests, $databaseFreeTests)),
+    ...array_values(array_diff(
+        [...(glob(__DIR__.'/Feature/*') ?: []), ...(glob(__DIR__.'/Browser/*') ?: [])],
+        $committedDatabaseTests,
+        $databaseFreeTests,
+    )),
 );
 
 // Tier 4: existing real-driver group and Browser partition retain their proofs.
