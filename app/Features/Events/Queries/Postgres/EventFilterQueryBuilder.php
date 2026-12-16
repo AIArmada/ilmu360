@@ -1252,7 +1252,7 @@ final readonly class EventFilterQueryBuilder
 
         $selectedWithVenue = $locations
             ->whereIn("{$locationsTable}.id", $connection->query()
-                ->fromSub(PrimaryLocationSql::selectedRowsQuery(), 'selected_primary')
+                ->fromSub(PrimaryLocationSql::selectedRowsQuery()->where('status', 'active')->where('visibility', 'public'), 'selected_primary')
                 ->select('selected_primary.id'))
             ->whereNotNull("{$locationsTable}.venue_id")
             ->whereNotNull("{$locationsTable}.event_id")
@@ -1262,8 +1262,11 @@ final readonly class EventFilterQueryBuilder
 
         $matchingEvents = Event::query()->select('events.id')->toBase()
             ->leftJoinSub($selectedWithVenue->toBase(), 'geography_primary', 'geography_primary.event_id', '=', 'events.id')
-            ->where(function (QueryBuilder $matches) use ($venueIds, $institutionIds): void {
-                $matches->whereIn('events.default_venue_id', $venueIds)
+            ->where(function (QueryBuilder $matches) use ($venueIds, $institutionIds, $venueTable): void {
+                $matches->where(function (QueryBuilder $default) use ($venueIds, $venueTable): void {
+                    $default->whereIn('events.default_venue_id', $venueIds)
+                        ->whereExists(static fn (QueryBuilder $venue): QueryBuilder => $venue->selectRaw('1')->from($venueTable)->whereColumn("{$venueTable}.id", 'events.default_venue_id'));
+                })
                     ->orWhere(function (QueryBuilder $withoutDefault) use ($institutionIds): void {
                         $withoutDefault->whereNull('events.default_venue_id')
                             ->where(function (QueryBuilder $selectedOwner) use ($institutionIds): void {
