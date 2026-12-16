@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
 use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
 use AIArmada\CommerceSupport\Support\StableModelOrder;
 use AIArmada\CommerceSupport\Support\UniqueSlug;
+use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Models\Venue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -24,6 +25,7 @@ class GenerateVenueSlugAction
 
     public function __construct(
         private readonly SlugRedirectRecorder $slugRedirectRecorder,
+        private readonly VenueSearchCache $searchCache,
     ) {}
 
     public function syncVenueSlugsForName(string $name): bool
@@ -44,9 +46,19 @@ class GenerateVenueSlugAction
 
     public function syncVenueSlug(Model $venue): bool
     {
-        $slug = $this->forVenue($venue);
+        return $venue->getConnection()->transaction(function () use ($venue): bool {
+            $wasExisting = $venue->exists;
+            $previous = $wasExisting
+                ? $venue->newQuery()->whereKey($venue->getKey())->lockForUpdate()->firstOrFail()->getAttribute('slug')
+                : $venue->getAttribute('slug');
+            $recorded = CanonicalSlug::persist($venue, $this->forVenue($venue), $this->slugRedirectRecorder);
 
-        return CanonicalSlug::persist($venue, $slug, $this->slugRedirectRecorder);
+            if (! $wasExisting || $previous !== $venue->getAttribute('slug')) {
+                $this->searchCache->bumpPublicSearchVersion();
+            }
+
+            return $recorded;
+        });
     }
 
     /**

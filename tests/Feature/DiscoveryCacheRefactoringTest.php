@@ -23,6 +23,7 @@ use App\Features\Persons\Actions\SyncPersonNamesAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
+use App\Features\Places\Api\VenueWorkflow;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use App\Features\References\Api\ReferenceWorkflow;
@@ -767,4 +768,42 @@ it('keeps cached venue search pages scoped and invalidates them on visibility ch
 
     expect($updated->total())->toBe(1)
         ->and($updated->items()[0]->getKey())->toBe($second->getKey());
+});
+
+it('invalidates bounded venue search selection atomically when a canonical slug changes quietly', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $venue = Venue::factory()->create(['name' => 'Canonical Slug Fence Venue', 'status' => 'verified', 'visibility' => 'public']);
+    $oldSlug = 'stale-slug-fence-probe';
+    $venue->forceFill(['slug' => $oldSlug])->saveQuietly();
+    $cache = app(DiscoveryCache::class);
+    $key = (string) config('discovery.cache.versions.venues_search');
+    $before = $cache->version($key);
+    $base = Venue::query()->publiclyVisible()->where('venues.status', 'verified');
+    $query = (clone $base)->where('venues.slug', $oldSlug)->orderBy('venues.id');
+    $paginate = fn () => DirectoryPageQuery::paginateSearch($query, $base, 1, 1, ['path' => '/', 'query' => []], 'tempat', $oldSlug);
+
+    expect($paginate()->total())->toBe(1);
+
+    DB::beginTransaction();
+
+    try {
+        app(VenueWorkflow::class)->syncSlug((string) $venue->getKey());
+
+        expect($cache->version($key))->not->toBe($before)
+            ->and($paginate()->total())->toBe(0);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($key))->toBe($before)
+        ->and($venue->fresh()->slug)->toBe($oldSlug)
+        ->and($paginate()->total())->toBe(1);
+
+    app(VenueWorkflow::class)->syncSlug((string) $venue->getKey());
+
+    expect($cache->version($key))->not->toBe($before)
+        ->and($venue->fresh()->slug)->not->toBe($oldSlug)
+        ->and($paginate()->total())->toBe(0);
 });
