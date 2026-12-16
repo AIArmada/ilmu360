@@ -41,6 +41,7 @@ function spatialTestPublicEvent(Venue $venue, string $title, array $attributes =
 {
     return Event::factory()->for($venue)->create(array_merge([
         'title' => $title,
+        'delivery_mode' => EventFormat::InPerson->value,
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
