@@ -273,7 +273,7 @@ it('renders bounded filter controls without a server round trip to open the pane
         ->assertSet('filtersPanelOpen', true);
 });
 
-it('pushes majlis occurrence pagination into SQL with scalar aggregate totals and page-scoped hydration', function (): void {
+it('pushes majlis occurrence pagination into SQL with windowed totals and page-scoped hydration', function (): void {
     seedPublicDirectoryPerformanceData();
 
     DB::enableQueryLog();
@@ -291,9 +291,8 @@ it('pushes majlis occurrence pagination into SQL with scalar aggregate totals an
     );
 
     expect($selection)->toHaveCount(1)
-        ->and($selection->first())->toContain('count(*) as matching_total', 'min(floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint) as valid_until')
-        ->and($selection->first())->not->toContain('count(*) over ()')
-        ->and($queries->filter(static fn (string $query): bool => str_contains($query, 'count(*) over ()')))->toBeEmpty()
+        ->and($selection->first())->toContain('count(*) over () as matching_total', 'min(floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint) over () as valid_until')
+        ->and($queries->filter(static fn (string $query): bool => str_contains($query, 'count(*) over ()')))->toHaveCount(1)
         ->and($queries->filter(static fn (string $query): bool => str_contains($query, 'from "event_occurrences" as "occ"') && str_contains($query, 'count(*) as aggregate')))->toBeEmpty();
 
     $hydration = $queries->filter(

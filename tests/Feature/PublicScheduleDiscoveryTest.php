@@ -720,8 +720,7 @@ it('paginates fuzzy occurrences in PostgreSQL after applying temporal and visibi
     }
 
     expect($fuzzyQueries)->toHaveCount(1)
-        ->and($fuzzyQueries->first())->toContain('count(*) as matching_total')
-        ->and($fuzzyQueries->first())->not->toContain('count(*) over ()');
+        ->and($fuzzyQueries->first())->toContain('count(*) over () as matching_total');
 
     $second = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 2, 1);
     $empty = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 3, 1);
@@ -1076,13 +1075,12 @@ it('paginates overlapping parent occurrence and session matches without sorting 
         ->and($page['rows'][0]['occurrence_id'])->toBe((string) $first->getKey())
         ->and($next['rows'][0]['occurrence_id'])->toBe((string) $second->getKey())
         ->and($queries)->toContain('from "event_occurrences" as "occ"')
-        ->and(substr_count($queries, 'count(*) as matching_total'))->toBe(2)
-        ->and($queries)->not->toContain('count(*) over ()')
+        ->and(substr_count($queries, 'count(*) over () as matching_total'))->toBe(2)
         ->and($queries)->not->toContain('count(*) as "aggregate"')
         ->not->toContain('select distinct "events"."id"');
 });
 
-it('shares the exact total and earliest expiry across unfiltered schedule pages in one scalar aggregate statement per nonempty page', function (): void {
+it('shares the exact total and earliest expiry across unfiltered schedule pages without a second selection scan', function (): void {
     $this->freezeTime();
 
     $first = Event::factory()->create([
@@ -1128,10 +1126,9 @@ it('shares the exact total and earliest expiry across unfiltered schedule pages 
         ->and(array_column($next['rows'], 'event_id'))->toBe([(string) $second->getKey()])
         ->and($empty['rows'])->toBeEmpty()
         ->and($empty['total'])->toBe(2)
-        ->and(substr_count($queries, 'count(*) as matching_total'))->toBe(2)
-        ->and(substr_count($queries, 'as valid_until'))->toBe(2)
-        ->and($queries)->not->toContain('count(*) over ()')
-        ->and($queries)->not->toContain('min(floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint) over ()')
+        ->and($empty['valid_until'])->toBe(now()->addDays(3)->timestamp)
+        ->and(substr_count($queries, 'count(*) over () as matching_total'))->toBe(2)
+        ->and(substr_count($queries, 'over () as valid_until'))->toBe(2)
         ->and($queries)->not->toContain('count(*) as "aggregate"');
 });
 
@@ -1175,6 +1172,7 @@ it('keeps exact totals, tied ordering and null-end earliest expiry across schedu
         ->and($third['total'])->toBe(3)
         ->and($empty['total'])->toBe(3)
         ->and($empty['rows'])->toBeEmpty()
+        ->and($empty['valid_until'])->toBe(now()->addDay()->timestamp)
         ->and($first['valid_until'])->toBe(now()->addDay()->timestamp)
         ->and($second['valid_until'])->toBe(now()->addDay()->timestamp)
         ->and(array_column($first['rows'], 'event_id'))->toBe([(string) $alpha->getKey()])

@@ -871,9 +871,14 @@ it('caches bounded institution fuzzy selection and reselects after committed ren
         ->and($institution->fresh()->name)->toBe('Masjid Al Hidayah')
         ->and($search()->total())->toBe(1);
 
+    $institution->refresh();
+
+    expect($institution->name)->toBe('Masjid Al Hidayah');
+
     $institution->update(['name' => 'Masjid Renamed Probe', 'status' => 'verified']);
 
-    expect($cache->version($key))->not->toBe($generationBeforeRename)
+    expect($institution->fresh()->name)->toBe('Masjid Renamed Probe')
+        ->and($cache->version($key))->not->toBe($generationBeforeRename)
         ->and($search()->total())->toBe(0);
 
     $institution->update(['name' => 'Masjid Al Hidayah', 'status' => 'rejected']);

@@ -393,22 +393,19 @@ final readonly class SpatialAddressQuery
                 ->addBinding([$institutionMorphType, $venueMorphType], 'select')
                 ->offset(0);
 
-            $nearbyOwners = $connection->table("{$addressablesTable} as nearby_addressables")
+            $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
                 ->join("{$addressesTable} as nearby_addresses", 'nearby_addresses.id', '=', 'nearby_addressables.address_id')
-                ->whereIn('nearby_addressables.addressable_type', [$institutionMorphType, $venueMorphType])
+                ->whereColumn('nearby_addressables.addressable_id', 'nearby_effective_owner.owner_id')
+                ->whereColumn('nearby_addressables.addressable_type', 'nearby_effective_owner.owner_type')
                 ->where('nearby_addressables.is_primary', true)
                 ->whereNotNull('nearby_addresses.location')
                 ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
-                ->groupBy(['nearby_addressables.addressable_type', 'nearby_addressables.addressable_id'])
-                ->select(['nearby_addressables.addressable_type as owner_type', 'nearby_addressables.addressable_id as owner_id'])
-                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat]);
+                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat])
+                ->havingRaw('count(*) > 0');
 
             $query
                 ->joinLateral($effectiveOwner, 'nearby_effective_owner')
-                ->joinSub($nearbyOwners, 'nearby_owners', static function ($join): void {
-                    $join->on('nearby_owners.owner_type', '=', 'nearby_effective_owner.owner_type')
-                        ->on('nearby_owners.owner_id', '=', 'nearby_effective_owner.owner_id');
-                })
+                ->joinLateral($ownerDistance, 'nearby_owners')
                 ->where(function ($owner) use ($venueExistsSql): void {
                     $owner->whereNull('nearby_effective_owner.venue_id')
                         ->orWhereRaw($venueExistsSql);
