@@ -2,6 +2,8 @@ import http.client
 import importlib.util
 import json
 import pathlib
+import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -117,6 +119,39 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(report["completed_concurrent_requests"], 0)
         self.assertEqual(len(report["first_pass"]), len(benchmark.discovery_cases()))
         self.assertEqual(len(report["first_pass_failures"]), len(benchmark.discovery_cases()))
+
+    def test_failed_comparator_short_circuits_candidate_and_records_failure(self):
+        script_path = pathlib.Path(__file__).with_name("compare-public-discovery.sh")
+        syntax = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True, check=False)
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        script = script_path.read_text()
+        marker = "\nbaseline_status=0\n"
+        self.assertIn(marker, script)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            prefix = f"""set -euo pipefail
+output={shlex.quote(str(root))}
+root="$output/candidate"
+baseline="$output/baseline"
+run_revision() {{
+    if [[ "$1" == baseline ]]; then return 7; fi
+    touch "$output/candidate-called"
+}}
+cleanup() {{ :; }}
+"""
+            trial = subprocess.run(["bash", "-c", prefix + marker[1:] + script.split(marker, 1)[1]],
+                                   capture_output=True, text=True, check=False)
+            self.assertEqual(trial.returncode, 1, trial.stderr)
+            self.assertFalse((root / "candidate-called").exists())
+            evidence = json.loads((root / "result.json").read_text())
+            self.assertEqual(evidence, {
+                "baseline_exit": 7,
+                "candidate_exit": None,
+                "parity_exit": None,
+                "failure": "normalized_comparator_failed",
+            })
+
 
     def test_concurrent_failure_stops_after_current_batch(self):
         status, report = self.run_trial(fail_concurrent=True)
