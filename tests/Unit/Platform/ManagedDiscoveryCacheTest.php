@@ -418,9 +418,34 @@ it('rolls back the whole native transaction when generation publication fails be
     expect(fn () => $connection->transaction(function () use ($connection, $cache, $key): void {
         $cache->bump($key);
         $connection->scalar("select set_config('ilmu360.discovery_generation_pending', 'invalid-json', true)");
-    }))->toThrow(JsonException::class);
-
-    expect($connection->transactionLevel())->toBe(0)
+    }))->toThrow(JsonException::class)
+        ->and($connection->transactionLevel())->toBe(0)
         ->and($connection->getPdo()->inTransaction())->toBeFalse()
         ->and($cache->version($key))->toBe($initial);
+});
+
+it('restores the native transaction level after a failed explicit commit', function (): void {
+    $cache = app(DiscoveryCache::class);
+    $key = 'test:discovery:failed-explicit-commit:'.Str::uuid();
+    $initial = $cache->version($key);
+    $connection = DB::connection();
+    $connection->beginTransaction();
+
+    try {
+        $cache->bump($key);
+        $connection->scalar("select set_config('ilmu360.discovery_generation_pending', 'invalid-json', true)");
+
+        expect(fn () => $connection->commit())->toThrow(JsonException::class)
+            ->and($connection->transactionLevel())->toBe(0)
+            ->and($connection->getPdo()->inTransaction())->toBeFalse()
+            ->and($cache->version($key))->toBe($initial);
+
+        $committed = $connection->transaction(fn (): string => $cache->bump($key));
+
+        expect($cache->version($key))->toBe($committed);
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+    }
 });

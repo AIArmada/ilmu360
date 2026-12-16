@@ -297,7 +297,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     {
         $connection = $this->transactionalConnection($repository);
 
-        if ($connection === null) {
+        if (! $connection instanceof Connection) {
             return null;
         }
 
@@ -310,7 +310,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     {
         $connection = $this->transactionalConnection($repository);
 
-        if ($connection === null) {
+        if (! $connection instanceof Connection) {
             return false;
         }
 
@@ -357,11 +357,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             }
         } catch (Throwable $exception) {
             try {
-                $pdo = $connection->getPdo();
-
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
+                $connection->rollBack(0);
             } catch (Throwable) {
                 $connection->disconnect();
             }
