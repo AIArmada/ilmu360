@@ -362,13 +362,12 @@ it('rolls back generation changes with the primary database transaction', functi
     Cache::store('database')->forget($versionKey);
 });
 
-it('serializes generation mutations across independent database sessions until the transaction ends', function (): void {
+it('stages generations without global locks and publishes only the committed savepoint state', function (): void {
     $cache = app(DiscoveryCache::class);
     $first = 'test:discovery:lock-first:'.Str::uuid();
     $second = 'test:discovery:lock-second:'.Str::uuid();
-    $cache->version($first);
-    $cache->version($second);
-
+    $initialFirst = $cache->version($first);
+    $initialSecond = $cache->version($second);
     $connection = DB::connection();
     config()->set('database.connections.discovery_lock_test', $connection->getConfig());
     $other = DB::connection('discovery_lock_test');
@@ -378,12 +377,27 @@ it('serializes generation mutations across independent database sessions until t
     $other->beginTransaction();
 
     try {
+        $changedFirst = $cache->bump($first);
+
+        expect($other->scalar($lockSql))->toBeTrue()
+            ->and(Cache::store('database')->get($first))->toBe($initialFirst)
+            ->and($cache->version($first))->toBe($changedFirst);
+
+        $connection->beginTransaction();
         $cache->bump($first);
-        expect($other->scalar($lockSql))->toBeFalse();
-        $connection->transaction(fn (): string => $cache->bump($second));
-        expect($other->scalar($lockSql))->toBeFalse();
+        $cache->bump($second);
+        $connection->rollBack();
+
+        expect($cache->version($first))->toBe($changedFirst)
+            ->and($cache->version($second))->toBe($initialSecond);
+
+        $changedSecond = $connection->transaction(fn (): string => $cache->bump($second));
+        $other->rollBack();
         $connection->commit();
-        expect($other->scalar($lockSql))->toBeTrue();
+
+        expect(Cache::store('database')->get($first))->toBe($changedFirst)
+            ->and(Cache::store('database')->get($second))->toBe($changedSecond)
+            ->and($cache->version($first))->toBe($changedFirst);
     } finally {
         if ($connection->transactionLevel() > 0) {
             $connection->rollBack();
@@ -393,4 +407,20 @@ it('serializes generation mutations across independent database sessions until t
         }
         DB::purge('discovery_lock_test');
     }
+});
+
+it('rolls back the whole native transaction when generation publication fails before commit', function (): void {
+    $cache = app(DiscoveryCache::class);
+    $key = 'test:discovery:failed-commit:'.Str::uuid();
+    $initial = $cache->version($key);
+    $connection = DB::connection();
+
+    expect(fn () => $connection->transaction(function () use ($connection, $cache, $key): void {
+        $cache->bump($key);
+        $connection->scalar("select set_config('ilmu360.discovery_generation_pending', 'invalid-json', true)");
+    }))->toThrow(JsonException::class);
+
+    expect($connection->transactionLevel())->toBe(0)
+        ->and($connection->getPdo()->inTransaction())->toBeFalse()
+        ->and($cache->version($key))->toBe($initial);
 });

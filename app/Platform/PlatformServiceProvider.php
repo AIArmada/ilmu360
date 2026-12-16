@@ -96,8 +96,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\TransactionCommitting;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -165,6 +167,10 @@ final class PlatformServiceProvider extends ServiceProvider
         if (! $this->app->environment('testing')) {
             ManagedDiscoveryCache::assertValidGenerationConfiguration();
         }
+
+        Event::listen(TransactionCommitting::class, static function (TransactionCommitting $event): void {
+            app(ManagedDiscoveryCache::class)->flushTransactionalGenerations($event->connection);
+        });
 
         // Canonical package and root morph types are infrastructure-owned.
         Relation::morphMap([

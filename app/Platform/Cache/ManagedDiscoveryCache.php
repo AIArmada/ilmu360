@@ -11,6 +11,7 @@ use Illuminate\Cache\DatabaseStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -29,21 +30,25 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     public function existingVersion(string $versionKey): ?string
     {
-        $value = $this->generationStore()->get($versionKey);
+        $store = $this->generationStore();
+        $value = $this->pendingVersion($store, $versionKey) ?? $store->get($versionKey);
 
         return is_string($value) && $value !== '' ? $value : null;
     }
 
     private function readVersion(Repository $store, string $versionKey): string
     {
-        $existing = $store->get($versionKey);
+        $existing = $this->pendingVersion($store, $versionKey) ?? $store->get($versionKey);
 
         if (is_string($existing) && $existing !== '') {
             return $existing;
         }
 
-        $this->lockTransactionalGenerationWrites($store);
         $candidate = (string) Str::ulid();
+
+        if ($this->stageVersion($store, $versionKey, $candidate)) {
+            return $candidate;
+        }
 
         if ($store->add($versionKey, $candidate)) {
             return $candidate;
@@ -61,8 +66,11 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     public function bump(string $versionKey): string
     {
         $store = $this->generationStore();
-        $this->lockTransactionalGenerationWrites($store);
         $version = (string) Str::ulid();
+
+        if ($this->stageVersion($store, $versionKey, $version)) {
+            return $version;
+        }
 
         if (! $store->forever($versionKey, $version)) {
             throw new RuntimeException('Discovery cache generation could not be invalidated.');
@@ -274,16 +282,91 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         return $repository;
     }
 
-    private function lockTransactionalGenerationWrites(Repository $repository): void
+    private function transactionalConnection(Repository $repository): ?Connection
     {
-        if (! $repository instanceof CacheRepository) {
+        if (! $repository instanceof CacheRepository || ! $repository->getStore() instanceof DatabaseStore) {
+            return null;
+        }
+
+        $connection = $repository->getStore()->getConnection();
+
+        return $connection instanceof Connection && $connection->transactionLevel() > 0 ? $connection : null;
+    }
+
+    private function pendingVersion(Repository $repository, string $key): ?string
+    {
+        $connection = $this->transactionalConnection($repository);
+
+        if ($connection === null) {
+            return null;
+        }
+
+        $value = $connection->scalar("select jsonb_extract_path_text(nullif(current_setting('ilmu360.discovery_generation_pending', true), '')::jsonb, cast(? as text))", [$key]);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function stageVersion(Repository $repository, string $key, string $version): bool
+    {
+        $connection = $this->transactionalConnection($repository);
+
+        if ($connection === null) {
+            return false;
+        }
+
+        $connection->scalar(
+            "select set_config('ilmu360.discovery_generation_pending', (coalesce(nullif(current_setting('ilmu360.discovery_generation_pending', true), '')::jsonb, '{}'::jsonb) || jsonb_build_object(cast(? as text), cast(? as text)))::text, true)",
+            [$key, $version],
+        );
+
+        return true;
+    }
+
+    public function flushTransactionalGenerations(Connection $connection): void
+    {
+        if ($connection->getName() !== config('database.default') || $connection->getDriverName() !== 'pgsql' || $connection->transactionLevel() !== 1) {
             return;
         }
 
-        $store = $repository->getStore();
+        try {
+            $pending = $connection->scalar("select nullif(current_setting('ilmu360.discovery_generation_pending', true), '')");
 
-        if ($store instanceof DatabaseStore && $store->getConnection()->transactionLevel() > 0) {
-            $store->getConnection()->statement("select pg_advisory_xact_lock(hashtextextended('ilmu360.discovery.generations', 0))");
+            if ($pending === null) {
+                return;
+            }
+
+            $versions = json_decode((string) $pending, true, flags: JSON_THROW_ON_ERROR);
+
+            if (! is_array($versions)) {
+                throw new RuntimeException('Invalid pending discovery generations.');
+            }
+
+            $store = $this->generationStore();
+
+            if ($this->transactionalConnection($store) !== $connection) {
+                throw new RuntimeException('Discovery generations must commit on their writer connection.');
+            }
+
+            $connection->statement("select pg_advisory_xact_lock(hashtextextended('ilmu360.discovery.generations', 0))");
+            ksort($versions, SORT_STRING);
+
+            foreach ($versions as $key => $version) {
+                if (! is_string($key) || ! is_string($version) || ! $store->forever($key, $version)) {
+                    throw new RuntimeException('Discovery cache generation could not be invalidated.');
+                }
+            }
+        } catch (Throwable $exception) {
+            try {
+                $pdo = $connection->getPdo();
+
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+            } catch (Throwable) {
+                $connection->disconnect();
+            }
+
+            throw $exception;
         }
     }
 
