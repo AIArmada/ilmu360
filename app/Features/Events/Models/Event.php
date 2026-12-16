@@ -153,6 +153,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Person> $persons
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventLocation> $locations
  * @property-read EventLocation|null $primaryLocation
+ * @property-read EventLocation|null $publicPrimaryLocation
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventClassification> $classifications
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventSubmission> $submissions
  * @property-read EventSubmission|null $latestSubmission
@@ -1716,6 +1717,10 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     private function loadedPrimaryLocation(): ?EventLocation
     {
+        if ($this->relationLoaded('publicPrimaryLocation')) {
+            return $this->publicPrimaryLocation;
+        }
+
         if ($this->relationLoaded('primaryLocation')) {
             $location = $this->primaryLocation;
 
@@ -1724,11 +1729,15 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             }
         }
 
-        $location = $this->primaryLocation()->where('status', 'active')->where('visibility', 'public')->first();
-        $location = $location instanceof EventLocation ? $location : null;
-        $this->setRelation('primaryLocation', $location);
+        return $this->publicPrimaryLocation;
+    }
 
-        return $location;
+    /**
+     * @return HasOne<Model, $this>
+     */
+    public function publicPrimaryLocation(): HasOne
+    {
+        return $this->primaryLocation()->where('status', 'active')->where('visibility', 'public');
     }
 
     /**

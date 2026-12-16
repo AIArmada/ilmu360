@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Throwable;
 
 final class DirectoryPageQuery
 {
@@ -43,7 +44,7 @@ final class DirectoryPageQuery
     {
         $page = DiscoveryPageBounds::validate($page, $perPage);
 
-        if (! $cacheable || ! (bool) config('discovery.cache.enabled', true) || $page !== 1 || $perPage > 50 || mb_strlen($search) > 200 || OwnerContext::resolve() instanceof Model) {
+        if (! $cacheable || ! (bool) config('discovery.cache.enabled', true) || $page !== 1 || $perPage > 50 || mb_strlen($search) > 200 || OwnerContext::resolve() instanceof Model || $query->getModel()->getConnection()->transactionLevel() > 0) {
             return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
         }
 
@@ -62,11 +63,19 @@ final class DirectoryPageQuery
         $key = 'discovery:directory:search-page:'.$surface.':'.hash('sha256', serialize([
             $selection->toSql(), $selection->getBindings(), $perPage,
         ]));
+        $cache = app(DiscoveryCache::class);
+
+        try {
+            $generation = $cache->version($versionKey);
+        } catch (Throwable) {
+            return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
+        }
+
         $countMs = 0.0;
         $countExecuted = false;
 
         /** @var array{ids: list<string>, total: int} $result */
-        $result = app(DiscoveryCache::class)->remember(
+        $result = $cache->remember(
             $versionKey,
             $key,
             (int) config('discovery.cache.ttls.search_public', 300),
@@ -88,7 +97,13 @@ final class DirectoryPageQuery
             : (clone $hydrationQuery)->whereIn($column, $result['ids'])->get()
                 ->sortBy(static fn (Model $item): int => $positions[(string) $item->getKey()] ?? PHP_INT_MAX)->values();
 
-        if ($items->count() !== count($result['ids'])) {
+        try {
+            $currentGeneration = $cache->existingVersion($versionKey);
+        } catch (Throwable) {
+            $currentGeneration = null;
+        }
+
+        if ($currentGeneration !== $generation || $items->count() !== count($result['ids'])) {
             return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
         }
 

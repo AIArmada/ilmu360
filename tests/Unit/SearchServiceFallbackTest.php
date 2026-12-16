@@ -788,6 +788,9 @@ it('records the existing empty remote person fallback without changing local eli
 });
 
 it('keeps remote directory failure fallback inside scoped SQL pagination', function (): void {
+    config()->set('discovery.cache.enabled', true);
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
     Person::factory()->count(4)->create(['name' => 'BoundedRemotePerson', 'status' => 'verified', 'speaker_status' => 'active']);
     Institution::factory()->count(4)->create(['name' => 'BoundedRemoteInstitution', 'status' => 'verified']);
     Reference::factory()->count(4)->create(['title' => 'BoundedRemoteReference', 'status' => 'verified', 'published_at' => now()]);
@@ -810,12 +813,16 @@ it('keeps remote directory failure fallback inside scoped SQL pagination', funct
         DB::disableQueryLog();
     }
 
+    $matchingIdQueries = $queries->filter(static fn (string $sql): bool => preg_match('/^select "(persons|institutions|references)"\."id" from "/', $sql) === 1
+        && (str_contains($sql, ' like ') || str_contains($sql, ' ilike ') || str_contains($sql, 'person_search_terms') || str_contains($sql, 'strict_word_similarity')));
+
     expect($personPage->total())->toBe(4)
         ->and($personPage->count())->toBe(2)
         ->and($institutionPage->total())->toBe(4)
         ->and($institutionPage->count())->toBe(2)
         ->and($referencePage->total())->toBe(4)
         ->and($referencePage->count())->toBe(2)
-        ->and($queries->filter(static fn (string $sql): bool => preg_match('/^select "(persons|institutions|references)"\."id" from "/', $sql) === 1
-            && (str_contains($sql, ' like ') || str_contains($sql, ' ilike ') || str_contains($sql, 'person_search_terms') || str_contains($sql, 'strict_word_similarity'))))->toBeEmpty();
+        ->and($matchingIdQueries)->toHaveCount(1)
+        ->and($matchingIdQueries->every(static fn (string $sql): bool => str_starts_with($sql, 'select "references"."id" from "references"')
+            && preg_match('/\blimit 2\b/i', $sql) === 1))->toBeTrue();
 });

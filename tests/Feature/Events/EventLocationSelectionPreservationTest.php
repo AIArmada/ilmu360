@@ -104,33 +104,32 @@ it('locks the event before reading its location invalidation snapshot', function
         ->and($eventLock)->toBeLessThan($snapshot);
 });
 
-it('locks a changed default venue before acquiring the discovery generation lock', function (): void {
-    config()->set('discovery.cache.generation_store', 'database');
-    $oldVenue = Venue::factory()->create();
-    $newVenue = Venue::factory()->create();
-    $event = Event::factory()->create([
-        'status' => 'approved',
+it('preserves the owner-visible primary location while resolving the public primary venue', function (): void {
+    $privateVenue = Venue::factory()->create();
+    $publicVenue = Venue::factory()->create();
+    $event = Event::factory()->create(['default_venue_id' => null]);
+    $event->locations()->delete();
+    $private = EventLocation::factory()->create([
+        'event_id' => $event->getKey(),
+        'venue_id' => $privateVenue->getKey(),
+        'location_role' => 'primary',
+        'visibility' => 'private',
+        'status' => 'active',
+        'sort_order' => 0,
+    ]);
+    EventLocation::factory()->create([
+        'event_id' => $event->getKey(),
+        'venue_id' => $publicVenue->getKey(),
+        'location_role' => 'primary',
         'visibility' => 'public',
-        'published_at' => now()->subDay(),
-        'default_venue_id' => $oldVenue->getKey(),
+        'status' => 'active',
+        'sort_order' => 1,
     ]);
 
-    $connection = $event->getConnection();
-    $connection->flushQueryLog();
-    $connection->enableQueryLog();
+    $event->load('primaryLocation');
 
-    try {
-        $event->update(['default_venue_id' => $newVenue->getKey()]);
-        $queries = collect($connection->getQueryLog())->pluck('query');
-    } finally {
-        $connection->disableQueryLog();
-        $connection->flushQueryLog();
-    }
-
-    $venueLock = $queries->search(static fn (string $sql): bool => str_contains($sql, 'from "venues"') && str_contains($sql, 'for update'));
-    $generationLock = $queries->search(static fn (string $sql): bool => str_contains($sql, 'pg_advisory_xact_lock'));
-
-    expect($venueLock)->not->toBeFalse()
-        ->and($generationLock)->not->toBeFalse()
-        ->and($venueLock)->toBeLessThan($generationLock);
+    expect($event->primaryLocation?->getKey())->toBe($private->getKey())
+        ->and($event->primaryLocationVenueId())->toBe($publicVenue->getKey())
+        ->and($event->primaryLocation?->getKey())->toBe($private->getKey())
+        ->and($event->publicPrimaryLocation?->venue_id)->toBe($publicVenue->getKey());
 });

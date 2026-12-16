@@ -144,7 +144,6 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/EventSearchTest.php',
     __DIR__.'/Feature/DiscoveryCacheRefactoringTest.php',
     __DIR__.'/Feature/DiscoveryLockOrderingTest.php',
-    __DIR__.'/Feature/Events/EventLocationSelectionPreservationTest.php',
     __DIR__.'/Browser/PlaywrightSmokeTest.php',
     __DIR__.'/Feature/Wave2InfrastructureTest.php',
     __DIR__.'/Feature/AiBudgetPolicyTest.php',

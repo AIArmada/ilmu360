@@ -3,10 +3,16 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Support\ModelResolver;
+use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
+use App\Platform\Search\DirectoryPageQuery;
+use App\Shared\Cache\DiscoveryCache;
+use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as Events;
 use Symfony\Component\Process\Process;
 
 function discoveryLockWorker(string $body): string
@@ -425,3 +431,96 @@ it('locks reference authors before the generation lock on contribution apply', f
         $process->stop();
     }
 });
+
+it('locks a changed default venue before acquiring the discovery generation lock', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    $oldVenue = Venue::factory()->create();
+    $newVenue = Venue::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'default_venue_id' => $oldVenue->getKey(),
+    ]);
+
+    $connection = $event->getConnection();
+    expect($connection->transactionLevel())->toBe(0);
+    $cache = app(DiscoveryCache::class);
+    $key = (string) config('discovery.cache.versions.events_schedule');
+    $previous = $cache->version($key);
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $event->update(['default_venue_id' => $newVenue->getKey()]);
+        $queries = collect($connection->getQueryLog())->pluck('query');
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    $venueLock = $queries->search(static fn (string $sql): bool => str_contains($sql, 'from "venues"') && str_contains($sql, 'for update'));
+    $generationLock = $queries->search(static fn (string $sql): bool => str_contains($sql, 'pg_advisory_xact_lock'));
+
+    expect($venueLock)->not->toBeFalse()
+        ->and($generationLock)->not->toBeFalse()
+        ->and($venueLock)->toBeLessThan($generationLock)
+        ->and($connection->transactionLevel())->toBe(0)
+        ->and($cache->version($key))->not->toBe($previous);
+});
+
+it('revalidates cached search selection after a second connection commits a matching change', function (bool $startsMatching): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $reference = Reference::factory()->create([
+        'title' => $startsMatching ? 'Fence Probe Match' : 'Fence Probe Other',
+        'status' => 'verified',
+        'published_at' => now(),
+    ]);
+    $base = Reference::query()->active();
+    $query = (clone $base)->where('references.title', 'Fence Probe Match')->orderBy('references.id');
+    $paginate = fn () => DirectoryPageQuery::paginateSearch($query, $base, 1, 1, ['path' => '/', 'query' => []], 'rujukan', 'Fence Probe Match');
+
+    expect($paginate()->total())->toBe($startsMatching ? 1 : 0);
+    $connection = DB::connection();
+    expect($connection->transactionLevel())->toBe(0);
+    $worker = discoveryLockWorker(<<<'PHP_WRAP'
+    $reference = App\Features\References\Models\Reference::query()->withoutOwnerScope()->whereKey($argv[2])->sole();
+    $reference->update(['title' => $argv[3]]);
+    echo 'DONE'.PHP_EOL;
+    PHP_WRAP);
+    $process = new Process([
+        PHP_BINARY, '-r', $worker, '--', (string) $connection->getDatabaseName(),
+        (string) $reference->getKey(), $startsMatching ? 'Fence Probe Other' : 'Fence Probe Match',
+    ], base_path(), [
+        'APP_ENV' => 'testing',
+        'ADDRESSING_SPATIAL_POSTGIS' => 'true',
+        'ILMU360_TEST_SUITE' => '1',
+    ]);
+    $fired = false;
+
+    Events::listen(CacheHit::class, static function (CacheHit $hit) use ($process, &$fired): void {
+        if ($fired || ! str_starts_with($hit->key, 'discovery:directory:search-page:rujukan:')) {
+            return;
+        }
+
+        $fired = true;
+        $process->mustRun();
+    });
+
+    try {
+        $result = $paginate();
+
+        expect($fired)->toBeTrue()
+            ->and($process->getOutput())->toContain('DONE')
+            ->and($result->total())->toBe($startsMatching ? 0 : 1)
+            ->and($result->count())->toBe($startsMatching ? 0 : 1);
+
+        if (! $startsMatching) {
+            expect($result->items()[0]->getKey())->toBe($reference->getKey());
+        }
+    } finally {
+        $process->stop();
+    }
+})->with([true, false]);
