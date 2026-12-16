@@ -119,9 +119,13 @@
                                         @if(! $this->showsGeolocationControls()) hidden @endif
                                         class="inline-flex h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3">
                                         <span class="text-xs font-semibold text-slate-500">{{ __('Radius') }}</span>
-                                        <input type="number" min="1" max="1000" step="1" inputmode="numeric"
+                                        <input type="number" id="event-filter-radius_km" name="radius_km" min="1" max="1000" step="1" inputmode="numeric"
                                             wire:model.live.debounce.500ms="filterData.radius_km"
+                                            data-signal-change-event="filter.changed"
+                                            data-signal-category="filter"
+                                            data-signal-component="events_index_filters"
                                             data-signal-control="radius_km"
+                                            data-signal-props='@json(['surface' => 'events_index'])'
                                             aria-label="{{ __('Radius') }}"
                                             class="w-16 border-0 bg-transparent p-0 text-center text-sm font-bold text-emerald-900 outline-none focus:ring-0" />
                                         <span class="text-xs font-semibold text-slate-500">km</span>
@@ -140,6 +144,10 @@
                             <label for="event-sort" class="mb-2 block text-xs font-bold text-slate-700">{{ __('Susun') }}</label>
                             <select id="event-sort" name="sort" wire:change="setSort($event.target.value)" aria-label="{{ __('Susun') }}"
                                 data-signal-change-event="filter.sort_changed"
+                                data-signal-category="filter"
+                                data-signal-component="events_index_filters"
+                                data-signal-control="sort"
+                                data-signal-props='@json(['surface' => 'events_index'])'
                                 class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:ring-emerald-500">
                                 @foreach(['time' => __('Terbaru'), 'relevance' => __('Relevance'), 'popular' => __('Popular'), ...($this->lat !== null && $this->lng !== null ? ['distance' => __('Distance')] : [])] as $value => $label)
                                     <option value="{{ $value }}" @selected($this->sort === $value)>{{ $label }}</option>

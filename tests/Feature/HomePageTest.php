@@ -9,6 +9,7 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Models\Event;
@@ -482,4 +483,68 @@ it('shows upcoming occurrence and session cards with their own links, times and 
         ->assertDontSee('home-featured-session-', false)
         ->assertSee('data-signal-entity-type="occurrence"', false)
         ->assertSee('data-signal-entity-id="'.$otherOccurrence->getKey().'"', false);
+});
+
+it('appends selected public venue spaces to homepage occurrence and session location labels', function (): void {
+    $this->freezeTime();
+    $event = Event::factory()->featured()->create([
+        'title' => 'Spaced Programme Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'delivery_mode' => EventFormat::InPerson->value,
+        'timing_mode' => TimingMode::Absolute->value,
+    ]);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $occurrence->update(['title' => 'Spaced Occurrence', 'slug' => 'spaced-occurrence', 'is_featured' => true]);
+    $session = app(CreateEventSessionAction::class)->handle($occurrence, [
+        'title' => 'Spaced Session',
+        'slug' => 'spaced-session',
+        'starts_at' => now()->addDays(2)->addHour(),
+        'ends_at' => now()->addDays(2)->addHours(2),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    $occurrenceVenue = Venue::factory()->create(['name' => 'Spaced Occurrence Venue']);
+    $sessionVenue = Venue::factory()->create(['name' => 'Spaced Session Venue']);
+    $occurrenceSpace = VenueSpace::factory()->create([
+        'venue_id' => $occurrenceVenue->getKey(),
+        'name' => 'Bilik 2',
+    ]);
+    $sessionSpace = VenueSpace::factory()->create([
+        'venue_id' => $sessionVenue->getKey(),
+        'name' => 'Dewan Utama',
+    ]);
+
+    EventLocation::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $occurrenceVenue->getKey(),
+        'venue_space_id' => $occurrenceSpace->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+        'sort_order' => 0,
+    ]);
+    EventLocation::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'event_session_id' => $session->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $sessionVenue->getKey(),
+        'venue_space_id' => $sessionSpace->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+        'sort_order' => 0,
+    ]);
+
+    expect($occurrence->locations()->whereNull('event_session_id')->sole()->space_name_snapshot)->toBe('Bilik 2');
+
+    Livewire::test('pages.home')
+        ->assertSee('Spaced Occurrence Venue · Bilik 2')
+        ->assertSee('Spaced Session Venue · Dewan Utama')
+        ->assertSee('Bilik 2')
+        ->assertSee('Dewan Utama');
 });

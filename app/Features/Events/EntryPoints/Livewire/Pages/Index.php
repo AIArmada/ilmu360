@@ -471,20 +471,27 @@ class Index extends Component
 
         $this->updatedFilterData();
         $this->filterFormVersion++;
-
-        $this->recordFilterSignal();
     }
 
-    private function recordFilterSignal(): void
+    /** @param array<string, mixed>|null $normalized */
+    private function recordFilterSignal(?array $normalized = null): void
     {
-        $filters = array_intersect_key($this->filterData, array_flip(self::BATCH_FILTER_FIELDS));
+        $filters = $normalized ?? EventListingFilterState::fromControls($this->filterData);
 
         if (($filters['time_scope'] ?? null) === 'upcoming') {
             unset($filters['time_scope']);
         }
 
+        if (($filters['country_id'] ?? null) === $this->defaultCountryId()) {
+            unset($filters['country_id']);
+        }
+
+        if (blank($filters['lat'] ?? null) || blank($filters['lng'] ?? null)) {
+            unset($filters['lat'], $filters['lng'], $filters['radius_km']);
+        }
+
         $signal = SearchSignal::payload(
-            query: is_string($this->search) ? $this->search : null,
+            query: is_string($filters['search'] ?? null) ? $filters['search'] : null,
             filters: $filters,
             surface: 'majlis.index',
             resultCount: null,
@@ -568,6 +575,7 @@ class Index extends Component
 
         $this->fillPublicPropertiesFromFilters($normalized);
         $this->resetPage();
+        $this->recordFilterSignal($normalized);
     }
 
     public function setLocation(float $lat, float $lng): void
@@ -583,6 +591,7 @@ class Index extends Component
         $this->filterData['sort'] = $this->sort;
 
         $this->resetPage();
+        $this->recordFilterSignal();
     }
 
     public function clearLocation(): void
@@ -598,6 +607,7 @@ class Index extends Component
         $this->filterData['sort'] = $defaultSort;
 
         $this->resetPage();
+        $this->recordFilterSignal();
     }
 
     #[On('events-clear-all-filters')]

@@ -26,6 +26,38 @@ final readonly class SyncReferenceContributorsAction
     public function __construct(private ReindexReferenceContributorEffectsAction $effects) {}
 
     /**
+     * Lock valid author rows in canonical id order before a reference save
+     * takes the discovery generation advisory lock.
+     */
+    public function lockAuthors(mixed $authorIds): void
+    {
+        if (! is_array($authorIds)) {
+            return;
+        }
+
+        $normalized = [];
+
+        foreach ($authorIds as $authorId) {
+            if (! is_string($authorId)) {
+                continue;
+            }
+
+            $value = trim($authorId);
+
+            if ($value !== '' && Str::isUuid($value)) {
+                $normalized[strtolower($value)] = true;
+            }
+        }
+
+        if ($normalized === []) {
+            return;
+        }
+
+        $personClass = MorphModelResolver::resolve('person');
+        $personClass::query()->whereKey(array_keys($normalized))->orderBy('id')->lockForUpdate()->pluck('id');
+    }
+
+    /**
      * @param  mixed  $authorIds  List of person UUIDs; explicit null clears the set.
      */
     public function sync(Model $reference, mixed $authorIds): void

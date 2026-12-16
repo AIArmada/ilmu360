@@ -207,3 +207,221 @@ it('locks the primary address pivot before returning from the address lock', fun
         $process->stop();
     }
 });
+
+it('locks the institution primary address before the generation lock on contribution apply', function (): void {
+    $country = ensureTestMalaysiaCountry();
+    $institution = Institution::factory()->create(['name' => 'Institution Lock Origin']);
+    attachTestInstitutionAddress($institution, [
+        'line1' => 'Institution lock origin address',
+        'country_id' => (string) $country->getKey(),
+        'country_code' => 'MY',
+    ]);
+    $address = $institution->primaryAddress();
+    expect($address)->not->toBeNull();
+    $connection = DB::connection();
+    $database = (string) $connection->getDatabaseName();
+
+    $worker = discoveryLockWorker(<<<'PHP_WRAP'
+    $institution = App\Features\Institutions\Models\Institution::query()->whereKey($argv[2])->sole();
+    app(App\Features\Institutions\Actions\ApplyInstitutionContributionAction::class)->handle($institution, [
+        'name' => 'Institution Lock Applied',
+        'address' => ['line1' => 'Institution lock applied address', 'country_id' => $argv[3]],
+    ]);
+    echo 'DONE'.PHP_EOL;
+    PHP_WRAP);
+
+    $process = new Process([
+        PHP_BINARY, '-r', $worker, '--', $database,
+        (string) $institution->getKey(), (string) $country->getKey(),
+    ], base_path(), [
+        'APP_ENV' => 'testing',
+        'ADDRESSING_SPATIAL_POSTGIS' => 'true',
+        'ILMU360_TEST_SUITE' => '1',
+    ]);
+
+    $connection->beginTransaction();
+
+    try {
+        $connection->statement('select id from addresses where id = ? for update', [(string) $address->getKey()]);
+
+        $process->start();
+        $process->waitUntil(static fn (string $type, string $buffer): bool => str_contains($buffer, 'READY '));
+
+        $output = $process->getIncrementalOutput();
+        expect($output)->toMatch('/READY (\d+)/');
+
+        preg_match('/READY (\d+)/', $output, $matches);
+        $workerPid = (int) $matches[1];
+
+        discoveryLockWaitForWorkerLock($workerPid, $process);
+
+        $waitingOnAddress = (int) $connection->scalar(
+            "select count(*) from pg_locks where pid = ? and locktype = 'transactionid' and not granted",
+            [$workerPid],
+        ) > 0;
+        $advisoryHeld = (int) $connection->scalar(
+            "select count(*) from pg_locks where pid = ? and locktype = 'advisory' and granted",
+            [$workerPid],
+        );
+
+        expect($waitingOnAddress)->toBeTrue()
+            ->and($advisoryHeld)->toBe(0);
+
+        $connection->rollBack();
+
+        $process->wait();
+
+        expect($process->isSuccessful())->toBeTrue($process->getErrorOutput())
+            ->and($process->getOutput())->toContain('DONE');
+
+        $fresh = Institution::query()->whereKey($institution->getKey())->sole();
+        expect($fresh->getAttribute('name'))->toBe('Institution Lock Applied')
+            ->and($fresh->primaryAddress()?->getAttribute('line1'))->toBe('Institution lock applied address');
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+
+        $process->stop();
+    }
+});
+
+it('locks the person primary address before the generation lock on contribution apply', function (): void {
+    $person = Person::factory()->create(['name' => 'Person Lock Origin', 'status' => 'verified']);
+    $address = syncPrimaryAddressForTest($person, ['line1' => 'Person lock origin address']);
+    $connection = DB::connection();
+    $database = (string) $connection->getDatabaseName();
+
+    $worker = discoveryLockWorker(<<<'PHP_WRAP'
+    $person = App\Features\Persons\Models\Person::query()->whereKey($argv[2])->sole();
+    app(App\Features\Persons\Actions\ApplyPersonContributionAction::class)->handle($person, [
+        'name' => 'Person Lock Applied',
+        'address' => ['line1' => 'Person lock applied address'],
+    ]);
+    echo 'DONE'.PHP_EOL;
+    PHP_WRAP);
+
+    $process = new Process([
+        PHP_BINARY, '-r', $worker, '--', $database,
+        (string) $person->getKey(),
+    ], base_path(), [
+        'APP_ENV' => 'testing',
+        'ADDRESSING_SPATIAL_POSTGIS' => 'true',
+        'ILMU360_TEST_SUITE' => '1',
+    ]);
+
+    $connection->beginTransaction();
+
+    try {
+        $connection->statement('select id from addresses where id = ? for update', [(string) $address->getKey()]);
+
+        $process->start();
+        $process->waitUntil(static fn (string $type, string $buffer): bool => str_contains($buffer, 'READY '));
+
+        $output = $process->getIncrementalOutput();
+        expect($output)->toMatch('/READY (\d+)/');
+
+        preg_match('/READY (\d+)/', $output, $matches);
+        $workerPid = (int) $matches[1];
+
+        discoveryLockWaitForWorkerLock($workerPid, $process);
+
+        $waitingOnAddress = (int) $connection->scalar(
+            "select count(*) from pg_locks where pid = ? and locktype = 'transactionid' and not granted",
+            [$workerPid],
+        ) > 0;
+        $advisoryHeld = (int) $connection->scalar(
+            "select count(*) from pg_locks where pid = ? and locktype = 'advisory' and granted",
+            [$workerPid],
+        );
+
+        expect($waitingOnAddress)->toBeTrue()
+            ->and($advisoryHeld)->toBe(0);
+
+        $connection->rollBack();
+
+        $process->wait();
+
+        expect($process->isSuccessful())->toBeTrue($process->getErrorOutput())
+            ->and($process->getOutput())->toContain('DONE');
+
+        $fresh = Person::query()->whereKey($person->getKey())->sole();
+        expect($fresh->getAttribute('name'))->toBe('Person Lock Applied')
+            ->and($fresh->primaryAddress()?->getAttribute('line1'))->toBe('Person lock applied address');
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+
+        $process->stop();
+    }
+});
+
+it('locks reference authors before the generation lock on contribution apply', function (): void {
+    $person = Person::factory()->create(['status' => 'verified']);
+    $reference = Reference::factory()->create(['title' => 'Reference Lock Origin']);
+    $connection = DB::connection();
+    $database = (string) $connection->getDatabaseName();
+
+    $worker = discoveryLockWorker(<<<'PHP_WRAP'
+    $reference = App\Features\References\Models\Reference::query()->withoutOwnerScope()->whereKey($argv[2])->sole();
+    app(App\Features\References\Actions\ApplyReferenceContributionAction::class)->handle($reference, [
+        'title' => 'Reference Lock Applied',
+        'author_ids' => [$argv[3]],
+    ]);
+    echo 'DONE'.PHP_EOL;
+    PHP_WRAP);
+
+    $process = new Process([
+        PHP_BINARY, '-r', $worker, '--', $database,
+        (string) $reference->getKey(), (string) $person->getKey(),
+    ], base_path(), [
+        'APP_ENV' => 'testing',
+        'ADDRESSING_SPATIAL_POSTGIS' => 'true',
+        'ILMU360_TEST_SUITE' => '1',
+    ]);
+
+    $connection->beginTransaction();
+
+    try {
+        $connection->statement('select id from persons where id = ? for update', [(string) $person->getKey()]);
+
+        $process->start();
+        $process->waitUntil(static fn (string $type, string $buffer): bool => str_contains($buffer, 'READY '));
+
+        $output = $process->getIncrementalOutput();
+        expect($output)->toMatch('/READY (\d+)/');
+
+        preg_match('/READY (\d+)/', $output, $matches);
+        $workerPid = (int) $matches[1];
+
+        discoveryLockWaitForWorkerLock($workerPid, $process);
+
+        $waitingOnPerson = (int) $connection->scalar(
+            "select count(*) from pg_locks where pid = ? and locktype = 'transactionid' and not granted",
+            [$workerPid],
+        ) > 0;
+        $advisoryHeld = (int) $connection->scalar(
+            "select count(*) from pg_locks where pid = ? and locktype = 'advisory' and granted",
+            [$workerPid],
+        );
+
+        expect($waitingOnPerson)->toBeTrue()
+            ->and($advisoryHeld)->toBe(0);
+
+        $connection->rollBack();
+
+        $process->wait();
+
+        expect($process->isSuccessful())->toBeTrue($process->getErrorOutput())
+            ->and($process->getOutput())->toContain('DONE')
+            ->and(Reference::query()->withoutOwnerScope()->whereKey($reference->getKey())->sole()->getAttribute('title'))->toBe('Reference Lock Applied')
+            ->and(Reference::query()->withoutOwnerScope()->whereKey($reference->getKey())->sole()->contributorsForRole('author')->count())->toBe(1);
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+
+        $process->stop();
+    }
+});

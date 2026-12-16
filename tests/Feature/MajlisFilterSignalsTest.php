@@ -111,3 +111,73 @@ it('does not record a discovery signal when the applied draft has no query or fi
 
     expect($recorder->calls)->toBe([]);
 });
+
+it('records a discovery signal when live native filter controls update', function (): void {
+    $recorder = majlisFilterSignalRecorder();
+    app()->instance(SignalRecorder::class, $recorder);
+
+    $singapore = ensureTestAddressCountry('SG', 'Singapore', 'SGP', ['Asia/Singapore'], '65');
+    $geo = createTestPackageGeography('Negeri Signal '.uniqid(), 'Daerah Signal '.uniqid(), country: $singapore);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+
+    $component = Livewire::withCookie('user_timezone', 'UTC')
+        ->withHeaders(['X-Timezone' => 'UTC'])
+        ->withQueryParams(['filters_panel' => 'open'])
+        ->test(Index::class)
+        ->set('filterData.country_id', (string) $geo['country']->getKey())
+        ->set('filterData.state_id', (string) $geo['state']->getKey())
+        ->set('filterData.area_assignments.administrative_district', (string) $geo['district']->getKey())
+        ->set('filterData.institution_id', (string) $institution->getKey());
+
+    $last = end($recorder->calls);
+
+    expect($recorder->calls)->not->toBeEmpty()
+        ->and($last['eventName'])->toBe('listing.filtered')
+        ->and($last['eventCategory'])->toBe('discovery')
+        ->and($last['properties']['surface'])->toBe('majlis.index')
+        ->and($last['properties']['interaction_type'])->toBe('filter')
+        ->and($last['properties']['result_count'])->toBeInt()
+        ->and($last['properties']['filter_keys'])
+        ->toContain('country_id', 'state_id', 'area_assignments', 'institution_id');
+
+    $component
+        ->assertSee('data-signal-change-event="filter.changed"', false)
+        ->assertSee('data-signal-control="country_id"', false)
+        ->assertSee('data-signal-control="institution_id"', false)
+        ->assertSee('name="institution_id"', false);
+});
+
+it('records a discovery signal when the live native radius control updates', function (): void {
+    $recorder = majlisFilterSignalRecorder();
+    app()->instance(SignalRecorder::class, $recorder);
+
+    $component = Livewire::withCookie('user_timezone', 'UTC')
+        ->withHeaders(['X-Timezone' => 'UTC'])
+        ->withQueryParams(['filters_panel' => 'open'])
+        ->test(Index::class)
+        ->call('setLocation', 3.15, 101.65)
+        ->set('filterData.radius_km', 25);
+
+    $last = end($recorder->calls);
+
+    expect($last['eventName'])->toBe('listing.filtered')
+        ->and($last['properties']['surface'])->toBe('majlis.index')
+        ->and($last['properties']['filter_keys'])
+        ->toContain('lat', 'lng', 'radius_km');
+
+    $component
+        ->assertSee('name="radius_km"', false)
+        ->assertSee('data-signal-control="radius_km"', false);
+});
+
+it('tracks native filter changes from the filter form and date/time controls', function (): void {
+    $component = Livewire::withQueryParams(['filters_panel' => 'open'])->test(Index::class);
+
+    $component
+        ->assertSee('data-signal-component="events_index_filters"', false)
+        ->assertSee('data-signal-control="filter_form"', false)
+        ->assertSee('name="date_shortcut"', false)
+        ->assertSee('name="event_format"', false)
+        ->assertSee('data-signal-control="starts_time_from"', false)
+        ->assertSee('data-signal-control="starts_time_until"', false);
+});

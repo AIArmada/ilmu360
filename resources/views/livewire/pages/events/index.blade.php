@@ -435,7 +435,12 @@
     </section>
 
     <main class="relative z-10 mx-auto max-w-7xl px-5 pt-10 pb-20 sm:px-6 lg:px-8 lg:pt-12">
-        <form wire:submit.prevent class="space-y-5">
+        <form wire:submit.prevent class="space-y-5"
+            data-signal-change-event="filter.changed"
+            data-signal-category="filter"
+            data-signal-component="events_index_filters"
+            data-signal-control="filter_form"
+            data-signal-props='@json(['surface' => 'events_index'])'>
             @include('partials.event-filter-panel')
 
             <section class="min-w-0">

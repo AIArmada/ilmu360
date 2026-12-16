@@ -62,6 +62,7 @@
             @else
                 this.draft[@js($field)] = value;
             @endif
+            this.$refs.signalControl.dispatchEvent(new Event('change', { bubbles: true }));
         },
         destroy() {
             ++this.sequence;
@@ -70,6 +71,12 @@
         }
     }">
     <legend class="mb-1 text-xs font-bold text-slate-700">{{ $label }}</legend>
+    <input type="hidden" x-ref="signalControl" name="{{ $field }}" value=""
+        data-signal-change-event="filter.changed"
+        data-signal-category="filter"
+        data-signal-component="events_index_filters"
+        data-signal-control="{{ $field }}"
+        data-signal-props='@json(['surface' => 'events_index'])'>
     <div class="mb-2 flex flex-wrap gap-1">
         <template x-for="[id, name] in Object.entries(selected)" :key="id">
             <button type="button" @click="choose(id, name)" :aria-label="name + ' — ' + @js(__('Remove'))"

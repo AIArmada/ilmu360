@@ -11,7 +11,13 @@
     <div class="contents" x-show="draft.date_shortcut === 'custom'" x-cloak>
         @foreach(['starts_after' => __('Dari'), 'starts_before' => __('Hingga')] as $field => $label)
             <label class="block text-xs font-bold text-slate-700">{{ $label }}
-                <input type="date" x-model="draft.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
+                <input type="date" id="event-filter-{{ $field }}" name="{{ $field }}" x-model="draft.{{ $field }}"
+                    data-signal-change-event="filter.changed"
+                    data-signal-category="filter"
+                    data-signal-component="events_index_filters"
+                    data-signal-control="{{ $field }}"
+                    data-signal-props='@json(['surface' => 'events_index'])'
+                    class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
             </label>
         @endforeach
     </div>
@@ -24,7 +30,13 @@
     <div class="contents" x-show="draft.timing_mode === 'absolute'" x-cloak>
         @foreach(['starts_time_from' => __('Masa Dari'), 'starts_time_until' => __('Masa Hingga')] as $field => $label)
             <label class="block text-xs font-bold text-slate-700">{{ $label }}
-                <input type="time" x-model="draft.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
+                <input type="time" id="event-filter-{{ $field }}" name="{{ $field }}" x-model="draft.{{ $field }}"
+                    data-signal-change-event="filter.changed"
+                    data-signal-category="filter"
+                    data-signal-component="events_index_filters"
+                    data-signal-control="{{ $field }}"
+                    data-signal-props='@json(['surface' => 'events_index'])'
+                    class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
             </label>
         @endforeach
     </div>

@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -69,16 +68,8 @@ final readonly class SaveReferenceAction
                 $reference = $reference->newQuery()->whereKey($reference->getKey())->lockForUpdate()->firstOrFail();
             }
 
-            if (array_key_exists('author_ids', $data) && is_array($data['author_ids'])) {
-                $authorIds = array_values(array_unique(array_filter(
-                    array_map(static fn (mixed $id): string => is_string($id) ? trim($id) : '', $data['author_ids']),
-                    static fn (string $id): bool => Str::isUuid($id),
-                )));
-
-                if ($authorIds !== []) {
-                    $personClass = MorphModelResolver::resolve('person');
-                    $personClass::query()->whereKey($authorIds)->orderBy('id')->lockForUpdate()->pluck('id');
-                }
+            if (array_key_exists('author_ids', $data)) {
+                $this->syncRelations->lockAuthors($data['author_ids']);
             }
             $status = array_key_exists('status', $data)
                 ? ($data['status'] instanceof ReferenceStatus ? $data['status'] : ReferenceStatus::from((string) $data['status']))

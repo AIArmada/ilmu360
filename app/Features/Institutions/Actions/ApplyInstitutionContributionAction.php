@@ -6,6 +6,7 @@ namespace App\Features\Institutions\Actions;
 
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Models\Institution;
+use App\Platform\Directory\EntityRelationSync;
 use BackedEnum;
 use RuntimeException;
 
@@ -18,6 +19,7 @@ final readonly class ApplyInstitutionContributionAction
         private GenerateInstitutionSlugAction $generateInstitutionSlugAction,
         private SyncInstitutionNamesAction $syncInstitutionNames,
         private SyncInstitutionRelationsAction $syncInstitutionRelations,
+        private EntityRelationSync $entityRelations,
     ) {}
 
     /**
@@ -27,6 +29,12 @@ final readonly class ApplyInstitutionContributionAction
     public function handle(Institution $institution, array $payload): array
     {
         return $institution->getConnection()->transaction(function () use ($institution, $payload): array {
+            $institution = $institution->newQuery()->whereKey($institution->getKey())->lockForUpdate()->firstOrFail();
+
+            if (array_key_exists('address', $payload)) {
+                $this->entityRelations->lockExistingPrimaryAddress($institution);
+            }
+
             $institution->fill([
                 'name' => $payload['name'] ?? $institution->getAttribute('name'),
                 'type' => array_key_exists('type', $payload)
