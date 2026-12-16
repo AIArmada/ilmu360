@@ -535,13 +535,35 @@ it('commits venue search invalidation in the same native transaction as the chan
     expect($connection->transactionLevel())->toBe(0);
     $seen = false;
 
-    Events::listen(\Illuminate\Database\Events\TransactionCommitting::class, static function (\Illuminate\Database\Events\TransactionCommitting $committing) use ($connection, $cache, $key, $before, &$seen): void {
+    Events::listen(Illuminate\Database\Events\TransactionCommitting::class, static function (Illuminate\Database\Events\TransactionCommitting $committing) use ($connection, $cache, $key, $before, &$seen): void {
         if ($committing->connection === $connection && $connection->transactionLevel() === 1) {
             $seen = $seen || $cache->version($key) !== $before;
         }
     });
 
     expect($venue->update(['name' => 'Venue Fence Changed']))->toBeTrue()
+        ->and($seen)->toBeTrue()
+        ->and($connection->transactionLevel())->toBe(0)
+        ->and($cache->version($key))->not->toBe($before);
+});
+
+it('commits author-dependent reference search invalidation in the same native transaction as the changed person', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    $person = Person::factory()->create(['name' => 'Author Fence Original', 'status' => 'verified']);
+    $cache = app(DiscoveryCache::class);
+    $key = (string) config('discovery.cache.versions.references_search');
+    $before = $cache->version($key);
+    $connection = $person->getConnection();
+    expect($connection->transactionLevel())->toBe(0);
+    $seen = false;
+
+    Events::listen(Illuminate\Database\Events\TransactionCommitting::class, static function (Illuminate\Database\Events\TransactionCommitting $committing) use ($connection, $cache, $key, $before, &$seen): void {
+        if ($committing->connection === $connection && $connection->transactionLevel() === 1) {
+            $seen = $seen || $cache->version($key) !== $before;
+        }
+    });
+
+    expect($person->update(['name' => 'Author Fence Changed']))->toBeTrue()
         ->and($seen)->toBeTrue()
         ->and($connection->transactionLevel())->toBe(0)
         ->and($cache->version($key))->not->toBe($before);

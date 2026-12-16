@@ -569,6 +569,34 @@ it('updates local person search terms and discovery generations with canonical a
         ->and(array_map($cache->version(...), $keys))->toBe($initial);
 });
 
+it('invalidates reference search when a public author is renamed or rejected and rolls back both changes', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $person = Person::factory()->create(['name' => 'Author Generation Original', 'status' => 'verified']);
+    $key = (string) config('discovery.cache.versions.references_search');
+    $initial = $cache->version($key);
+
+    DB::beginTransaction();
+
+    try {
+        $person->update(['name' => 'Author Generation Changed']);
+        $renamed = $cache->version($key);
+
+        expect($renamed)->not->toBe($initial);
+
+        app(ChangePersonStatusAction::class)->handle((string) $person->getKey(), 'rejected');
+
+        expect($cache->version($key))->not->toBe($renamed);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($key))->toBe($initial)
+        ->and($person->fresh()->name)->toBe('Author Generation Original')
+        ->and($person->fresh()->getRawOriginal('status'))->toBe('verified');
+});
+
 it('updates institution and venue discovery versions with root mutations and rolls back the versions with the rows', function (): void {
     config()->set('discovery.cache.generation_store', 'database');
     config()->set('discovery.cache.store', 'array');

@@ -447,6 +447,13 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         static::deleted($bumpFeatured);
     }
 
+    /** @param array<string, mixed> $options */
+    #[\Override]
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
     public function getAvatarUrlAttribute(): ?string
     {
         if ($this->hasMedia('avatar')) {

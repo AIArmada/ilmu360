@@ -13,6 +13,7 @@ use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\References\Api\ReferenceQueries;
+use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
 use App\Platform\Models\Concerns\SyncsCurrentAndPreviousValues;
@@ -49,6 +50,10 @@ final readonly class SyncPersonDirectoryEffectsAction
             $this->personSearchService->bustPublicSearchCache();
         }
 
+        if ($searchableNameChanged || $person->wasChanged('status')) {
+            app(ReferenceSearchCache::class)->bumpPublicSearchVersion();
+        }
+
         $this->publicListingsCache->bustHomepageStats();
         $this->publicListingsCache->bustMajlisListing();
         $this->personCacheVersion->bump();
@@ -75,6 +80,7 @@ final readonly class SyncPersonDirectoryEffectsAction
     public function deleted(Person $person): void
     {
         $this->personSearchService->purgePersonRecord($person);
+        app(ReferenceSearchCache::class)->bumpPublicSearchVersion();
         $this->publicListingsCache->bustHomepageStats();
         $this->publicListingsCache->bustMajlisListing();
         $this->personCacheVersion->bump();
