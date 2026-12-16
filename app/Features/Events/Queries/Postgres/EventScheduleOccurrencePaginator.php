@@ -229,7 +229,7 @@ final readonly class EventScheduleOccurrencePaginator
         } elseif ($page === 1) {
             $total = 0;
         } else {
-            $aggregate = (clone $aggregateQuery)->get()->first();
+            $aggregate = (clone $aggregateQuery)->first();
             $total = (int) ($aggregate->matching_total ?? 0);
             $validUntil = $trackBoundary && isset($aggregate->valid_until) ? (int) $aggregate->valid_until : null;
         }
