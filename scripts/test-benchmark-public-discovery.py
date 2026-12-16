@@ -672,6 +672,24 @@ class EvidenceIntegrityTest(unittest.TestCase):
         growth = timeout_report("rujukan-search", "growth")
         self.assertTrue(schedule_evidence.classify_workload_timeout(growth, timeout_server_log("rujukan-search"), TIMEOUT_LOG)["eligible"])
 
+    def test_growth_comparator_requires_complete_evidence_for_both_reference_timeouts(self):
+        report = timeout_report("rujukan-search", "growth")
+        second = timeout_report("rujukan-typo", "growth")
+        sample = second["first_pass_failures"][0]
+        report["first_pass"]["rujukan-typo"] = second["first_pass"]["rujukan-typo"]
+        report["concurrent"].pop("rujukan-typo")
+        report["first_pass_failures"].append(sample)
+        report["comparator_timeouts"].append({
+            "sample": sample, "request_id": "b" * 32, "log_start": 2, "log_end": 4,
+        })
+        report.update(completed_concurrent_requests=1900, missing_concurrent_requests=200)
+        server = timeout_server_log("rujukan-search") + timeout_server_log("rujukan-typo").replace("a" * 32, "b" * 32)
+        result = schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)
+        self.assertTrue(result["eligible"], result["errors"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG)["eligible"])
+        report["comparator_timeouts"].pop()
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)["eligible"])
+
     def test_concurrent_timeout_cannot_hide_other_failures_or_failed_writes(self):
         report = concurrent_timeout_report()
         classify = lambda: schedule_evidence.classify_workload_timeout(report, timeout_server_log(), TIMEOUT_LOG)

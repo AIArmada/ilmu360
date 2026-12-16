@@ -182,6 +182,7 @@ def verify_provenance(provenance, *, baseline_revision, candidate_revision,
 TIMEOUT_URIS = {
     "majlis-nearby": "/majlis?lat=3.15&lng=101.55&radius_km=25&sort=distance&filters_panel=closed",
     "rujukan-search": "/rujukan?search=Riyadhus+Salihin",
+    "rujukan-typo": "/rujukan?search=salihn",
 }
 
 
