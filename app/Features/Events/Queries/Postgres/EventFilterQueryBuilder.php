@@ -764,37 +764,36 @@ final readonly class EventFilterQueryBuilder
                 ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
         });
 
-        $matchingParents = Event::query();
-        $this->applyTitleSearch($matchingParents, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+        $queryBuilder->where(function (Builder $candidateMatches) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $occurrences, $sessions, $institutionIds, $includePersons, $personIds, $referenceIds): void {
+            $candidateMatches->where(function (Builder $parentTitle) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
+                $this->applyTitleSearch($parentTitle, $normalizedSearch, $collapsedWildcardSearch, $searchTokens, 'events.title');
+            });
+            $candidateMatches->getQuery()->orWhereIn('events.id', $occurrences->select('event_id')->toBase());
+            $candidateMatches->getQuery()->orWhereIn('events.id', $sessions->select('event_id')->toBase());
 
-        $candidates = $matchingParents->select('events.id')->toBase()
-            ->union($occurrences->select('event_id')->toBase())
-            ->union($sessions->select('event_id')->toBase());
+            if ($institutionIds instanceof PublicSearchIdsSql) {
+                $institutions = Event::query()->select('events.id')
+                    ->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
+                $candidateMatches->getQuery()->orWhereIn('events.id', $institutions->toBase());
+            }
 
-        if ($institutionIds instanceof PublicSearchIdsSql) {
-            $institutions = Event::query()->select('events.id')
-                ->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
-            $candidates->union($institutions->toBase());
-        }
+            if ($includePersons) {
+                $people = Relation::noConstraints(static fn () => (new Event)->keyPeople())->getQuery();
+                $this->constrainPublicKeyPeople($people);
+                $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
 
-        if ($includePersons) {
-            $people = Relation::noConstraints(static fn () => (new Event)->keyPeople())->getQuery();
-            $this->constrainPublicKeyPeople($people);
-            $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
+                $candidateMatches->getQuery()->orWhereIn('events.id', $people->reorder()->select('event_involvements.event_id')->toBase());
+            }
 
-            $candidates->union($people->reorder()->select('event_involvements.event_id')->toBase());
-        }
+            if ($referenceIds instanceof PublicSearchIdsSql) {
+                $relation = Relation::noConstraints(static fn () => (new Event)->references());
+                $references = $relation->getQuery();
+                $this->publicReferenceConstraint->apply($references)
+                    ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
 
-        if ($referenceIds instanceof PublicSearchIdsSql) {
-            $relation = Relation::noConstraints(static fn () => (new Event)->references());
-            $references = $relation->getQuery();
-            $this->publicReferenceConstraint->apply($references)
-                ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
-
-            $candidates->union($references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
-        }
-
-        $queryBuilder->getQuery()->whereIn('events.id', $candidates);
+                $candidateMatches->getQuery()->orWhereIn('events.id', $references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
+            }
+        });
     }
 
     /**
@@ -803,15 +802,15 @@ final readonly class EventFilterQueryBuilder
      * @param  Builder<TModel>  $query
      * @param  list<string>  $tokens
      */
-    private function applyTitleSearch(Builder $query, string $search, string $wildcard, array $tokens): void
+    private function applyTitleSearch(Builder $query, string $search, string $wildcard, array $tokens, string $titleColumn = 'title'): void
     {
         $tokenPatterns = array_map(static fn (string $token): string => "%{$token}%", array_filter($tokens, static fn (string $token): bool => mb_strlen($token) >= 3));
         $plainSearch = preg_match('/^[\p{L}\p{M}\p{N}\s]+$/uD', $search) === 1;
         $patterns = array_unique($plainSearch && $tokenPatterns !== [] ? $tokenPatterns : ["%{$search}%", $wildcard, ...$tokenPatterns]);
 
-        $query->where(function (Builder $titleQuery) use ($patterns): void {
+        $query->where(function (Builder $titleQuery) use ($patterns, $titleColumn): void {
             foreach ($patterns as $pattern) {
-                $titleQuery->orWhereLike('title', $pattern);
+                $titleQuery->orWhereLike($titleColumn, $pattern);
             }
         });
     }
