@@ -1,6 +1,6 @@
 import math
 
-POLICY_VERSION = "discovery-v5"
+POLICY_VERSION = "discovery-v6"
 RELEASE_TIERS = ("baseline", "growth")
 CAPACITY_TIERS = ("scale", "stress")
 # (acceptable, excellent, stretch) origin TTFB p95 in milliseconds.
@@ -42,14 +42,31 @@ REGRESSION_ABSOLUTE_MS = 50
 REGRESSION_RELATIVE = 0.20
 CONTROLLED_MIN_REPETITIONS = 3
 CONTROLLED_RUNNER_CLASSES = ("controlled_local", "controlled_self_hosted")
+CONTROLLED_HARDWARE_KEYS = ("cpu_count", "cpu", "memory", "disk", "platform")
+CONTROLLED_RUNTIME_KEYS = ("php", "frankenphp", "frankenphp_sha256", "app_server", "cache")
+
+
+def valid_controlled_runner(runner_class, github_actions, runner_environment, runner_name):
+    if runner_class == "controlled_local":
+        return github_actions is False and runner_environment in (None, "") and runner_name in (None, "")
+    if runner_class == "controlled_self_hosted":
+        return github_actions is True and runner_environment == "self-hosted" and isinstance(runner_name, str) and bool(runner_name.strip())
+    return False
+
+
+def complete_metadata(values, keys):
+    return isinstance(values, dict) and all(key in values and values[key] not in (None, "", [], {}) for key in keys)
+
+
 CONTROLLED_REQUIREMENTS = {
     "policy_version": POLICY_VERSION,
     "runner_classes": list(CONTROLLED_RUNNER_CLASSES),
     "hosted_runner": False,
-    "hardware": "non-empty recorded hardware object",
-    "runtime": "non-empty recorded runtime object",
+    "hardware": list(CONTROLLED_HARDWARE_KEYS),
+    "runtime": list(CONTROLLED_RUNTIME_KEYS),
+    "runner_identity": "recorded Actions environment and runner name, or explicit non-Actions local execution",
     "repetitions": f">= {CONTROLLED_MIN_REPETITIONS} strict complete repetitions",
-    "repetition_summaries": "one hash-bound strict matched summary per completed repetition",
+    "repetition_summaries": "distinct hash-bound summaries and raw workload evidence independently replayed for every repetition",
     "baseline_revision": "exact pinned comparator revision",
     "candidate_revision": "exact candidate revision",
     "tier": "exact release tier",

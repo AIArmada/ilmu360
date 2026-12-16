@@ -19,12 +19,8 @@ if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
     printf 'Hosted GitHub runners cannot emit controlled-hardware certification.\n' >&2
     exit 1
 fi
-case "$runner_class" in
-    controlled_local|controlled_self_hosted) ;;
-    *) printf 'Unknown controlled runner class: %s\n' "$runner_class" >&2; exit 1 ;;
-esac
-if [[ "$runner_class" == controlled_self_hosted && "${RUNNER_ENVIRONMENT:-}" != self-hosted ]]; then
-    printf 'controlled_self_hosted requires a self-hosted GitHub Actions runner.\n' >&2
+if [[ "$runner_class" != controlled_self_hosted || "${RUNNER_ENVIRONMENT:-}" != self-hosted || -z "${RUNNER_NAME:-}" ]]; then
+    printf 'Controlled Actions certification requires a named self-hosted runner.\n' >&2
     exit 1
 fi
 [[ "$repetitions" =~ ^[0-9]+$ ]] || { printf 'Repetitions must be an integer.\n' >&2; exit 1; }
@@ -47,13 +43,13 @@ for i in $(seq 1 "$repetitions"); do
     cp "$output/fixture.json" "$repetition_temp/discovery/fixture.json"
     cp "$output/dependency-provenance.json" "$repetition_temp/discovery/dependency-provenance.json"
     printf 'Controlled repetition %s/%s (%s)\n' "$i" "$repetitions" "$tier"
-    if ! RUNNER_TEMP="$repetition_temp" DISCOVERY_PROFILE_ONLY=false DISCOVERY_DIAGNOSTICS=false DISCOVERY_CONTROLLED_CERTIFICATION=false \
+    if ! RUNNER_TEMP="$repetition_temp" DISCOVERY_PROFILE_ONLY=false DISCOVERY_CONTROLLED_CERTIFICATION=false \
         bash "$root/scripts/compare-public-discovery.sh"; then
         printf 'Controlled repetition %s collection failed.\n' "$i" >&2
         exit 1
     fi
     if ! BASELINE_REVISION="$baseline_revision" DISCOVERY_CANDIDATE_REVISION="$candidate_revision" \
-        DISCOVERY_CONTROLLED_CERTIFICATION=false DISCOVERY_DIAGNOSTICS=false \
+        DISCOVERY_CONTROLLED_CERTIFICATION=false \
         python3 "$root/scripts/summarize-discovery-benchmark.py" "$repetition_temp/discovery" > "$repetition_temp/summarize.log" 2>&1; then
         printf 'Controlled repetition %s summary failed.\n' "$i" >&2
         tail -n 80 "$repetition_temp/summarize.log" >&2 || true

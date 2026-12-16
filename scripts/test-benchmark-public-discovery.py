@@ -93,8 +93,11 @@ def controlled_evidence_data(**overrides):
         "policy_version": summary.POLICY["POLICY_VERSION"],
         "runner_class": "controlled_local",
         "hosted_runner": False,
-        "hardware": {"cpu": "test"},
-        "runtime": {"php": "8.6"},
+        "github_actions": False,
+        "runner_environment": None,
+        "runner_name": None,
+        "hardware": {key: "test" for key in summary.POLICY["CONTROLLED_HARDWARE_KEYS"]},
+        "runtime": {key: "test" for key in summary.POLICY["CONTROLLED_RUNTIME_KEYS"]},
         "repetitions": 3,
         "repetitions_completed": 3,
         "baseline_revision": BASE_REV,
@@ -119,6 +122,8 @@ def controlled_evidence_data(**overrides):
         ],
     }
     evidence.update(overrides)
+    if evidence["runner_class"] == "controlled_self_hosted":
+        evidence.update(github_actions=True, runner_environment="self-hosted", runner_name="test-runner")
     return evidence
 
 
@@ -252,6 +257,55 @@ def release_report(latency, revision, tier="baseline"):
         "first_pass": first_pass,
         "concurrent": {name: dict(row) for name in summary.EXPECTED_SCENARIOS},
     }
+
+
+def write_controlled_repetitions(root, evidence, expected):
+    root.mkdir(parents=True, exist_ok=True)
+    current_fixture = fixture()
+    (root / "fixture.json").write_text(json.dumps(current_fixture))
+    baseline_semantic, candidate_semantic = semantic_reports()
+    active_provenance = provenance(
+        shared_commerce_revision=expected["commerce_revision"],
+        baseline_original_commerce_revision=expected["commerce_revision"],
+        composer_lock_sha256=expected["composer_lock_sha256"],
+        package_lock_sha256=expected["package_lock_sha256"],
+        candidate_migrations_sha256=expected["migrations_sha256"],
+        baseline_migrations_sha256=expected["migrations_sha256"],
+    )
+    for index in range(1, 4):
+        folder = root / "repetitions" / str(index)
+        folder.mkdir(parents=True)
+        baseline = release_report(100 + index, BASE_REV)
+        candidate = release_report(90 + index, CAND_REV)
+        for report in (baseline, candidate):
+            for group in ("first_pass", "concurrent"):
+                for name, row in report[group].items():
+                    row["schedule_content"] = {"valid": row["requests"], "invalid": 0, "empty": 0} if name.startswith("majlis-") else None
+        semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+        artifacts = {
+            "fixture.json": current_fixture,
+            "baseline-http.json": baseline,
+            "candidate-http.json": candidate,
+            "baseline-schedule-content.json": schedule_content(),
+            "candidate-schedule-content.json": schedule_content(),
+            "candidate-schedule-telemetry.json": schedule_telemetry(),
+            "baseline-schedule-parity.json": baseline_semantic,
+            "candidate-schedule-parity.json": candidate_semantic,
+            "schedule-parity.json": semantic,
+            "dependency-provenance.json": active_provenance,
+            "result.json": process_results(),
+        }
+        for name, value in artifacts.items():
+            (folder / name).write_text(json.dumps(value))
+        marker = "Discovery schedule performance " + json.dumps({
+            "surface": "majlis", "engine": "postgresql", "selected_count": 12, "hydrated_count": 12, "zero_results": False,
+        }) + "\n"
+        (folder / "candidate-server.log").write_text(marker * 808)
+        result = summary._recompute_controlled_repetition(folder, expected, current_fixture)
+        payload = json.dumps(result).encode()
+        (folder / "latency-comparison.json").write_bytes(payload)
+        evidence["repetition_summaries"][index - 1]["latency_comparison_sha256"] = summary.hashlib.sha256(payload).hexdigest()
+    return evidence
 
 
 def timeout_report(scenario="majlis-nearby", tier="baseline", elapsed_ms=25033.0):
@@ -793,7 +847,7 @@ class ComparisonTest(unittest.TestCase):
     def compare(self, baseline=UNSET, candidate=UNSET, baseline_content=UNSET, candidate_content=UNSET,
                 telemetry=UNSET, semantic=UNSET, provenance_=UNSET, logs=UNSET, process=UNSET,
                 diagnostic_errors=(), expected_=UNSET, fixture_=UNSET, controlled=False,
-                controlled_evidence=None):
+                controlled_evidence=None, controlled_root=None):
         if baseline is UNSET:
             baseline = release_report(100, BASE_REV)
         if candidate is UNSET:
@@ -823,8 +877,15 @@ class ComparisonTest(unittest.TestCase):
             candidate_telemetry=telemetry, semantic_parity=semantic, provenance=provenance_,
             baseline_logs=logs, process_results=process, diagnostic_errors=diagnostic_errors,
             expected=expected_, expected_fixture=fixture_, controlled=controlled,
-            controlled_evidence=controlled_evidence,
+            controlled_evidence=controlled_evidence, controlled_repetition_root=controlled_root,
         )
+
+    def controlled_fixture(self, **overrides):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = pathlib.Path(directory.name)
+        evidence = write_controlled_repetitions(root, controlled_evidence_data(**overrides), comparison_expected())
+        return root, evidence
 
     def test_complete_valid_release_evidence_is_separate_from_unverified_controlled_certification(self):
         result = self.compare()
@@ -1131,8 +1192,8 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn("candidate/majlis.json: Malformed execution plan", result["errors"])
 
     def test_controlled_strict_mode_certifies_only_explicit_complete_repeated_controlled_evidence(self):
-        evidence = controlled_evidence_data()
-        result = self.compare(controlled=True, controlled_evidence=evidence)
+        root, evidence = self.controlled_fixture()
+        result = self.compare(controlled=True, controlled_evidence=evidence, controlled_root=root)
         self.assertTrue(result["release_evidence_valid"], result["errors"])
         self.assertTrue(result["controlled_certification"]["performed"])
         self.assertEqual(result["controlled_certification"]["status"], "certified")
@@ -1140,7 +1201,7 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(result["controlled_certification"]["errors"], [])
 
     def test_controlled_strict_mode_keeps_hosted_or_incomplete_attestation_unverified(self):
-        base = controlled_evidence_data()
+        root, base = self.controlled_fixture()
         cases = [
             None,
             {},
@@ -1167,21 +1228,21 @@ class ComparisonTest(unittest.TestCase):
         ]
         for evidence in cases:
             with self.subTest(evidence=evidence):
-                result = self.compare(controlled=True, controlled_evidence=evidence)
+                result = self.compare(controlled=True, controlled_evidence=evidence, controlled_root=root)
                 self.assertFalse(result["controlled_certification"]["performed"])
                 self.assertEqual(result["controlled_certification"]["status"], "unverified")
                 self.assertFalse(result["controlled_certification"]["accepted"])
                 self.assertTrue(result["controlled_certification"]["errors"])
 
     def test_controlled_strict_mode_rejects_objective_misses_regressions_and_incomplete_evidence(self):
-        evidence = controlled_evidence_data(runner_class="controlled_self_hosted")
+        root, evidence = self.controlled_fixture(runner_class="controlled_self_hosted")
         candidate = release_report(1100, CAND_REV)
-        result = self.compare(candidate=candidate, controlled=True, controlled_evidence=evidence)
+        result = self.compare(candidate=candidate, controlled=True, controlled_evidence=evidence, controlled_root=root)
         self.assertTrue(result["controlled_certification"]["performed"])
         self.assertEqual(result["controlled_certification"]["status"], "failed")
         self.assertTrue(any("missed existing performance objectives" in error for error in result["controlled_certification"]["errors"]))
         candidate = release_report(151, CAND_REV)
-        result = self.compare(candidate=candidate, controlled=True, controlled_evidence=evidence)
+        result = self.compare(candidate=candidate, controlled=True, controlled_evidence=evidence, controlled_root=root)
         self.assertEqual(result["controlled_certification"]["status"], "failed")
         self.assertTrue(any("material regressions" in error for error in result["controlled_certification"]["errors"]))
         baseline = timeout_report()
@@ -1189,7 +1250,7 @@ class ComparisonTest(unittest.TestCase):
             baseline, release_report(90, CAND_REV), baseline_content={},
             logs={"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
             process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
-            controlled=True, controlled_evidence=evidence,
+            controlled=True, controlled_evidence=evidence, controlled_root=root,
         )
         self.assertFalse(result["controlled_certification"]["accepted"])
         self.assertTrue(any("complete matched comparator" in error for error in result["controlled_certification"]["errors"]))
@@ -1198,43 +1259,28 @@ class ComparisonTest(unittest.TestCase):
         baseline_semantic["errors"] = {"majlis-nearby": "canceling statement due to statement timeout"}
         baseline_semantic["error_types"] = {"majlis-nearby": "statement_timeout"}
         semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
-        result = self.compare(semantic=semantic, controlled=True, controlled_evidence=evidence)
+        result = self.compare(semantic=semantic, controlled=True, controlled_evidence=evidence, controlled_root=root)
         self.assertEqual(result["controlled_certification"]["status"], "failed")
         self.assertTrue(any("complete semantic parity" in error for error in result["controlled_certification"]["errors"]))
 
     def test_controlled_repetition_files_are_hash_bound_and_strict(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            evidence = controlled_evidence_data()
-            for index in range(1, 4):
-                folder = root / "repetitions" / str(index)
-                folder.mkdir(parents=True)
-                repetition = {
-                    "release_evidence_valid": True,
-                    "candidate_evidence_valid": True,
-                    "dependency_provenance_valid": True,
-                    "semantic_parity_valid": True,
-                    "semantic_parity_scope": "complete",
-                    "comparator_status": "complete",
-                    "comparison_scope": "complete",
-                    "full_parity": True,
-                    "objectives_status": "within_target",
-                    "objective_misses": [],
-                    "material_regressions": [],
-                    "baseline_revision": BASE_REV,
-                    "candidate_revision": CAND_REV,
-                    "tier": "baseline",
-                }
-                payload = (json.dumps(repetition) + "\n").encode()
-                (folder / "latency-comparison.json").write_bytes(payload)
-                evidence["repetition_summaries"][index - 1]["latency_comparison_sha256"] = summary.hashlib.sha256(payload).hexdigest()
-            self.assertEqual(summary._controlled_repetition_file_errors(root, evidence), [])
-            (root / "repetitions" / "2" / "latency-comparison.json").write_text(
-                json.dumps({**repetition, "full_parity": False}) + "\n"
-            )
-            self.assertTrue(summary._controlled_repetition_file_errors(root, evidence))
-            (root / "repetitions" / "2" / "latency-comparison.json").unlink()
-            self.assertTrue(summary._controlled_repetition_file_errors(root, evidence))
+        root, evidence = self.controlled_fixture()
+        verify = lambda: summary._controlled_repetition_file_errors(root, evidence, comparison_expected(), fixture())
+        self.assertEqual(verify(), [])
+        self.assertTrue(summary._controlled_repetition_file_errors(None, evidence, comparison_expected(), fixture()))
+        first = root / "repetitions" / "1"
+        second = root / "repetitions" / "2"
+        shutil.copyfile(first / "baseline-http.json", second / "baseline-http.json")
+        self.assertTrue(any("duplicates" in error for error in verify()))
+        (second / "latency-comparison.json").unlink()
+        self.assertTrue(verify())
+
+    def test_controlled_evidence_rejects_missing_raw_evidence_and_forged_summary(self):
+        root, evidence = self.controlled_fixture()
+        folder = root / "repetitions" / "2"
+        (folder / "candidate-server.log").unlink()
+        errors = summary._controlled_repetition_file_errors(root, evidence, comparison_expected(), fixture())
+        self.assertTrue(any("raw evidence replay failed" in error for error in errors))
 
     def test_controlled_evidence_preparation_requires_strict_repetitions_and_hosted_unverified(self):
         helper = pathlib.Path(__file__).with_name("prepare-controlled-discovery-evidence.py")
@@ -1253,33 +1299,16 @@ class ComparisonTest(unittest.TestCase):
                 "cache": "Redis",
             }
             (output / "environment.json").write_text(json.dumps(environment) + "\n")
-            for index in range(1, 4):
-                folder = output / "repetitions" / str(index)
-                folder.mkdir(parents=True)
-                result = {
-                    "policy_version": summary.POLICY["POLICY_VERSION"],
-                    "release_evidence_valid": True,
-                    "candidate_evidence_valid": True,
-                    "dependency_provenance_valid": True,
-                    "semantic_parity_valid": True,
-                    "semantic_parity_scope": "complete",
-                    "comparator_status": "complete",
-                    "comparison_scope": "complete",
-                    "full_parity": True,
-                    "objectives_status": "within_target",
-                    "objective_misses": [],
-                    "material_regressions": [],
-                    "baseline_revision": BASE_REV,
-                    "candidate_revision": CAND_REV,
-                    "tier": "baseline",
-                }
-                (folder / "latency-comparison.json").write_text(json.dumps(result) + "\n")
+            environment.update(github_actions=False, runner_environment=None, runner_name=None)
+            (output / "environment.json").write_text(json.dumps(environment) + "\n")
+            expected = summary._source_expectations(BASE_REV, CAND_REV)
+            write_controlled_repetitions(output, controlled_evidence_data(), expected)
             command = [
                 sys.executable, str(helper), "--output-dir", str(output), "--repetitions", "3",
                 "--runner-class", "controlled_local", "--environment", str(output / "environment.json"),
                 "--baseline-revision", BASE_REV, "--candidate-revision", CAND_REV, "--tier", "baseline",
             ]
-            env = {**os.environ, "RUNNER_ENVIRONMENT": "self-hosted"}
+            env = {key: value for key, value in os.environ.items() if key not in ("GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "RUNNER_NAME")}
             success = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
             self.assertEqual(success.returncode, 0, success.stderr + success.stdout)
             evidence = json.loads((output / "controlled-evidence.json").read_text())
@@ -1288,7 +1317,10 @@ class ComparisonTest(unittest.TestCase):
             self.assertFalse(evidence["hosted_runner"])
             self.assertEqual(evidence["hardware"]["cpu_count"], 8)
             self.assertEqual(evidence["runtime"]["php"], "PHP 8.6")
-            self.assertEqual(summary._controlled_repetition_file_errors(output, evidence), [])
+            self.assertEqual(summary._controlled_repetition_file_errors(output, evidence, expected, fixture()), [])
+            local_in_actions = subprocess.run(command, env={**env, "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted", "RUNNER_NAME": "test"}, capture_output=True, text=True, check=False)
+            self.assertNotEqual(local_in_actions.returncode, 0)
+            result = json.loads((output / "repetitions" / "1" / "latency-comparison.json").read_text())
             hosted = subprocess.run(command, env={**env, "RUNNER_ENVIRONMENT": "github-hosted"},
                                     capture_output=True, text=True, check=False)
             self.assertNotEqual(hosted.returncode, 0)

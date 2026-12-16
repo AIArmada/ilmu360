@@ -178,10 +178,12 @@ def _controlled_attestation_errors(evidence, baseline_revision, candidate_revisi
         errors.append("Controlled certification requires an explicit controlled runner class; arbitrary or hosted runners are unverified")
     if evidence.get("hosted_runner") is not False:
         errors.append("Controlled certification requires explicit hosted_runner=false attestation")
-    if not isinstance(evidence.get("hardware"), dict) or not evidence["hardware"]:
-        errors.append("Controlled certification requires recorded hardware metadata")
-    if not isinstance(evidence.get("runtime"), dict) or not evidence["runtime"]:
-        errors.append("Controlled certification requires recorded runtime metadata")
+    if not POLICY["valid_controlled_runner"](evidence.get("runner_class"), evidence.get("github_actions"), evidence.get("runner_environment"), evidence.get("runner_name")):
+        errors.append("Controlled certification runner identity is inconsistent")
+    if not POLICY["complete_metadata"](evidence.get("hardware"), POLICY["CONTROLLED_HARDWARE_KEYS"]):
+        errors.append("Controlled certification requires complete recorded hardware metadata")
+    if not POLICY["complete_metadata"](evidence.get("runtime"), POLICY["CONTROLLED_RUNTIME_KEYS"]):
+        errors.append("Controlled certification requires complete recorded runtime metadata")
     repetitions = evidence.get("repetitions")
     completed_repetitions = evidence.get("repetitions_completed")
     if type(repetitions) is not int or repetitions < POLICY["CONTROLLED_MIN_REPETITIONS"]:
@@ -217,42 +219,95 @@ def _controlled_attestation_errors(evidence, baseline_revision, candidate_revisi
     return errors
 
 
-def _controlled_repetition_file_errors(root, evidence):
-    if not isinstance(root, pathlib.Path):
-        return []
+def _strict_repetition(result, evidence):
+    return (
+        isinstance(result, dict)
+        and result.get("policy_version") == POLICY["POLICY_VERSION"]
+        and all(result.get(field) is True for field in (
+            "release_evidence_valid", "candidate_evidence_valid", "candidate_release_evidence_valid",
+            "candidate_semantic_evidence_valid", "baseline_evidence_valid", "baseline_semantic_evidence_valid",
+            "dependency_provenance_valid", "semantic_parity_valid", "process_evidence_valid",
+            "schedule_evidence_valid", "candidate_telemetry_valid", "baseline_content_valid",
+            "comparator_evidence_valid", "http_and_mixed_write_evidence_valid", "full_parity",
+        ))
+        and result.get("semantic_parity_scope") == "complete"
+        and result.get("comparator_status") == "complete"
+        and result.get("comparison_scope") == "complete"
+        and result.get("objectives_status") == "within_target"
+        and all(result.get(field) == [] for field in ("objective_misses", "material_regressions", "errors", "diagnostic_errors"))
+        and all(result.get(field) == evidence.get(field) for field in ("baseline_revision", "candidate_revision", "tier"))
+    )
+
+
+def _recompute_controlled_repetition(root, expected, expected_fixture):
+    load = lambda name: SCHEDULE_EVIDENCE["load_evidence"](root / name)
+    baseline = load("baseline-http.json")
+    candidate = load("candidate-http.json")
+    fixture = load("fixture.json")
+    diagnostics = _plan_diagnostics(root)
+    if not fixture or fixture != expected_fixture:
+        diagnostics.append("Controlled repetition fixture does not match the exact seeded fixture")
+    semantic = SCHEDULE_EVIDENCE["compare_semantics"](
+        load("baseline-schedule-parity.json"), load("candidate-schedule-parity.json"),
+        expected.get("baseline_revision"), expected.get("candidate_revision"),
+    )
+    if semantic != load("schedule-parity.json"):
+        diagnostics.append("Controlled repetition semantic evidence does not match raw captures")
+    baseline_content = SCHEDULE_EVIDENCE["verify_rendered_http"](baseline, (POLICY["RELEASE_REQUESTS_PER_CASE"] + 1) * POLICY["SCHEDULE_CASE_COUNT"])
+    candidate_content = SCHEDULE_EVIDENCE["verify_rendered_http"](candidate, (POLICY["RELEASE_REQUESTS_PER_CASE"] + 1) * POLICY["SCHEDULE_CASE_COUNT"])
+    telemetry = SCHEDULE_EVIDENCE["verify_http"](
+        _load_log(root / "candidate-server.log").splitlines(),
+        (POLICY["RELEASE_REQUESTS_PER_CASE"] + 1) * POLICY["SCHEDULE_CASE_COUNT"],
+    )
+    for name, actual in (("baseline-schedule-content.json", baseline_content),
+                         ("candidate-schedule-content.json", candidate_content),
+                         ("candidate-schedule-telemetry.json", telemetry)):
+        if actual != load(name):
+            diagnostics.append(f"Controlled repetition {name} does not match raw evidence")
+    return compare_reports(
+        baseline, candidate, candidate_content, baseline_content, candidate_telemetry=telemetry,
+        semantic_parity=semantic, provenance=load("dependency-provenance.json"),
+        baseline_logs={"server": _load_log(root / "baseline-server.log"), "postgres": _load_log(root / "baseline-postgres.log")},
+        process_results=load("result.json"), diagnostic_errors=diagnostics,
+        expected=expected, expected_fixture=expected_fixture,
+    )
+
+
+def _controlled_repetition_file_errors(root, evidence, expected=None, expected_fixture=None):
+    if not isinstance(root, pathlib.Path) or not root.is_dir():
+        return ["Controlled certification requires raw repetition files"]
+    if not isinstance(expected, dict) or not expected_fixture:
+        return ["Controlled certification requires exact dependency and fixture expectations"]
     errors = []
     summaries = evidence.get("repetition_summaries") if isinstance(evidence, dict) else None
     if not isinstance(summaries, list):
         return ["Controlled certification repetition files are missing"]
+    observed = {"latency-comparison.json": set(), "baseline-http.json": set(), "candidate-http.json": set()}
     for summary in summaries:
         if not isinstance(summary, dict) or type(summary.get("index")) is not int:
             continue
-        path = root / "repetitions" / str(summary["index"]) / "latency-comparison.json"
-        try:
-            data = path.read_bytes()
-        except OSError:
-            errors.append(f"Controlled certification repetition {summary['index']} evidence file is missing")
+        folder = root / "repetitions" / str(summary["index"])
+        index = summary["index"]
+        hashes = {}
+        for name, previous in observed.items():
+            digest = _sha256(folder / name)
+            if digest is None:
+                errors.append(f"Controlled certification repetition {index} missing {name}")
+            elif digest in previous:
+                errors.append(f"Controlled certification repetition {index} duplicates {name}")
+            else:
+                previous.add(digest)
+            hashes[name] = digest
+        if hashes["latency-comparison.json"] != summary.get("latency_comparison_sha256"):
+            errors.append(f"Controlled certification repetition {index} evidence hash mismatch")
             continue
-        digest = hashlib.sha256(data).hexdigest()
-        if digest != summary.get("latency_comparison_sha256"):
-            errors.append(f"Controlled certification repetition {summary['index']} evidence hash mismatch")
+        repeat = SCHEDULE_EVIDENCE["load_evidence"](folder / "latency-comparison.json")
+        if not _strict_repetition(repeat, evidence):
+            errors.append(f"Controlled certification repetition {index} strict evidence failed")
             continue
-        repeat = SCHEDULE_EVIDENCE["load_evidence"](path)
-        if (repeat.get("release_evidence_valid") is not True
-                or repeat.get("candidate_evidence_valid") is not True
-                or repeat.get("dependency_provenance_valid") is not True
-                or repeat.get("semantic_parity_valid") is not True
-                or repeat.get("semantic_parity_scope") != "complete"
-                or repeat.get("comparator_status") != "complete"
-                or repeat.get("comparison_scope") != "complete"
-                or repeat.get("full_parity") is not True
-                or repeat.get("objectives_status") != "within_target"
-                or repeat.get("objective_misses") != []
-                or repeat.get("material_regressions") != []
-                or repeat.get("baseline_revision") != evidence.get("baseline_revision")
-                or repeat.get("candidate_revision") != evidence.get("candidate_revision")
-                or repeat.get("tier") != evidence.get("tier")):
-            errors.append(f"Controlled certification repetition {summary['index']} strict evidence failed")
+        recomputed = _recompute_controlled_repetition(folder, expected, expected_fixture)
+        if not _strict_repetition(recomputed, evidence) or repeat != recomputed:
+            errors.append(f"Controlled certification repetition {index} raw evidence replay failed")
     return errors
 
 
@@ -589,7 +644,7 @@ def compare_reports(baseline, candidate, candidate_content=None, baseline_conten
             candidate.get("tier"),
         )
         if not attestation_errors:
-            attestation_errors = _controlled_repetition_file_errors(controlled_repetition_root, controlled_evidence)
+            attestation_errors = _controlled_repetition_file_errors(controlled_repetition_root, controlled_evidence, expected, expected_fixture)
         if attestation_errors:
             controlled_certification = {
                 "performed": False,
@@ -737,11 +792,28 @@ def _plan_diagnostics(root):
     return errors
 
 
+def _source_expectations(baseline_revision, candidate_revision):
+    commerce_revision = None
+    try:
+        commerce_revision = pathlib.Path(".github/commerce-revision").read_text(encoding="utf-8").strip()
+    except OSError:
+        pass
+    return {
+        "baseline_revision": baseline_revision,
+        "candidate_revision": candidate_revision,
+        "comparison_kind": "normalized",
+        "commerce_revision": commerce_revision,
+        "composer_lock_sha256": _sha256(pathlib.Path("composer.lock")),
+        "package_lock_sha256": _sha256(pathlib.Path("package-lock.json")),
+        "migrations_sha256": _migrations_sha256(pathlib.Path(".")),
+    }
+
+
 def main():
     root = pathlib.Path(sys.argv[1])
     if not root.is_dir():
         print("No benchmark directory was created.")
-        return 0
+        return 1
 
     print("Discovery benchmark evidence (release evidence is classified separately from performance objectives):", flush=True)
     reports = {}
@@ -782,20 +854,7 @@ def main():
             candidate_revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         except (OSError, subprocess.CalledProcessError):
             candidate_revision = provenance.get("candidate_application_revision")
-    commerce_revision = None
-    try:
-        commerce_revision = pathlib.Path(".github/commerce-revision").read_text(encoding="utf-8").strip()
-    except OSError:
-        pass
-    expected = {
-        "baseline_revision": baseline_revision,
-        "candidate_revision": candidate_revision,
-        "comparison_kind": "normalized",
-        "commerce_revision": commerce_revision,
-        "composer_lock_sha256": _sha256(pathlib.Path("composer.lock")),
-        "package_lock_sha256": _sha256(pathlib.Path("package-lock.json")),
-        "migrations_sha256": _migrations_sha256(pathlib.Path(".")),
-    }
+    expected = _source_expectations(baseline_revision, candidate_revision)
 
     controlled_mode = os.environ.get("DISCOVERY_CONTROLLED_CERTIFICATION") == "true"
     controlled_evidence = SCHEDULE_EVIDENCE["load_evidence"](root / "controlled-evidence.json") if controlled_mode else None

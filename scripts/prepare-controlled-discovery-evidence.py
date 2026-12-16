@@ -17,7 +17,7 @@ import sys
 
 POLICY = runpy.run_path(str(pathlib.Path(__file__).with_name("discovery-benchmark-policy.py")))
 HEX_40 = re.compile(r"^[0-9a-f]{40}$")
-HEX_64 = re.compile(r"^[0-9a-f]{64}$")
+SUMMARY = runpy.run_path(str(pathlib.Path(__file__).with_name("summarize-discovery-benchmark.py")))
 
 
 def load_json(path):
@@ -53,12 +53,20 @@ def main():
     environment = load_json(args.environment)
     if not environment:
         parser.error("recorded environment metadata is required")
-    hardware_keys = ("cpu_count", "cpu", "memory", "disk", "platform")
-    runtime_keys = ("php", "frankenphp", "frankenphp_sha256", "app_server", "cache")
-    hardware = {key: environment.get(key) for key in hardware_keys if environment.get(key) not in (None, "")}
-    runtime = {key: environment.get(key) for key in runtime_keys if environment.get(key) not in (None, "")}
-    if not hardware or not runtime:
-        parser.error("recorded hardware and runtime metadata must be non-empty")
+    github_actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    runner_environment = os.environ.get("RUNNER_ENVIRONMENT") or None
+    runner_name = os.environ.get("RUNNER_NAME") or None
+    if not POLICY["valid_controlled_runner"](args.runner_class, github_actions, runner_environment, runner_name):
+        parser.error("controlled runner class does not match the actual execution environment")
+    identity = {"github_actions": github_actions, "runner_environment": runner_environment, "runner_name": runner_name}
+    if any(environment.get(key) != value for key, value in identity.items()):
+        parser.error("recorded runner identity does not match the actual execution environment")
+    hardware_keys = POLICY["CONTROLLED_HARDWARE_KEYS"]
+    runtime_keys = POLICY["CONTROLLED_RUNTIME_KEYS"]
+    if not POLICY["complete_metadata"](environment, hardware_keys) or not POLICY["complete_metadata"](environment, runtime_keys):
+        parser.error("complete recorded hardware and runtime metadata are required")
+    hardware = {key: environment[key] for key in hardware_keys}
+    runtime = {key: environment[key] for key in runtime_keys}
 
     summaries = []
     errors = []
@@ -72,23 +80,11 @@ def main():
         if not result:
             errors.append(f"repetition {index}: malformed latency-comparison.json")
             continue
-        strict = (
-            result.get("release_evidence_valid") is True
-            and result.get("candidate_evidence_valid") is True
-            and result.get("dependency_provenance_valid") is True
-            and result.get("semantic_parity_valid") is True
-            and result.get("semantic_parity_scope") == "complete"
-            and result.get("comparator_status") == "complete"
-            and result.get("comparison_scope") == "complete"
-            and result.get("full_parity") is True
-            and result.get("objectives_status") == "within_target"
-            and result.get("objective_misses") == []
-            and result.get("material_regressions") == []
-            and result.get("baseline_revision") == args.baseline_revision
-            and result.get("candidate_revision") == args.candidate_revision
-            and result.get("tier") == args.tier
-            and result.get("policy_version") == POLICY["POLICY_VERSION"]
-        )
+        strict = SUMMARY["_strict_repetition"](result, {
+            "baseline_revision": args.baseline_revision,
+            "candidate_revision": args.candidate_revision,
+            "tier": args.tier,
+        })
         if not strict:
             errors.append(f"repetition {index}: strict matched objective/regression/parity acceptance failed")
             continue
@@ -115,6 +111,7 @@ def main():
         "policy_version": POLICY["POLICY_VERSION"],
         "runner_class": args.runner_class,
         "hosted_runner": False,
+        **identity,
         "hardware": hardware,
         "runtime": runtime,
         "repetitions": args.repetitions,
@@ -124,6 +121,15 @@ def main():
         "tier": args.tier,
         "repetition_summaries": summaries,
     }
+    errors = SUMMARY["_controlled_repetition_file_errors"](
+        args.output_dir, evidence,
+        SUMMARY["_source_expectations"](args.baseline_revision, args.candidate_revision),
+        load_json(args.output_dir / "fixture.json"),
+    )
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        return 1
     destination = args.output_dir / "controlled-evidence.json"
     temporary = destination.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
