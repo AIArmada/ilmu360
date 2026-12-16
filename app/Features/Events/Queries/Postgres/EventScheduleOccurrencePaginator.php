@@ -205,7 +205,7 @@ final readonly class EventScheduleOccurrencePaginator
         $perPage = max(1, $perPage);
         $page = DiscoveryPageBounds::validate($page, $perPage);
 
-        $trackBoundary = $page === 1 && $timeScope === 'upcoming' && $normalizedQuery === null && $sort === 'time' && $latitude === null && $longitude === null;
+        $trackBoundary = $timeScope === 'upcoming';
         $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
         $aggregateQuery = (clone $occurrenceQuery)->reorder()->select([]);
         $aggregateQuery->setBindings([], 'select');
@@ -230,7 +230,8 @@ final readonly class EventScheduleOccurrencePaginator
             $total = 0;
         } else {
             $aggregate = (clone $aggregateQuery)->get()->first();
-            $total = $aggregate instanceof object ? (int) $aggregate->matching_total : 0;
+            $total = (int) ($aggregate->matching_total ?? 0);
+            $validUntil = $trackBoundary && isset($aggregate->valid_until) ? (int) $aggregate->valid_until : null;
         }
 
         return [

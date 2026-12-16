@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Services;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -24,8 +25,10 @@ use App\Platform\Search\DiscoveryPerformance;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -56,10 +59,17 @@ final readonly class PublicScheduleDiscoveryService
         $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $latitude, $longitude, $radiusKm);
 
         $currentPage = $criteria->page;
+        $cacheScopeKey = $this->scheduleCacheScopeKey($criteria, $currentPage, $criteria->perPage, $criteria->sort);
+        $generationBefore = $cacheScopeKey !== null ? $this->eventSearchCache->generation() : null;
         $selectionStarted = hrtime(true);
-        $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $criteria->perPage, $criteria->sort);
+        $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $criteria->perPage, $criteria->sort, $cacheScopeKey);
         $hydrationStarted = hrtime(true);
         $items = $this->hydrateSelectedOccurrences($pageResult['rows']);
+
+        if ($cacheScopeKey !== null && ($generationBefore === null || $this->eventSearchCache->generation() !== $generationBefore)) {
+            $pageResult = $this->livePaginateSchedulePage($criteria, $currentPage, $criteria->perPage, $criteria->sort);
+            $items = $this->hydrateSelectedOccurrences($pageResult['rows']);
+        }
 
         DiscoveryPerformance::schedule(
             ($hydrationStarted - $selectionStarted) / 1_000_000,
@@ -90,44 +100,16 @@ final readonly class PublicScheduleDiscoveryService
         int $currentPage,
         int $perPage,
         string $sort,
+        ?string $cacheScopeKey,
     ): array {
-        if (! $this->isDefaultSchedulePageQuery($criteria, $currentPage, $sort)) {
-            return $this->scheduleFacts->paginatePublicScheduleOccurrences(
-                $criteria->text,
-                $criteria->filters,
-                $currentPage,
-                $perPage,
-                $sort,
-                $criteria->latitude,
-                $criteria->longitude,
-                $criteria->radiusKm,
-            );
+        if ($cacheScopeKey === null) {
+            return $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
         }
-
-        $scopeKey = sprintf(
-            'country:%s:per:%d',
-            $criteria->countryId ?? 'global',
-            $perPage,
-        );
 
         try {
             $cached = $this->eventSearchCache->rememberDefaultSchedulePage(
-                $scopeKey,
-                function () use ($criteria, $currentPage, $perPage, $sort): array {
-                    $result = $this->scheduleFacts->paginatePublicScheduleOccurrences(
-                        $criteria->text,
-                        $criteria->filters,
-                        $currentPage,
-                        $perPage,
-                        $sort,
-                    );
-
-                    return [
-                        'rows' => $result['rows'],
-                        'total' => $result['total'],
-                        'valid_until' => $result['valid_until'],
-                    ];
-                },
+                $cacheScopeKey,
+                fn (): array => $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort),
             );
 
             return [
@@ -140,14 +122,121 @@ final readonly class PublicScheduleDiscoveryService
                 'exception_type' => $exception::class,
             ]);
 
-            return $this->scheduleFacts->paginatePublicScheduleOccurrences(
-                $criteria->text,
-                $criteria->filters,
-                $currentPage,
+            return $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
+        }
+    }
+
+    /**
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
+     */
+    private function livePaginateSchedulePage(
+        EventDiscoveryCriteria $criteria,
+        int $currentPage,
+        int $perPage,
+        string $sort,
+    ): array {
+        return $this->scheduleFacts->paginatePublicScheduleOccurrences(
+            $criteria->text,
+            $criteria->filters,
+            $currentPage,
+            $perPage,
+            $sort,
+            $criteria->latitude,
+            $criteria->longitude,
+            $criteria->radiusKm,
+        );
+    }
+
+    private function scheduleCacheScopeKey(
+        EventDiscoveryCriteria $criteria,
+        int $currentPage,
+        int $perPage,
+        string $sort,
+    ): ?string {
+        if (OwnerContext::resolve() instanceof Model || DB::connection()->transactionLevel() > 0) {
+            return null;
+        }
+
+        if ($this->isDefaultSchedulePageQuery($criteria, $currentPage, $sort)) {
+            return sprintf(
+                'country:%s:per:%d',
+                $criteria->countryId ?? 'global',
                 $perPage,
-                $sort,
             );
         }
+
+        if (! in_array($sort, ['time', 'relevance', 'distance'], true)) {
+            return null;
+        }
+
+        if ($criteria->text !== null && mb_strlen($criteria->text) > 200) {
+            return null;
+        }
+
+        if (($criteria->latitude === null) !== ($criteria->longitude === null)) {
+            return null;
+        }
+
+        $timeScopeValue = $criteria->filters['time_scope'] ?? null;
+        $timeScope = is_string($timeScopeValue) && in_array($timeScopeValue, ['upcoming', 'past', 'all'], true) ? $timeScopeValue : 'upcoming';
+
+        if ($timeScope !== 'upcoming') {
+            return null;
+        }
+
+        $allowedFilters = [
+            'country_id', 'state_id', 'city_id', 'area_assignments', 'venue_id', 'institution_id',
+            'event_format', 'age_group', 'gender', 'language_codes',
+            'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'event_category_ids',
+            'person_ids', 'reference_ids', 'person_in_charge_ids',
+            'timing_mode', 'prayer_time', 'starts_time_from', 'starts_time_until', 'has_end_time',
+            'has_event_url', 'has_live_url', 'is_muslim_only', 'children_allowed',
+            'starts_after', 'starts_before', 'starts_on_local_date',
+            'time_scope', 'search_include_institutions', 'search_include_persons', 'search_include_references',
+        ];
+
+        foreach (array_keys($criteria->filters) as $filterKey) {
+            if (! in_array($filterKey, $allowedFilters, true)) {
+                return null;
+            }
+        }
+
+        return 'criteria:'.hash('sha256', serialize([
+            'text' => $criteria->text,
+            'sort' => $sort,
+            'page' => $currentPage,
+            'perPage' => $perPage,
+            'latitude' => $criteria->latitude,
+            'longitude' => $criteria->longitude,
+            'radiusKm' => $criteria->latitude !== null ? ($criteria->radiusKm ?? 15) : $criteria->radiusKm,
+            'timezone' => UserDateTimeFormatter::resolveTimezone(),
+            'filters' => $this->canonicalScheduleFilters($criteria->filters),
+        ]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private function canonicalScheduleFilters(array $filters): array
+    {
+        ksort($filters);
+
+        foreach ($filters as $key => $value) {
+            if (! is_array($value)) {
+                continue;
+            }
+
+            if (array_is_list($value)) {
+                sort($value, SORT_STRING);
+            } else {
+                ksort($value);
+            }
+
+            $filters[$key] = $value;
+        }
+
+        return $filters;
     }
 
     private function isDefaultSchedulePageQuery(

@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventSearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 final readonly class EventSearchCacheStore implements EventSearchCache
 {
@@ -48,6 +49,15 @@ final readonly class EventSearchCacheStore implements EventSearchCache
         );
 
         return $payload['rows'];
+    }
+
+    public function generation(): ?string
+    {
+        try {
+            return $this->cache->existingVersion($this->versionKey());
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function bust(): void

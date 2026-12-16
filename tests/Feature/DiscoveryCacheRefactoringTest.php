@@ -18,6 +18,7 @@ use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
+use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Actions\ChangePersonStatusAction;
 use App\Features\Persons\Actions\SyncPersonNamesAction;
@@ -944,4 +945,87 @@ it('bypasses institution fuzzy selection cache for location scoped searches and 
         ->and($emptyFirst->total())->toBe(0)
         ->and($emptySecond->total())->toBe(0)
         ->and($emptySecondFuzzyQueries)->toBeEmpty();
+});
+
+it('caches bounded upcoming schedule pages beyond the default page and bypasses past scopes', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $first = Event::factory()->create([
+        'title' => 'Extended Cache First',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    $second = Event::factory()->create([
+        'title' => 'Extended Cache Second',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(2)->addHour(),
+    ]);
+    $past = Event::factory()->create([
+        'title' => 'Extended Cache Past',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDays(3),
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDay(),
+    ]);
+    $service = app(PublicScheduleDiscoveryService::class);
+    $selectionQueries = static fn () => collect(DB::getQueryLog())->pluck('query')
+        ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"'));
+
+    DB::enableQueryLog();
+
+    try {
+        request()->query->set('page', 2);
+        DB::flushQueryLog();
+        $pageTwoCold = $service->search(null, [], 1, 'time');
+        $pageTwoColdQueries = $selectionQueries();
+
+        DB::flushQueryLog();
+        $pageTwoWarm = $service->search(null, [], 1, 'time');
+        $pageTwoWarmQueries = $selectionQueries();
+
+        request()->query->remove('page');
+        DB::flushQueryLog();
+        $pastFirst = $service->search('Extended Cache Past', ['time_scope' => 'past', 'matching_event_id' => [(string) $past->getKey()]], 12, 'time');
+        $pastFirstQueries = $selectionQueries();
+
+        DB::flushQueryLog();
+        $pastSecond = $service->search('Extended Cache Past', ['time_scope' => 'past', 'matching_event_id' => [(string) $past->getKey()]], 12, 'time');
+        $pastSecondQueries = $selectionQueries();
+
+        DB::flushQueryLog();
+        $emptyFirst = $service->search('ZqnuvikNomatch', [], 12, 'time');
+        $emptyFirstQueries = $selectionQueries();
+
+        DB::flushQueryLog();
+        $emptySecond = $service->search('ZqnuvikNomatch', [], 12, 'time');
+        $emptySecondQueries = $selectionQueries();
+    } finally {
+        request()->query->remove('page');
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($pageTwoCold->total())->toBe(2)
+        ->and($pageTwoWarm->total())->toBe(2)
+        ->and($pageTwoWarm->currentPage())->toBe(2)
+        ->and($pageTwoColdQueries)->not->toBeEmpty()
+        ->and($pageTwoWarmQueries)->toBeEmpty()
+        ->and($pastFirst->total())->toBe(1)
+        ->and($pastSecond->total())->toBe(1)
+        ->and($pastFirstQueries)->not->toBeEmpty()
+        ->and($pastSecondQueries)->not->toBeEmpty()
+        ->and($emptyFirst->total())->toBe(0)
+        ->and($emptySecond->total())->toBe(0)
+        ->and($emptyFirstQueries)->not->toBeEmpty()
+        ->and($emptySecondQueries)->toBeEmpty()
+        ->and($pageTwoWarm->items()[0]->occurrence()->getKey())->toBe($second->occurrences()->firstOrFail()->getKey())
+        ->and($first->exists)->toBeTrue();
 });

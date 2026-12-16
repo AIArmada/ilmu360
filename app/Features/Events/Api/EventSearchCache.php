@@ -20,5 +20,7 @@ interface EventSearchCache
      */
     public function rememberHomepageFeatured(Closure $resolver): array;
 
+    public function generation(): ?string;
+
     public function bust(): void;
 }
