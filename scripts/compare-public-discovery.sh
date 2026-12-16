@@ -160,6 +160,13 @@ read_deadlock_count() {
     printf '%s\n' "$count"
 }
 
+read_temp_counts() {
+    local counts
+    counts="$(psql -X -At -F , --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c 'SELECT temp_files, temp_bytes FROM pg_stat_database WHERE datname = current_database()')" || return 1
+    [[ "$counts" =~ ^[0-9]+,[0-9]+$ ]] || return 1
+    printf '%s\n' "$counts"
+}
+
 run_trial() {
     local label="$1" checkout="$2" revision="$3"
     trial_workload_exit=0
@@ -173,6 +180,11 @@ run_trial() {
     local deadlocks_before="" deadlocks_after=""
     if ! deadlocks_before="$(read_deadlock_count)"; then
         printf '%s: failed to read initial PostgreSQL deadlock count\n' "$label" >&2
+        trial_checks_exit=1
+    fi
+    local temp_before="" temp_after=""
+    if ! temp_before="$(read_temp_counts)"; then
+        printf '%s: failed to read initial PostgreSQL temp counters\n' "$label" >&2
         trial_checks_exit=1
     fi
     if ! start_server "$label" "$checkout"; then
@@ -241,6 +253,25 @@ run_trial() {
         trial_checks_exit=1
     fi
     printf '{"before":%s,"after":%s}\n' "${deadlocks_before:-null}" "${deadlocks_after:-null}" > "$output/$label-deadlocks.json" || trial_checks_exit=1
+    if ! temp_after="$(read_temp_counts)"; then
+        printf '%s: failed to read final PostgreSQL temp counters\n' "$label" >&2
+        trial_checks_exit=1
+    fi
+    local temp_before_files="" temp_before_bytes="" temp_after_files="" temp_after_bytes=""
+    if [[ "$temp_before" =~ ^([0-9]+),([0-9]+)$ ]]; then
+        temp_before_files="${BASH_REMATCH[1]}"
+        temp_before_bytes="${BASH_REMATCH[2]}"
+    fi
+    if [[ "$temp_after" =~ ^([0-9]+),([0-9]+)$ ]]; then
+        temp_after_files="${BASH_REMATCH[1]}"
+        temp_after_bytes="${BASH_REMATCH[2]}"
+    fi
+    local temp_delta_files="null" temp_delta_bytes="null"
+    if [[ -n "$temp_before_files" && -n "$temp_after_files" ]]; then
+        temp_delta_files=$(( temp_after_files - temp_before_files ))
+        temp_delta_bytes=$(( temp_after_bytes - temp_before_bytes ))
+    fi
+    printf '{"before_files":%s,"before_bytes":%s,"after_files":%s,"after_bytes":%s,"delta_files":%s,"delta_bytes":%s}\n' "${temp_before_files:-null}" "${temp_before_bytes:-null}" "${temp_after_files:-null}" "${temp_after_bytes:-null}" "$temp_delta_files" "$temp_delta_bytes" > "$output/$label-temp.json" || trial_checks_exit=1
     if [[ "$trial_workload_exit" -ne 0 || "$trial_checks_exit" -ne 0 ]]; then
         return 1
     fi

@@ -12,13 +12,14 @@ use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Actions\Lifecycle\ApplyEventLifecycleEffectsAction;
 use App\Features\Events\Api\EventAuthoring;
+use App\Features\Events\Api\EventSearchCache;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
-use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Actions\ChangePersonStatusAction;
 use App\Features\Persons\Actions\SyncPersonNamesAction;
@@ -1028,4 +1029,48 @@ it('caches bounded upcoming schedule pages beyond the default page and bypasses 
         ->and($emptySecondQueries)->toBeEmpty()
         ->and($pageTwoWarm->items()[0]->occurrence()->getKey())->toBe($second->occurrences()->firstOrFail()->getKey())
         ->and($first->exists)->toBeTrue();
+});
+
+it('reselects schedule pages live when the schedule generation changes during hydration', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $event = Event::factory()->create([
+        'title' => 'Generation Fence Schedule',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    $service = app(PublicScheduleDiscoveryService::class);
+    $warm = $service->search('Generation Fence Schedule', [], 12, 'time');
+
+    expect($warm->total())->toBe(1);
+
+    $bumped = false;
+
+    DB::listen(static function ($query) use (&$bumped): void {
+        if (! $bumped && str_contains($query->sql, 'from "events"')) {
+            $bumped = true;
+            app(EventSearchCache::class)->bust();
+        }
+    });
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $fenced = $service->search('Generation Fence Schedule', [], 12, 'time');
+        $selectionQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($bumped)->toBeTrue()
+        ->and($fenced->total())->toBe(1)
+        ->and($fenced->items()[0]->eventId())->toBe((string) $event->getKey())
+        ->and($selectionQueries)->not->toBeEmpty();
 });

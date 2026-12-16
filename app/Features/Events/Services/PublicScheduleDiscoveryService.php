@@ -186,12 +186,7 @@ final readonly class PublicScheduleDiscoveryService
 
         $allowedFilters = [
             'country_id', 'state_id', 'city_id', 'area_assignments', 'venue_id', 'institution_id',
-            'event_format', 'age_group', 'gender', 'language_codes',
-            'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'event_category_ids',
-            'person_ids', 'reference_ids', 'person_in_charge_ids',
-            'timing_mode', 'prayer_time', 'starts_time_from', 'starts_time_until', 'has_end_time',
-            'has_event_url', 'has_live_url', 'is_muslim_only', 'children_allowed',
-            'starts_after', 'starts_before', 'starts_on_local_date',
+            'event_format',
             'time_scope', 'search_include_institutions', 'search_include_persons', 'search_include_references',
         ];
 
@@ -227,8 +222,12 @@ final readonly class PublicScheduleDiscoveryService
                 continue;
             }
 
-            if (array_is_list($value)) {
+            if (array_is_list($value) && array_all($value, static fn (mixed $item): bool => is_scalar($item))) {
                 sort($value, SORT_STRING);
+            } elseif (array_is_list($value)) {
+                $filters[$key] = $value;
+
+                continue;
             } else {
                 ksort($value);
             }
