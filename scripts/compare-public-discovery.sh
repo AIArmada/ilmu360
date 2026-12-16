@@ -114,7 +114,7 @@ run_revision() {
         return "$status"
     fi
     local diagnostic_args=()
-    if [[ "$label" == baseline ]]; then
+    if [[ "$label" == baseline && "${DISCOVERY_FULL_COMPARATOR_DIAGNOSTICS:-false}" == true ]]; then
         diagnostic_args+=(--diagnose-first-pass-errors)
     fi
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment "${diagnostic_args[@]}" || status=$?
