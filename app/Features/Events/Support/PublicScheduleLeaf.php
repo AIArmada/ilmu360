@@ -10,10 +10,8 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\Models\Event;
-use App\Features\Places\Api\SpaceLocation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -216,15 +214,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
     private function venueLabelWithSpace(?string $venueName, ?EventLocation $location): ?string
     {
-        $spaceName = null;
-
-        if ($location instanceof EventLocation) {
-            $venueSpace = $location->relationLoaded('venueSpace') ? $location->getRelation('venueSpace') : null;
-            $spaceName = app(SpaceLocation::class)->name(
-                (string) ($location->getAttribute('space_name_snapshot') ?? ''),
-                $venueSpace instanceof VenueSpace ? $venueSpace->name : null,
-            );
-        }
+        $spaceName = PublicSpaceName::forLocation($location);
 
         $parts = array_values(array_filter([$venueName, $spaceName], filled(...)));
 

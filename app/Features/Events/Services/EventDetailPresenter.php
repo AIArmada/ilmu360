@@ -14,11 +14,10 @@ use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
-use App\Features\Places\Api\SpaceLocation;
+use App\Features\Events\Support\PublicSpaceName;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference as CatalogReference;
 use Carbon\CarbonInterface;
@@ -636,6 +635,11 @@ final readonly class EventDetailPresenter
             ?? $locations->first();
     }
 
+    public function spaceLabel(?EventLocation $location): ?string
+    {
+        return PublicSpaceName::forLocation($location);
+    }
+
     public function locationLabel(?EventLocation $location): ?string
     {
         if (! $location instanceof EventLocation) {
@@ -643,17 +647,13 @@ final readonly class EventDetailPresenter
         }
 
         $label = trim((string) ($location->label ?? ''));
-        $space = $location->venueSpace;
         $venue = $location->relationLoaded('venue') ? $location->venue : null;
 
         if ($label !== '') {
             return $label;
         }
 
-        return app(SpaceLocation::class)->name(
-            (string) ($location->space_name_snapshot ?? ''),
-            $space instanceof VenueSpace ? $space->name : null,
-        ) ?? ($venue instanceof Venue ? $venue->name : null);
+        return $this->spaceLabel($location) ?? ($venue instanceof Venue ? $venue->name : null);
     }
 
     /**

@@ -4,9 +4,12 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\Events\Features\Venues\Models\VenueSpace;
+use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Features\Places\Models\Venue;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -277,5 +280,99 @@ describe('Event Detail Page', function () {
             ->assertSee('aria-label="Kongsi majlis"', false)
             ->assertSee('Copy Link')
             ->assertSee('@click="copyLink()"', false);
+    });
+
+    it('never exposes nonpublic venue space names on event detail pages or API payloads', function () {
+        $institution = Institution::factory()->create();
+        $venue = Venue::factory()->create(['name' => 'Visible Detail Venue']);
+        $publicSpace = VenueSpace::factory()->create([
+            'venue_id' => $venue->getKey(),
+            'name' => 'Dewan Awam',
+            'visibility' => 'public',
+            'status' => 'active',
+        ]);
+
+        $event = Event::factory()->create([
+            'title' => 'Public Space Event',
+            'institution_id' => $institution->getKey(),
+            'default_venue_id' => $venue->getKey(),
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        $event->syncLocation((string) $venue->getKey(), [(string) $publicSpace->getKey()]);
+
+        $this->get(eventShowUrl($event))
+            ->assertOk()
+            ->assertSee('Visible Detail Venue')
+            ->assertSee('Dewan Awam');
+
+        $publicPayload = EventPayloadData::fromModel($event->fresh(['institution']))->toArray();
+        expect(data_get($publicPayload, 'venue_space.name'))->toBe('Dewan Awam');
+
+        $institutionEvent = Event::factory()->create([
+            'title' => 'Public Institution Space Event',
+            'institution_id' => $institution->getKey(),
+            'default_venue_id' => null,
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        $institutionEvent->syncLocation(null, [(string) $publicSpace->getKey()]);
+
+        $institutionPayload = EventPayloadData::fromModel($institutionEvent->fresh(['institution']))->toArray();
+        expect(data_get($institutionPayload, 'institution_space.name'))->toBe('Dewan Awam');
+
+        $nonpublicSpaces = [
+            VenueSpace::factory()->create(['venue_id' => $venue->getKey(), 'name' => 'Dewan Rahsia', 'visibility' => 'private', 'status' => 'active']),
+            VenueSpace::factory()->create(['venue_id' => $venue->getKey(), 'name' => 'Dewan Tersenarai', 'visibility' => 'unlisted', 'status' => 'active']),
+            VenueSpace::factory()->create(['venue_id' => $venue->getKey(), 'name' => 'Dewan Tidak Aktif', 'visibility' => 'public', 'status' => 'inactive']),
+        ];
+
+        foreach ($nonpublicSpaces as $index => $space) {
+            $hiddenEvent = Event::factory()->create([
+                'title' => 'Hidden Space Event '.($index + 1),
+                'institution_id' => $institution->getKey(),
+                'default_venue_id' => $venue->getKey(),
+                'status' => 'approved',
+                'visibility' => 'public',
+                'published_at' => now()->subDay(),
+                'starts_at' => now()->addDay(),
+                'ends_at' => now()->addDay()->addHour(),
+            ]);
+            $hiddenEvent->syncLocation((string) $venue->getKey(), [(string) $space->getKey()]);
+
+            $this->get(eventShowUrl($hiddenEvent))
+                ->assertOk()
+                ->assertSee('Visible Detail Venue')
+                ->assertDontSee($space->name);
+
+            $payload = EventPayloadData::fromModel($hiddenEvent->fresh(['institution']))->toArray();
+            expect(data_get($payload, 'venue_space'))->toBeNull()
+                ->and(data_get($payload, 'institution_space'))->toBeNull();
+        }
+
+        $hiddenInstitutionEvent = Event::factory()->create([
+            'title' => 'Hidden Institution Space Event',
+            'institution_id' => $institution->getKey(),
+            'default_venue_id' => null,
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        $hiddenInstitutionEvent->syncLocation(null, [(string) $nonpublicSpaces[0]->getKey()]);
+
+        $this->get(eventShowUrl($hiddenInstitutionEvent))
+            ->assertOk()
+            ->assertDontSee($nonpublicSpaces[0]->name);
+
+        $hiddenInstitutionPayload = EventPayloadData::fromModel($hiddenInstitutionEvent->fresh(['institution']))->toArray();
+        expect(data_get($hiddenInstitutionPayload, 'institution_space'))->toBeNull();
     });
 });

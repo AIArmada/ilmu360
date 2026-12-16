@@ -58,7 +58,7 @@
     $parentLocation = $detail->primaryLocationFor($event);
     $location = $ownLocation ?? ($effectiveVenueId !== null && $parentLocation?->venue_id === $effectiveVenueId ? $parentLocation : null);
     $locationVenue = $location?->relationLoaded('venue') ? $location->venue : ($effectiveVenueId !== null && $event->default_venue_id === $effectiveVenueId ? $event->venue : null);
-    $locationSpace = $location?->relationLoaded('venueSpace') ? $location->venueSpace : null;
+    $locationSpaceName = $detail->spaceLabel($location);
     $primaryAddress = $scheduleLeaf->locationAddress();
     $addressDisplayLines = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::displayLines($primaryAddress);
     $venueDisplayName = $scheduleLeaf->locationName();
@@ -66,7 +66,7 @@
         && $location === null
         && $locationVenue === null
         && $primaryAddress === null;
-    $hasLocationContent = ! $isOnlineOnly && ($venueDisplayName || $locationSpace || $primaryAddress);
+    $hasLocationContent = ! $isOnlineOnly && ($venueDisplayName || $locationSpaceName || $primaryAddress);
     $lat = $primaryAddress?->latitude;
     $lng = $primaryAddress?->longitude;
     $mapQuery = implode(', ', array_unique(array_filter([
@@ -270,7 +270,7 @@
         && $organizerAddress !== null
         && (string) $organizerAddress->getKey() === (string) $primaryAddress->getKey();
     $placeTitle = $locationIsOrganizer ? $organizer->name : $venueDisplayName;
-    $placeSpace = $locationSpace && $locationSpace->name !== $placeTitle ? $locationSpace->name : null;
+    $placeSpace = $locationSpaceName && $locationSpaceName !== $placeTitle ? $locationSpaceName : null;
 
     // The place card is the reader's visual anchor for "where is this?".
     // Prefer the actual venue/institution image, then the matching placeholder:

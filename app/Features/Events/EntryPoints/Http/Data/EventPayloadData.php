@@ -17,6 +17,7 @@ use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Queries\EventCategoryPresenter;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Events\Services\ShareCards\ShareCardService;
+use App\Features\Events\Support\PublicSpaceName;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Api\SpaceLocation;
@@ -198,14 +199,12 @@ class EventPayloadData extends Data
 
             $location = $event->primaryLocation;
             $space = $location?->venueSpace;
+            $publicSpaceName = PublicSpaceName::forLocation($location);
 
-            if ($space instanceof VenueSpace) {
+            if ($space instanceof VenueSpace && $publicSpaceName !== null) {
                 $payload['institution_space'] = [
                     'id' => (string) $space->getKey(),
-                    'name' => app(SpaceLocation::class)->name(
-                        (string) ($location->space_name_snapshot ?? ''),
-                        $space->name,
-                    ),
+                    'name' => $publicSpaceName,
                     'capacity' => app(SpaceLocation::class)->effectiveCapacity(
                         $location->venue_space_id !== null ? (string) $location->venue_space_id : null,
                         $space->capacity === null ? null : (int) $space->capacity,
@@ -228,14 +227,12 @@ class EventPayloadData extends Data
 
         $location = $event->primaryLocation;
         $space = $location?->venueSpace;
+        $publicSpaceName = PublicSpaceName::forLocation($location);
 
-        if ($event->default_venue_id !== null && $space instanceof VenueSpace) {
+        if ($event->default_venue_id !== null && $space instanceof VenueSpace && $publicSpaceName !== null) {
             $payload['venue_space'] = [
                 'id' => (string) $space->getKey(),
-                'name' => app(SpaceLocation::class)->name(
-                    (string) ($location->space_name_snapshot ?? ''),
-                    $space->name,
-                ),
+                'name' => $publicSpaceName,
                 'capacity' => app(SpaceLocation::class)->effectiveCapacity(
                     $location->venue_space_id !== null ? (string) $location->venue_space_id : null,
                     $space->capacity === null ? null : (int) $space->capacity,

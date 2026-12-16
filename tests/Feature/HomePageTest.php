@@ -548,3 +548,71 @@ it('appends selected public venue spaces to homepage occurrence and session loca
         ->assertSee('Bilik 2')
         ->assertSee('Dewan Utama');
 });
+
+it('never exposes private or inactive venue space names on public homepage location labels', function (): void {
+    $this->freezeTime();
+    $event = Event::factory()->featured()->create([
+        'title' => 'Private Space Programme Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'delivery_mode' => EventFormat::InPerson->value,
+        'timing_mode' => TimingMode::Absolute->value,
+    ]);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $occurrence->update(['title' => 'Private Space Occurrence', 'slug' => 'private-space-occurrence', 'is_featured' => true]);
+    $session = app(CreateEventSessionAction::class)->handle($occurrence, [
+        'title' => 'Private Space Session',
+        'slug' => 'private-space-session',
+        'starts_at' => now()->addDays(2)->addHour(),
+        'ends_at' => now()->addDays(2)->addHours(2),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    $privateVenue = Venue::factory()->create(['name' => 'Private Space Venue']);
+    $inactiveVenue = Venue::factory()->create(['name' => 'Inactive Space Venue']);
+    $privateSpace = VenueSpace::factory()->create([
+        'venue_id' => $privateVenue->getKey(),
+        'name' => 'Rahsia Space',
+        'visibility' => 'private',
+        'status' => 'active',
+    ]);
+    $inactiveSpace = VenueSpace::factory()->create([
+        'venue_id' => $inactiveVenue->getKey(),
+        'name' => 'Tidak Aktif Space',
+        'visibility' => 'public',
+        'status' => 'inactive',
+    ]);
+
+    EventLocation::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $privateVenue->getKey(),
+        'venue_space_id' => $privateSpace->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+        'sort_order' => 0,
+    ]);
+    EventLocation::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'event_session_id' => $session->getKey(),
+        'location_role' => 'primary',
+        'venue_id' => $inactiveVenue->getKey(),
+        'venue_space_id' => $inactiveSpace->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+        'sort_order' => 0,
+    ]);
+
+    expect($occurrence->locations()->whereNull('event_session_id')->sole()->space_name_snapshot)->toBe('Rahsia Space');
+
+    Livewire::test('pages.home')
+        ->assertSee('Private Space Venue')
+        ->assertSee('Inactive Space Venue')
+        ->assertDontSee('Rahsia Space')
+        ->assertDontSee('Tidak Aktif Space');
+});

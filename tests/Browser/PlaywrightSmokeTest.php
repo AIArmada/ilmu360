@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -76,4 +78,60 @@ test('public navigation loads the workspace filter assets and returns to the lig
         ->click('header a[href="'.route('home').'"][wire\\:navigate]:visible')
         ->assertPathIs('/')
         ->assertSee('ilmu360');
+});
+
+function majlisBrowserFormatEvent(string $title, EventFormat $format): Event
+{
+    $startsAt = now('UTC')->addDays(2)->setTime(20, 0);
+
+    $event = Event::factory()->create([
+        'title' => $title,
+        'institution_id' => Institution::factory(),
+        'default_venue_id' => null,
+        'delivery_mode' => $format->value,
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => $startsAt,
+        'ends_at' => $startsAt->copy()->addHour(),
+    ]);
+
+    EventTimeExpression::query()->where('event_id', $event->getKey())->delete();
+
+    EventOccurrence::query()->where('event_id', $event->getKey())->update([
+        'title' => $title,
+        'starts_at' => $startsAt,
+        'ends_at' => $startsAt->copy()->addHour(),
+        'delivery_mode' => $format->value,
+    ]);
+
+    return $event;
+}
+
+test('native filter select updates the majlis listing and records one signal in a real browser', function () {
+    majlisBrowserFormatEvent('Native Online Browser Event', EventFormat::Online);
+    majlisBrowserFormatEvent('Native In Person Browser Event', EventFormat::InPerson);
+
+    $response = $this->post(route('signals.consent.show'), ['decision' => 'allow'])->assertRedirect();
+    $cookie = collect($response->headers->getCookies())
+        ->first(fn ($cookie): bool => str_starts_with($cookie->getName(), 'signals_consent_'));
+    expect($cookie)->not->toBeNull();
+
+    $before = SignalEvent::query()->where('event_name', 'listing.filtered')->count();
+
+    visit('/majlis?filters_panel=open')
+        ->withCookie($cookie->getName(), $response->getCookie($cookie->getName(), false)->getValue())
+        ->withCookie('user_timezone', 'UTC')
+        ->withTimezone('UTC')
+        ->select('select#event-filter-event_format', 'online')
+        ->click('[data-testid="apply-event-filters"]')
+        ->wait(2)
+        ->assertSee('Native Online Browser Event')
+        ->assertDontSee('Native In Person Browser Event');
+
+    $events = SignalEvent::query()->where('event_name', 'listing.filtered')->orderBy('occurred_at')->get();
+
+    expect($events)->toHaveCount($before + 1)
+        ->and($events->last()->properties['surface'] ?? null)->toBe('majlis.index')
+        ->and($events->last()->properties['filter_keys'] ?? [])->toContain('event_format');
 });

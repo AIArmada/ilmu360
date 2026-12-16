@@ -33,7 +33,7 @@
     $parentLocation = $detail->primaryLocationFor($event);
     $location = $ownLocation ?? $occurrenceLocation ?? ($effectiveVenueId !== null && $parentLocation?->venue_id === $effectiveVenueId ? $parentLocation : null);
     $locationVenue = $location?->relationLoaded('venue') ? $location->venue : ($ownLocation === null && $effectiveVenueId !== null && $event->default_venue_id === $effectiveVenueId ? $event->venue : null);
-    $locationSpace = $location?->relationLoaded('venueSpace') ? $location->venueSpace : null;
+    $locationSpaceName = $detail->spaceLabel($location);
     $locationInstitution = $ownLocation?->relationLoaded('locationable') && $ownLocation->locationable instanceof \App\Features\Institutions\Models\Institution ? $ownLocation->locationable : null;
     $venueResolver = app(\App\Features\Events\Support\VenueAddressResolver::class);
     $primaryAddress = $ownLocation === null
@@ -49,7 +49,7 @@
         && $location === null
         && $locationVenue === null
         && $primaryAddress === null;
-    $hasLocationContent = ! $isOnlineOnly && ($venueDisplayName || $locationSpace || $primaryAddress);
+    $hasLocationContent = ! $isOnlineOnly && ($venueDisplayName || $locationSpaceName || $primaryAddress);
     $lat = $primaryAddress?->latitude;
     $lng = $primaryAddress?->longitude;
     $mapQuery = implode(', ', array_unique(array_filter([
@@ -341,7 +341,7 @@
                 <section class="rounded-[2rem] border border-slate-200 bg-white p-6" aria-labelledby="session-location-title">
                     <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-900">{{ __('Lokasi') }}</p>
                     @if($venueDisplayName)<h2 id="session-location-title" class="mt-2 font-heading text-xl font-bold text-emerald-950">{{ $venueDisplayName }}</h2>@endif
-                    @if($locationSpace)<p class="mt-2 text-sm font-semibold text-slate-600">{{ $locationSpace->name }}</p>@endif
+                    @if($locationSpaceName)<p class="mt-2 text-sm font-semibold text-slate-600">{{ $locationSpaceName }}</p>@endif
                     @if($primaryAddress)
                         <address class="mt-2 text-sm leading-6 text-slate-600 not-italic">
                             @if(filled($primaryAddress->line1))<span class="block">{{ $primaryAddress->line1 }}</span>@endif

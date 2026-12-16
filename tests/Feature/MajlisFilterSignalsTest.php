@@ -131,7 +131,8 @@ it('records a discovery signal when live native filter controls update', functio
 
     $last = end($recorder->calls);
 
-    expect($recorder->calls)->not->toBeEmpty()
+    expect($recorder->calls)->toHaveCount(4)
+        ->and(array_unique(array_column($recorder->calls, 'eventName')))->toBe(['listing.filtered'])
         ->and($last['eventName'])->toBe('listing.filtered')
         ->and($last['eventCategory'])->toBe('discovery')
         ->and($last['properties']['surface'])->toBe('majlis.index')
@@ -160,7 +161,9 @@ it('records a discovery signal when the live native radius control updates', fun
 
     $last = end($recorder->calls);
 
-    expect($last['eventName'])->toBe('listing.filtered')
+    expect($recorder->calls)->toHaveCount(2)
+        ->and(array_unique(array_column($recorder->calls, 'eventName')))->toBe(['listing.filtered'])
+        ->and($last['eventName'])->toBe('listing.filtered')
         ->and($last['properties']['surface'])->toBe('majlis.index')
         ->and($last['properties']['filter_keys'])
         ->toContain('lat', 'lng', 'radius_km');
