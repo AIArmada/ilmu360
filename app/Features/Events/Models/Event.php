@@ -1719,7 +1719,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         if ($this->relationLoaded('primaryLocation')) {
             $location = $this->primaryLocation;
 
-            if ($location === null || ($location instanceof EventLocation && $location->status === 'active' && $location->visibility === 'public')) {
+            if ($location === null || ($location->status === 'active' && $location->visibility === 'public')) {
                 return $location;
             }
         }
