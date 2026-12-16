@@ -122,6 +122,8 @@ final readonly class PrimaryLocationSql implements Expression
             ->whereNull('selected.event_occurrence_id')
             ->whereNull('selected.event_session_id')
             ->where('selected.location_role', 'primary')
+            ->where('selected.status', 'active')
+            ->where('selected.visibility', 'public')
             ->orderBy('selected.sort_order')
             ->orderBy('selected.created_at')
             ->orderBy('selected.id')
@@ -132,7 +134,9 @@ final readonly class PrimaryLocationSql implements Expression
     {
         return " and {$alias}.event_occurrence_id is null"
             ." and {$alias}.event_session_id is null"
-            ." and {$alias}.location_role = 'primary'";
+            ." and {$alias}.location_role = 'primary'"
+            ." and {$alias}.status = 'active'"
+            ." and {$alias}.visibility = 'public'";
     }
 
     private static function selectedOrderSql(string $alias): string
@@ -148,6 +152,8 @@ final readonly class PrimaryLocationSql implements Expression
             ->whereNull('event_occurrence_id')
             ->whereNull('event_session_id')
             ->where('location_role', 'primary')
+            ->where('status', 'active')
+            ->where('visibility', 'public')
             ->orderBy('event_id')
             ->orderBy('sort_order')
             ->orderBy('created_at')
@@ -161,6 +167,8 @@ final readonly class PrimaryLocationSql implements Expression
         $query->whereNull("{$table}.event_occurrence_id")
             ->whereNull("{$table}.event_session_id")
             ->where("{$table}.location_role", 'primary')
+            ->where("{$table}.status", 'active')
+            ->where("{$table}.visibility", 'public')
             ->whereIn("{$table}.id", function (QueryBuilder $subquery) use ($table): void {
                 $subquery->select('selected.id')
                     ->from("{$table} as selected")
@@ -168,6 +176,8 @@ final readonly class PrimaryLocationSql implements Expression
                     ->whereNull('selected.event_occurrence_id')
                     ->whereNull('selected.event_session_id')
                     ->where('selected.location_role', 'primary')
+                    ->where('selected.status', 'active')
+                    ->where('selected.visibility', 'public')
                     ->orderBy('selected.sort_order')
                     ->orderBy('selected.created_at')
                     ->orderBy('selected.id')

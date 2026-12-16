@@ -62,6 +62,12 @@ class EventPayloadData extends Data
     {
         $referenceModelClass = MorphModelResolver::resolve('reference');
 
+        if ($event->relationLoaded('primaryLocation') && $event->primaryLocation !== null
+            && ($event->primaryLocation->getAttribute('status') !== 'active' || $event->primaryLocation->getAttribute('visibility') !== 'public')) {
+            $event->unsetRelation('primaryLocation');
+            $event->unsetRelation('primaryLocationVenue');
+        }
+
         $event->loadMissing([
             'latestPublishedChangeAnnouncement.replacementEvent',
             'latestPublishedReplacementAnnouncement.replacementEvent',
@@ -85,7 +91,7 @@ class EventPayloadData extends Data
                         ->with(['media', 'authors', 'parentReference']),
                 ]);
             },
-            'displayOccurrence.locations' => static fn (Relation $query): Relation => $query->whereNull('event_session_id'),
+            'displayOccurrence.locations' => static fn (Relation $query): Relation => $query->whereNull('event_session_id')->where('status', 'active')->where('visibility', 'public'),
             'displayOccurrence.involvements' => static function (Relation $query): void {
                 $query->whereNull('event_session_id')
                     ->where('status', 'active')
@@ -170,6 +176,9 @@ class EventPayloadData extends Data
             'type',
             'event_format',
             'venue_id',
+            'primary_location',
+            'primary_location_venue',
+            'locations',
             'latest_published_change_announcement',
             'latest_published_replacement_announcement',
             'published_change_announcements',

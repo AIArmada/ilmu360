@@ -574,3 +574,42 @@ it('evaluates address ownership through one selected primary membership query', 
         ->and(substr_count($query->toSql(), 'as "geography_primary"'))->toBe(1)
         ->and(substr_count($query->toSql(), 'as "selected_primary"'))->toBe(1);
 });
+
+it('ignores non-public primary locations in public resolution and location filters', function (string $status, string $visibility): void {
+    $hidden = Venue::factory()->create(['name' => 'Hidden primary venue']);
+    $public = Venue::factory()->create(['name' => 'Public primary venue']);
+    syncPrimaryAddressForTest($hidden, ['latitude' => 3.1390, 'longitude' => 101.6869]);
+    syncPrimaryAddressForTest($public, ['latitude' => 3.2600, 'longitude' => 101.8600]);
+    $event = Event::factory()->create(parityPublicAttributes([
+        'title' => 'Private Primary Parity',
+        'institution_id' => null,
+        'default_venue_id' => null,
+    ]));
+    EventLocation::query()->create([
+        'event_id' => $event->id,
+        'location_role' => 'primary',
+        'venue_id' => $hidden->id,
+        'status' => $status,
+        'visibility' => $visibility,
+        'sort_order' => 0,
+    ]);
+    EventLocation::query()->create([
+        'event_id' => $event->id,
+        'location_role' => 'primary',
+        'venue_id' => $public->id,
+        'status' => 'active',
+        'visibility' => 'public',
+        'sort_order' => 1,
+    ]);
+
+    expect($event->fresh()->resolvedLocationName())->toBe('Public primary venue')
+        ->and(parityDiscoveryTitles(['venue_id' => $hidden->id]))->not->toContain('Private Primary Parity')
+        ->and(parityDiscoveryTitles(['venue_id' => $public->id]))->toContain('Private Primary Parity');
+
+    $nearby = app(EventSearchService::class)->searchNearby(lat: 3.1390, lng: 101.6869, radiusKm: 5, filters: [], perPage: 20);
+
+    expect(collect($nearby->items())->pluck('title')->all())->not->toContain('Private Primary Parity');
+})->with([
+    ['active', 'private'],
+    ['inactive', 'public'],
+]);

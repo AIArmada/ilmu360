@@ -575,6 +575,7 @@ class Index extends Component
 
         $this->fillPublicPropertiesFromFilters($normalized);
         $this->resetPage();
+        $this->invalidateScheduleListing();
         $this->recordFilterSignal($normalized);
     }
 
@@ -591,6 +592,7 @@ class Index extends Component
         $this->filterData['sort'] = $this->sort;
 
         $this->resetPage();
+        $this->invalidateScheduleListing();
         $this->recordFilterSignal();
     }
 
@@ -607,6 +609,7 @@ class Index extends Component
         $this->filterData['sort'] = $defaultSort;
 
         $this->resetPage();
+        $this->invalidateScheduleListing();
         $this->recordFilterSignal();
     }
 
@@ -630,6 +633,7 @@ class Index extends Component
         $this->filterFormVersion++;
 
         $this->resetPage();
+        $this->invalidateScheduleListing();
     }
 
     public function clearSearch(): void
@@ -637,6 +641,7 @@ class Index extends Component
         $this->search = null;
         $this->filterData['search'] = null;
         $this->resetPage();
+        $this->invalidateScheduleListing();
     }
 
     public function toggleSavedOnly(): void
@@ -650,6 +655,7 @@ class Index extends Component
         $this->saved_only = $this->saved_only === true ? null : true;
         $this->filterData['saved_only'] = $this->saved_only;
         $this->resetPage();
+        $this->invalidateScheduleListing();
     }
 
     public function toggleGoingOnly(): void
@@ -663,6 +669,7 @@ class Index extends Component
         $this->going_only = $this->going_only === true ? null : true;
         $this->filterData['going_only'] = $this->going_only;
         $this->resetPage();
+        $this->invalidateScheduleListing();
     }
 
     public function setSort(string $sort): void
@@ -679,6 +686,7 @@ class Index extends Component
         $this->filterData['sort'] = $sort;
 
         $this->resetPage();
+        $this->invalidateScheduleListing();
     }
 
     protected function eventGoingReturnUrl(): string
@@ -746,6 +754,16 @@ class Index extends Component
     {
         $this->savedEventIdsForFilterCache = null;
         $this->goingEventIdsForFilterCache = null;
+        $this->invalidateScheduleListing();
+    }
+
+    public function updatedPaginators(): void
+    {
+        $this->invalidateScheduleListing();
+    }
+
+    private function invalidateScheduleListing(): void
+    {
         $this->scheduleItemsForRequest = null;
         unset($this->scheduleItems, $this->savedEventIds, $this->goingEventIds);
     }

@@ -593,7 +593,7 @@ final readonly class EventDetailPresenter
             if ($scope->relationLoaded('primaryLocation')) {
                 $location = $scope->primaryLocation;
 
-                return $location instanceof EventLocation ? $location : null;
+                return $location instanceof EventLocation && $location->status === 'active' && $location->visibility === 'public' ? $location : null;
             }
 
             if (! $scope->relationLoaded('locations')) {
@@ -606,7 +606,9 @@ final readonly class EventDetailPresenter
             return $scope->locations
                 ->filter(static fn (EventLocation $location): bool => $location->location_role === 'primary'
                     && $location->event_occurrence_id === null
-                    && $location->event_session_id === null)
+                    && $location->event_session_id === null
+                    && $location->status === 'active'
+                    && $location->visibility === 'public')
                 ->sort(static fn (EventLocation $a, EventLocation $b): int => [
                     $a->sort_order,
                     $a->created_at?->toDateTimeString() ?? '',
@@ -629,6 +631,8 @@ final readonly class EventDetailPresenter
                 && $location->event_session_id === null)
             : $scope->locations->filter(fn (mixed $location): bool => $location instanceof EventLocation
                 && $location->event_session_id === $scope->getKey());
+
+        $locations = $locations->filter(static fn (EventLocation $location): bool => $location->status === 'active' && $location->visibility === 'public');
 
         /** @var Collection<int, EventLocation> $locations */
         return $locations->firstWhere('location_role', 'primary')

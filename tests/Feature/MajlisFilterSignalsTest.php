@@ -184,3 +184,38 @@ it('tracks native filter changes from the filter form and date/time controls', f
         ->assertSee('data-signal-control="starts_time_from"', false)
         ->assertSee('data-signal-control="starts_time_until"', false);
 });
+
+it('recomputes the listing after multiple mutations on the same component instance', function (): void {
+    majlisAbsoluteTimeEvent('First Filtered Event', 20);
+    majlisAbsoluteTimeEvent('Second Filtered Event', 9);
+
+    $recorder = majlisFilterSignalRecorder();
+    app()->instance(SignalRecorder::class, $recorder);
+
+    $component = Livewire::withCookie('user_timezone', 'UTC')
+        ->withHeaders(['X-Timezone' => 'UTC'])
+        ->test(Index::class)
+        ->instance();
+
+    $component->applyFilterDraft([
+        'date_shortcut' => 'custom',
+        'timing_mode' => 'absolute',
+        'starts_time_from' => '19:00',
+        'starts_time_until' => '21:00',
+    ]);
+    expect($component->scheduleItems()->total())->toBe(1);
+
+    $component->applyFilterDraft([
+        'date_shortcut' => 'custom',
+        'timing_mode' => 'absolute',
+        'starts_time_from' => '08:00',
+        'starts_time_until' => '10:00',
+    ]);
+
+    expect(collect($component->scheduleItems()->items())->map(fn ($leaf): string => $leaf->title())->all())->toBe(['Second Filtered Event'])
+        ->and($recorder->calls[1]['properties']['result_count'])->toBe(1);
+
+    $component->clearAllFilters();
+
+    expect($component->scheduleItems()->total())->toBe(2);
+});

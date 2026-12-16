@@ -12,7 +12,7 @@ final class PublicSpaceName
 {
     public static function forLocation(?EventLocation $location): ?string
     {
-        if (! $location instanceof EventLocation) {
+        if (! $location instanceof EventLocation || $location->status !== 'active' || $location->visibility !== 'public') {
             return null;
         }
 

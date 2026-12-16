@@ -1049,7 +1049,7 @@ final readonly class EventFilterQueryBuilder
     private function joinOccurrenceLocationOwners(QueryBuilder $query): PrimaryLocationSql
     {
         $query
-            ->leftJoinSub(PrimaryLocationSql::selectedRowsQuery()->where('status', 'active')->where('visibility', 'public'), 'nearby_event_location', 'nearby_event_location.event_id', '=', 'ev.id')
+            ->leftJoinSub(PrimaryLocationSql::selectedRowsQuery(), 'nearby_event_location', 'nearby_event_location.event_id', '=', 'ev.id')
             ->leftJoinSub(PrimaryLocationSql::selectedOccurrenceRowsQuery(), 'nearby_occurrence_location', static function ($join): void {
                 $join->on('nearby_occurrence_location.event_id', '=', 'ev.id')
                     ->on('nearby_occurrence_location.event_occurrence_id', '=', 'occ.id');
@@ -1251,7 +1251,7 @@ final readonly class EventFilterQueryBuilder
 
         $selectedWithVenue = $locations
             ->whereIn("{$locationsTable}.id", $connection->query()
-                ->fromSub(PrimaryLocationSql::selectedRowsQuery()->where('status', 'active')->where('visibility', 'public'), 'selected_primary')
+                ->fromSub(PrimaryLocationSql::selectedRowsQuery(), 'selected_primary')
                 ->select('selected_primary.id'))
             ->whereNotNull("{$locationsTable}.venue_id")
             ->whereNotNull("{$locationsTable}.event_id")
