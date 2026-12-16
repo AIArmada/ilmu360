@@ -153,7 +153,7 @@ lines = source.read_text().splitlines()
 selected = [line for line in lines if line.split("\t", 1)[0] in cases]
 if not selected:
     selected = [line for line in lines if line.split("\t", 1)[0] == "majlis-nearby"]
-destination.write_text("\n".join(selected) + "\n")
+destination.write_text("\n".join(selected[:1]) + "\n")
 PY
         printf '%s: failed workload; capturing targeted diagnostics, not release evidence\n' "$label"
     fi
@@ -180,6 +180,11 @@ baseline_status=0
 candidate_status=0
 run_revision baseline "$baseline" || baseline_status=$?
 cleanup
+if [[ "$baseline_status" -ne 0 ]]; then
+    printf '{"baseline_exit":%d,"candidate_exit":null,"parity_exit":null,"failure":"normalized_comparator_failed"}\n' "$baseline_status" > "$output/result.json"
+    printf 'Normalized comparator failed: candidate workload and matched parity cannot establish release acceptance.\n' >&2
+    exit 1
+fi
 run_revision candidate "$root" || candidate_status=$?
 cleanup
 parity_status=0
