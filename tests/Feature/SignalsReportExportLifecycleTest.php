@@ -105,8 +105,8 @@ it('reports consented mobile observations in the native admin explorer and inval
     ob_start();
 
     try {
-        expect(fn () => OwnerContext::withOwner(null, $staleStream))->toThrow(ModelNotFoundException::class);
-        expect(ob_get_contents())->toBe('');
+        expect(fn () => OwnerContext::withOwner(null, $staleStream))->toThrow(ModelNotFoundException::class)
+            ->and(ob_get_contents())->toBe('');
     } finally {
         ob_end_clean();
     }

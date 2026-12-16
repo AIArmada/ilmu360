@@ -88,6 +88,26 @@ it('renders the inline signal event hooks used by the package tracker', function
         ->assertSee('data-signal-change-event="filter.sort_changed"', false);
 });
 
+it('serves the native versioned tracker bundle with conditional cache validation', function (): void {
+    $url = route('signals.tracker.script');
+    $response = $this->get($url)->assertOk()
+        ->assertHeader('Content-Type', 'application/javascript; charset=UTF-8');
+
+    $script = (string) $response->getContent();
+    $digest = hash('sha256', $script);
+    $etag = '"'.$digest.'"';
+
+    $response->assertHeader('ETag', $etag);
+
+    $this->get(route('signals.tracker.script', ['v' => substr($digest, 0, 16)]))
+        ->assertOk()
+        ->assertHeader('ETag', $etag)
+        ->assertHeader('Cache-Control', 'immutable, max-age=86400, public');
+
+    $this->withHeader('If-None-Match', $etag)->get($url)->assertStatus(304)
+        ->assertHeader('ETag', $etag);
+});
+
 it('renders event detail conversion tracking hooks', function () {
     $venue = Venue::factory()->create();
     $event = Event::factory()->create([

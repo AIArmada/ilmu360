@@ -45,6 +45,8 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('filament-authz.user_resource.form.role_scope_mode'))->toBe('global_only')
         ->and(config('signals.database.tables.interaction_rules'))->toBe('signal_interaction_rules')
         ->and(config('signals.database.tables.alert_deliveries'))->toBe('signal_alert_deliveries')
+        ->and(config('signals.database.tables.report_export_artifacts'))->toBe('signal_report_export_artifacts')
+        ->and(config('signals.reporting.statement_timeout_ms'))->toBe(15000)
         ->and(config('signals.integrations.orders.listen_for_refunded'))->toBeTrue()
         ->and(config('signals.ingestion.browser.max_bytes'))->toBe(32768)
         ->and(config('signals.ingestion.browser.max_string_bytes'))->toBe(2048)
