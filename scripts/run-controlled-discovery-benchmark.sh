@@ -45,6 +45,7 @@ for i in $(seq 1 "$repetitions"); do
     rm -rf "$repetition_temp"
     mkdir -p "$repetition_temp/discovery"
     cp "$output/fixture.json" "$repetition_temp/discovery/fixture.json"
+    cp "$output/dependency-provenance.json" "$repetition_temp/discovery/dependency-provenance.json"
     printf 'Controlled repetition %s/%s (%s)\n' "$i" "$repetitions" "$tier"
     if ! RUNNER_TEMP="$repetition_temp" DISCOVERY_PROFILE_ONLY=false DISCOVERY_DIAGNOSTICS=false DISCOVERY_CONTROLLED_CERTIFICATION=false \
         bash "$root/scripts/compare-public-discovery.sh"; then
