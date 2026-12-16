@@ -324,7 +324,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     public function flushTransactionalGenerations(Connection $connection): void
     {
-        if ($connection->getName() !== config('database.default') || $connection->getDriverName() !== 'pgsql' || $connection->transactionLevel() !== 1) {
+        if ($connection->getName() !== config('database.default') || $connection->transactionLevel() !== 1) {
             return;
         }
 
