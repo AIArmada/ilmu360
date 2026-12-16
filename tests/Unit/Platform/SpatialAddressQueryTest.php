@@ -198,19 +198,24 @@ it('builds PostGIS dual-owner ST_DWithin, ST_MakeEnvelope, and ST_GeomFromText S
     $nearbySql = $nearbyEvents->toSql();
     expect($nearbySql)->toContain('ST_DWithin(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, false)')
         ->and($nearbySql)->toContain('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false))')
-        ->and($nearbySql)->toContain('join lateral')
+        ->and(substr_count(strtolower($nearbySql), 'join lateral'))->toBe(1)
         ->and($nearbySql)->toContain('as venue_id')
         ->and($nearbySql)->toContain('as owner_id')
         ->and($nearbySql)->toContain('as owner_type')
-        ->and($nearbySql)->toContain('"nearby_addressables"."addressable_id" = "nearby_effective_owner"."owner_id"')
-        ->and($nearbySql)->toContain('"nearby_addressables"."addressable_type" = "nearby_effective_owner"."owner_type"')
-        ->and($nearbySql)->toContain('having count(*) > 0')
+        ->and($nearbySql)->toContain('"nearby_addressables"."addressable_type" in (?, ?)')
+        ->and($nearbySql)->toContain('group by "nearby_addressables"."addressable_type", "nearby_addressables"."addressable_id"')
+        ->and($nearbySql)->toContain('"nearby_owners"."owner_type" = "nearby_effective_owner"."owner_type"')
+        ->and($nearbySql)->toContain('"nearby_owners"."owner_id" = "nearby_effective_owner"."owner_id"')
+        ->and($nearbySql)->not->toContain('having count(*) > 0')
+        ->and($nearbySql)->not->toContain('"nearby_addressables"."addressable_id" = "nearby_effective_owner"."owner_id"')
         ->and($nearbySql)->toContain('nearby_owners')
         ->and($nearbyEvents->getBindings())->toBe([
             'institution',
             'venue',
             101.6869,
             3.1390,
+            'institution',
+            'venue',
             true,
             101.6869,
             3.1390,

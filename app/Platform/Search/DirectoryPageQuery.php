@@ -37,7 +37,7 @@ final class DirectoryPageQuery
      * @param  Builder<TModel>  $query
      * @param  Builder<TModel>  $hydrationQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
-     * @param  'rujukan'|'tempat'  $surface
+     * @param  'institusi'|'rujukan'|'tempat'  $surface
      * @return LengthAwarePaginator<int, TModel>
      */
     public static function paginateSearch(Builder $query, Builder $hydrationQuery, int $page, int $perPage, array $paginationMeta, string $surface, string $search, bool $cacheable = true): LengthAwarePaginator
@@ -49,9 +49,11 @@ final class DirectoryPageQuery
         }
 
         $started = hrtime(true);
-        $versionKey = $surface === 'rujukan'
-            ? config('discovery.cache.versions.references_search', 'discovery:v:references:search')
-            : config('discovery.cache.versions.venues_search', 'discovery:v:venues:search');
+        $versionKey = match ($surface) {
+            'institusi' => config('discovery.cache.versions.institutions_search', 'discovery:v:institutions:search'),
+            'rujukan' => config('discovery.cache.versions.references_search', 'discovery:v:references:search'),
+            default => config('discovery.cache.versions.venues_search', 'discovery:v:venues:search'),
+        };
 
         if (! is_string($versionKey) || $versionKey === '') {
             return self::paginate($query, $page, $perPage, $paginationMeta, $surface);

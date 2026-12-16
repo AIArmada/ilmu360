@@ -146,16 +146,6 @@ final readonly class InstitutionDirectoryQuery
     }
 
     /**
-     * @param  Builder<Institution>  $query
-     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
-     * @return LengthAwarePaginator<int, Institution>
-     */
-    private function paginateQuery(Builder $query, int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
-    {
-        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'institusi');
-    }
-
-    /**
      * @param  array{country_id?: ?string, state_id?: ?string, city_id?: ?string, locality_id?: ?string, area_ids?: array<string, ?string>}  $locationIds
      * @param  list<string>  $followingInstitutionIds
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
@@ -175,12 +165,19 @@ final readonly class InstitutionDirectoryQuery
             : $this->searchService->remotePublicSearchIds($search, fuzzy: true)['ids'];
 
         if ($candidateIds === null) {
-            $query = $this->searchService->applyPublicFuzzySearch(
-                $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds),
-                $search,
-            );
+            $base = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
+            $query = $this->searchService->applyPublicFuzzySearch(clone $base, $search);
 
-            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::paginateSearch(
+                $query,
+                $base,
+                $page,
+                $perPage,
+                $paginationMeta,
+                'institusi',
+                $search,
+                ! $followedOnly && ! $this->hasLocationFilter($locationIds),
+            );
         }
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(

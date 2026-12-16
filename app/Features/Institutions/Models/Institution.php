@@ -134,6 +134,19 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
         });
     }
 
+    /** @param array<string, mixed> $options */
+    #[\Override]
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
+    #[\Override]
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(fn (): ?bool => parent::delete());
+    }
+
     public function shouldBeSearchable(): bool
     {
         return in_array($this->status, InstitutionStatus::publiclyVisible(), true);

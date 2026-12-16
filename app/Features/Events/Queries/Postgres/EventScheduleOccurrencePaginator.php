@@ -207,12 +207,16 @@ final readonly class EventScheduleOccurrencePaginator
 
         $trackBoundary = $page === 1 && $timeScope === 'upcoming' && $normalizedQuery === null && $sort === 'time' && $latitude === null && $longitude === null;
         $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
+        $aggregateQuery = (clone $occurrenceQuery)->reorder()->select([]);
+        $aggregateQuery->setBindings([], 'select');
+        $aggregateQuery->setBindings([], 'order');
+        $aggregateQuery->selectRaw('count(*) as matching_total'.($trackBoundary ? ", min({$endEpoch}) as valid_until" : ''));
         $pageQuery = (clone $occurrenceQuery)->forPage($page, $perPage);
-
-        $pageQuery->selectRaw('count(*) over () as matching_total');
+        $pageQuery->crossJoinSub($aggregateQuery, 'matching');
+        $pageQuery->addSelect('matching.matching_total');
 
         if ($trackBoundary) {
-            $pageQuery->selectRaw("min({$endEpoch}) over () as valid_until");
+            $pageQuery->addSelect('matching.valid_until');
         }
 
         $rows = $pageQuery->get();
@@ -222,8 +226,11 @@ final readonly class EventScheduleOccurrencePaginator
             $first = $rows->first();
             $total = (int) $first->matching_total;
             $validUntil = $trackBoundary && isset($first->valid_until) ? (int) $first->valid_until : null;
+        } elseif ($page === 1) {
+            $total = 0;
         } else {
-            $total = $page === 1 ? 0 : (clone $occurrenceQuery)->reorder()->count();
+            $aggregate = (clone $aggregateQuery)->get()->first();
+            $total = $aggregate instanceof object ? (int) $aggregate->matching_total : 0;
         }
 
         return [

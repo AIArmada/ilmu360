@@ -17,6 +17,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Actions\ChangePersonStatusAction;
 use App\Features\Persons\Actions\SyncPersonNamesAction;
@@ -806,4 +807,141 @@ it('invalidates bounded venue search selection atomically when a canonical slug 
     expect($cache->version($key))->not->toBe($before)
         ->and($venue->fresh()->slug)->not->toBe($oldSlug)
         ->and($paginate()->total())->toBe(0);
+});
+
+it('caches bounded institution fuzzy selection and reselects after committed rename, visibility change and rollback', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    config()->set('discovery.search.driver', 'database');
+    $cache = app(DiscoveryCache::class);
+    $key = (string) config('discovery.cache.versions.institutions_search');
+    $institution = Institution::factory()->create(['name' => 'Masjid Al Hidayah', 'status' => 'verified']);
+    $directory = app(InstitutionDirectoryQuery::class);
+    $meta = ['path' => '/institusi', 'query' => []];
+    $search = fn () => $directory->paginate(
+        search: 'Hidayh',
+        locationIds: [],
+        followedOnly: false,
+        followingInstitutionIds: [],
+        page: 1,
+        paginationMeta: $meta,
+    );
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $cold = $search();
+        $coldFuzzyQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'institution_alias_scores'));
+
+        DB::flushQueryLog();
+        $warm = $search();
+        $warmFuzzyQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'institution_alias_scores'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $generationBeforeRename = $cache->version($key);
+
+    expect($cold->total())->toBe(1)
+        ->and($cold->items()[0]->getKey())->toBe($institution->getKey())
+        ->and($coldFuzzyQueries)->not->toBeEmpty()
+        ->and($warm->total())->toBe(1)
+        ->and($warm->items()[0]->getKey())->toBe($institution->getKey())
+        ->and($warmFuzzyQueries)->toBeEmpty();
+
+    DB::beginTransaction();
+
+    try {
+        $institution->update(['name' => 'Masjid Renamed Probe']);
+
+        expect($cache->version($key))->not->toBe($generationBeforeRename)
+            ->and($search()->total())->toBe(0);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($key))->toBe($generationBeforeRename)
+        ->and($institution->fresh()->name)->toBe('Masjid Al Hidayah')
+        ->and($search()->total())->toBe(1);
+
+    $institution->update(['name' => 'Masjid Renamed Probe', 'status' => 'verified']);
+
+    expect($cache->version($key))->not->toBe($generationBeforeRename)
+        ->and($search()->total())->toBe(0);
+
+    $institution->update(['name' => 'Masjid Al Hidayah', 'status' => 'rejected']);
+
+    expect($search()->total())->toBe(0);
+});
+
+it('bypasses institution fuzzy selection cache for location scoped searches and keeps empty fuzzy results live', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    config()->set('discovery.search.driver', 'database');
+    $geo = createTestPackageGeography('Selangor Fuzzy Cache', 'Petaling Fuzzy Cache');
+    $institution = Institution::factory()->create(['name' => 'Masjid Nurul Lokasi', 'status' => 'verified']);
+    syncPrimaryAddressForTest($institution, $geo['address']);
+    $directory = app(InstitutionDirectoryQuery::class);
+    $meta = ['path' => '/institusi', 'query' => []];
+    $scopedSearch = fn () => $directory->paginate(
+        search: 'Lokasii',
+        locationIds: [
+            'country_id' => (string) $geo['country']->getKey(),
+            'state_id' => (string) $geo['state']->getKey(),
+            'city_id' => null,
+            'locality_id' => null,
+            'area_ids' => [],
+        ],
+        followedOnly: false,
+        followingInstitutionIds: [],
+        page: 1,
+        paginationMeta: $meta,
+    );
+    $emptySearch = fn () => $directory->paginate(
+        search: 'ZqnuvikNomatch',
+        locationIds: [],
+        followedOnly: false,
+        followingInstitutionIds: [],
+        page: 1,
+        paginationMeta: $meta,
+    );
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $scopedFirst = $scopedSearch();
+        $scopedFirstFuzzyQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'institution_alias_scores'));
+
+        DB::flushQueryLog();
+        $scopedSecond = $scopedSearch();
+        $scopedSecondFuzzyQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'institution_alias_scores'));
+
+        DB::flushQueryLog();
+        $emptyFirst = $emptySearch();
+
+        DB::flushQueryLog();
+        $emptySecond = $emptySearch();
+        $emptySecondFuzzyQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'institution_alias_scores'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($scopedFirst->total())->toBe(1)
+        ->and($scopedSecond->total())->toBe(1)
+        ->and($scopedFirstFuzzyQueries)->not->toBeEmpty()
+        ->and($scopedSecondFuzzyQueries)->not->toBeEmpty()
+        ->and($emptyFirst->total())->toBe(0)
+        ->and($emptySecond->total())->toBe(0)
+        ->and($emptySecondFuzzyQueries)->toBeEmpty();
 });
