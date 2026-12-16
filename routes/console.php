@@ -37,6 +37,13 @@ Schedule::command('signals:process-report-exports')
     ->onOneServer()
     ->withoutOverlapping();
 
+Schedule::command('signals:cleanup-report-export-artifacts')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('signals-report-export-cleanup')
+    ->onOneServer()
+    ->withoutOverlapping();
+
 Schedule::command('signals:process-alerts')
     ->everyFifteenMinutes()
     ->timezone('UTC')

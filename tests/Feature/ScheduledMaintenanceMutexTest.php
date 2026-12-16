@@ -11,6 +11,7 @@ it('uses single-server and overlap protection for all application schedules', fu
         'signals-durable-inbox',
         'signals-projections',
         'signals-report-exports',
+        'signals-report-export-cleanup',
         'signals-alerts',
         'signals-retention',
         'committed-share-signals',

@@ -147,6 +147,7 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/AiBudgetPolicyTest.php',
     __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
     __DIR__.'/Feature/InstitutionCommittedSlugTest.php',
+    __DIR__.'/Feature/SignalsReportExportLifecycleTest.php',
     __DIR__.'/Feature/SubmitEventAiExtractionTest.php',
     __DIR__.'/Feature/TestBaselineTruncationTest.php',
 ];
