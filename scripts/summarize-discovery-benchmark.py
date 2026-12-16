@@ -577,6 +577,10 @@ def compare_reports(baseline, candidate, candidate_content=None, baseline_conten
     else:
         absolute_budget_misses = objective_misses
 
+    if candidate.get("tier") in POLICY["RELEASE_TIERS"] and material_regressions:
+        release_evidence_valid = False
+        errors.append("Material performance regression in valid matched scenarios: " + ", ".join(material_regressions))
+
     if controlled is True:
         attestation_errors = _controlled_attestation_errors(
             controlled_evidence,

@@ -27,15 +27,19 @@ FrankenPHP binary and workload:
 The final hosted gate requires `release_evidence_valid`. A pinned comparator
 workload failure is eligible for the comparator-unavailable classification only
 when the report is an incomplete release-tier HTTP 500 failure at the configured
-statement timeout and `baseline-postgres.log` independently contains PostgreSQL
-`ERROR: canceling statement due to statement timeout` (or SQLSTATE 57014).
+statement timeout, both the comparator application log and independent
+PostgreSQL log contain the actual statement-timeout message, and the partial
+trial contains no unrelated HTTP failures, failed write batches, or invalid
+successful schedule content. Generic SQLSTATE 57014 cancellation is not a
+statement-timeout proof.
 Malformed, forged, missing, transport, non-HTTP, wrong-count or untyped failure
 evidence is rejected. When eligible, the comparator status is recorded as
 `unavailable_workload_timeout`, baseline state is reset, and the candidate trial
 still runs. Unavailable comparator metrics are explicitly marked
 `not_comparable`; `full_parity` is false and no speedup is claimed. Valid
 matched complete cases still use the material regression rule strictly above
-`max(50ms, 20% of baseline)` on either p95 metric.
+`max(50ms, 20% of baseline)` on either p95 metric; a material regression in
+any valid matched scenario fails hosted release acceptance.
 
 Baseline semantic reader failures are accepted only for a typed
 `statement_timeout` on `majlis-nearby` covered by the candidate's independent
@@ -45,7 +49,8 @@ independent authoritative expected-result oracle or the run fails.
 The existing 600ms TTFB / 1000ms HTTP and per-scenario targets are reported
 objectives on variable GitHub-hosted runners, not hard hosted-CI latency gates.
 Objective misses and material regressions remain in `latency-comparison.json`
-and in the final gate output. Controlled-hardware certification is reported as
+and in the final gate output. Objective misses alone are informational;
+material regressions in valid matched cases are blocking. Controlled-hardware certification is reported as
 `unverified` whenever it was not explicitly performed.
 
 ## Manual diagnostic mode

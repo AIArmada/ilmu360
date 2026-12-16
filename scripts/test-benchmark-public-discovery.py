@@ -603,6 +603,14 @@ class EvidenceIntegrityTest(unittest.TestCase):
         self.assertFalse(result["accepted"])
         self.assertTrue(any("missing semantic case" in error for error in result["errors"]))
 
+    def test_semantic_parity_rejects_generic_query_cancellation_mislabeled_as_timeout(self):
+        baseline, candidate = semantic_reports()
+        baseline["cases"].pop("majlis-nearby")
+        baseline["errors"] = {"majlis-nearby": "SQLSTATE[57014]: canceling statement due to user request"}
+        baseline["error_types"] = {"majlis-nearby": "statement_timeout"}
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertFalse(result["accepted"])
+
     def test_semantic_parity_rejects_wrong_baseline_revision_and_malformed_error_maps(self):
         baseline, candidate = semantic_reports()
         self.assertFalse(schedule_evidence.compare_semantics(baseline, candidate, "9" * 40, CAND_REV)["accepted"])
@@ -620,7 +628,7 @@ class EvidenceIntegrityTest(unittest.TestCase):
 
     def test_timeout_classifier_accepts_only_typed_fully_evidenced_statement_timeout(self):
         report = timeout_report("majlis-nearby", "baseline")
-        result = schedule_evidence.classify_workload_timeout(report, "", TIMEOUT_LOG)
+        result = schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, TIMEOUT_LOG)
         self.assertTrue(result["eligible"], result["errors"])
         self.assertEqual(result["classification"], "statement_timeout")
         self.assertTrue(result["typed"])
@@ -628,7 +636,7 @@ class EvidenceIntegrityTest(unittest.TestCase):
         self.assertEqual(result["evidence"]["elapsed_ms"], 25033.0)
         self.assertEqual(len(result["evidence"]["statement_timeout_lines"]), 1)
         growth = timeout_report("rujukan-search", "growth")
-        self.assertTrue(schedule_evidence.classify_workload_timeout(growth, "", TIMEOUT_LOG)["eligible"])
+        self.assertTrue(schedule_evidence.classify_workload_timeout(growth, TIMEOUT_LOG, TIMEOUT_LOG)["eligible"])
 
     def test_timeout_classifier_rejects_missing_forged_or_malformed_evidence(self):
         invalid_reports = []
@@ -722,17 +730,26 @@ class EvidenceIntegrityTest(unittest.TestCase):
         report["mixed_workload"]["batches"] = [{"success": False, "committed_writes": 0}]
         report["mixed_workload"]["completed_write_batches"] = 1
         invalid_reports.append(("first pass write evidence", report))
+        report = copy.deepcopy(base)
+        report["first_pass_failures"].append({"case": "homepage", "status": 503})
+        invalid_reports.append(("additional first pass failure", report))
+        report = copy.deepcopy(base)
+        report["first_pass"]["majlis-browse"]["schedule_content"] = {"valid": 0, "invalid": 0, "empty": 1}
+        invalid_reports.append(("invalid earlier successful schedule", report))
         for label, report in invalid_reports:
             with self.subTest(label=label):
-                result = schedule_evidence.classify_workload_timeout(report, "", TIMEOUT_LOG)
+                result = schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, TIMEOUT_LOG)
                 self.assertFalse(result["eligible"], label)
                 self.assertEqual(result["classification"], "invalid")
         report = timeout_report()
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, "")["eligible"])
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, "", "")["eligible"])
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, "", "unrelated log line")["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, "", TIMEOUT_LOG)["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, "SQLSTATE[57014]: user cancellation", TIMEOUT_LOG)["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, "SQLSTATE[57014]: user cancellation")["eligible"])
         self.assertTrue(schedule_evidence.classify_workload_timeout(
-            timeout_report(), "server", "ERROR:  canceling statement due to statement timeout")["eligible"])
+            timeout_report(), TIMEOUT_LOG, "ERROR:  canceling statement due to statement timeout")["eligible"])
 
 
 class ComparisonTest(unittest.TestCase):
@@ -790,7 +807,7 @@ class ComparisonTest(unittest.TestCase):
         baseline = timeout_report("majlis-nearby", "baseline")
         candidate = release_report(250, CAND_REV)
         result = self.compare(
-            baseline, candidate, baseline_content={}, logs={"server": "", "postgres": TIMEOUT_LOG},
+            baseline, candidate, baseline_content={}, logs={"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
             process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
             expected_=comparison_expected(), fixture_=fixture("baseline"),
         )
@@ -819,7 +836,7 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(semantic["comparison_scope"], "candidate_oracle_plus_valid_baseline_cases")
         result = self.compare(
             baseline, candidate, baseline_content={}, semantic=semantic,
-            logs={"server": "", "postgres": TIMEOUT_LOG},
+            logs={"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
             process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1,
                                     baseline_semantic_capture_exit=1),
         )
@@ -843,7 +860,7 @@ class ComparisonTest(unittest.TestCase):
             with self.subTest(label=label):
                 kwargs = {
                     "baseline": baseline, "candidate": candidate, "baseline_content": {},
-                    "logs": {"server": "", "postgres": TIMEOUT_LOG},
+                    "logs": {"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
                     "process": process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
                 }
                 kwargs.update(overrides)
@@ -933,14 +950,16 @@ class ComparisonTest(unittest.TestCase):
                 self.assertFalse(result["release_evidence_valid"])
                 self.assertFalse(result["full_parity"])
 
-    def test_small_regression_is_not_material_but_larger_regression_is_reported_not_hosted_gate(self):
+    def test_small_regression_is_not_material_but_larger_regression_fails_hosted_gate(self):
         candidate = release_report(150, CAND_REV)
         result = self.compare(candidate=candidate)
         self.assertTrue(result["release_evidence_valid"], result["errors"])
         self.assertEqual(result["material_regressions"], [])
         candidate = release_report(151, CAND_REV)
         result = self.compare(candidate=candidate)
-        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertTrue(result["candidate_evidence_valid"])
+        self.assertTrue(any("Material performance regression" in error for error in result["errors"]))
         self.assertEqual(result["material_regressions"], [
             f"{name}/{metric}" for name in sorted(summary.EXPECTED_SCENARIOS)
             for metric in ("p95_ms", "ttfb_p95_ms")
@@ -953,6 +972,7 @@ class ComparisonTest(unittest.TestCase):
         for row in baseline["concurrent"].values():
             row["ttfb_p95_ms"] = 20
         result = self.compare(baseline=baseline, candidate=candidate)
+        self.assertFalse(result["release_evidence_valid"])
         self.assertEqual(result["material_regressions"], [f"{name}/ttfb_p95_ms" for name in sorted(summary.EXPECTED_SCENARIOS)])
 
     def test_relative_threshold_scales_and_applies_to_ttfb(self):
@@ -968,14 +988,16 @@ class ComparisonTest(unittest.TestCase):
 
     def test_performance_objective_misses_are_reported_but_not_hosted_hard_gate(self):
         candidate = release_report(1100, CAND_REV)
-        result = self.compare(candidate=candidate)
+        result = self.compare(baseline=release_report(1100, BASE_REV), candidate=candidate)
         self.assertTrue(result["release_evidence_valid"], result["errors"])
         self.assertEqual(result["objectives_status"], "missed")
         self.assertEqual(len(result["objective_misses"]), 2 * len(summary.EXPECTED_SCENARIOS))
         self.assertEqual(len(result["absolute_budget_misses"]), 2 * len(summary.EXPECTED_SCENARIOS))
         candidate = release_report(90, CAND_REV)
+        baseline = release_report(90, BASE_REV)
         candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
-        result = self.compare(candidate=candidate)
+        baseline["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
+        result = self.compare(baseline=baseline, candidate=candidate)
         self.assertTrue(result["release_evidence_valid"], result["errors"])
         self.assertEqual(result["objective_misses"], ["majlis-typo/ttfb_p95_ms"])
         self.assertEqual(result["objectives_status"], "missed")
@@ -985,7 +1007,7 @@ class ComparisonTest(unittest.TestCase):
         candidate = release_report(90, CAND_REV)
         candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
         result = self.compare(
-            baseline, candidate, baseline_content={}, logs={"server": "", "postgres": TIMEOUT_LOG},
+            baseline, candidate, baseline_content={}, logs={"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
             process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
         )
         self.assertTrue(result["release_evidence_valid"], result["errors"])
@@ -1111,7 +1133,7 @@ class ComparisonTest(unittest.TestCase):
         baseline = timeout_report()
         result = self.compare(
             baseline, release_report(90, CAND_REV), baseline_content={},
-            logs={"server": "", "postgres": TIMEOUT_LOG},
+            logs={"server": TIMEOUT_LOG, "postgres": TIMEOUT_LOG},
             process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
             controlled=True, controlled_evidence=evidence,
         )

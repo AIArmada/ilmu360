@@ -11,7 +11,7 @@ SCHEDULE_CASE_COUNT = POLICY["SCHEDULE_CASE_COUNT"]
 EXPECTED_SCENARIOS = set(POLICY["SCENARIO_KINDS"])
 SCHEDULE_SCENARIOS = {name for name in POLICY["SCENARIO_KINDS"] if name.startswith("majlis-")}
 STATEMENT_TIMEOUT_PATTERN = re.compile(
-    r"ERROR:\s+canceling statement due to statement timeout|SQLSTATE\[57014\]",
+    r"canceling statement due to statement timeout",
     re.IGNORECASE,
 )
 HEX_40 = re.compile(r"^[0-9a-f]{40}$")
@@ -196,6 +196,7 @@ def _validate_failure_summary(report, sample):
     if set(first_pass) - EXPECTED_SCENARIOS or set(concurrent) - EXPECTED_SCENARIOS:
         errors.append("Baseline failure trial contains an unknown scenario")
 
+    failure_case = sample.get("case")
     for group, rows in (("first_pass", first_pass), ("concurrent", concurrent)):
         observed = 0
         for name, row in rows.items():
@@ -212,15 +213,23 @@ def _validate_failure_summary(report, sample):
                     or sum(statuses.values()) != count):
                 errors.append(f"Baseline failure trial {group}/{name} HTTP counts are malformed")
                 continue
-            successes = sum(value for code, value in statuses.items() if 200 <= int(code) < 300)
-            if failures != count - successes:
-                errors.append(f"Baseline failure trial {group}/{name} error count is inconsistent")
+            expected_failures = int(group == phase and name == failure_case)
+            expected_statuses = {}
+            if count > expected_failures:
+                expected_statuses["200"] = count - expected_failures
+            if expected_failures:
+                expected_statuses["500"] = expected_failures
+            if (count < 1 or count > (1 if group == "first_pass" else requests)
+                    or failures != expected_failures or statuses != expected_statuses):
+                errors.append(f"Baseline failure trial {group}/{name} contains unrelated or inconsistent HTTP failures")
+            if count > expected_failures and (not _finite(row.get("p95_ms")) or not _finite(row.get("ttfb_p95_ms"))):
+                errors.append(f"Baseline failure trial {group}/{name} successful latency evidence is invalid")
             content = row.get("schedule_content")
             if name.startswith("majlis-"):
                 if (not isinstance(content, dict) or set(content) != {"valid", "invalid", "empty"}
                         or any(type(value) is not int or value < 0 for value in content.values())
-                        or sum(content.values()) != count):
-                    errors.append(f"Baseline failure trial {group}/{name} content counts are malformed")
+                        or content != {"valid": count - expected_failures, "invalid": expected_failures, "empty": 0}):
+                    errors.append(f"Baseline failure trial {group}/{name} content counts are malformed or invalid")
             elif content is not None:
                 errors.append(f"Baseline failure trial {group}/{name} unexpected content counts")
             observed += count
@@ -229,7 +238,6 @@ def _validate_failure_summary(report, sample):
         if group == "first_pass" and any(row.get("requests") != 1 for row in rows.values() if isinstance(row, dict)):
             errors.append("Baseline failure trial first-pass sample counts are inconsistent")
 
-    failure_case = sample.get("case")
     if phase == "first_pass":
         if concurrent != {} or completed != 0 or missing != expected_total:
             errors.append("Baseline first-pass failure must not contain concurrent workload evidence")
@@ -246,8 +254,8 @@ def _validate_failure_summary(report, sample):
                     or row.get("status_counts") != {"200": 1}):
                 errors.append(f"Baseline first-pass failure contains unrelated failed scenario {name}")
         failures = report.get("first_pass_failures")
-        if not isinstance(failures, list) or sample not in failures:
-            errors.append("Baseline failure sample is absent from first-pass failure evidence")
+        if failures != [sample]:
+            errors.append("Baseline first-pass failure evidence must contain exactly the classified timeout")
     elif phase == "concurrent":
         if set(first_pass) != EXPECTED_SCENARIOS or any(
             not isinstance(row, dict) or row.get("requests") != 1 or row.get("errors") != 0
@@ -294,6 +302,8 @@ def _validate_failure_summary(report, sample):
     if (type(successful_batches) is not int or successful_batches != observed_success
             or workload.get("committed_writes_in_successful_batches") != committed):
         errors.append("Baseline failure trial write accounting is inconsistent")
+    if observed_success != completed_batches:
+        errors.append("Baseline failure trial includes a failed write batch")
     if phase == "first_pass" and (completed_batches != 0 or batches != []):
         errors.append("Baseline first-pass failure contains unexpected write batch evidence")
     return errors
@@ -368,6 +378,8 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
                     break
     if not postgres_lines:
         errors.append("Independent PostgreSQL statement-timeout evidence is missing from baseline-postgres.log")
+    if not server_lines:
+        errors.append("Comparator application statement-timeout evidence is missing from baseline-server.log")
     eligible = not errors
     return {
         "eligible": eligible,
@@ -499,6 +511,8 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
         baseline_errors.append("baseline: unexpected semantic reader error scenario")
     if set(baseline_error_types) - SCHEDULE_SCENARIOS:
         baseline_errors.append("baseline: unexpected semantic reader error type scenario")
+    if set(baseline_error_types) != set(baseline_reader_errors):
+        baseline_errors.append("baseline: semantic reader error types do not match recorded errors")
 
     baseline_clock = baseline.get("reference_clock")
     candidate_clock = candidate.get("reference_clock")
@@ -544,7 +558,8 @@ def compare_semantics(baseline, candidate, baseline_revision, candidate_revision
         if name in baseline_reader_errors:
             error_type = baseline_error_types.get(name)
             error_message = baseline_reader_errors.get(name)
-            if name == "majlis-nearby" and error_type == "statement_timeout":
+            if (name == "majlis-nearby" and error_type == "statement_timeout"
+                    and isinstance(error_message, str) and STATEMENT_TIMEOUT_PATTERN.search(error_message)):
                 oracle_valid = (
                     candidate_valid
                     and isinstance(candidate.get("nearby_oracle"), dict)

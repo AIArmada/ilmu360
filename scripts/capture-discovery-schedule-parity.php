@@ -64,8 +64,7 @@ $report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 
 function semanticErrorType(Throwable $exception): string
 {
     do {
-        $code = (string) $exception->getCode();
-        if ($code === '57014' || preg_match('/canceling statement due to statement timeout|SQLSTATE\[57014\]/i', $exception->getMessage()) === 1) {
+        if (preg_match('/canceling statement due to statement timeout/i', $exception->getMessage()) === 1) {
             return 'statement_timeout';
         }
         $exception = $exception->getPrevious();
