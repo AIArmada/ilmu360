@@ -387,9 +387,10 @@ final readonly class SpatialAddressQuery
 
         if ($this->isPostgisActive()) {
             $effectiveOwner = $query->newQuery()
-                ->selectRaw(SpatialAddressSql::effectiveVenueSelect($effectiveVenueSql, $grammar)->getValue($grammar))
-                ->selectRaw(SpatialAddressSql::effectiveOwnerIdSelect($effectiveVenueSql, $eventsTable, $grammar)->getValue($grammar))
-                ->selectRaw(SpatialAddressSql::effectiveOwnerTypeSelect($effectiveVenueSql, $grammar)->getValue($grammar), [$institutionMorphType, $venueMorphType])
+                ->select(SpatialAddressSql::effectiveVenueSelect($effectiveVenueSql, $grammar))
+                ->addSelect(SpatialAddressSql::effectiveOwnerIdSelect($effectiveVenueSql, $eventsTable, $grammar))
+                ->addSelect(SpatialAddressSql::effectiveOwnerTypeSelect($effectiveVenueSql, $grammar))
+                ->addBinding([$institutionMorphType, $venueMorphType], 'select')
                 ->offset(0);
 
             $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
