@@ -6,7 +6,9 @@ use App\Platform\Search\CachedSearchHealthCheck;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class);
@@ -17,6 +19,16 @@ beforeEach(function (): void {
     config()->set('cache.default', 'array');
     app('cache')->setDefaultDriver('array');
     Cache::flush();
+
+    if (! Schema::hasTable('cache')) {
+        Schema::create('cache', function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration');
+        });
+    }
+
+    Cache::store('database')->flush();
     config()->set('discovery.search.driver', 'typesense');
     config()->set('scout.typesense.client-settings', [
         'api_key' => 'test',
