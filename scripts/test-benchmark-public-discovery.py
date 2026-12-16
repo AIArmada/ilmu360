@@ -1771,11 +1771,11 @@ if [[ "$1" == "image" && "$2" == "inspect" ]]; then
             exit 0
         fi
         if [[ "$scenario" == "hub_fallback" ]]; then
-            printf 'docker.io/library/hello-world@sha256:%s\n' "$(printf 'c%.0s' "$(seq 64)")"
-            printf '%s@sha256:%s\n' "$name" "$(printf 'b%.0s' "$(seq 64)")"
+            printf 'docker.io/library/hello-world@sha256:%s\n' "$(printf 'c%.0s' {1..64})"
+            printf '%s@sha256:%s\n' "$name" "$(printf 'b%.0s' {1..64})"
             exit 0
         fi
-        printf '%s@sha256:%s\n' "$repo" "$(printf 'a%.0s' "$(seq 64)")"
+        printf '%s@sha256:%s\n' "$repo" "$(printf 'a%.0s' {1..64})"
         exit 0
     fi
     if [[ "$arguments" == *"{{.Os}}"* ]]; then echo linux; exit 0; fi
@@ -1785,7 +1785,7 @@ fi
 if [[ "$1" == "run" ]]; then
     arguments="$*"
     if [[ "$arguments" == *"postgres --version"* ]]; then
-        if [[ "$scenario" == "version_mismatch" ]]; then echo "postgres (PostgreSQL) 18.1"; else echo "postgres (PostgreSQL) 19.1"; fi
+        if [[ "$scenario" == "version_mismatch" ]]; then echo "postgres (PostgreSQL) 20.1"; else echo "postgres (PostgreSQL) 19.1"; fi
         exit 0
     fi
     if [[ "$arguments" == *"redis-server --version"* ]]; then echo "Redis server v=8.0.0"; exit 0; fi
