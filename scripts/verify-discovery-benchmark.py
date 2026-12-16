@@ -177,223 +177,162 @@ def verify_provenance(provenance, *, baseline_revision, candidate_revision,
     return errors
 
 
-def _validate_failure_summary(report, sample):
-    errors = []
-    phase = report["failure"].get("phase")
-    requests = report["requests_per_case"]
-    expected_total = requests * len(EXPECTED_SCENARIOS)
-    first_pass = report.get("first_pass")
-    concurrent = report.get("concurrent")
-    if not isinstance(first_pass, dict) or not isinstance(concurrent, dict):
-        return ["Baseline failure trial summaries are missing or malformed"]
-    if type(report.get("expected_concurrent_requests")) is not int or report["expected_concurrent_requests"] != expected_total:
-        errors.append("Baseline failure trial expected request count is invalid")
-    completed = report.get("completed_concurrent_requests")
-    missing = report.get("missing_concurrent_requests")
-    if (type(completed) is not int or completed < 0 or completed > expected_total
-            or type(missing) is not int or missing != expected_total - completed):
-        errors.append("Baseline failure trial concurrent request accounting is inconsistent")
-    if set(first_pass) - EXPECTED_SCENARIOS or set(concurrent) - EXPECTED_SCENARIOS:
-        errors.append("Baseline failure trial contains an unknown scenario")
+# The pinned pre-cutover comparator has two known expensive query shapes. Never
+# exempt another route, a transport failure, or a concurrent workload failure.
+TIMEOUT_URIS = {
+    "majlis-nearby": "/majlis?lat=3.15&lng=101.55&radius_km=25&sort=distance&filters_panel=closed",
+    "rujukan-search": "/rujukan?search=Riyadhus+Salihin",
+}
 
-    failure_case = sample.get("case")
-    for group, rows in (("first_pass", first_pass), ("concurrent", concurrent)):
-        observed = 0
-        for name, row in rows.items():
-            if not isinstance(row, dict):
-                errors.append(f"Baseline failure trial {group}/{name} summary is malformed")
-                continue
-            count = row.get("requests")
-            failures = row.get("errors")
-            statuses = row.get("status_counts")
-            if (type(count) is not int or count < 0 or type(failures) is not int
-                    or failures < 0 or failures > count or not isinstance(statuses, dict)
-                    or any(not isinstance(code, str) or not code.isdigit() or type(value) is not int
-                           or value < 0 for code, value in statuses.items())
-                    or sum(statuses.values()) != count):
-                errors.append(f"Baseline failure trial {group}/{name} HTTP counts are malformed")
-                continue
-            expected_failures = int(group == phase and name == failure_case)
-            expected_statuses = {}
-            if count > expected_failures:
-                expected_statuses["200"] = count - expected_failures
-            if expected_failures:
-                expected_statuses["500"] = expected_failures
-            if (count < 1 or count > (1 if group == "first_pass" else requests)
-                    or failures != expected_failures or statuses != expected_statuses):
-                errors.append(f"Baseline failure trial {group}/{name} contains unrelated or inconsistent HTTP failures")
-            if count > expected_failures and (not _finite(row.get("p95_ms")) or not _finite(row.get("ttfb_p95_ms"))):
-                errors.append(f"Baseline failure trial {group}/{name} successful latency evidence is invalid")
-            content = row.get("schedule_content")
-            if name.startswith("majlis-"):
-                if (not isinstance(content, dict) or set(content) != {"valid", "invalid", "empty"}
-                        or any(type(value) is not int or value < 0 for value in content.values())
-                        or content != {"valid": count - expected_failures, "invalid": expected_failures, "empty": 0}):
-                    errors.append(f"Baseline failure trial {group}/{name} content counts are malformed or invalid")
-            elif content is not None:
-                errors.append(f"Baseline failure trial {group}/{name} unexpected content counts")
-            observed += count
-        if group == "concurrent" and observed != completed:
-            errors.append("Baseline failure trial completed concurrent requests do not match summaries")
-        if group == "first_pass" and any(row.get("requests") != 1 for row in rows.values() if isinstance(row, dict)):
-            errors.append("Baseline failure trial first-pass sample counts are inconsistent")
 
-    if phase == "first_pass":
-        if concurrent != {} or completed != 0 or missing != expected_total:
-            errors.append("Baseline first-pass failure must not contain concurrent workload evidence")
-        if not isinstance(first_pass.get(failure_case), dict):
-            errors.append("Baseline failure sample is absent from first-pass summary")
-        else:
-            row = first_pass[failure_case]
-            if row.get("errors") != 1 or row.get("status_counts", {}).get("500") != 1:
-                errors.append("Baseline failure sample is inconsistent with first-pass summary")
-        for name, row in first_pass.items():
-            if name == failure_case:
-                continue
-            if (not isinstance(row, dict) or row.get("errors") != 0
-                    or row.get("status_counts") != {"200": 1}):
-                errors.append(f"Baseline first-pass failure contains unrelated failed scenario {name}")
-        failures = report.get("first_pass_failures")
-        if failures != [sample]:
-            errors.append("Baseline first-pass failure evidence must contain exactly the classified timeout")
-    elif phase == "concurrent":
-        if set(first_pass) != EXPECTED_SCENARIOS or any(
-            not isinstance(row, dict) or row.get("requests") != 1 or row.get("errors") != 0
-            or row.get("status_counts") != {"200": 1}
-            for row in first_pass.values()
-        ):
-            errors.append("Baseline concurrent failure lacks a complete successful first pass")
-        if report.get("first_pass_failures") not in ([], {}):
-            errors.append("Baseline concurrent failure unexpectedly records first-pass failures")
-        if completed < 1 or not isinstance(concurrent.get(failure_case), dict):
-            errors.append("Baseline concurrent failure is inconsistent with concurrent evidence")
-        else:
-            row = concurrent[failure_case]
-            if row.get("errors", 0) < 1 or row.get("status_counts", {}).get("500", 0) < 1:
-                errors.append("Baseline concurrent failure sample is absent from concurrent summary")
-    else:
-        errors.append("Baseline failure phase is missing or invalid")
+def eligible_timeout_sample(sample, tier, timeout):
+    if not isinstance(sample, dict) or set(sample) != FAILURE_SAMPLE_KEYS:
+        return False
+    case = sample.get("case")
+    allowed = {"majlis-nearby"} if tier == "baseline" else set(TIMEOUT_URIS) if tier == "growth" else set()
+    elapsed = sample.get("elapsed_ms")
+    return (
+        isinstance(case, str) and case in allowed
+        and type(sample.get("status")) is int and sample["status"] == 500
+        and _finite(elapsed) and _finite(timeout)
+        and POLICY["STATEMENT_TIMEOUT_MS"] <= elapsed <= timeout * 1000 + POLICY["STATEMENT_TIMEOUT_GRACE_MS"]
+        and sample.get("ttfb_ms") is None
+        and type(sample.get("wire_body_bytes")) is int and sample["wire_body_bytes"] == 0
+        and sample.get("error") is None
+        and sample.get("schedule_content") == ("invalid" if case.startswith("majlis-") else None)
+    )
 
-    workload = report.get("mixed_workload")
-    if not isinstance(workload, dict):
-        errors.append("Baseline failure trial mixed write workload is malformed")
-        return errors
-    expected_batches = requests // 3
-    if workload.get("expected_write_batches") != expected_batches:
-        errors.append("Baseline failure trial expected write batch count is invalid")
-    completed_batches = workload.get("completed_write_batches")
-    successful_batches = workload.get("successful_write_batches")
-    batches = workload.get("batches")
-    if (type(completed_batches) is not int or completed_batches < 0 or completed_batches > expected_batches
-            or not isinstance(batches, list) or len(batches) != completed_batches):
-        errors.append("Baseline failure trial completed write batches are malformed")
-        batches = batches if isinstance(batches, list) else []
-    observed_success = 0
-    committed = 0
-    for batch in batches:
-        if (not isinstance(batch, dict) or type(batch.get("success")) is not bool
-                or type(batch.get("committed_writes")) is not int
-                or batch.get("committed_writes") != (2 if batch["success"] else 0)):
-            errors.append("Baseline failure trial individual write evidence is malformed")
+
+def scoped_timeout_record(record, tier, timeout, lines):
+    if not isinstance(record, dict) or set(record) != {"sample", "request_id", "log_start", "log_end"}:
+        return False
+    sample = record["sample"]
+    request_id = record["request_id"]
+    start, end = record["log_start"], record["log_end"]
+    if (not eligible_timeout_sample(sample, tier, timeout)
+            or not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)
+            or type(start) is not int or type(end) is not int or not 0 <= start < end <= len(lines)):
+        return False
+    segment = lines[start:end]
+    if not any(STATEMENT_TIMEOUT_PATTERN.search(line) for line in segment):
+        return False
+    accesses = []
+    for line in segment:
+        try:
+            entry = json.loads(line)
+        except ValueError:
             continue
-        if batch["success"]:
-            observed_success += 1
-            committed += 2
-    if (type(successful_batches) is not int or successful_batches != observed_success
-            or workload.get("committed_writes_in_successful_batches") != committed):
-        errors.append("Baseline failure trial write accounting is inconsistent")
-    if observed_success != completed_batches:
-        errors.append("Baseline failure trial includes a failed write batch")
-    if phase == "first_pass" and (completed_batches != 0 or batches != []):
-        errors.append("Baseline first-pass failure contains unexpected write batch evidence")
-    return errors
+        if not isinstance(entry, dict) or not str(entry.get("logger", "")).startswith("http.log.access"):
+            continue
+        accesses.append(entry)
+    # First pass is strictly serial, before any writer or concurrent reader.
+    # Exactly one access record must tie the exception window to the request.
+    if len(accesses) != 1:
+        return False
+    entry = accesses[0]
+    request = entry.get("request")
+    if not isinstance(request, dict) or not isinstance(request.get("headers"), dict):
+        return False
+    headers = {key.lower(): value for key, value in request["headers"].items()}
+    return (entry.get("status") == 500 and request.get("method") == "GET"
+            and request.get("uri") == TIMEOUT_URIS[sample["case"]]
+            and headers.get("x-discovery-request-id") == [request_id])
 
 
 def classify_workload_timeout(report, server_log="", postgres_log=""):
     errors = []
     report = report if isinstance(report, dict) else {}
-    if report.get("complete") is not False:
-        errors.append("Baseline report does not record an incomplete trial")
-    if report.get("tier") not in POLICY["RELEASE_TIERS"]:
-        errors.append("Baseline timeout exception is limited to release tiers")
-    if report.get("requests_per_case") != POLICY["RELEASE_REQUESTS_PER_CASE"]:
-        errors.append("Baseline timeout exception requires the contractual release request count")
-    workers = report.get("workers")
-    if type(workers) is not int or workers < POLICY["RELEASE_WORKERS"]:
-        errors.append("Baseline timeout exception requires the release worker count")
+    tier = report.get("tier")
     timeout = report.get("request_timeout_seconds")
-    if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout < POLICY["RELEASE_REQUEST_TIMEOUT_SECONDS"]:
-        errors.append("Baseline timeout exception requires the release request timeout")
     duration = report.get("duration_limit_seconds")
-    if type(duration) not in (int, float) or not math.isfinite(duration) or duration < POLICY["RELEASE_DURATION_LIMIT_SECONDS"]:
-        errors.append("Baseline timeout exception requires the release duration limit")
-    failure = report.get("failure")
-    if not isinstance(failure, dict):
-        errors.append("Baseline failure is missing or malformed")
-        failure = {}
-    if failure.get("reason") != "http_error":
-        errors.append("Only an evidenced HTTP workload failure may be classified as a statement timeout")
-    if failure.get("phase") not in ("first_pass", "concurrent"):
-        errors.append("Baseline failure phase is missing or invalid")
-    sample = failure.get("sample")
-    if not isinstance(sample, dict):
-        errors.append("Baseline failure sample is missing or malformed")
-        sample = {}
-    if set(sample) != FAILURE_SAMPLE_KEYS:
-        errors.append("Baseline failure sample schema is missing or malformed")
-    if sample.get("status") != 500:
-        errors.append("Only an HTTP 500 workload failure is eligible for the comparator timeout exception")
-    if sample.get("case") not in EXPECTED_SCENARIOS:
-        errors.append("Baseline failure sample scenario is missing or unknown")
-    elapsed = sample.get("elapsed_ms")
-    if not _finite(elapsed) or elapsed < POLICY["STATEMENT_TIMEOUT_MS"]:
-        errors.append("Baseline failure elapsed time is inconsistent with the configured statement timeout")
-    elif type(timeout) in (int, float) and math.isfinite(timeout) and elapsed > timeout * 1000 + POLICY["STATEMENT_TIMEOUT_GRACE_MS"]:
-        errors.append("Baseline failure elapsed time exceeds the configured request timeout window")
-    if sample.get("ttfb_ms") is not None:
-        errors.append("Baseline HTTP 500 failure evidence must not contain a successful TTFB")
-    if type(sample.get("wire_body_bytes")) is not int or sample.get("wire_body_bytes") != 0:
-        errors.append("Baseline HTTP 500 failure evidence must not contain a response body")
-    if sample.get("error") is not None:
-        errors.append("Baseline HTTP 500 failure evidence must be an HTTP response failure, not a transport error")
-    expected_content = "invalid" if isinstance(sample.get("case"), str) and sample["case"].startswith("majlis-") else None
-    if sample.get("schedule_content") != expected_content:
-        errors.append("Baseline HTTP 500 failure content classification is inconsistent")
-    if not errors:
-        errors.extend(_validate_failure_summary(report, sample))
+    requests = report.get("requests_per_case")
+    if (report.get("complete") is not False or tier not in POLICY["RELEASE_TIERS"]
+            or type(requests) is not int or requests != POLICY["RELEASE_REQUESTS_PER_CASE"]
+            or type(report.get("workers")) is not int or report["workers"] != POLICY["RELEASE_WORKERS"]
+            or not _finite(timeout) or timeout < POLICY["RELEASE_REQUEST_TIMEOUT_SECONDS"]
+            or not _finite(duration) or duration < POLICY["RELEASE_DURATION_LIMIT_SECONDS"]):
+        errors.append("Comparator timeout exception requires the contractual release trial configuration")
+    records = report.get("comparator_timeouts")
+    lines = server_log.splitlines() if isinstance(server_log, str) else []
+    if not isinstance(records, list) or not records:
+        records = []
+        errors.append("Missing request-scoped comparator timeout evidence")
+    samples = []
+    excluded = set()
+    previous_end = 0
+    ids = set()
+    for record in records:
+        if not scoped_timeout_record(record, tier, timeout, lines):
+            errors.append("Comparator timeout lacks matching sequential request and application error evidence")
+            continue
+        sample = record["sample"]
+        name = sample["case"]
+        if name in excluded or record["request_id"] in ids or record["log_start"] < previous_end:
+            errors.append("Duplicate or overlapping comparator timeout evidence")
+        previous_end = record["log_end"]
+        ids.add(record["request_id"])
+        excluded.add(name)
+        samples.append(sample)
+    if not samples or report.get("first_pass_failures") != samples or report.get("failure") != {
+        "phase": "first_pass", "reason": "http_error", "sample": samples[0],
+    }:
+        errors.append("Comparator failure does not match the complete classified first-pass failure list")
 
-    postgres_lines = []
-    if isinstance(postgres_log, str):
-        for line in postgres_log.splitlines():
-            if STATEMENT_TIMEOUT_PATTERN.search(line):
-                postgres_lines.append({"source": "baseline-postgres.log", "line": line.strip()[:500]})
-                if len(postgres_lines) >= 5:
-                    break
-    server_lines = []
-    if isinstance(server_log, str):
-        for line in server_log.splitlines():
-            if STATEMENT_TIMEOUT_PATTERN.search(line):
-                server_lines.append({"source": "baseline-server.log", "line": line.strip()[:500]})
-                if len(server_lines) >= 5:
-                    break
-    if not postgres_lines:
-        errors.append("Independent PostgreSQL statement-timeout evidence is missing from baseline-postgres.log")
-    if not server_lines:
-        errors.append("Comparator application statement-timeout evidence is missing from baseline-server.log")
+    expected = POLICY["RELEASE_REQUESTS_PER_CASE"]
+    expected_total = expected * len(EXPECTED_SCENARIOS)
+    matched = EXPECTED_SCENARIOS - excluded
+    first_pass = report.get("first_pass")
+    concurrent = report.get("concurrent")
+    if (not isinstance(first_pass, dict) or set(first_pass) != EXPECTED_SCENARIOS
+            or not isinstance(concurrent, dict) or set(concurrent) != matched
+            or report.get("expected_concurrent_requests") != expected_total
+            or report.get("completed_concurrent_requests") != expected * len(matched)
+            or report.get("missing_concurrent_requests") != expected * len(excluded)):
+        errors.append("Comparator must complete every unaffected scenario at the full release request count")
+    else:
+        for phase, rows in (("first_pass", first_pass), ("concurrent", concurrent)):
+            for name, row in rows.items():
+                count = 1 if phase == "first_pass" else expected
+                failed = int(phase == "first_pass" and name in excluded)
+                statuses = {"500": 1} if failed else {"200": count}
+                content = {"valid": count - failed, "invalid": failed, "empty": 0} if name in SCHEDULE_SCENARIOS else None
+                if (not isinstance(row, dict) or type(row.get("requests")) is not int or row["requests"] != count
+                        or type(row.get("errors")) is not int or row["errors"] != failed
+                        or row.get("status_counts") != statuses or row.get("schedule_content") != content
+                        or (not failed and any(not _finite(row.get(metric)) for metric in ("p95_ms", "ttfb_p95_ms")))):
+                    errors.append(f"Invalid comparator HTTP evidence for {phase}/{name}")
+    workload = report.get("mixed_workload")
+    batches = POLICY["RELEASE_WRITE_BATCHES"]
+    if (not isinstance(workload, dict)
+            or any(type(workload.get(key)) is not int or workload[key] != value for key, value in (
+                ("expected_write_batches", batches), ("completed_write_batches", batches),
+                ("successful_write_batches", batches), ("committed_writes_in_successful_batches", 2 * batches)))
+            or not isinstance(workload.get("batches"), list) or len(workload["batches"]) != batches
+            or any(not isinstance(batch, dict) or batch.get("success") is not True
+                   or type(batch.get("committed_writes")) is not int or batch["committed_writes"] != 2
+                   for batch in workload["batches"])):
+        errors.append("Comparator timeout exception requires the complete successful mixed write workload")
+    postgres_lines = [{"source": "baseline-postgres.log", "line": line.strip()[:500]}
+                      for line in postgres_log.splitlines() if STATEMENT_TIMEOUT_PATTERN.search(line)] if isinstance(postgres_log, str) else []
+    if len(postgres_lines) < len(samples) or not postgres_lines:
+        errors.append("Independent PostgreSQL statement-timeout evidence is missing")
     eligible = not errors
+    first = samples[0] if samples else {}
     return {
         "eligible": eligible,
         "classification": "statement_timeout" if eligible else "invalid",
         "typed": eligible,
         "evidence": {
-            "phase": failure.get("phase"),
-            "reason": failure.get("reason"),
-            "scenario": sample.get("case"),
-            "status": sample.get("status"),
-            "elapsed_ms": sample.get("elapsed_ms"),
-            "error": sample.get("error"),
-            "statement_timeout_lines": postgres_lines,
-            "server_log_lines": server_lines,
+            "phase": "first_pass",
+            "reason": "http_error",
+            "scenario": first.get("case"),
+            "status": first.get("status"),
+            "elapsed_ms": first.get("elapsed_ms"),
+            "error": first.get("error"),
+            "excluded_scenarios": sorted(excluded),
+            "matched_scenarios": sorted(matched),
+            "statement_timeout_lines": postgres_lines[:5],
+            "scoped_records": records,
         },
         "errors": errors,
     }

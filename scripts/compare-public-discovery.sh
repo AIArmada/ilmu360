@@ -32,6 +32,7 @@ test "$schedule_cases" -gt 0 || { printf 'No schedule scenarios found.\n' >&2; e
 expected_schedule_total=$(( schedule_cases * 101 ))
 sed -e '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' \
     -e 's/^    php_server$/    php_server {\n        index frankenphp-worker.php\n        try_files {path} frankenphp-worker.php\n        resolve_root_symlink\n    }/' \
+    -e 's|^        output file .*|        output stderr\n        format json|' \
     "$root/scripts/frankenphp/Caddyfile" > "$output/benchmark.Caddyfile"
 grep -q "^    bind 127.0.0.1$" "$output/benchmark.Caddyfile" || { printf 'Benchmark Caddyfile did not bind loopback.\n' >&2; exit 1; }
 grep -q "^        index frankenphp-worker.php$" "$output/benchmark.Caddyfile" || { printf 'Benchmark Caddyfile did not route through Octane worker.\n' >&2; exit 1; }
@@ -188,6 +189,8 @@ run_trial() {
     local -a diagnostic_args=()
     if [[ "$label" == baseline && "${DISCOVERY_FULL_COMPARATOR_DIAGNOSTICS:-false}" == true ]]; then
         diagnostic_args+=(--diagnose-first-pass-errors)
+    elif [[ "$label" == baseline ]]; then
+        diagnostic_args+=(--comparator-server-log "$output/$label-server.log")
     fi
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" \
         --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" \

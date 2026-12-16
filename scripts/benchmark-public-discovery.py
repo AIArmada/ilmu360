@@ -9,6 +9,8 @@ import os
 import platform
 import random
 import re
+import runpy
+import uuid
 import subprocess
 import sys
 from pathlib import Path
@@ -61,7 +63,10 @@ def request(base_url, case, timeout):
     body = b""
     encoding = ""
     try:
-        req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "Ilmu360DiscoveryBenchmark/1"})
+        headers = {"Accept-Encoding": "gzip", "User-Agent": "Ilmu360DiscoveryBenchmark/1"}
+        if case.get("request_id"):
+            headers["X-Discovery-Request-Id"] = case["request_id"]
+        req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout) as response:
             ttfb = (time.perf_counter() - started) * 1000
             body = response.read()
@@ -154,6 +159,7 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--confirm-disposable-environment", action="store_true", required=True)
     parser.add_argument("--diagnose-first-pass-errors", action="store_true", help="Finish the single diagnostic first pass after an HTTP failure; never begin concurrent work on a failed first pass.")
+    parser.add_argument("--comparator-server-log", type=Path, help="Continue the pinned comparator after only a proven, request-scoped first-pass statement timeout.")
     parser.add_argument("--requests-per-case", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=15)
@@ -176,6 +182,14 @@ def main():
         parser.error("mixed writes require the dedicated loopback CI fixture")
     if args.diagnose_first_pass_errors and (parsed.hostname != "127.0.0.1" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("DB_DATABASE") != "ilmu360_discovery_benchmark"):
         parser.error("first-pass failure diagnostics require the dedicated loopback CI fixture")
+    if args.comparator_server_log is not None and (
+        args.diagnose_first_pass_errors or not args.writer_checkout or parsed.hostname != "127.0.0.1"
+        or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("DB_DATABASE") != "ilmu360_discovery_benchmark"
+    ):
+        parser.error("comparator exceptions require the dedicated mixed-workload loopback CI fixture")
+    verifier = runpy.run_path(str(Path(__file__).with_name("verify-discovery-benchmark.py"))) if args.comparator_server_log else None
+    comparator_timeouts = []
+    excluded = set()
     first_pass = []
     first_pass_failures = []
     samples = []
@@ -208,6 +222,7 @@ def main():
                 "committed_writes_in_successful_batches": sum(row["committed_writes"] for row in write_samples), "batches": write_samples},
             "failure": failure,
             "first_pass_failures": first_pass_failures,
+            "comparator_timeouts": comparator_timeouts,
             "expected_concurrent_requests": expected,
             "completed_concurrent_requests": len(samples),
             "missing_concurrent_requests": expected - len(samples),
@@ -228,12 +243,30 @@ def main():
         if time.monotonic() >= deadline:
             failure = failure or {"phase": "first_pass", "reason": "deadline"}
             break
-        sample = request(base_url, case, args.timeout)
+        start = None
+        request_id = None
+        if verifier is not None:
+            request_id = uuid.uuid4().hex
+            start = len(args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines())
+        sample = request(base_url, dict(case, request_id=request_id) if request_id else case, args.timeout)
         first_pass.append(sample)
         announce("first_pass", sample)
         if not successful(sample):
             first_pass_failures.append(sample)
-            failure = failure or {"phase": "first_pass", "reason": "http_error", "sample": sample}
+            record = None
+            if verifier is not None and verifier["eligible_timeout_sample"](sample, args.tier, args.timeout):
+                for _ in range(21):
+                    lines = args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines()
+                    candidate_record = {"sample": sample, "request_id": request_id, "log_start": start, "log_end": len(lines)}
+                    if verifier["scoped_timeout_record"](candidate_record, args.tier, args.timeout, lines):
+                        record = candidate_record
+                        break
+                    time.sleep(.05)
+            if record is not None:
+                comparator_timeouts.append(record)
+                excluded.add(case["id"])
+            else:
+                failure = failure or {"phase": "first_pass", "reason": "http_error", "sample": sample}
         checkpoint()
         if failure and not args.diagnose_first_pass_errors:
             break
@@ -246,7 +279,7 @@ def main():
             if time.monotonic() >= deadline:
                 failure = {"phase": "concurrent", "reason": "deadline"}
                 break
-            workload = cases.copy()
+            workload = [case for case in cases if case["id"] not in excluded]
             rng.shuffle(workload)
             write = writer.submit(write_pair, args.writer_checkout) if args.writer_checkout and (round_index + 1) % 3 == 0 else None
             for offset in range(0, len(workload), args.workers):
@@ -271,6 +304,8 @@ def main():
             announce(f"round {round_index + 1}/{args.requests_per_case}")
             if failure:
                 break
+    if failure is None and comparator_timeouts:
+        failure = {"phase": "first_pass", "reason": "http_error", "sample": comparator_timeouts[0]["sample"]}
     report = checkpoint()
     announce("complete" if report["complete"] and not failure else f"stopped: {failure}")
     return int(bool(failure) or not report["complete"] or any(not row["success"] for row in write_samples) or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
