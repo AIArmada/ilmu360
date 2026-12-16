@@ -98,14 +98,31 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
     public function occurrenceVenueLocation(): ?EventLocation
     {
+        return $this->publicVenueLocation($this->occurrence->locations, null);
+    }
+
+    public function sessionVenueName(EventSession $session): ?string
+    {
+        if ($session->event_id !== $this->event->getKey() || $session->event_occurrence_id !== $this->occurrence->getKey()) {
+            return null;
+        }
+
+        $location = $this->publicVenueLocation($session->locations, (string) $session->getKey());
+
+        return $location === null ? null : app(VenueAddressResolver::class)->nameForVenueId($location->venue_id);
+    }
+
+    /** @param iterable<int, EventLocation> $locations */
+    private function publicVenueLocation(iterable $locations, ?string $sessionId): ?EventLocation
+    {
         $selected = null;
         $selectedOrder = null;
 
-        foreach ($this->occurrence->locations as $location) {
+        foreach ($locations as $location) {
             if (! $location instanceof EventLocation
                 || $location->getRawOriginal('event_id') !== $this->event->getKey()
                 || $location->getRawOriginal('event_occurrence_id') !== $this->occurrence->getKey()
-                || $location->getRawOriginal('event_session_id') !== null
+                || $location->getRawOriginal('event_session_id') !== $sessionId
                 || $location->getRawOriginal('status') !== 'active'
                 || $location->getRawOriginal('visibility') !== 'public'
                 || ! is_string($location->venue_id)

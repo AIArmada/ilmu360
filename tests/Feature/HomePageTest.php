@@ -439,6 +439,21 @@ it('shows upcoming occurrence and session cards with their own links, times and 
         'visibility' => 'public',
     ]);
     $venue = Venue::factory()->create(['name' => 'Homepage Session Venue']);
+    $privateVenue = Venue::factory()->create(['name' => 'Homepage Private Session Venue']);
+    $inactiveVenue = Venue::factory()->create(['name' => 'Homepage Inactive Session Venue']);
+
+    foreach ([[$privateVenue, 'private', 'active'], [$inactiveVenue, 'public', 'inactive']] as [$hiddenVenue, $visibility, $status]) {
+        EventLocation::query()->create([
+            'event_id' => $event->getKey(),
+            'event_occurrence_id' => $otherOccurrence->getKey(),
+            'event_session_id' => $secondSession->getKey(),
+            'location_role' => 'primary',
+            'venue_id' => $hiddenVenue->getKey(),
+            'visibility' => $visibility,
+            'status' => $status,
+            'sort_order' => 0,
+        ]);
+    }
     EventLocation::query()->create([
         'event_id' => $event->getKey(),
         'event_occurrence_id' => $otherOccurrence->getKey(),
@@ -457,6 +472,8 @@ it('shows upcoming occurrence and session cards with their own links, times and 
         ->assertSee('Homepage Session Two')
         ->assertDontSee('Homepage Programme Parent')
         ->assertSee('Homepage Session Venue')
+        ->assertDontSee('Homepage Private Session Venue')
+        ->assertDontSee('Homepage Inactive Session Venue')
         ->assertSee(UserDateTimeFormatter::format($session->starts_at, 'g:i A'))
         ->assertSee(route('events.occurrence', ['event' => $event, 'occurrenceSlug' => 'homepage-day-one']), false)
         ->assertSee(route('events.session', ['event' => $event, 'occurrenceSlug' => 'homepage-day-two', 'sessionSlug' => 'homepage-session-one']), false)

@@ -218,6 +218,9 @@ final readonly class EventScheduleHydrator
             },
             'occurrences.sessions.media',
             'occurrences.sessions.timeExpressions',
+            'occurrences.sessions.locations' => static function (Relation $query): void {
+                $query->where('status', 'active')->where('visibility', 'public');
+            },
             'occurrences.sessions.locations.venue',
             'occurrences.sessions.locations.venueSpace',
             'occurrences.sessions.involvements' => fn (Relation $query) => $query

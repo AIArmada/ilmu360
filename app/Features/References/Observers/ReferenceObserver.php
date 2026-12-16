@@ -26,9 +26,13 @@ final readonly class ReferenceObserver
         $record->getConnection()->afterCommit(fn () => $this->effects->updated($snapshot));
     }
 
-    public function deleted(Reference $record): void
+    public function deleting(Reference $record): void
     {
         $this->discovery->handle();
+    }
+
+    public function deleted(Reference $record): void
+    {
         $snapshot = clone $record;
         $record->getConnection()->afterCommit(fn () => $this->effects->deleted($snapshot));
     }
