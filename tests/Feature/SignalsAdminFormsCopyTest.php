@@ -215,7 +215,19 @@ it('reports consented mobile observations in the native admin explorer and inval
     $id = OwnerContext::withOwner(null, fn (): string => $exports->run($query, 'json', $administrator));
     $this->artisan('signals:process-report-exports')->assertSuccessful();
     $output = OwnerContext::withOwner(null, fn (): array => $read->download($id, $administrator));
-    expect($output['content'])->toContain('catalog-report', 'ipados');
+    expect($output['format'])->toBe('json');
+
+    ob_start();
+
+    try {
+        OwnerContext::withOwner(null, fn () => $output['stream']());
+        $content = (string) ob_get_contents();
+    } finally {
+        ob_end_clean();
+    }
+
+    expect($content)->toContain('catalog-report', 'ipados');
+    $staleStream = OwnerContext::withOwner(null, fn (): array => $read->download($id, $administrator))['stream'];
 
     $pending = OwnerContext::withOwner(null, fn (): string => $exports->run($query, 'csv', $administrator));
     $this->flushHeaders()->withHeader('X-Ilmu360-Client-Origin', 'ipados')
@@ -225,6 +237,15 @@ it('reports consented mobile observations in the native admin explorer and inval
         ->toThrow(ModelNotFoundException::class)
         ->and(fn () => OwnerContext::withOwner(null, fn (): array => $read->status($pending, $administrator)))
         ->toThrow(ModelNotFoundException::class);
+
+    ob_start();
+
+    try {
+        expect(fn () => OwnerContext::withOwner(null, $staleStream))->toThrow(ModelNotFoundException::class);
+        expect(ob_get_contents())->toBe('');
+    } finally {
+        ob_end_clean();
+    }
 });
 
 it('limits the product scorecard to relevant discovery observations and positive moderation durations', function (): void {
