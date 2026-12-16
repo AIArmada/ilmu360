@@ -10,6 +10,7 @@ use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\LocationLevelLabels;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use App\Features\Discovery\Api\SearchSignal;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Events\Api\Enums\EventAgeGroup;
@@ -28,6 +29,7 @@ use App\Platform\Location\PublicGeolocationPermission;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Location\VisitorCountryResolving;
+use App\Shared\Signals\SignalRecorder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -469,6 +471,39 @@ class Index extends Component
 
         $this->updatedFilterData();
         $this->filterFormVersion++;
+
+        $this->recordFilterSignal();
+    }
+
+    private function recordFilterSignal(): void
+    {
+        $filters = array_intersect_key($this->filterData, array_flip(self::BATCH_FILTER_FIELDS));
+
+        if (($filters['time_scope'] ?? null) === 'upcoming') {
+            unset($filters['time_scope']);
+        }
+
+        $signal = SearchSignal::payload(
+            query: is_string($this->search) ? $this->search : null,
+            filters: $filters,
+            surface: 'majlis.index',
+            resultCount: null,
+        );
+
+        if ($signal === null) {
+            return;
+        }
+
+        $signal['properties']['result_count'] = $this->scheduleItems()->total();
+        $user = auth()->user();
+
+        app(SignalRecorder::class)->record(
+            eventName: $signal['event_name'],
+            eventCategory: $signal['event_category'],
+            actorId: $user instanceof User ? (string) $user->getKey() : null,
+            properties: $signal['properties'],
+            request: request(),
+        );
     }
 
     public function updatedFilterData(mixed $value = null, ?string $key = null): void

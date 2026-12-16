@@ -24,6 +24,11 @@
                     aria-pressed="{{ $goingOnly ? 'true' : 'false' }}"
                     aria-label="{{ __('Attending majlis only') }}"
                     data-going-filter
+                    data-signal-event="filter.going_only_toggled"
+                    data-signal-category="filter"
+                    data-signal-component="events_index_filters"
+                    data-signal-control="going_only"
+                    data-signal-props='@json(['currently_going_only' => $goingOnly])'
                     class="inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:text-sm {{ $goingOnly ? 'border-emerald-300 bg-emerald-100 text-emerald-950' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800' }}">
                     <flux:icon.calendar-days class="size-4" :variant="$goingOnly ? 'solid' : 'outline'" />
                     {{ __('Akan Hadir') }}
@@ -35,6 +40,11 @@
                     aria-pressed="{{ $savedOnly ? 'true' : 'false' }}"
                     aria-label="{{ __('Saved majlis only') }}"
                     data-saved-filter
+                    data-signal-event="filter.saved_only_toggled"
+                    data-signal-category="filter"
+                    data-signal-component="events_index_filters"
+                    data-signal-control="saved_only"
+                    data-signal-props='@json(['currently_saved_only' => $savedOnly])'
                     class="inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:text-sm {{ $savedOnly ? 'border-amber-300 bg-amber-100 text-amber-950' : 'border-slate-200 bg-white text-slate-600 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800' }}">
                     <flux:icon.bookmark class="size-4" :variant="$savedOnly ? 'solid' : 'outline'" />
                     {{ __('Saved') }}
@@ -48,6 +58,7 @@
         data-signal-category="filter"
         data-signal-component="events_index_filters"
         data-signal-control="filter_panel"
+        x-bind:data-signal-props="JSON.stringify({ open: filtersOpen })"
         class="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-800 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 sm:text-sm">
         <svg class="size-4 transition-transform duration-200" :class="filtersOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
