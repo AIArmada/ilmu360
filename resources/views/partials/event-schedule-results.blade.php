@@ -51,31 +51,12 @@
                         $primaryOccurrence = $scheduleLeaf->occurrence;
                         $scheduleTitle = $scheduleLeaf->title();
                         $eventChangeBadgeLabel = $event->public_change_badge_label;
-                        $eventFormat = $event->delivery_mode instanceof \AIArmada\Events\Data\EventFormat
-                            ? $event->delivery_mode
-                            : \AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode);
+                        $deliveryMode = $primaryOccurrence->delivery_mode ?? $event->delivery_mode;
+                        $eventFormat = $deliveryMode instanceof \AIArmada\Events\Data\EventFormat ? $deliveryMode : \AIArmada\Events\Data\EventFormat::tryFrom((string) $deliveryMode);
                         $formatValue = $eventFormat?->value ?? \AIArmada\Events\Data\EventFormat::InPerson->value;
                         $formatLabel = \App\Features\Events\Api\EventFormatPresenter::label($eventFormat) ?? __('Physical');
-                        $scheduleLocation = $primaryOccurrence->locations->first()
-                            ?? $scheduleLeaf->sessions->first()?->locations->first()
-                            ?? $event->primaryLocation;
-                        $primaryLocationName = app(\App\Features\Events\Support\VenueAddressResolver::class)->nameForVenueId($scheduleLocation?->venue_id)
-                            ?? $scheduleLocation?->venue?->name
-                            ?? $scheduleLocation?->label
-                            ?? $event->resolvedLocationName();
-                        $locationSpaceName = app(\App\Features\Places\Api\SpaceLocation::class)->name(
-                            (string) ($scheduleLocation?->space_name_snapshot ?? ''),
-                            $scheduleLocation?->venueSpace?->name,
-                        );
-                        $addressModel = app(\App\Features\Events\Support\VenueAddressResolver::class)->forVenueId($scheduleLocation?->venue_id);
-                        $addressModel ??= $event->resolvedLocationAddress();
-                        if (is_string($locationSpaceName) && trim($locationSpaceName) !== '') {
-                            $primaryLocationName = collect([$primaryLocationName, $locationSpaceName])
-                                ->filter(fn (mixed $value): bool => is_string($value) && trim($value) !== '')
-                                ->implode(' · ');
-                        }
-                        $locationPrimaryText = is_string($primaryLocationName) && $primaryLocationName !== '' ? $primaryLocationName : null;
-                        $locationSecondaryText = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::formatShort($addressModel) ?: null;
+                        $locationPrimaryText = $scheduleLeaf->locationName();
+                        $locationSecondaryText = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::formatShort($scheduleLeaf->locationAddress()) ?: null;
 
                         if ($locationPrimaryText === null && $locationSecondaryText === null) {
                             $locationPrimaryText = $formatValue === \AIArmada\Events\Data\EventFormat::Online->value ? __('Online') : __('Location pending');
@@ -112,7 +93,7 @@
                         :location-secondary="$locationSecondaryText"
                         :occurrence="$primaryOccurrence"
                         :sessions="$scheduleLeaf->sessions"
-                        :distance-km="isset($event->distance_km) ? $event->distance_km : null"
+                        :distance-km="$scheduleLeaf->distanceKm"
                         signal-component="events_index_results"
                         :signal-entity-type="$signalEntityType"
                         :signal-entity-id="$signalEntityId"
