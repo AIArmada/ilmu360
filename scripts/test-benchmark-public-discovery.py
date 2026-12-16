@@ -1554,6 +1554,16 @@ if [[ "$arguments" == *"SELECT deadlocks FROM pg_stat_database"* ]]; then
     printf '%s\\n' "$count"
     exit 0
 fi
+if [[ "$arguments" == *"SELECT temp_files, temp_bytes FROM pg_stat_database"* ]]; then
+    if grep -q '^benchmark-candidate$' "$FAKE_CALL_LOG"; then
+        printf '5,8192\\n'
+    elif grep -q '^benchmark-baseline$' "$FAKE_CALL_LOG"; then
+        printf '2,2048\\n'
+    else
+        printf '0,0\\n'
+    fi
+    exit 0
+fi
 if [[ "$arguments" == *"pg_stat_activity"* ]]; then
     printf '2026-12-16 13:00:00+00,1,1,0\\n'
     exit 0
@@ -1604,6 +1614,16 @@ exit "${FAKE_PSQL_EXIT:-0}"
             )
             self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
             result = json.loads((output / "result.json").read_text())
+            self.assertEqual(json.loads((output / "baseline-temp.json").read_text()), {
+                "before_files": 0, "before_bytes": 0,
+                "after_files": 2, "after_bytes": 2048,
+                "delta_files": 2, "delta_bytes": 2048,
+            })
+            self.assertEqual(json.loads((output / "candidate-temp.json").read_text()), {
+                "before_files": 2, "before_bytes": 2048,
+                "after_files": 5, "after_bytes": 8192,
+                "delta_files": 3, "delta_bytes": 6144,
+            })
             calls = call_log.read_text().splitlines() if call_log.exists() else []
             return result, calls
 
