@@ -56,6 +56,7 @@ it('records one pending conversion per paid registration from the frozen commerc
     foreach ($conversions as $conversion) {
         expect($conversion->owner_type)->toBe($fixture['affiliate']->owner_type)
             ->and($conversion->owner_id)->toBe($fixture['affiliate']->owner_id)
+            ->and($conversion->payer_reference)->toBe('ilmu360-test-payer')
             ->and($conversion->status)->toBeInstanceOf(AIArmada\Affiliates\Features\Conversions\States\PendingConversion::class)
             ->and($conversion->subtotal_minor)->toBeIn([4500, 4501])
             ->and($conversion->value_minor)->toBe($conversion->subtotal_minor)
@@ -70,6 +71,26 @@ it('records one pending conversion per paid registration from the frozen commerc
 
     expect(data_get($byRegistration->get($ids[0])?->metadata, 'registration_net_minor'))->toBe(4501)
         ->and(data_get($byRegistration->get($ids[1])?->metadata, 'registration_net_minor'))->toBe(4500);
+});
+
+it('requires an explicit payer before recording any paid ticket commission', function (): void {
+    $fixture = TicketAffiliateCommissionFixture::create();
+    $registrationIds = array_map(static fn (Registration $registration): string => (string) $registration->getKey(), $fixture['registrations']);
+    $affiliateId = (string) $fixture['affiliate']->getKey();
+    $commissions = app(TicketAffiliateCommissions::class);
+    config()->set('affiliates.accounting.single_payer_reference');
+
+    expect(fn (): array => $commissions->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))
+        ->toThrow(LogicException::class, 'Commission posting requires an explicit host-approved payer authority.')
+        ->and(AffiliateConversion::query()->where('affiliate_id', $affiliateId)->count())->toBe(0)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliateId)->count())->toBe(0);
+
+    config()->set('affiliates.accounting.single_payer_reference', 'ilmu360-test-payer');
+
+    expect($commissions->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))->toHaveCount(2)
+        ->and($commissions->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))->toHaveCount(2)
+        ->and(AffiliateConversion::query()->where('affiliate_id', $affiliateId)->where('payer_reference', 'ilmu360-test-payer')->count())->toBe(2)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliateId)->sole()->payer_reference)->toBe('ilmu360-test-payer');
 });
 
 it('blocks commission for affiliate-owner self purchases and free registrations', function (): void {
@@ -238,13 +259,17 @@ it('finishes a registration refund and retries a payout-reserved commission reve
     $balance = AffiliateBalance::query()
         ->where('affiliate_id', $fixture['affiliate']->getKey())
         ->where('currency', 'MYR')
-        ->firstOrFail();
+        ->where('payer_reference', $conversion->payer_reference)
+        ->sole();
     $balance->forceFill([
         'holding_minor' => 0,
         'available_minor' => (int) $conversion->commission_minor,
         'lifetime_earnings_minor' => (int) $conversion->commission_minor,
     ])->save();
     $payout = app(CreatePayout::class)->handle([(string) $conversion->getKey()]);
+
+    expect($payout->payer_reference)->toBe($conversion->payer_reference)
+        ->and($balance->payer_reference)->toBe($conversion->payer_reference);
 
     app(RegistrationServiceInterface::class)->refund((string) $registration->getKey(), 'Customer refund');
 

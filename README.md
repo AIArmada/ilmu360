@@ -63,3 +63,7 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Affiliates accounting authority
+
+Ilmu360 consumes Affiliates directly, without Affiliate Network. The canonical Affiliates ledger requires a stable, explicit payer reference for every conversion, including zero-commission sharing outcomes. Configure `AFFILIATES_SINGLE_PAYER_REFERENCE` with the approved legal payer identity before enabling a single-payer deployment. Do not invent a default or infer the payer from the affiliate, user, currency, or event. A multi-payer deployment must instead bind the package's `CommissionPayerResolver` and, where payouts are used, `PayerPayoutRouter` and `PayoutSettlementVerifier` for the approved authorities. Tests use a fixture-only payer in `.env.testing`; it is not a production identity. Actual payer approval and real settlement provider configuration remain deployment requirements.

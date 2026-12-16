@@ -258,6 +258,8 @@ function wp2FraudRejectionCase(TestCase $testCase): void
         $balance = AffiliateBalance::query()->firstOrFail();
 
         expect(wp2ConversionStatusValue($conversion))->toBe('rejected')
+            ->and($conversion->payer_reference)->toBe('ilmu360-test-payer')
+            ->and($balance->payer_reference)->toBe($conversion->payer_reference)
             ->and(AffiliateFraudSignal::query()->where('rule_code', 'CONVERSION_VELOCITY')->count())->toBe(1)
             ->and(ShareEffectReceipt::query()->count())->toBe(0)
             ->and((int) $balance->available_minor)->toBe(0)

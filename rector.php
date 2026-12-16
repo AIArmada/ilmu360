@@ -7,6 +7,7 @@ use Rector\Config\RectorConfig;
 use Rector\Php86\Rector\Class_\ConstructorReadonlyAssignToDefaultRector;
 use RectorLaravel\Rector\Class_\FillablePropertyToFillableAttributeRector;
 use RectorLaravel\Rector\Class_\HiddenPropertyToHiddenAttributeRector;
+use RectorLaravel\Rector\Class_\NewEloquentBuilderMethodToUseEloquentBuilderAttributeRector;
 use RectorLaravel\Rector\Class_\NewFactoryMethodToUseFactoryAttributeRector;
 use RectorLaravel\Rector\Class_\TablePropertyToTableAttributeRector;
 use RectorLaravel\Rector\Class_\WithoutIncrementingPropertyToWithoutIncrementingAttributeRector;
@@ -34,6 +35,9 @@ return RectorConfig::configure()
         WithoutIncrementingPropertyToWithoutIncrementingAttributeRector::class,
         ConstructorReadonlyAssignToDefaultRector::class => [
             __DIR__.'/app/Platform/Search/ReconcileSearchIndexJob.php',
+        ],
+        NewEloquentBuilderMethodToUseEloquentBuilderAttributeRector::class => [
+            __DIR__.'/app/Features/Events/Models/Event.php',
         ],
         NewFactoryMethodToUseFactoryAttributeRector::class => [
             __DIR__.'/app/Features/Events/Models/Event.php',
