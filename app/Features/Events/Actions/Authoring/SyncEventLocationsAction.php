@@ -39,7 +39,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         );
 
         if ($changed) {
-            $event->unsetRelation('primaryLocation');
+            $event->unsetRelation('primaryLocation')->unsetRelation('publicPrimaryLocation')->unsetRelation('primaryLocationVenue');
         }
     }
 

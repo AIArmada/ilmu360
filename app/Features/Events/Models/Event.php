@@ -779,6 +779,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function syncLocation(?string $venueId = null, array $spaceIds = []): void
     {
         app(EventLocations::class)->sync((string) $this->getKey(), $venueId, $spaceIds);
+        $this->unsetRelation('primaryLocation')->unsetRelation('publicPrimaryLocation')->unsetRelation('primaryLocationVenue');
     }
 
     public function isGroupedSubmission(): bool
@@ -1729,7 +1730,11 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             }
         }
 
-        return $this->publicPrimaryLocation;
+        $location = $this->publicPrimaryLocation()->first();
+        $location = $location instanceof EventLocation ? $location : null;
+        $this->setRelation('publicPrimaryLocation', $location);
+
+        return $location;
     }
 
     /**

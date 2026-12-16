@@ -108,7 +108,9 @@ it('preserves the owner-visible primary location while resolving the public prim
     $privateVenue = Venue::factory()->create();
     $publicVenue = Venue::factory()->create();
     $event = Event::factory()->create(['default_venue_id' => null]);
-    $event->locations()->delete();
+    foreach ($event->locations()->get() as $location) {
+        $location->delete();
+    }
     $private = EventLocation::factory()->create([
         'event_id' => $event->getKey(),
         'venue_id' => $privateVenue->getKey(),
@@ -132,4 +134,9 @@ it('preserves the owner-visible primary location while resolving the public prim
         ->and($event->primaryLocationVenueId())->toBe($publicVenue->getKey())
         ->and($event->primaryLocation?->getKey())->toBe($private->getKey())
         ->and($event->publicPrimaryLocation?->venue_id)->toBe($publicVenue->getKey());
+
+    $event->syncLocation((string) $privateVenue->getKey());
+
+    expect($event->relationLoaded('publicPrimaryLocation'))->toBeFalse()
+        ->and($event->primaryLocationVenueId())->toBe($privateVenue->getKey());
 });

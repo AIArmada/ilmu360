@@ -108,6 +108,13 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
 
     }
 
+    /** @param array<string, mixed> $options */
+    #[\Override]
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
     /** @return MorphMany<ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {

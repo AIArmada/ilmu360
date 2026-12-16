@@ -524,3 +524,25 @@ it('revalidates cached search selection after a second connection commits a matc
         $process->stop();
     }
 })->with([true, false]);
+
+it('commits venue search invalidation in the same native transaction as the changed venue', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    $venue = Venue::factory()->create(['name' => 'Venue Fence Original', 'status' => 'verified', 'visibility' => 'public']);
+    $cache = app(DiscoveryCache::class);
+    $key = (string) config('discovery.cache.versions.venues_search');
+    $before = $cache->version($key);
+    $connection = $venue->getConnection();
+    expect($connection->transactionLevel())->toBe(0);
+    $seen = false;
+
+    Events::listen(\Illuminate\Database\Events\TransactionCommitting::class, static function (\Illuminate\Database\Events\TransactionCommitting $committing) use ($connection, $cache, $key, $before, &$seen): void {
+        if ($committing->connection === $connection && $connection->transactionLevel() === 1) {
+            $seen = $seen || $cache->version($key) !== $before;
+        }
+    });
+
+    expect($venue->update(['name' => 'Venue Fence Changed']))->toBeTrue()
+        ->and($seen)->toBeTrue()
+        ->and($connection->transactionLevel())->toBe(0)
+        ->and($cache->version($key))->not->toBe($before);
+});
