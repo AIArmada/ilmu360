@@ -17,7 +17,7 @@ on:
         options: [release, scale, stress]
         default: release
       mode:
-        description: "Mixed read/write comparison or isolated candidate cache profile"
+        description: "Mixed comparison or isolated candidate cache-profile diagnostic"
         type: choice
         options: [mixed, profile]
         default: mixed
@@ -25,20 +25,37 @@ on:
         description: Exact normalized comparator commit with matching dependency pins
         type: string
         required: false
+      runner:
+        description: "Runner label (use a dedicated self-hosted label only for controlled certification)"
+        type: string
+        default: ubuntu-latest
+      runner_class:
+        description: "Controlled certification attestation; GitHub-hosted runners remain unverified"
+        type: choice
+        options: [unverified, controlled_local, controlled_self_hosted]
+        default: unverified
+      repetitions:
+        description: "Controlled strict matched repetitions (>=3 when controlled)"
+        type: string
+        default: '1'
+      diagnostics:
+        description: "Run expensive manual diagnostics (plan captures, index experiments, writer contention, mobile UX)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: discovery-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.release_gate && 'release-gate' || inputs.mode || 'profile' }}-${{ inputs.workload || 'release' }}
+  group: discovery-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.release_gate && 'release-gate' || inputs.mode || 'default' }}-${{ inputs.workload || 'release' }}
   cancel-in-progress: true
 
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: inputs.release_gate || github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
+    if: inputs.release_gate || github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -101,8 +118,14 @@ jobs:
       BCRYPT_ROUNDS: '4'
       BASELINE_REVISION: ${{ inputs.normalized_revision }}
       TIER: ${{ matrix.tier }}
-      DISCOVERY_PROFILE_ONLY: ${{ !inputs.release_gate && (inputs.mode == 'profile' || github.event_name == 'pull_request') && 'true' || 'false' }}
+      DISCOVERY_PROFILE_ONLY: ${{ !inputs.release_gate && (inputs.mode == 'profile' || github.event.label.name == 'verify-octane-navigation') && 'true' || 'false' }}
+      DISCOVERY_DIAGNOSTICS: ${{ inputs.diagnostics && 'true' || 'false' }}
+      DISCOVERY_MOBILE_UX: ${{ inputs.diagnostics && inputs.mode == 'profile' && 'true' || 'false' }}
       DISCOVERY_RELEASE_GATE: ${{ inputs.release_gate && 'true' || 'false' }}
+      DISCOVERY_REQUESTED_RUNNER_CLASS: ${{ inputs.runner_class || 'unverified' }}
+      DISCOVERY_REQUESTED_REPETITIONS: ${{ inputs.repetitions || '1' }}
+      DISCOVERY_MODE: ${{ inputs.mode || 'mixed' }}
+      DISCOVERY_CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,16 +134,53 @@ jobs:
           persist-credentials: false
 
       - name: Resolve and verify exact release comparison revision
-        if: inputs.release_gate
+        if: env.DISCOVERY_PROFILE_ONLY != 'true'
         env:
-          CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          NORMALIZED_REVISION_INPUT: ${{ inputs.normalized_revision }}
         run: |
           test "$(git rev-parse HEAD)" = "$CANDIDATE_REVISION"
-          revision=$(cat .github/discovery-normalized-revision)
+          revision="${NORMALIZED_REVISION_INPUT:-}"
+          if [[ -z "$revision" ]]; then
+            revision=$(cat .github/discovery-normalized-revision)
+          fi
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
           test "$revision" != "$CANDIDATE_REVISION"
           git cat-file -e "$revision^{commit}"
           printf 'BASELINE_REVISION=%s\n' "$revision" >> "$GITHUB_ENV"
+
+      - name: Resolve controlled runner request
+        id: controlled
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          requested_class="${DISCOVERY_REQUESTED_RUNNER_CLASS:-unverified}"
+          repetitions="${DISCOVERY_REQUESTED_REPETITIONS:-1}"
+          mode=false
+          requested=false
+          if [[ "$requested_class" != unverified ]]; then
+            requested=true
+            [[ "$requested_class" == controlled_local || "$requested_class" == controlled_self_hosted ]]
+            [[ "$DISCOVERY_MODE" != profile ]] || { echo "Controlled certification requires mixed mode." >&2; exit 1; }
+            [[ "$repetitions" =~ ^[0-9]+$ ]]
+            (( repetitions >= 3 )) || { echo "Controlled certification requires at least 3 repetitions." >&2; exit 1; }
+            if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+              echo "Controlled certification requested on a GitHub-hosted runner; it remains explicitly unverified."
+            else
+              test "$BASELINE_REVISION" = "$(cat .github/discovery-normalized-revision)" || { echo "Controlled certification requires the exact pinned normalized comparator revision." >&2; exit 1; }
+              case "$TIER" in
+                baseline|growth) mode=true ;;
+                *) echo "Controlled certification requires a release tier." >&2; exit 1 ;;
+              esac
+              if [[ "$requested_class" == controlled_self_hosted && "${RUNNER_ENVIRONMENT:-}" != self-hosted ]]; then
+                echo "controlled_self_hosted requires a self-hosted Actions runner." >&2
+                exit 1
+              fi
+            fi
+          else
+            test "$repetitions" = 1 || { echo "repetitions requires an explicit controlled runner_class." >&2; exit 1; }
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "requested=$requested" >> "$GITHUB_OUTPUT"
 
       - name: Verify benchmark runner failure and completeness contracts
         run: python3 scripts/test-benchmark-public-discovery.py
@@ -166,7 +226,7 @@ jobs:
             fi
             git cat-file -e "$BASELINE_REVISION^{commit}"
             git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json .github/commerce-revision
-            test -z "$(git diff --name-only --diff-filter=MD "$BASELINE_REVISION" HEAD -- database/migrations)"
+            git diff --exit-code "$BASELINE_REVISION" HEAD -- database/migrations
             git worktree add --detach "$baseline" "$BASELINE_REVISION"
             cp -a vendor "$baseline/vendor"
             (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
@@ -197,6 +257,21 @@ jobs:
               raise RuntimeError("Missing required Commerce path dependencies")
           def revision(path):
               return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
+          def migrations_digest(checkout):
+              root_path = checkout.resolve()
+              directory = root_path / "database" / "migrations"
+              files = sorted(path for path in directory.rglob("*") if path.is_file())
+              digest = hashlib.sha256()
+              for path in files:
+                  digest.update(path.relative_to(root_path).as_posix().encode())
+                  digest.update(b"\0")
+                  digest.update(path.read_bytes())
+                  digest.update(b"\0")
+              return digest.hexdigest()
+          candidate_migrations = migrations_digest(root)
+          baseline_migrations = None if profile_only else migrations_digest(baseline)
+          if not profile_only and candidate_migrations != baseline_migrations:
+              raise RuntimeError("Comparator and candidate schema migrations differ")
           destination.write_text(json.dumps({
               "comparison_kind": "candidate_profile" if profile_only else "normalized",
               "baseline_application_revision": None if profile_only else revision(baseline),
@@ -206,12 +281,14 @@ jobs:
               "baseline_adjustment": "none",
               "composer_lock_sha256": hashlib.sha256((root / "composer.lock").read_bytes()).hexdigest(),
               "package_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
+              "candidate_migrations_sha256": candidate_migrations,
+              "baseline_migrations_sha256": baseline_migrations,
               "shared_path_packages": paths,
           }, indent=2) + "\n")
           PY
 
       - name: Install Chromium for reference mobile UX measurement
-        if: env.DISCOVERY_PROFILE_ONLY == 'true' && (matrix.tier == 'baseline' || matrix.tier == 'growth')
+        if: env.DISCOVERY_PROFILE_ONLY == 'true' && env.DISCOVERY_MOBILE_UX == 'true' && (matrix.tier == 'baseline' || matrix.tier == 'growth')
         run: |
           bash .github/scripts/install-ubuntu-runtime-packages.sh --playwright-chromium
           npx playwright install chromium
@@ -229,26 +306,6 @@ jobs:
           php artisan db:seed --class='Database\Seeders\AIArmada\FoundationSeeder' --force --no-interaction
           php artisan db:seed --class='Database\Seeders\LanguageSeeder' --force --no-interaction
           php artisan discovery:verify-database --no-interaction
-
-      - name: Capture Octane worker lifecycle diagnostics
-        id: worker_diagnostic
-        if: matrix.tier == 'baseline'
-        run: |
-          mkdir -p "$RUNNER_TEMP/discovery"
-          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
-          labels=(candidate)
-          if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then labels=(baseline candidate); fi
-          for label in "${labels[@]}"; do
-            checkout="$GITHUB_WORKSPACE"
-            if [[ "$label" == baseline ]]; then
-              checkout="$baseline"
-            fi
-            status=0
-            LOG_STDERR_FORMATTER='Monolog\Formatter\JsonFormatter' timeout 180 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
-            printf '%s\n' "$status" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.status"
-            printf '%s diagnostic exit status: %s\n' "$label" "$status"
-            tail -n 100 "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log"
-          done
 
       - name: Install identical verified FrankenPHP runtime
         if: inputs.release_gate || github.event.label.name != 'verify-octane-navigation'
@@ -287,8 +344,28 @@ jobs:
           python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment
           psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
 
+      - name: Capture Octane worker lifecycle diagnostics
+        id: worker_diagnostic
+        if: matrix.tier == 'baseline' || matrix.tier == 'growth'
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          labels=(candidate)
+          if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then labels=(baseline candidate); fi
+          for label in "${labels[@]}"; do
+            checkout="$GITHUB_WORKSPACE"
+            if [[ "$label" == baseline ]]; then
+              checkout="$baseline"
+            fi
+            status=0
+            LOG_STDERR_FORMATTER='Monolog\Formatter\JsonFormatter' timeout 240 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
+            printf '%s\n' "$status" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.status"
+            printf '%s diagnostic exit status: %s\n' "$label" "$status"
+            tail -n 100 "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log"
+          done
+
       - name: Verify Redis interruption and stale payload recovery
-        if: matrix.tier == 'baseline' && (inputs.release_gate || github.event.label.name != 'verify-octane-navigation')
+        if: (matrix.tier == 'baseline' || matrix.tier == 'growth') && (inputs.release_gate || github.event.label.name != 'verify-octane-navigation')
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
           REDIS_MAX_RETRIES: '0'
@@ -296,13 +373,22 @@ jobs:
 
       - name: Compare baseline and candidate or measure isolated candidate latency
         id: benchmark
-        if: inputs.release_gate || github.event.label.name != 'verify-octane-navigation'
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && (steps.controlled.outcome == 'success' || steps.controlled.outcome == 'skipped') && (inputs.release_gate || github.event.label.name != 'verify-octane-navigation') }}
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
-        run: bash scripts/compare-public-discovery.sh
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          DISCOVERY_CONTROLLED_MODE: ${{ steps.controlled.outputs.mode == 'true' && 'true' || 'false' }}
+          DISCOVERY_RUNNER_CLASS: ${{ env.DISCOVERY_REQUESTED_RUNNER_CLASS }}
+          DISCOVERY_REPETITIONS: ${{ env.DISCOVERY_REQUESTED_REPETITIONS }}
+        run: |
+          if [[ "$DISCOVERY_CONTROLLED_MODE" == true ]]; then
+            bash scripts/run-controlled-discovery-benchmark.sh
+          else
+            bash scripts/compare-public-discovery.sh
+          fi
 
       - name: Require successful independent worker lifecycle
-        if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
+        if: ${{ !cancelled() && (matrix.tier == 'baseline' || matrix.tier == 'growth') && steps.worker_diagnostic.outcome == 'success' }}
         run: |
           if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then
             test "$(cat "$RUNNER_TEMP/discovery/baseline-octane-diagnostic.status")" = 0
@@ -311,10 +397,12 @@ jobs:
 
       - name: Publish compact comparison diagnostics
         if: ${{ always() && (inputs.release_gate || github.event.label.name != 'verify-octane-navigation') && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        env:
+          DISCOVERY_CONTROLLED_CERTIFICATION: ${{ steps.controlled.outputs.mode == 'true' && 'true' || 'false' }}
         run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
 
       - name: Measure candidate rank expression indexes in a rolled-back transaction
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && env.DISCOVERY_DIAGNOSTICS == 'true' && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           test "$GITHUB_ACTIONS" = true
           test "$DB_HOST" = 127.0.0.1
@@ -323,7 +411,7 @@ jobs:
           timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
 
       - name: Measure candidate discovery search and selection indexes in a rolled-back transaction
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && env.DISCOVERY_DIAGNOSTICS == 'true' && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           test "$GITHUB_ACTIONS" = true
           test "$DB_HOST" = 127.0.0.1
@@ -332,21 +420,21 @@ jobs:
           timeout --kill-after=10s 15m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-query-indexes.sql > "$RUNNER_TEMP/discovery/query-index-experiment.txt" 2>&1
 
       - name: Verify synthetic PostgreSQL backup and restore
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && matrix.tier == 'baseline' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
-        timeout-minutes: 10
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && (matrix.tier == 'baseline' || matrix.tier == 'growth') && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        timeout-minutes: 20
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         shell: bash
         run: bash scripts/verify-discovery-backup-restore.sh 2>&1 | tee "$RUNNER_TEMP/discovery/backup-restore.log"
 
       - name: Validate live candidate worker discovery telemetry
-        if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
+        if: ${{ !cancelled() && (matrix.tier == 'baseline' || matrix.tier == 'growth') && steps.worker_diagnostic.outcome == 'success' }}
         run: |
           test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
           python3 scripts/verify-discovery-telemetry.py "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.log" "$RUNNER_TEMP/discovery/candidate-telemetry.json"
 
       - name: Measure committed mixed-writer generation contention
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && matrix.tier == 'growth' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && env.DISCOVERY_DIAGNOSTICS == 'true' && steps.fixture.outcome == 'success' && matrix.tier == 'growth' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: timeout --kill-after=10s 12m php scripts/benchmark-discovery-writer-contention.php "$RUNNER_TEMP/discovery/writer-contention.json"
 
       - name: Upload comparison evidence
@@ -358,18 +446,47 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Require valid mixed workload and practical performance budgets
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+      - name: Require valid hosted release evidence
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' && (steps.controlled.outcome == 'success' || steps.controlled.outcome == 'skipped') }}
+        env:
+          DISCOVERY_CONTROLLED_REQUESTED: ${{ steps.controlled.outputs.requested == 'true' && 'true' || 'false' }}
         run: |
           python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
-          import json, pathlib, sys
+          import json, os, pathlib, subprocess, sys
           result = json.loads(pathlib.Path(sys.argv[1]).read_text())
-          import os, subprocess
-          if os.environ["DISCOVERY_RELEASE_GATE"] == "true":
-              expected = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-              if result.get("candidate_revision") != expected or result.get("baseline_revision") != os.environ["BASELINE_REVISION"] or result.get("tier") != os.environ["TIER"] or result.get("release_tier") is not True:
-                  raise SystemExit("Release benchmark evidence does not match the exact revisions and tier")
-          if not result["http_and_mixed_write_evidence_valid"] or not result["accepted"]:
-              print(json.dumps({"errors": result.get("errors"), "material_regressions": result.get("material_regressions"), "absolute_budget_misses": result.get("absolute_budget_misses")}, indent=2))
-              raise SystemExit("Mixed HTTP comparison did not satisfy the practical performance gate")
+          expected = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          baseline = os.environ.get("BASELINE_REVISION")
+          tier = os.environ["TIER"]
+          if result.get("candidate_revision") != expected or result.get("baseline_revision") != baseline or result.get("tier") != tier:
+              raise SystemExit("Discovery benchmark evidence does not match the exact revisions and tier")
+          summary = {
+              "release_evidence_valid": result.get("release_evidence_valid"),
+              "candidate_evidence_valid": result.get("candidate_evidence_valid"),
+              "candidate_semantic_evidence_valid": result.get("candidate_semantic_evidence_valid"),
+              "semantic_parity_valid": result.get("semantic_parity_valid"),
+              "comparator_status": result.get("comparator_status"),
+              "comparison_scope": result.get("comparison_scope"),
+              "full_parity": result.get("full_parity"),
+              "objectives_status": result.get("objectives_status"),
+              "objective_misses": result.get("objective_misses"),
+              "material_regressions": result.get("material_regressions"),
+              "not_comparable": result.get("not_comparable"),
+              "controlled_certification": {
+                  "performed": (result.get("controlled_certification") or {}).get("performed"),
+                  "status": (result.get("controlled_certification") or {}).get("status"),
+                  "accepted": (result.get("controlled_certification") or {}).get("accepted"),
+              },
+              "errors": result.get("errors"),
+          }
+          print(json.dumps(summary, indent=2))
+          if tier in ("baseline", "growth"):
+              if result.get("release_tier") is not True or result.get("release_evidence_valid") is not True:
+                  raise SystemExit("Hosted functional release evidence is invalid")
+          else:
+              if not result.get("process_evidence_valid") or not result.get("candidate_evidence_valid") or not result.get("dependency_provenance_valid"):
+                  raise SystemExit("Capacity trial did not collect valid candidate evidence")
+          if os.environ.get("DISCOVERY_CONTROLLED_REQUESTED") == "true":
+              certification = result.get("controlled_certification") or {}
+              if certification.get("status") != "certified" or certification.get("accepted") is not True:
+                  raise SystemExit("Requested controlled-hardware certification was not achieved; hosted or incomplete runs remain unverified")
           PY

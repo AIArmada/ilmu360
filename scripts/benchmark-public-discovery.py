@@ -202,7 +202,7 @@ def main():
             "requests_per_case": args.requests_per_case,
             "duration_limit_seconds": args.duration_limit,
             "request_timeout_seconds": args.timeout,
-            "complete": len(first_pass) == len(cases) and len(samples) == expected and len(write_samples) == expected_write_batches,
+            "complete": failure is None and len(first_pass) == len(cases) and len(samples) == expected and len(write_samples) == expected_write_batches and all(row["success"] for row in write_samples),
             "mixed_workload": {"expected_write_batches": expected_write_batches, "completed_write_batches": len(write_samples),
                 "successful_write_batches": sum(row["success"] for row in write_samples),
                 "committed_writes_in_successful_batches": sum(row["committed_writes"] for row in write_samples), "batches": write_samples},

@@ -7,7 +7,7 @@ test "$DB_HOST" = 127.0.0.1
 test "$PGHOST" = 127.0.0.1
 test "$DB_DATABASE" = ilmu360_discovery_benchmark
 test "$DB_USERNAME" = postgres
-test "$TIER" = baseline
+test "$TIER" = baseline || test "$TIER" = growth
 test -f "$RUNNER_TEMP/discovery/fixture.json"
 
 restored=ilmu360_discovery_restore

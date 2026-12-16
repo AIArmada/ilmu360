@@ -1,6 +1,6 @@
 import math
 
-POLICY_VERSION = "discovery-v4"
+POLICY_VERSION = "discovery-v5"
 RELEASE_TIERS = ("baseline", "growth")
 CAPACITY_TIERS = ("scale", "stress")
 # (acceptable, excellent, stretch) origin TTFB p95 in milliseconds.
@@ -25,12 +25,40 @@ SCENARIO_KINDS = {
     "majlis-nearby": "nearby",
 }
 SCHEDULE_CASE_COUNT = sum(name.startswith("majlis-") for name in SCENARIO_KINDS)
+# Release trial contractual load; do not reduce these bounds.
+RELEASE_REQUESTS_PER_CASE = 100
+RELEASE_WRITE_BATCHES = RELEASE_REQUESTS_PER_CASE // 3
+RELEASE_WORKERS = 4
+RELEASE_REQUEST_TIMEOUT_SECONDS = 30
+RELEASE_DURATION_LIMIT_SECONDS = 1500
+# Comparator PostgreSQL sessions use PGOPTIONS statement_timeout=25000.
+STATEMENT_TIMEOUT_MS = 25000
+STATEMENT_TIMEOUT_GRACE_MS = 5000
 # Mixed load includes invalidations and cold requests; full HTTP completion
 # is distinct from browser search completion (which includes rendering).
 MIXED_TTFB_LIMIT_MS = 600
 MIXED_HTTP_LIMIT_MS = 1000
 REGRESSION_ABSOLUTE_MS = 50
 REGRESSION_RELATIVE = 0.20
+CONTROLLED_MIN_REPETITIONS = 3
+CONTROLLED_RUNNER_CLASSES = ("controlled_local", "controlled_self_hosted")
+CONTROLLED_REQUIREMENTS = {
+    "policy_version": POLICY_VERSION,
+    "runner_classes": list(CONTROLLED_RUNNER_CLASSES),
+    "hosted_runner": False,
+    "hardware": "non-empty recorded hardware object",
+    "runtime": "non-empty recorded runtime object",
+    "repetitions": f">= {CONTROLLED_MIN_REPETITIONS} strict complete repetitions",
+    "repetition_summaries": "one hash-bound strict matched summary per completed repetition",
+    "baseline_revision": "exact pinned comparator revision",
+    "candidate_revision": "exact candidate revision",
+    "tier": "exact release tier",
+    "performance_budgets": {
+        "p95_ms": MIXED_HTTP_LIMIT_MS,
+        "ttfb_p95_ms": MIXED_TTFB_LIMIT_MS,
+        "material_regression": "max(50ms, 20% of baseline)",
+    },
+}
 
 
 def budgets_for(scenario, mode):

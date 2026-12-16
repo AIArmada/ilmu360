@@ -226,7 +226,8 @@ jobs:
           python3 scripts/test-benchmark-public-discovery.py
           php scripts/test-discovery-plan-query-shapes.php
           node --check scripts/measure-public-discovery-ux.mjs
-          bash -n scripts/compare-public-discovery.sh
+          bash -n scripts/compare-public-discovery.sh scripts/run-controlled-discovery-benchmark.sh scripts/verify-discovery-backup-restore.sh
+          python3 -m py_compile scripts/benchmark-public-discovery.py scripts/benchmark-discovery-cache-profile.py scripts/discovery-benchmark-policy.py scripts/prepare-controlled-discovery-evidence.py scripts/summarize-discovery-benchmark.py scripts/verify-discovery-benchmark.py
 
   dependencies:
     name: Warm Composer dependency cache

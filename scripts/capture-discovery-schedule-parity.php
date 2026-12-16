@@ -59,7 +59,20 @@ config()->set('discovery.cache.enabled', false);
 OwnerContext::setForRequest(null);
 $connection->statement("SET statement_timeout = '60s'");
 
-$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'nearby_native_distance_verified' => false, 'nearby_oracle' => null, 'international_nearby_oracle' => null];
+$report = ['revision' => $revision, 'reference_clock' => $clock, 'cases' => [], 'errors' => [], 'error_types' => [], 'nearby_native_distance_verified' => false, 'nearby_oracle' => null, 'international_nearby_oracle' => null];
+
+function semanticErrorType(Throwable $exception): string
+{
+    do {
+        $code = (string) $exception->getCode();
+        if ($code === '57014' || preg_match('/canceling statement due to statement timeout|SQLSTATE\[57014\]/i', $exception->getMessage()) === 1) {
+            return 'statement_timeout';
+        }
+        $exception = $exception->getPrevious();
+    } while ($exception instanceof Throwable);
+
+    return 'error';
+}
 
 function verifyNearbyFixtureOracle(
     Illuminate\Database\Connection $connection,
@@ -289,6 +302,7 @@ foreach (file($scenarios, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $lin
         ];
     } catch (Throwable $exception) {
         $report['errors'][$scenario] = $exception->getMessage();
+        $report['error_types'][$scenario] = semanticErrorType($exception);
     }
 
     file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n");
@@ -380,6 +394,7 @@ if (getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
         ];
     } catch (Throwable $exception) {
         $report['errors']['international-nearby-oracle'] = $exception->getMessage();
+        $report['error_types']['international-nearby-oracle'] = semanticErrorType($exception);
     } finally {
         $connection->rollBack();
     }
@@ -393,6 +408,7 @@ if (getenv('DISCOVERY_VERIFY_NEARBY_ORACLE') === 'true') {
             SQL);
         if ($remaining !== 0) {
             $report['errors']['international-nearby-oracle'] = 'International fixture overlay did not roll back.';
+            $report['error_types']['international-nearby-oracle'] = 'rollback';
         } else {
             $report['international_nearby_oracle']['rollback_verified'] = true;
         }

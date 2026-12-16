@@ -1,8 +1,10 @@
+import copy
 import http.client
 import importlib.util
 import json
+import os
 import pathlib
-import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,290 @@ inventory_spec.loader.exec_module(writer_inventory)
 telemetry_spec = importlib.util.spec_from_file_location("telemetry", pathlib.Path(__file__).with_name("verify-discovery-telemetry.py"))
 telemetry = importlib.util.module_from_spec(telemetry_spec)
 telemetry_spec.loader.exec_module(telemetry)
+schedule_spec = importlib.util.spec_from_file_location("schedule_evidence", pathlib.Path(__file__).with_name("verify-discovery-benchmark.py"))
+schedule_evidence = importlib.util.module_from_spec(schedule_spec)
+schedule_spec.loader.exec_module(schedule_evidence)
+
+BASE_REV = "a" * 40
+CAND_REV = "b" * 40
+COMMERCE_REV = "c" * 40
+LOCK_HASH = "d" * 64
+PACKAGE_HASH = "e" * 64
+MIGRATION_HASH = "f" * 64
+CLOCK = "2026-12-08T00:00:00+00:00"
+TIMEOUT_LOG = "2026-12-16 13:00:35.828 UTC [2185] ERROR:  canceling statement due to statement timeout\n"
+UNSET = object()
+
+
+def fixture(tier="baseline"):
+    return {
+        "tier": tier,
+        "counts": benchmark.TIERS[tier],
+        "environment": {"test": True},
+        "reference_clock": CLOCK,
+    }
+
+
+def provenance(**overrides):
+    data = {
+        "comparison_kind": "normalized",
+        "baseline_application_revision": BASE_REV,
+        "candidate_application_revision": CAND_REV,
+        "baseline_original_commerce_revision": COMMERCE_REV,
+        "shared_commerce_revision": COMMERCE_REV,
+        "baseline_adjustment": "none",
+        "composer_lock_sha256": LOCK_HASH,
+        "package_lock_sha256": PACKAGE_HASH,
+        "candidate_migrations_sha256": MIGRATION_HASH,
+        "baseline_migrations_sha256": MIGRATION_HASH,
+        "shared_path_packages": {"aiarmada/filament-commerce-support": "packages/filament-commerce-support"},
+    }
+    data.update(overrides)
+    return data
+
+
+def comparison_expected(**overrides):
+    data = {
+        "baseline_revision": BASE_REV,
+        "candidate_revision": CAND_REV,
+        "comparison_kind": "normalized",
+        "commerce_revision": COMMERCE_REV,
+        "composer_lock_sha256": LOCK_HASH,
+        "package_lock_sha256": PACKAGE_HASH,
+        "migrations_sha256": MIGRATION_HASH,
+    }
+    data.update(overrides)
+    return data
+
+
+def process_results(**overrides):
+    values = {key: 0 for key in summary.PROCESS_RESULT_KEYS}
+    values.update(overrides)
+    return values
+
+
+def controlled_evidence_data(**overrides):
+    evidence = {
+        "policy_version": summary.POLICY["POLICY_VERSION"],
+        "runner_class": "controlled_local",
+        "hosted_runner": False,
+        "hardware": {"cpu": "test"},
+        "runtime": {"php": "8.6"},
+        "repetitions": 3,
+        "repetitions_completed": 3,
+        "baseline_revision": BASE_REV,
+        "candidate_revision": CAND_REV,
+        "tier": "baseline",
+        "repetition_summaries": [
+            {
+                "index": index,
+                "latency_comparison_sha256": f"{index}" * 64,
+                "release_evidence_valid": True,
+                "candidate_evidence_valid": True,
+                "dependency_provenance_valid": True,
+                "semantic_parity_valid": True,
+                "comparator_status": "complete",
+                "comparison_scope": "complete",
+                "full_parity": True,
+                "objectives_status": "within_target",
+                "objective_misses": [],
+                "material_regressions": [],
+            }
+            for index in range(1, 4)
+        ],
+    }
+    evidence.update(overrides)
+    return evidence
+
+
+def schedule_content(expected=808):
+    return {
+        "accepted": True,
+        "expected": expected,
+        "observed": expected,
+        "invalid": 0,
+        "empty_or_incomplete": 0,
+        "source": "rendered-occurrence-cards",
+    }
+
+
+def schedule_telemetry(expected=808):
+    return {
+        "accepted": True,
+        "expected": expected,
+        "observed": expected,
+        "invalid": 0,
+        "empty_or_incomplete": 0,
+    }
+
+
+def semantic_reports():
+    row = {
+        "event_id": "event",
+        "occurrence_id": "occurrence",
+        "title": "Title",
+        "starts_at": "2026-12-09T00:00:00Z",
+        "ends_at": None,
+        "session_ids": [],
+        "effective_venue_id": "venue",
+        "effective_distance_km": None,
+    }
+    cases = {
+        name: {
+            "page": 2 if name == "majlis-page-2" else 1,
+            "per_page": 12,
+            "total": 24,
+            "rows": [
+                {
+                    **row,
+                    "occurrence_id": str(i),
+                    "effective_distance_km": float(i) if name == "majlis-nearby" else None,
+                }
+                for i in range(12)
+            ],
+        }
+        for name in schedule_evidence.SCHEDULE_SCENARIOS
+    }
+    baseline = {
+        "revision": BASE_REV,
+        "reference_clock": CLOCK,
+        "errors": {},
+        "error_types": {},
+        "cases": copy.deepcopy(cases),
+    }
+    candidate = {
+        "revision": CAND_REV,
+        "reference_clock": CLOCK,
+        "errors": {},
+        "error_types": {},
+        "cases": copy.deepcopy(cases),
+        "nearby_native_distance_verified": True,
+        "nearby_oracle": {
+            "verified": True,
+            "total": 24,
+            "pages": 2,
+            "verified_rows": 24,
+            "ordered_occurrence_ids": [str(i) for i in range(24)],
+        },
+        "international_nearby_oracle": {
+            "verified": True,
+            "country_code": "SG",
+            "rollback_verified": True,
+            "moved_venue_addresses": 20,
+            "cross_country_occurrences": 30,
+            "total": 24,
+            "pages": 2,
+            "verified_rows": 24,
+            "first_page_ms": 20.0,
+        },
+    }
+    return baseline, candidate
+
+
+def release_report(latency, revision, tier="baseline"):
+    row = {
+        "requests": 100,
+        "errors": 0,
+        "status_counts": {"200": 100},
+        "p50_ms": latency,
+        "p95_ms": latency,
+        "p99_ms": latency,
+        "ttfb_p95_ms": latency,
+    }
+    first_pass = {
+        name: {
+            "requests": 1,
+            "errors": 0,
+            "status_counts": {"200": 1},
+            "p50_ms": latency,
+            "p95_ms": latency,
+            "p99_ms": latency,
+            "ttfb_p95_ms": latency,
+        }
+        for name in summary.EXPECTED_SCENARIOS
+    }
+    batches = [{"success": True, "committed_writes": 2} for _ in range(33)]
+    return {
+        "revision": revision,
+        "tier": tier,
+        "fixture_report": fixture(tier),
+        "workers": 4,
+        "requests_per_case": 100,
+        "duration_limit_seconds": 1500,
+        "request_timeout_seconds": 30,
+        "client_platform": "test",
+        "complete": True,
+        "expected_concurrent_requests": 2100,
+        "completed_concurrent_requests": 2100,
+        "missing_concurrent_requests": 0,
+        "mixed_workload": {
+            "expected_write_batches": 33,
+            "completed_write_batches": 33,
+            "successful_write_batches": 33,
+            "committed_writes_in_successful_batches": 66,
+            "batches": batches,
+        },
+        "first_pass": first_pass,
+        "concurrent": {name: dict(row) for name in summary.EXPECTED_SCENARIOS},
+    }
+
+
+def timeout_report(scenario="majlis-nearby", tier="baseline", elapsed_ms=25033.0):
+    order = [case["id"] for case in benchmark.discovery_cases()]
+    index = order.index(scenario)
+    report = release_report(100, BASE_REV, tier)
+    sample = {
+        "case": scenario,
+        "status": 500,
+        "elapsed_ms": elapsed_ms,
+        "ttfb_ms": None,
+        "wire_body_bytes": 0,
+        "error": None,
+        "schedule_content": "invalid" if scenario.startswith("majlis-") else None,
+    }
+    first_pass = {}
+    for name in order[:index + 1]:
+        if name == scenario:
+            first_pass[name] = {
+                "requests": 1,
+                "errors": 1,
+                "status_counts": {"500": 1},
+                "p50_ms": None,
+                "p95_ms": None,
+                "p99_ms": None,
+                "ttfb_p95_ms": None,
+                "wire_body_bytes_p95": None,
+                "schedule_content": {"valid": 0, "invalid": 1, "empty": 0} if name.startswith("majlis-") else None,
+            }
+        else:
+            first_pass[name] = {
+                "requests": 1,
+                "errors": 0,
+                "status_counts": {"200": 1},
+                "p50_ms": 100,
+                "p95_ms": 100,
+                "p99_ms": 100,
+                "ttfb_p95_ms": 90,
+                "wire_body_bytes_p95": 100,
+                "schedule_content": {"valid": 1, "invalid": 0, "empty": 0} if name.startswith("majlis-") else None,
+            }
+    report.update({
+        "complete": False,
+        "first_pass": first_pass,
+        "concurrent": {},
+        "first_pass_failures": [sample],
+        "failure": {"phase": "first_pass", "reason": "http_error", "sample": sample},
+        "completed_concurrent_requests": 0,
+        "missing_concurrent_requests": 2100,
+        "mixed_workload": {
+            "expected_write_batches": 33,
+            "completed_write_batches": 0,
+            "successful_write_batches": 0,
+            "committed_writes_in_successful_batches": 0,
+            "batches": [],
+        },
+    })
+    return report
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -55,20 +341,17 @@ class BenchmarkTest(unittest.TestCase):
     def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True, fail_concurrent=False, diagnose=False):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
-            fixture = root / "fixture.json"
-            fixture.write_text(json.dumps({"counts": benchmark.TIERS["baseline"], "environment": {"test": True}}))
+            fixture_path = root / "fixture.json"
+            fixture_path.write_text(json.dumps({"counts": benchmark.TIERS["baseline"], "environment": {"test": True}}))
             output = root / "report.json"
             arguments = ["benchmark", "--base-url", "http://127.0.0.1", "--tier", "baseline",
-                         "--fixture-report", str(fixture), "--revision", "test", "--output", str(output),
+                         "--fixture-report", str(fixture_path), "--revision", "test", "--output", str(output),
                          "--confirm-disposable-environment", "--requests-per-case", "2", "--duration-limit", "1"]
-
             if diagnose:
                 arguments.append("--diagnose-first-pass-errors")
-
             if mixed:
                 arguments.extend(["--writer-checkout", str(root)])
                 arguments[arguments.index("--requests-per-case") + 1] = "3"
-
             calls = 0
 
             def sample(base_url, case, timeout):
@@ -111,7 +394,6 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(report["failure"]["sample"]["status"], 503)
         self.assertEqual(len(report["first_pass"]), 1)
 
-
     def test_comparator_diagnoses_all_first_pass_failures_without_accepting_or_running_concurrently(self):
         status, report = self.run_trial(response_status=503, diagnose=True)
         self.assertEqual(status, 1)
@@ -119,39 +401,6 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(report["completed_concurrent_requests"], 0)
         self.assertEqual(len(report["first_pass"]), len(benchmark.discovery_cases()))
         self.assertEqual(len(report["first_pass_failures"]), len(benchmark.discovery_cases()))
-
-    def test_failed_comparator_short_circuits_candidate_and_records_failure(self):
-        script_path = pathlib.Path(__file__).with_name("compare-public-discovery.sh")
-        syntax = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True, check=False)
-        self.assertEqual(syntax.returncode, 0, syntax.stderr)
-        script = script_path.read_text()
-        marker = "\nbaseline_status=0\n"
-        self.assertIn(marker, script)
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            prefix = f"""set -euo pipefail
-output={shlex.quote(str(root))}
-root="$output/candidate"
-baseline="$output/baseline"
-run_revision() {{
-    if [[ "$1" == baseline ]]; then return 7; fi
-    touch "$output/candidate-called"
-}}
-cleanup() {{ :; }}
-"""
-            trial = subprocess.run(["bash", "-c", prefix + marker[1:] + script.split(marker, 1)[1]],
-                                   capture_output=True, text=True, check=False)
-            self.assertEqual(trial.returncode, 1, trial.stderr)
-            self.assertFalse((root / "candidate-called").exists())
-            evidence = json.loads((root / "result.json").read_text())
-            self.assertEqual(evidence, {
-                "baseline_exit": 7,
-                "candidate_exit": None,
-                "parity_exit": None,
-                "failure": "normalized_comparator_failed",
-            })
-
 
     def test_concurrent_failure_stops_after_current_batch(self):
         status, report = self.run_trial(fail_concurrent=True)
@@ -164,167 +413,895 @@ cleanup() {{ :; }}
     def test_mixed_trial_requires_and_records_successful_write_batch(self):
         status, report = self.run_trial(mixed=True)
         self.assertEqual(status, 0)
+        self.assertTrue(report["complete"])
         self.assertEqual(report["expected_concurrent_requests"], 3 * len(benchmark.discovery_cases()))
         self.assertEqual(report["mixed_workload"]["committed_writes_in_successful_batches"], 2)
         status, report = self.run_trial(mixed=True, write_success=False)
         self.assertEqual(status, 1)
+        self.assertFalse(report["complete"])
         self.assertEqual(report["mixed_workload"]["successful_write_batches"], 0)
+        self.assertEqual(report["failure"]["reason"], "write_error")
+
+
+class EvidenceIntegrityTest(unittest.TestCase):
+    def test_schedule_evidence_is_shared_and_rejects_empty_or_duplicate_cards(self):
+        import gzip
+        card = b'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-000000000001">'
+        page = b"".join(f'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-{index:012x}">'.encode()
+                        for index in range(1, 13))
+        self.assertEqual(benchmark.schedule_content(page, ""), "valid")
+        self.assertEqual(benchmark.schedule_content(gzip.compress(page), "gzip"), "valid")
+        self.assertEqual(benchmark.schedule_content(b"<article>empty</article>", ""), "empty")
+        self.assertEqual(benchmark.schedule_content(card, ""), "invalid")
+        self.assertEqual(benchmark.schedule_content(page + card, ""), "invalid")
+        self.assertEqual(benchmark.schedule_content(b"not a gzip stream", "gzip"), "invalid")
+        self.assertEqual(benchmark.schedule_content(page.replace(b"01900000", b"--------"), ""), "empty")
+        counts = {"valid": 1, "invalid": 0, "empty": 0}
+        report = {group: {name: {"requests": 1, "schedule_content": dict(counts)}
+                          for name in schedule_evidence.SCHEDULE_SCENARIOS}
+                  for group in ("first_pass", "concurrent")}
+        expected = 2 * len(schedule_evidence.SCHEDULE_SCENARIOS)
+        self.assertTrue(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
+        report["concurrent"]["majlis-nearby"]["schedule_content"] = {"valid": 0, "invalid": 0, "empty": 1}
+        self.assertFalse(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
+        report["concurrent"].pop("majlis-nearby")
+        self.assertFalse(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
+
+    def test_requires_complete_nonempty_hydration(self):
+        context = {"surface": "majlis", "engine": "postgresql", "selected_count": 12,
+                   "hydrated_count": 12, "zero_results": False}
+
+        def log(**changes):
+            return "Discovery schedule performance " + json.dumps({**context, **changes})
+
+        self.assertTrue(schedule_evidence.verify_http([log(), log()], 2)["accepted"])
+        for rows in ([log()], [log(), log(selected_count=0, hydrated_count=0, zero_results=True)],
+                     [log(), log(hydrated_count=0)], [log(), log(hydrated_count=11)],
+                     [log(), "Discovery schedule performance invalid"]):
+            self.assertFalse(schedule_evidence.verify_http(rows, 2)["accepted"])
+        self.assertFalse(schedule_evidence.valid_schedule_content(schedule_content(808), 807))
+        self.assertFalse(schedule_evidence.valid_schedule_telemetry(schedule_telemetry(808), 809))
+
+    def test_provenance_requires_exact_revisions_locks_commerce_and_schema(self):
+        self.assertEqual(schedule_evidence.verify_provenance(
+            provenance(), baseline_revision=BASE_REV, candidate_revision=CAND_REV,
+            expected_commerce_revision=COMMERCE_REV, expected_lock_sha256=LOCK_HASH,
+            expected_package_lock_sha256=PACKAGE_HASH, expected_migrations_sha256=MIGRATION_HASH), [])
+        cases = [
+            ({"comparison_kind": "other"}, "Unexpected dependency comparison kind"),
+            ({"baseline_application_revision": CAND_REV}, "Provenance baseline revision does not match"),
+            ({"candidate_application_revision": BASE_REV}, "Provenance candidate revision does not match"),
+            ({"baseline_adjustment": "patched"}, "baseline_adjustment=none"),
+            ({"shared_commerce_revision": "9" * 40}, "Shared Commerce revision does not match"),
+            ({"baseline_original_commerce_revision": "9" * 40}, "Baseline Commerce provenance does not match"),
+            ({"composer_lock_sha256": "9" * 64}, "composer.lock provenance hash does not match"),
+            ({"package_lock_sha256": "9" * 64}, "package-lock.json provenance hash does not match"),
+            ({"candidate_migrations_sha256": "9" * 64}, "Candidate schema migration provenance does not match"),
+            ({"baseline_migrations_sha256": "9" * 64}, "Comparator and candidate schema migration provenance differ"),
+            ({"shared_path_packages": {}}, "Invalid shared Composer path package provenance"),
+            ({"candidate_migrations_sha256": None}, "Invalid candidate schema migration provenance hash"),
+        ]
+        for changes, expected_message in cases:
+            with self.subTest(changes=changes):
+                errors = schedule_evidence.verify_provenance(
+                    provenance(**changes), baseline_revision=BASE_REV, candidate_revision=CAND_REV,
+                    expected_commerce_revision=COMMERCE_REV, expected_lock_sha256=LOCK_HASH,
+                    expected_package_lock_sha256=PACKAGE_HASH, expected_migrations_sha256=MIGRATION_HASH)
+                self.assertTrue(any(expected_message in error for error in errors), errors)
+        self.assertEqual(schedule_evidence.verify_provenance(
+            provenance(), baseline_revision=BASE_REV, candidate_revision=CAND_REV), [])
+        self.assertTrue(schedule_evidence.verify_provenance({}, baseline_revision=BASE_REV, candidate_revision=CAND_REV))
+        self.assertTrue(schedule_evidence.verify_provenance(
+            provenance(baseline_application_revision=None), baseline_revision=None, candidate_revision=CAND_REV))
+
+    def test_semantic_parity_requires_exact_order_totals_and_complete_cases(self):
+        baseline, candidate = semantic_reports()
+        compare = lambda: schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        result = compare()
+        self.assertTrue(result["accepted"])
+        self.assertTrue(result["semantic_parity_valid"])
+        self.assertTrue(result["candidate_semantic_evidence_valid"])
+        self.assertTrue(result["baseline_semantic_evidence_valid"])
+        self.assertEqual(result["comparison_scope"], "complete")
+        self.assertEqual(result["candidate_verified_cases"], sorted(schedule_evidence.SCHEDULE_SCENARIOS))
+        self.assertEqual(result["errors"], [])
+        candidate["nearby_oracle"]["total"] = 23
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_oracle"]["total"] = 24
+        candidate["nearby_oracle"]["verified_rows"] = 12
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_oracle"]["verified_rows"] = 24
+        candidate["international_nearby_oracle"]["rollback_verified"] = False
+        self.assertFalse(compare()["accepted"])
+        candidate["international_nearby_oracle"]["rollback_verified"] = True
+        candidate["nearby_oracle"]["ordered_occurrence_ids"].reverse()
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_oracle"]["ordered_occurrence_ids"].reverse()
+        candidate["cases"]["majlis-browse"]["rows"].reverse()
+        result = compare()
+        self.assertEqual(result["mismatches"], ["majlis-browse"])
+        self.assertFalse(result["accepted"])
+        candidate["cases"]["majlis-browse"]["rows"].reverse()
+        candidate["cases"]["majlis-browse"]["total"] = 25
+        self.assertFalse(compare()["accepted"])
+        candidate["cases"]["majlis-browse"]["total"] = 24
+        candidate["cases"]["majlis-nearby"]["rows"][0]["effective_distance_km"] = 0.1
+        result = compare()
+        self.assertEqual(result["mismatches"], ["majlis-nearby"])
+        self.assertFalse(result["accepted"])
+        candidate["cases"]["majlis-nearby"]["rows"][0]["effective_distance_km"] = 0.0
+        candidate["nearby_native_distance_verified"] = False
+        self.assertFalse(compare()["accepted"])
+        candidate["nearby_native_distance_verified"] = True
+        candidate["cases"].pop("majlis-nearby")
+        self.assertFalse(compare()["accepted"])
+        self.assertTrue(compare()["errors"])
+
+    def test_semantic_evidence_rejects_malformed_case_collections_without_raising(self):
+        for cases in (None, 1, [], ["majlis-browse"], "bad"):
+            with self.subTest(cases=cases):
+                baseline = {"revision": BASE_REV, "reference_clock": CLOCK, "errors": {}, "error_types": {}, "cases": cases}
+                candidate = {"revision": CAND_REV, "reference_clock": CLOCK, "errors": {}, "cases": cases}
+                result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+                self.assertFalse(result["accepted"])
+                self.assertEqual(result["compared_cases"], [])
+                self.assertTrue(result["errors"])
+
+    def test_semantic_parity_accepts_typed_baseline_nearby_statement_timeout_with_candidate_oracle(self):
+        baseline, candidate = semantic_reports()
+        baseline["cases"].pop("majlis-nearby")
+        baseline["errors"] = {"majlis-nearby": "canceling statement due to statement timeout"}
+        baseline["error_types"] = {"majlis-nearby": "statement_timeout"}
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertTrue(result["accepted"], result["errors"])
+        self.assertTrue(result["semantic_parity_valid"])
+        self.assertTrue(result["candidate_semantic_evidence_valid"])
+        self.assertTrue(result["baseline_semantic_evidence_valid"])
+        self.assertFalse(result["baseline_semantic_complete"])
+        self.assertEqual(result["comparison_scope"], "candidate_oracle_plus_valid_baseline_cases")
+        self.assertEqual(result["unavailable_baseline_cases"], [{
+            "case": "majlis-nearby",
+            "reason": "statement_timeout",
+            "covered_by": "candidate_exhaustive_nearby_oracle",
+        }])
+        self.assertEqual(result["errors"], [])
+        # Empty PHP arrays are accepted as empty error maps.
+        baseline, candidate = semantic_reports()
+        baseline["errors"] = []
+        baseline["error_types"] = []
+        self.assertTrue(schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)["accepted"])
+
+    def test_semantic_parity_rejects_non_nearby_baseline_timeout_and_other_reader_failures(self):
+        baseline, candidate = semantic_reports()
+        baseline["cases"].pop("majlis-search")
+        baseline["errors"] = {"majlis-search": "canceling statement due to statement timeout"}
+        baseline["error_types"] = {"majlis-search": "statement_timeout"}
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertFalse(result["accepted"])
+        self.assertTrue(any("independent authoritative expected-result oracle" in error for error in result["errors"]))
+        self.assertFalse(result["baseline_semantic_evidence_valid"])
+
+        baseline, candidate = semantic_reports()
+        baseline["cases"].pop("majlis-nearby")
+        baseline["errors"] = {"majlis-nearby": "statement timeout"}
+        baseline["error_types"] = {"majlis-nearby": "error"}
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertFalse(result["accepted"])
+        self.assertTrue(any("independent authoritative expected-result oracle" in error for error in result["errors"]))
+
+        baseline, candidate = semantic_reports()
+        baseline["cases"].pop("majlis-nearby")
+        baseline["errors"] = {"majlis-nearby": "statement timeout"}
+        baseline["error_types"] = {}
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertFalse(result["accepted"])
+        self.assertTrue(any("missing typed semantic reader failure" in error for error in result["errors"]))
+
+        baseline, candidate = semantic_reports()
+        baseline["cases"].pop("majlis-browse")
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertFalse(result["accepted"])
+        self.assertTrue(any("missing semantic case" in error for error in result["errors"]))
+
+    def test_semantic_parity_rejects_wrong_baseline_revision_and_malformed_error_maps(self):
+        baseline, candidate = semantic_reports()
+        self.assertFalse(schedule_evidence.compare_semantics(baseline, candidate, "9" * 40, CAND_REV)["accepted"])
+        baseline, candidate = semantic_reports()
+        baseline["revision"] = "9" * 40
+        result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+        self.assertFalse(result["accepted"])
+        self.assertFalse(result["baseline_semantic_evidence_valid"])
+        for key, value in (("errors", None), ("errors", ["bad"]), ("error_types", None), ("error_types", 1)):
+            baseline, candidate = semantic_reports()
+            baseline[key] = value
+            result = schedule_evidence.compare_semantics(baseline, candidate, BASE_REV, CAND_REV)
+            self.assertFalse(result["accepted"])
+            self.assertFalse(result["baseline_semantic_evidence_valid"])
+
+    def test_timeout_classifier_accepts_only_typed_fully_evidenced_statement_timeout(self):
+        report = timeout_report("majlis-nearby", "baseline")
+        result = schedule_evidence.classify_workload_timeout(report, "", TIMEOUT_LOG)
+        self.assertTrue(result["eligible"], result["errors"])
+        self.assertEqual(result["classification"], "statement_timeout")
+        self.assertTrue(result["typed"])
+        self.assertEqual(result["evidence"]["scenario"], "majlis-nearby")
+        self.assertEqual(result["evidence"]["elapsed_ms"], 25033.0)
+        self.assertEqual(len(result["evidence"]["statement_timeout_lines"]), 1)
+        growth = timeout_report("rujukan-search", "growth")
+        self.assertTrue(schedule_evidence.classify_workload_timeout(growth, "", TIMEOUT_LOG)["eligible"])
+
+    def test_timeout_classifier_rejects_missing_forged_or_malformed_evidence(self):
+        invalid_reports = []
+        base = timeout_report()
+        report = copy.deepcopy(base)
+        report.pop("failure")
+        invalid_reports.append(("missing failure", report))
+        report = copy.deepcopy(base)
+        report["failure"] = None
+        invalid_reports.append(("malformed failure", report))
+        report = copy.deepcopy(base)
+        report["failure"]["reason"] = "deadline"
+        invalid_reports.append(("deadline", report))
+        report = copy.deepcopy(base)
+        report["failure"]["reason"] = "write_error"
+        invalid_reports.append(("write_error", report))
+        report = copy.deepcopy(base)
+        report["failure"]["phase"] = None
+        invalid_reports.append(("missing phase", report))
+        report = copy.deepcopy(base)
+        report["failure"].pop("sample")
+        invalid_reports.append(("missing sample", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"] = {"case": "majlis-nearby", "status": 500, "elapsed_ms": 25033.0}
+        invalid_reports.append(("malformed sample", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["extra"] = True
+        invalid_reports.append(("extra sample field", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["status"] = 503
+        invalid_reports.append(("non-500 status", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["status"] = 0
+        invalid_reports.append(("transport status", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["elapsed_ms"] = 1000.0
+        invalid_reports.append(("elapsed too short", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["elapsed_ms"] = 40000.0
+        invalid_reports.append(("elapsed too long", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["ttfb_ms"] = 25000.0
+        invalid_reports.append(("successful ttfb", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["wire_body_bytes"] = 10
+        invalid_reports.append(("response body", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["error"] = "TimeoutError"
+        invalid_reports.append(("transport error", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["schedule_content"] = "valid"
+        invalid_reports.append(("wrong content classification", report))
+        report = copy.deepcopy(base)
+        report["failure"]["sample"]["case"] = "unknown-scenario"
+        invalid_reports.append(("unknown scenario", report))
+        report = copy.deepcopy(base)
+        report["complete"] = True
+        invalid_reports.append(("complete report", report))
+        report = copy.deepcopy(base)
+        report["first_pass_failures"] = []
+        invalid_reports.append(("missing failure list", report))
+        report = copy.deepcopy(base)
+        report["first_pass"]["majlis-nearby"]["status_counts"] = {"200": 1}
+        invalid_reports.append(("contradictory summary", report))
+        report = copy.deepcopy(base)
+        report["expected_concurrent_requests"] = 2099
+        invalid_reports.append(("wrong expected total", report))
+        report = copy.deepcopy(base)
+        report["completed_concurrent_requests"] = 4
+        report["missing_concurrent_requests"] = 2096
+        invalid_reports.append(("first pass concurrent", report))
+        report = copy.deepcopy(base)
+        report["requests_per_case"] = 99
+        invalid_reports.append(("wrong request count", report))
+        report = copy.deepcopy(base)
+        report["workers"] = 1
+        invalid_reports.append(("wrong worker count", report))
+        report = copy.deepcopy(base)
+        report["request_timeout_seconds"] = 10
+        invalid_reports.append(("wrong timeout", report))
+        report = copy.deepcopy(base)
+        report["duration_limit_seconds"] = 60
+        invalid_reports.append(("wrong duration limit", report))
+        report = copy.deepcopy(base)
+        report["tier"] = "scale"
+        invalid_reports.append(("non-release tier", report))
+        report = copy.deepcopy(base)
+        report["mixed_workload"]["expected_write_batches"] = 1
+        invalid_reports.append(("wrong write batch count", report))
+        report = copy.deepcopy(base)
+        report["mixed_workload"]["batches"] = [{"success": False, "committed_writes": 0}]
+        report["mixed_workload"]["completed_write_batches"] = 1
+        invalid_reports.append(("first pass write evidence", report))
+        for label, report in invalid_reports:
+            with self.subTest(label=label):
+                result = schedule_evidence.classify_workload_timeout(report, "", TIMEOUT_LOG)
+                self.assertFalse(result["eligible"], label)
+                self.assertEqual(result["classification"], "invalid")
+        report = timeout_report()
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, "")["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, "", "")["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, "", "unrelated log line")["eligible"])
+        self.assertTrue(schedule_evidence.classify_workload_timeout(
+            timeout_report(), "server", "ERROR:  canceling statement due to statement timeout")["eligible"])
 
 
 class ComparisonTest(unittest.TestCase):
-    def evidence(self):
-        content = {"accepted": True, "expected": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "observed": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "invalid": 0, "empty_or_incomplete": 0}
-        return dict(content), dict(content)
+    def compare(self, baseline=UNSET, candidate=UNSET, baseline_content=UNSET, candidate_content=UNSET,
+                telemetry=UNSET, semantic=UNSET, provenance_=UNSET, logs=UNSET, process=UNSET,
+                diagnostic_errors=(), expected_=UNSET, fixture_=UNSET, controlled=False,
+                controlled_evidence=None):
+        if baseline is UNSET:
+            baseline = release_report(100, BASE_REV)
+        if candidate is UNSET:
+            candidate = release_report(90, CAND_REV)
+        tier = candidate.get("tier", "baseline") if isinstance(candidate, dict) else "baseline"
+        if fixture_ is UNSET:
+            fixture_ = fixture(tier if tier in benchmark.TIERS else "baseline")
+        if baseline_content is UNSET:
+            baseline_content = schedule_content() if baseline.get("complete") is True else {}
+        if candidate_content is UNSET:
+            candidate_content = schedule_content()
+        if telemetry is UNSET:
+            telemetry = schedule_telemetry()
+        if semantic is UNSET:
+            baseline_semantic, candidate_semantic = semantic_reports()
+            semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+        if provenance_ is UNSET:
+            provenance_ = provenance()
+        if logs is UNSET:
+            logs = {"server": "", "postgres": ""}
+        if process is UNSET:
+            process = process_results()
+        if expected_ is UNSET:
+            expected_ = comparison_expected()
+        return summary.compare_reports(
+            baseline, candidate, candidate_content, baseline_content,
+            candidate_telemetry=telemetry, semantic_parity=semantic, provenance=provenance_,
+            baseline_logs=logs, process_results=process, diagnostic_errors=diagnostic_errors,
+            expected=expected_, expected_fixture=fixture_, controlled=controlled,
+            controlled_evidence=controlled_evidence,
+        )
 
-    def report(self, latency):
-        case = {"requests": 3, "errors": 0, "status_counts": {"200": 3},
-                "p95_ms": latency, "ttfb_p95_ms": latency}
-        return {
-            "revision": str(latency), "tier": "baseline",
-            "fixture_report": {"counts": benchmark.TIERS["baseline"], "environment": {"test": True}, "reference_clock": "2026-12-08T00:00:00+00:00"},
-            "workers": 4, "requests_per_case": 3, "complete": True,
-            "client_platform": "test", "duration_limit_seconds": 1500, "request_timeout_seconds": 30,
-            "expected_concurrent_requests": 3 * len(summary.EXPECTED_SCENARIOS), "completed_concurrent_requests": 3 * len(summary.EXPECTED_SCENARIOS), "missing_concurrent_requests": 0,
-            "mixed_workload": {"expected_write_batches": 1, "completed_write_batches": 1,
-                               "successful_write_batches": 1, "committed_writes_in_successful_batches": 2,
-                               "batches": [{"success": True, "committed_writes": 2}]},
-            "concurrent": {name: dict(case) for name in summary.EXPECTED_SCENARIOS},
-            "first_pass": {name: dict(case, requests=1, status_counts={"200": 1}) for name in summary.EXPECTED_SCENARIOS},
-        }
+    def test_complete_valid_release_evidence_is_separate_from_unverified_controlled_certification(self):
+        result = self.compare()
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertTrue(result["candidate_release_evidence_valid"])
+        self.assertTrue(result["candidate_evidence_valid"])
+        self.assertTrue(result["semantic_parity_valid"])
+        self.assertTrue(result["full_parity"])
+        self.assertEqual(result["comparison_scope"], "complete")
+        self.assertEqual(result["objectives_status"], "within_target")
+        self.assertEqual(result["material_regressions"], [])
+        self.assertFalse(result["controlled_certification"]["performed"])
+        self.assertEqual(result["controlled_certification"]["status"], "unverified")
+        self.assertFalse(result["controlled_certification"]["accepted"])
 
-    def test_summary_retains_structured_rejection_for_malformed_diagnostics(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            for label, latency in (("baseline", 100), ("candidate", 90)):
-                report = self.report(latency)
-                for row in report["concurrent"].values():
-                    row.update(p50_ms=latency, p99_ms=latency)
-                (root / f"{label}-http.json").write_text(json.dumps(report))
-                (root / f"{label}-schedule-content.json").write_text(json.dumps(self.evidence()[0]))
-            plans = root / "candidate-plans"
-            plans.mkdir()
-            (plans / "majlis-browse.json").write_text("null")
-            with patch.object(sys, "argv", ["summary", str(root)]), patch("builtins.print"):
-                self.assertEqual(summary.main(), 0)
-            evidence = json.loads((root / "latency-comparison.json").read_text())
-            self.assertFalse(evidence["accepted"])
-            self.assertTrue(evidence["diagnostic_errors"])
-            self.assertTrue(evidence["candidate_evidence_valid"])
+    def test_comparator_statement_timeout_does_not_block_valid_candidate_or_claim_comparison(self):
+        baseline = timeout_report("majlis-nearby", "baseline")
+        candidate = release_report(250, CAND_REV)
+        result = self.compare(
+            baseline, candidate, baseline_content={}, logs={"server": "", "postgres": TIMEOUT_LOG},
+            process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
+            expected_=comparison_expected(), fixture_=fixture("baseline"),
+        )
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertTrue(result["candidate_evidence_valid"])
+        self.assertTrue(result["comparator_evidence_valid"])
+        self.assertEqual(result["comparator_status"], "unavailable_workload_timeout")
+        self.assertEqual(result["comparison_scope"], "not_comparable")
+        self.assertFalse(result["full_parity"])
+        self.assertEqual(len(result["not_comparable"]), 2 * len(summary.EXPECTED_SCENARIOS))
+        self.assertIsNone(result["material_regressions"])
+        self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
+        self.assertEqual(result["objectives_status"], "within_target")
+        self.assertEqual(result["controlled_certification"]["status"], "unverified")
+        self.assertTrue(result["baseline_evidence_valid"])
+        self.assertTrue(result["baseline_semantic_evidence_valid"])
+
+    def test_comparator_timeout_with_nearby_semantic_timeout_oracle_remains_functional_release_evidence(self):
+        baseline = timeout_report("majlis-nearby", "baseline")
+        candidate = release_report(250, CAND_REV)
+        baseline_semantic, candidate_semantic = semantic_reports()
+        baseline_semantic["cases"].pop("majlis-nearby")
+        baseline_semantic["errors"] = {"majlis-nearby": "canceling statement due to statement timeout"}
+        baseline_semantic["error_types"] = {"majlis-nearby": "statement_timeout"}
+        semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+        self.assertEqual(semantic["comparison_scope"], "candidate_oracle_plus_valid_baseline_cases")
+        result = self.compare(
+            baseline, candidate, baseline_content={}, semantic=semantic,
+            logs={"server": "", "postgres": TIMEOUT_LOG},
+            process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1,
+                                    baseline_semantic_capture_exit=1),
+        )
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertEqual(result["semantic_parity_scope"], "candidate_oracle_plus_valid_baseline_cases")
+        self.assertTrue(result["semantic_parity_valid"])
+        self.assertFalse(result["full_parity"])
+
+    def test_comparator_timeout_with_infrastructure_error_or_wrong_revision_is_rejected(self):
+        baseline = timeout_report("majlis-nearby", "baseline")
+        candidate = release_report(250, CAND_REV)
+        for label, overrides in (
+            ("checks", {"process": process_results(baseline_exit=1, baseline_workload_exit=1,
+                                                    baseline_checks_exit=1, baseline_content_exit=1)}),
+            ("workload exit", {"process": process_results(baseline_exit=0, baseline_workload_exit=0,
+                                                          baseline_content_exit=1)}),
+            ("missing process", {"process": {}}),
+            ("missing log", {"logs": {"server": "", "postgres": ""}}),
+            ("wrong baseline revision", {"baseline": timeout_report("majlis-nearby", "baseline") | {"revision": "9" * 40}}),
+        ):
+            with self.subTest(label=label):
+                kwargs = {
+                    "baseline": baseline, "candidate": candidate, "baseline_content": {},
+                    "logs": {"server": "", "postgres": TIMEOUT_LOG},
+                    "process": process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
+                }
+                kwargs.update(overrides)
+                result = self.compare(**kwargs)
+                self.assertFalse(result["release_evidence_valid"], label)
+                self.assertFalse(result["comparator_evidence_valid"])
+
+    def test_candidate_failure_or_incomplete_evidence_fails_release(self):
+        for label, changes in (
+            ("incomplete report", lambda baseline, candidate: candidate.update(complete=False)),
+            ("missing scenario", lambda baseline, candidate: candidate["concurrent"].pop("majlis-jawi")),
+            ("http failure", lambda baseline, candidate: candidate["concurrent"]["majlis-jawi"].update(
+                errors=1, status_counts={"200": 99, "500": 1})),
+            ("write failure", lambda baseline, candidate: candidate["mixed_workload"].update(
+                successful_write_batches=32, committed_writes_in_successful_batches=64,
+                batches=[{"success": True, "committed_writes": 2}] * 32 + [{"success": False, "committed_writes": 0}])),
+            ("wrong counts", lambda baseline, candidate: candidate.update(expected_concurrent_requests=2099)),
+            ("wrong request count", lambda baseline, candidate: candidate.update(requests_per_case=99)),
+            ("bad worker count", lambda baseline, candidate: candidate.update(workers=1)),
+            ("bad timeout", lambda baseline, candidate: candidate.update(request_timeout_seconds=10)),
+            ("bad duration", lambda baseline, candidate: candidate.update(duration_limit_seconds=60)),
+        ):
+            with self.subTest(label=label):
+                candidate = release_report(90, CAND_REV)
+                changes(release_report(100, BASE_REV), candidate)
+                result = self.compare(candidate=candidate)
+                self.assertFalse(result["release_evidence_valid"])
+                self.assertFalse(result["candidate_evidence_valid"])
+                self.assertTrue(result["errors"])
+
+    def test_candidate_process_failure_and_parity_failure_fail_release(self):
+        result = self.compare(process=process_results(candidate_exit=1, candidate_workload_exit=1))
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertFalse(result["candidate_evidence_valid"])
+        result = self.compare(process=process_results(parity_exit=1))
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertTrue(any("parity verifier" in error for error in result["errors"]))
+        result = self.compare(process=process_results(candidate_semantic_capture_exit=1))
+        self.assertFalse(result["release_evidence_valid"])
+
+    def test_provenance_mismatch_and_missing_evidence_fail_release(self):
+        for label, kwargs in (
+            ("missing provenance", {"provenance_": {}}),
+            ("baseline revision", {"provenance_": provenance(baseline_application_revision="9" * 40)}),
+            ("candidate revision", {"provenance_": provenance(candidate_application_revision="9" * 40)}),
+            ("lock hash", {"provenance_": provenance(composer_lock_sha256="9" * 64)}),
+            ("package hash", {"provenance_": provenance(package_lock_sha256="9" * 64)}),
+            ("migration mismatch", {"provenance_": provenance(baseline_migrations_sha256="9" * 64)}),
+            ("commerce revision", {"provenance_": provenance(shared_commerce_revision="9" * 40)}),
+            ("missing candidate report", {"candidate": {}}),
+            ("baseline missing", {"baseline": {}}),
+            ("missing candidate content", {"candidate_content": {}}),
+            ("missing candidate telemetry", {"telemetry": {}}),
+            ("missing schedule parity", {"semantic": {}}),
+            ("missing process", {"process": {}}),
+            ("missing baseline content", {"baseline_content": {}}),
+        ):
+            with self.subTest(label=label):
+                result = self.compare(**kwargs)
+                self.assertFalse(result["release_evidence_valid"], label)
+
+    def test_exact_fixture_and_metadata_are_required(self):
+        candidate = release_report(90, CAND_REV)
+        candidate["fixture_report"]["environment"] = {"tampered": True}
+        result = self.compare(candidate=candidate)
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertTrue(any("fixture" in error for error in result["errors"]))
+        baseline, candidate = release_report(100, BASE_REV), release_report(90, CAND_REV)
+        candidate["request_timeout_seconds"] = 60
+        result = self.compare(baseline=baseline, candidate=candidate)
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertIn("Unmatched request_timeout_seconds", result["errors"])
+        baseline, candidate = release_report(100, BASE_REV), release_report(90, CAND_REV)
+        candidate["fixture_report"]["counts"] = {}
+        result = self.compare(baseline=baseline, candidate=candidate)
+        self.assertFalse(result["release_evidence_valid"])
+
+    def test_baseline_missing_corrupt_or_wrong_revision_is_not_accepted(self):
+        candidate = release_report(90, CAND_REV)
+        for label, baseline in (
+            ("missing", {}),
+            ("corrupt", {"revision": BASE_REV}),
+            ("wrong revision", release_report(100, "9" * 40)),
+        ):
+            with self.subTest(label=label):
+                result = self.compare(baseline=baseline, candidate=candidate)
+                self.assertFalse(result["release_evidence_valid"])
+                self.assertFalse(result["full_parity"])
+
+    def test_small_regression_is_not_material_but_larger_regression_is_reported_not_hosted_gate(self):
+        candidate = release_report(150, CAND_REV)
+        result = self.compare(candidate=candidate)
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertEqual(result["material_regressions"], [])
+        candidate = release_report(151, CAND_REV)
+        result = self.compare(candidate=candidate)
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertEqual(result["material_regressions"], [
+            f"{name}/{metric}" for name in sorted(summary.EXPECTED_SCENARIOS)
+            for metric in ("p95_ms", "ttfb_p95_ms")
+        ])
+        self.assertFalse(result["scenarios"]["majlis-browse"]["faster"])
+        candidate = release_report(20, CAND_REV)
+        for row in candidate["concurrent"].values():
+            row["ttfb_p95_ms"] = 71
+        baseline = release_report(20, BASE_REV)
+        for row in baseline["concurrent"].values():
+            row["ttfb_p95_ms"] = 20
+        result = self.compare(baseline=baseline, candidate=candidate)
+        self.assertEqual(result["material_regressions"], [f"{name}/ttfb_p95_ms" for name in sorted(summary.EXPECTED_SCENARIOS)])
+
+    def test_relative_threshold_scales_and_applies_to_ttfb(self):
+        baseline = release_report(500, BASE_REV)
+        candidate = release_report(500, CAND_REV)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 600
+        result = self.compare(baseline=baseline, candidate=candidate)
+        self.assertNotIn("majlis-typo/ttfb_p95_ms", result["material_regressions"])
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
+        result = self.compare(baseline=baseline, candidate=candidate)
+        self.assertIn("majlis-typo/ttfb_p95_ms", result["material_regressions"])
+        self.assertIn("majlis-typo/ttfb_p95_ms", result["absolute_budget_misses"])
+
+    def test_performance_objective_misses_are_reported_but_not_hosted_hard_gate(self):
+        candidate = release_report(1100, CAND_REV)
+        result = self.compare(candidate=candidate)
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertEqual(result["objectives_status"], "missed")
+        self.assertEqual(len(result["objective_misses"]), 2 * len(summary.EXPECTED_SCENARIOS))
+        self.assertEqual(len(result["absolute_budget_misses"]), 2 * len(summary.EXPECTED_SCENARIOS))
+        candidate = release_report(90, CAND_REV)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
+        result = self.compare(candidate=candidate)
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertEqual(result["objective_misses"], ["majlis-typo/ttfb_p95_ms"])
+        self.assertEqual(result["objectives_status"], "missed")
+
+    def test_absolute_candidate_budgets_remain_visible_with_timeout_comparator(self):
+        baseline = timeout_report()
+        candidate = release_report(90, CAND_REV)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
+        result = self.compare(
+            baseline, candidate, baseline_content={}, logs={"server": "", "postgres": TIMEOUT_LOG},
+            process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
+        )
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertTrue(result["candidate_evidence_valid"])
+        self.assertEqual(result["objective_misses"], ["majlis-typo/ttfb_p95_ms"])
+        self.assertEqual(result["absolute_budget_misses"], ["majlis-typo/ttfb_p95_ms"])
+        self.assertIsNone(result["material_regressions"])
+
+    def test_incomplete_candidate_cannot_claim_absolute_or_release_acceptance(self):
+        candidate = release_report(90, CAND_REV)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = None
+        result = self.compare(candidate=candidate)
+        self.assertFalse(result["candidate_evidence_valid"])
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertIsNone(result["objective_misses"])
+        self.assertIsNone(result["absolute_budget_misses"])
+
+    def test_semantic_mismatch_or_missing_semantic_parity_fails_release(self):
+        baseline_semantic, candidate_semantic = semantic_reports()
+        candidate_semantic["cases"]["majlis-browse"]["rows"].reverse()
+        semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+        result = self.compare(semantic=semantic)
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertFalse(result["semantic_parity_valid"])
+        self.assertFalse(result["full_parity"])
+        self.assertTrue(result["semantic_parity"]["mismatches"])
+        baseline_semantic, candidate_semantic = semantic_reports()
+        baseline_semantic["cases"].pop("majlis-search")
+        baseline_semantic["errors"] = {"majlis-search": "canceling statement due to statement timeout"}
+        baseline_semantic["error_types"] = {"majlis-search": "statement_timeout"}
+        semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+        result = self.compare(semantic=semantic)
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertFalse(result["semantic_parity_valid"])
 
     def test_malformed_nested_evidence_is_structurally_rejected(self):
         for field, value in (("mixed_workload", None), ("first_pass", []), ("concurrent", None), ("concurrent", {"majlis-browse": 1})):
             with self.subTest(field=field, value=value):
-                baseline, candidate = self.report(100), self.report(90)
+                candidate = release_report(90, CAND_REV)
                 candidate[field] = value
-                evidence = summary.compare_reports(baseline, candidate, *self.evidence())
-                self.assertFalse(evidence["accepted"])
-                self.assertFalse(evidence["candidate_evidence_valid"])
-                self.assertTrue(evidence["errors"])
-
-    def test_small_regression_is_not_a_release_blocker_but_material_regression_is(self):
-        baseline, candidate = self.report(100), self.report(90)
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertTrue(result["accepted"])
-        candidate["concurrent"]["rujukan-search"]["p95_ms"] = 150
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertTrue(result["accepted"])
-        self.assertFalse(result["scenarios"]["rujukan-search"]["faster"])
-        candidate["concurrent"]["rujukan-search"]["p95_ms"] = 151
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertTrue(result["http_and_mixed_write_evidence_valid"])
-        self.assertFalse(result["accepted"])
-        self.assertEqual(result["material_regressions"], ["rujukan-search/p95_ms"])
-
-    def test_absolute_budget_cannot_be_rescued_by_faster_baseline(self):
-        baseline, candidate = self.report(1200), self.report(1100)
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertTrue(result["http_and_mixed_write_evidence_valid"])
-        self.assertFalse(result["accepted"])
-        self.assertEqual(len(result["absolute_budget_misses"]), 2 * len(summary.EXPECTED_SCENARIOS))
-        self.assertEqual(result["material_regressions"], [])
-
-    def test_relative_threshold_scales_and_applies_to_ttfb(self):
-        baseline, candidate = self.report(500), self.report(500)
-        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 600
-        self.assertTrue(summary.compare_reports(baseline, candidate, *self.evidence())["accepted"])
-        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertFalse(result["accepted"])
-        self.assertIn("majlis-typo/ttfb_p95_ms", result["material_regressions"])
-        self.assertIn("majlis-typo/ttfb_p95_ms", result["absolute_budget_misses"])
+                result = self.compare(candidate=candidate)
+                self.assertFalse(result["release_evidence_valid"])
+                self.assertFalse(result["candidate_evidence_valid"])
+                self.assertTrue(result["errors"])
 
     def test_schedule_evidence_is_mandatory_for_comparison(self):
-        baseline, candidate = self.report(100), self.report(90)
-        self.assertFalse(summary.compare_reports(baseline, candidate)["accepted"])
-        content, baseline_content = self.evidence()
-        content["empty_or_incomplete"] = 1
-        result = summary.compare_reports(baseline, candidate, content, baseline_content)
+        result = self.compare(candidate_content={})
         self.assertFalse(result["schedule_evidence_valid"])
-        self.assertFalse(result["accepted"])
+        self.assertFalse(result["release_evidence_valid"])
         self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
+        result = self.compare(telemetry={})
+        self.assertFalse(result["candidate_telemetry_valid"])
+        self.assertFalse(result["release_evidence_valid"])
 
     def test_normalized_comparator_content_is_mandatory(self):
-        baseline, candidate = self.report(100), self.report(90)
-        content, baseline_content = self.evidence()
-        for invalid in ({}, {**baseline_content, "observed": 23}, {**baseline_content, "empty_or_incomplete": 1}):
-            result = summary.compare_reports(baseline, candidate, content, invalid)
-            self.assertFalse(result["accepted"])
-            self.assertFalse(result["baseline_content_valid"])
-            self.assertIsNone(result["material_regressions"])
+        for invalid in ({}, {**schedule_content(), "observed": 807}, {**schedule_content(), "empty_or_incomplete": 1}):
+            with self.subTest(invalid=invalid):
+                baseline = release_report(100, BASE_REV)
+                result = self.compare(baseline=baseline, baseline_content=invalid)
+                self.assertFalse(result["release_evidence_valid"])
+                self.assertFalse(result["baseline_content_valid"])
+                self.assertEqual(result["comparator_status"], "invalid")
 
-    def test_absolute_candidate_budgets_remain_visible_with_incomplete_comparator(self):
-        candidate = self.report(90)
-        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
-        content, baseline_content = self.evidence()
-        baseline = self.report(100)
-        baseline["complete"] = False
-        baseline["concurrent"].pop("majlis-typo")
-        for comparator in (baseline, {}):
-            result = summary.compare_reports(comparator, candidate, content, baseline_content)
-            self.assertTrue(result["candidate_evidence_valid"])
-            self.assertFalse(result["accepted"])
-            self.assertIsNone(result["material_regressions"])
-            self.assertEqual(result["absolute_budget_misses"], ["majlis-typo/ttfb_p95_ms"])
+    def test_malformed_diagnostics_invalidate_release(self):
+        result = self.compare(diagnostic_errors=["candidate/majlis.json: Malformed execution plan"])
+        self.assertFalse(result["release_evidence_valid"])
+        self.assertIn("candidate/majlis.json: Malformed execution plan", result["errors"])
 
-    def test_incomplete_candidate_cannot_claim_absolute_acceptance(self):
-        baseline, candidate = self.report(100), self.report(90)
-        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = None
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertFalse(result["candidate_evidence_valid"])
-        self.assertFalse(result["accepted"])
-        self.assertIsNone(result["absolute_budget_misses"])
+    def test_controlled_strict_mode_certifies_only_explicit_complete_repeated_controlled_evidence(self):
+        evidence = controlled_evidence_data()
+        result = self.compare(controlled=True, controlled_evidence=evidence)
+        self.assertTrue(result["release_evidence_valid"], result["errors"])
+        self.assertTrue(result["controlled_certification"]["performed"])
+        self.assertEqual(result["controlled_certification"]["status"], "certified")
+        self.assertTrue(result["controlled_certification"]["accepted"])
+        self.assertEqual(result["controlled_certification"]["errors"], [])
 
-    def test_missing_errors_and_mismatched_fixture_fail(self):
-        baseline, candidate = self.report(100), self.report(90)
-        candidate["concurrent"].pop("majlis-jawi")
-        candidate["mixed_workload"]["successful_write_batches"] = 0
-        candidate["fixture_report"] = {}
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertFalse(result["http_and_mixed_write_evidence_valid"])
-        self.assertFalse(result["accepted"])
-        self.assertIn("Unmatched fixture_report", result["errors"])
+    def test_controlled_strict_mode_keeps_hosted_or_incomplete_attestation_unverified(self):
+        base = controlled_evidence_data()
+        cases = [
+            None,
+            {},
+            {**base, "runner_class": "github_hosted"},
+            {**base, "hosted_runner": True},
+            {**base, "hardware": {}},
+            {**base, "runtime": None},
+            {**base, "repetitions": 2, "repetitions_completed": 2, "repetition_summaries": base["repetition_summaries"][:2]},
+            {**base, "repetitions": 3, "repetitions_completed": 2},
+            {**base, "baseline_revision": "9" * 40},
+            {**base, "candidate_revision": "9" * 40},
+            {**base, "tier": "growth"},
+            {**base, "policy_version": "old"},
+            {**base, "repetition_summaries": []},
+            {**base, "repetition_summaries": base["repetition_summaries"][:2]},
+            {**base, "repetition_summaries": [
+                {**base["repetition_summaries"][0], "full_parity": False},
+                *base["repetition_summaries"][1:],
+            ]},
+            {**base, "repetition_summaries": [
+                {**base["repetition_summaries"][0], "latency_comparison_sha256": "bad"},
+                *base["repetition_summaries"][1:],
+            ]},
+        ]
+        for evidence in cases:
+            with self.subTest(evidence=evidence):
+                result = self.compare(controlled=True, controlled_evidence=evidence)
+                self.assertFalse(result["controlled_certification"]["performed"])
+                self.assertEqual(result["controlled_certification"]["status"], "unverified")
+                self.assertFalse(result["controlled_certification"]["accepted"])
+                self.assertTrue(result["controlled_certification"]["errors"])
 
-    def test_identically_invalid_metadata_cannot_pass(self):
-        for key, value in (("counts", {}), ("reference_clock", "2026-12-08T00:00:00"), ("environment", {})):
-            with self.subTest(key=key):
-                baseline, candidate = self.report(100), self.report(90)
-                for report in (baseline, candidate):
-                    report["fixture_report"][key] = value
-                result = summary.compare_reports(baseline, candidate, *self.evidence())
-                self.assertFalse(result["http_and_mixed_write_evidence_valid"])
-                self.assertIsNone(result["material_regressions"])
-                self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
+    def test_controlled_strict_mode_rejects_objective_misses_regressions_and_incomplete_evidence(self):
+        evidence = controlled_evidence_data(runner_class="controlled_self_hosted")
+        candidate = release_report(1100, CAND_REV)
+        result = self.compare(candidate=candidate, controlled=True, controlled_evidence=evidence)
+        self.assertTrue(result["controlled_certification"]["performed"])
+        self.assertEqual(result["controlled_certification"]["status"], "failed")
+        self.assertTrue(any("missed existing performance objectives" in error for error in result["controlled_certification"]["errors"]))
+        candidate = release_report(151, CAND_REV)
+        result = self.compare(candidate=candidate, controlled=True, controlled_evidence=evidence)
+        self.assertEqual(result["controlled_certification"]["status"], "failed")
+        self.assertTrue(any("material regressions" in error for error in result["controlled_certification"]["errors"]))
+        baseline = timeout_report()
+        result = self.compare(
+            baseline, release_report(90, CAND_REV), baseline_content={},
+            logs={"server": "", "postgres": TIMEOUT_LOG},
+            process=process_results(baseline_exit=1, baseline_workload_exit=1, baseline_content_exit=1),
+            controlled=True, controlled_evidence=evidence,
+        )
+        self.assertFalse(result["controlled_certification"]["accepted"])
+        self.assertTrue(any("complete matched comparator" in error for error in result["controlled_certification"]["errors"]))
+        baseline_semantic, candidate_semantic = semantic_reports()
+        baseline_semantic["cases"].pop("majlis-nearby")
+        baseline_semantic["errors"] = {"majlis-nearby": "canceling statement due to statement timeout"}
+        baseline_semantic["error_types"] = {"majlis-nearby": "statement_timeout"}
+        semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+        result = self.compare(semantic=semantic, controlled=True, controlled_evidence=evidence)
+        self.assertEqual(result["controlled_certification"]["status"], "failed")
+        self.assertTrue(any("complete semantic parity" in error for error in result["controlled_certification"]["errors"]))
 
-    def test_mismatched_deadlines_and_inconsistent_batch_evidence_fail(self):
-        baseline, candidate = self.report(100), self.report(90)
-        candidate["request_timeout_seconds"] = 60
-        candidate["missing_concurrent_requests"] = 1
-        candidate["mixed_workload"]["batches"][0]["success"] = False
-        result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertFalse(result["http_and_mixed_write_evidence_valid"])
-        self.assertIn("Unmatched request_timeout_seconds", result["errors"])
-        self.assertIn("candidate: incorrect total request count", result["errors"])
-        self.assertIn("candidate: invalid individual write evidence", result["errors"])
+    def test_controlled_repetition_files_are_hash_bound_and_strict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            evidence = controlled_evidence_data()
+            for index in range(1, 4):
+                folder = root / "repetitions" / str(index)
+                folder.mkdir(parents=True)
+                repetition = {
+                    "release_evidence_valid": True,
+                    "candidate_evidence_valid": True,
+                    "dependency_provenance_valid": True,
+                    "semantic_parity_valid": True,
+                    "semantic_parity_scope": "complete",
+                    "comparator_status": "complete",
+                    "comparison_scope": "complete",
+                    "full_parity": True,
+                    "objectives_status": "within_target",
+                    "objective_misses": [],
+                    "material_regressions": [],
+                    "baseline_revision": BASE_REV,
+                    "candidate_revision": CAND_REV,
+                    "tier": "baseline",
+                }
+                payload = (json.dumps(repetition) + "\n").encode()
+                (folder / "latency-comparison.json").write_bytes(payload)
+                evidence["repetition_summaries"][index - 1]["latency_comparison_sha256"] = summary.hashlib.sha256(payload).hexdigest()
+            self.assertEqual(summary._controlled_repetition_file_errors(root, evidence), [])
+            (root / "repetitions" / "2" / "latency-comparison.json").write_text(
+                json.dumps({**repetition, "full_parity": False}) + "\n"
+            )
+            self.assertTrue(summary._controlled_repetition_file_errors(root, evidence))
+            (root / "repetitions" / "2" / "latency-comparison.json").unlink()
+            self.assertTrue(summary._controlled_repetition_file_errors(root, evidence))
+
+    def test_controlled_evidence_preparation_requires_strict_repetitions_and_hosted_unverified(self):
+        helper = pathlib.Path(__file__).with_name("prepare-controlled-discovery-evidence.py")
+        with tempfile.TemporaryDirectory() as directory:
+            output = pathlib.Path(directory)
+            environment = {
+                "cpu_count": 8,
+                "cpu": "test cpu",
+                "memory": "16 GB",
+                "disk": "100 GB",
+                "platform": "Linux",
+                "php": "PHP 8.6",
+                "frankenphp": "FrankenPHP",
+                "frankenphp_sha256": "a" * 64,
+                "app_server": "Octane",
+                "cache": "Redis",
+            }
+            (output / "environment.json").write_text(json.dumps(environment) + "\n")
+            for index in range(1, 4):
+                folder = output / "repetitions" / str(index)
+                folder.mkdir(parents=True)
+                result = {
+                    "policy_version": summary.POLICY["POLICY_VERSION"],
+                    "release_evidence_valid": True,
+                    "candidate_evidence_valid": True,
+                    "dependency_provenance_valid": True,
+                    "semantic_parity_valid": True,
+                    "semantic_parity_scope": "complete",
+                    "comparator_status": "complete",
+                    "comparison_scope": "complete",
+                    "full_parity": True,
+                    "objectives_status": "within_target",
+                    "objective_misses": [],
+                    "material_regressions": [],
+                    "baseline_revision": BASE_REV,
+                    "candidate_revision": CAND_REV,
+                    "tier": "baseline",
+                }
+                (folder / "latency-comparison.json").write_text(json.dumps(result) + "\n")
+            command = [
+                sys.executable, str(helper), "--output-dir", str(output), "--repetitions", "3",
+                "--runner-class", "controlled_local", "--environment", str(output / "environment.json"),
+                "--baseline-revision", BASE_REV, "--candidate-revision", CAND_REV, "--tier", "baseline",
+            ]
+            env = {**os.environ, "RUNNER_ENVIRONMENT": "self-hosted"}
+            success = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(success.returncode, 0, success.stderr + success.stdout)
+            evidence = json.loads((output / "controlled-evidence.json").read_text())
+            self.assertEqual(evidence["repetitions_completed"], 3)
+            self.assertEqual(len(evidence["repetition_summaries"]), 3)
+            self.assertFalse(evidence["hosted_runner"])
+            self.assertEqual(evidence["hardware"]["cpu_count"], 8)
+            self.assertEqual(evidence["runtime"]["php"], "PHP 8.6")
+            self.assertEqual(summary._controlled_repetition_file_errors(output, evidence), [])
+            hosted = subprocess.run(command, env={**env, "RUNNER_ENVIRONMENT": "github-hosted"},
+                                    capture_output=True, text=True, check=False)
+            self.assertNotEqual(hosted.returncode, 0)
+            (output / "repetitions" / "1" / "latency-comparison.json").write_text(
+                json.dumps({**result, "objectives_status": "missed"}) + "\n"
+            )
+            failed = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+            self.assertNotEqual(failed.returncode, 0)
+
+    def test_summary_main_requires_fixture_plans_and_writes_structured_release_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            active_fixture = fixture("baseline")
+            baseline = release_report(100, BASE_REV)
+            candidate = release_report(90, CAND_REV)
+            baseline_semantic, candidate_semantic = semantic_reports()
+            semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
+            commerce = pathlib.Path(".github/commerce-revision").read_text(encoding="utf-8").strip()
+            expected = {
+                "baseline_revision": BASE_REV,
+                "candidate_revision": CAND_REV,
+                "comparison_kind": "normalized",
+                "commerce_revision": commerce,
+                "composer_lock_sha256": summary._sha256(pathlib.Path("composer.lock")),
+                "package_lock_sha256": summary._sha256(pathlib.Path("package-lock.json")),
+                "migrations_sha256": summary._migrations_sha256(pathlib.Path(".")),
+            }
+            active_provenance = provenance(
+                shared_commerce_revision=commerce,
+                baseline_original_commerce_revision=commerce,
+                composer_lock_sha256=expected["composer_lock_sha256"],
+                package_lock_sha256=expected["package_lock_sha256"],
+                candidate_migrations_sha256=expected["migrations_sha256"],
+                baseline_migrations_sha256=expected["migrations_sha256"],
+            )
+            artifacts = {
+                "fixture.json": active_fixture,
+                "baseline-http.json": baseline,
+                "candidate-http.json": candidate,
+                "baseline-schedule-content.json": schedule_content(),
+                "candidate-schedule-content.json": schedule_content(),
+                "candidate-schedule-telemetry.json": schedule_telemetry(),
+                "dependency-provenance.json": active_provenance,
+                "result.json": process_results(),
+                "schedule-parity.json": semantic,
+                "baseline-server.log": "",
+                "baseline-postgres.log": "",
+            }
+            for name, value in artifacts.items():
+                (root / name).write_text(json.dumps(value) + "\n")
+            (root / "scenarios.tsv").write_text(
+                "".join(f"{case['id']}\t{benchmark.case_path(case)}\n" for case in benchmark.discovery_cases())
+            )
+            env = {
+                "BASELINE_REVISION": BASE_REV,
+                "DISCOVERY_CANDIDATE_REVISION": CAND_REV,
+                "PATH": os.environ["PATH"],
+            }
+            with patch.object(sys, "argv", ["summary", str(root)]), patch.dict(os.environ, env, clear=False), patch("builtins.print"):
+                self.assertEqual(summary.main(), 0)
+            evidence = json.loads((root / "latency-comparison.json").read_text())
+            self.assertTrue(evidence["release_evidence_valid"], evidence["errors"])
+            self.assertEqual(evidence["controlled_certification"]["status"], "unverified")
+            plans = root / "candidate-plans"
+            plans.mkdir()
+            (plans / "majlis-browse.json").write_text("null\n")
+            with patch.object(sys, "argv", ["summary", str(root)]), patch.dict(os.environ, env, clear=False), patch("builtins.print"):
+                self.assertEqual(summary.main(), 0)
+            evidence = json.loads((root / "latency-comparison.json").read_text())
+            self.assertFalse(evidence["release_evidence_valid"])
+            self.assertTrue(evidence["diagnostic_errors"])
+            self.assertTrue(evidence["candidate_evidence_valid"])
+            # Missing required plan diagnostics fail when explicitly requested.
+            (plans / "majlis-browse.json").unlink()
+            env["DISCOVERY_DIAGNOSTICS"] = "true"
+            with patch.object(sys, "argv", ["summary", str(root)]), patch.dict(os.environ, env, clear=False), patch("builtins.print"):
+                self.assertEqual(summary.main(), 0)
+            evidence = json.loads((root / "latency-comparison.json").read_text())
+            self.assertFalse(evidence["release_evidence_valid"])
+            self.assertTrue(any("missing required execution-plan evidence" in error for error in evidence["diagnostic_errors"]))
+            # Candidate and seeded fixture must match exactly.
+            env["DISCOVERY_DIAGNOSTICS"] = "false"
+            tampered = copy.deepcopy(candidate)
+            tampered["fixture_report"]["environment"] = {"different": True}
+            (root / "candidate-http.json").write_text(json.dumps(tampered) + "\n")
+            with patch.object(sys, "argv", ["summary", str(root)]), patch.dict(os.environ, env, clear=False), patch("builtins.print"):
+                self.assertEqual(summary.main(), 0)
+            evidence = json.loads((root / "latency-comparison.json").read_text())
+            self.assertFalse(evidence["release_evidence_valid"])
 
 
 class CacheProfileTest(unittest.TestCase):
@@ -363,6 +1340,275 @@ class CacheProfileTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             profile.policy.budgets_for("unknown", "warm")
 
+    def test_profile_acceptance_includes_content_gate_and_unverified_certification(self):
+        content = {"accepted": True, "expected": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"],
+                   "observed": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "invalid": 0, "empty_or_incomplete": 0}
+        report = {"accepted": True, "samples_per_scenario": 2, "errors": []}
+        finalized = schedule_evidence.finalize_profile(dict(report, errors=[]), content)
+        self.assertTrue(finalized["accepted"])
+        self.assertEqual(finalized["controlled_certification"]["status"], "unverified")
+        self.assertFalse(schedule_evidence.finalize_profile(dict(report, errors=[]), {})["accepted"])
+        self.assertFalse(schedule_evidence.finalize_profile(dict(report, accepted=False, errors=[]), content)["accepted"])
+
+
+class ShellOrchestrationTest(unittest.TestCase):
+    scripts_dir = pathlib.Path(__file__).resolve().parent
+    real_python = shutil.which("python3")
+
+    def run_orchestrator(self, env_overrides=None):
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            workspace = base / "workspace"
+            baseline = base / "ilmu360-baseline"
+            for checkout in (workspace, baseline):
+                checkout.mkdir()
+                (checkout / "public").mkdir()
+                (checkout / "public/frankenphp-worker.php").write_text("<?php\n")
+                binary = checkout / "frankenphp"
+                binary.write_text("#!/bin/sh\nsleep 300\n")
+                binary.chmod(0o755)
+                for arguments in (["git", "init", "-q"], ["git", "config", "user.email", "test@example.com"],
+                                  ["git", "config", "user.name", "Test"], ["git", "add", "public/frankenphp-worker.php", "frankenphp"],
+                                  ["git", "commit", "-qm", "fixture"]):
+                    subprocess.run(arguments, cwd=checkout, check=True, capture_output=True)
+            os.symlink(self.scripts_dir, workspace / "scripts")
+            runner_temp = base / "runner-temp"
+            output = runner_temp / "discovery"
+            output.mkdir(parents=True)
+            (output / "fixture.json").write_text(json.dumps(fixture("baseline")) + "\n")
+            call_log = base / "calls.log"
+            bin_dir = base / "bin"
+            bin_dir.mkdir()
+            stubs = {
+                "php": """#!/usr/bin/env bash
+if [[ "$*" == *"capture-discovery-schedule-parity.php"* ]]; then
+    output="${!#}"
+    printf '{}' > "$output"
+    if [[ "$*" == *"baseline-schedule-parity.json"* ]]; then
+        echo "php-parity-baseline" >> "$FAKE_CALL_LOG"
+        exit "${FAKE_BASELINE_SEMANTIC_EXIT:-0}"
+    fi
+    echo "php-parity-candidate" >> "$FAKE_CALL_LOG"
+    exit "${FAKE_CANDIDATE_SEMANTIC_EXIT:-0}"
+fi
+if [[ "$*" == *"artisan cache:clear"* ]]; then
+    echo "php-cache-clear" >> "$FAKE_CALL_LOG"
+fi
+exit 0
+""",
+                "python3": f"""#!/usr/bin/env bash
+script="$1"; shift
+case "$script" in
+  *benchmark-public-discovery.py)
+    if [[ "$*" == *"--list-cases"* ]]; then
+      exec "{self.real_python}" "$script" "$@"
+    fi
+    output=""
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == "--output" ]]; then output="$2"; shift 2; else shift; fi
+    done
+    if [[ "$output" == *baseline-http.json ]]; then
+      echo "benchmark-baseline" >> "$FAKE_CALL_LOG"
+      printf '{{}}' > "$output"
+      exit "${{FAKE_BASELINE_EXIT:-0}}"
+    fi
+    echo "benchmark-candidate" >> "$FAKE_CALL_LOG"
+    printf '{{}}' > "$output"
+    exit "${{FAKE_CANDIDATE_EXIT:-0}}"
+    ;;
+  *verify-discovery-benchmark.py)
+    mode="$1"; shift
+    if [[ "$mode" == "rendered-http" ]]; then
+      destination="$2"
+      printf '{{}}' > "$destination"
+      if [[ "$destination" == *baseline* ]]; then exit "${{FAKE_BASELINE_CONTENT_EXIT:-0}}"; fi
+      exit "${{FAKE_CANDIDATE_CONTENT_EXIT:-0}}"
+    elif [[ "$mode" == "http" ]]; then
+      printf '{{}}' > "$2"
+      exit 0
+    elif [[ "$mode" == "parity" ]]; then
+      printf '{{}}' > "$2"
+      echo "verify-parity" >> "$FAKE_CALL_LOG"
+      exit "${{FAKE_PARITY_EXIT:-0}}"
+    fi
+    ;;
+esac
+exit 0
+""",
+                "docker": """#!/usr/bin/env bash
+if [[ "$1" == "exec" ]]; then
+    echo "docker-exec" >> "$FAKE_CALL_LOG"
+    exit 0
+fi
+if [[ "$1" == "logs" ]]; then
+    echo "docker-logs" >> "$FAKE_CALL_LOG"
+    if [[ "${FAKE_DOCKER_LOGS_FAIL:-0}" == 1 ]]; then exit 1; fi
+    printf '%s' "${FAKE_POSTGRES_LOGS:-}"
+    exit 0
+fi
+exit 0
+""",
+                "psql": """#!/usr/bin/env bash
+arguments="$*"
+if [[ "$arguments" == *"select count(*) from persons"* ]]; then
+    printf '1\\n'
+    exit 0
+fi
+if [[ "$arguments" == *"pg_stat_activity"* ]]; then
+    printf '2026-12-16 13:00:00+00,1,1,0\\n'
+    exit 0
+fi
+if [[ "$arguments" == *"UPDATE persons"* ]]; then
+    echo "psql-reset" >> "$FAKE_CALL_LOG"
+fi
+exit "${FAKE_PSQL_EXIT:-0}"
+""",
+                "curl": "#!/usr/bin/env bash\nexit 0\n",
+            }
+            for name, content in stubs.items():
+                path = bin_dir / name
+                path.write_text(content)
+                path.chmod(0o755)
+            env = {
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "GITHUB_ACTIONS": "true",
+                "APP_ENV": "testing",
+                "DB_DATABASE": "ilmu360_discovery_benchmark",
+                "PGHOST": "127.0.0.1",
+                "DB_HOST": "127.0.0.1",
+                "APP_URL": "http://127.0.0.1:8099",
+                "GITHUB_WORKSPACE": str(workspace),
+                "RUNNER_TEMP": str(runner_temp),
+                "REDIS_CONTAINER": "redis-test",
+                "POSTGRES_CONTAINER": "postgres-test",
+                "TIER": "baseline",
+                "DISCOVERY_PROFILE_ONLY": "false",
+                "DISCOVERY_DIAGNOSTICS": "false",
+                "DISCOVERY_FULL_COMPARATOR_DIAGNOSTICS": "false",
+                "FAKE_CALL_LOG": str(call_log),
+                "FAKE_BASELINE_EXIT": "0",
+                "FAKE_BASELINE_CONTENT_EXIT": "0",
+                "FAKE_BASELINE_SEMANTIC_EXIT": "0",
+                "FAKE_CANDIDATE_EXIT": "0",
+                "FAKE_CANDIDATE_CONTENT_EXIT": "0",
+                "FAKE_CANDIDATE_SEMANTIC_EXIT": "0",
+                "FAKE_PARITY_EXIT": "0",
+                "FAKE_DOCKER_LOGS_FAIL": "0",
+                "FAKE_POSTGRES_LOGS": "",
+                "PGOPTIONS": "",
+            }
+            env.update(env_overrides or {})
+            process = subprocess.run(
+                ["bash", str(self.scripts_dir / "compare-public-discovery.sh")],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+            result = json.loads((output / "result.json").read_text())
+            calls = call_log.read_text().splitlines() if call_log.exists() else []
+            return result, calls
+
+    def test_baseline_timeout_captures_typed_failure_resets_state_and_continues_candidate(self):
+        result, calls = self.run_orchestrator({
+            "FAKE_BASELINE_EXIT": "1",
+            "FAKE_BASELINE_CONTENT_EXIT": "1",
+            "FAKE_BASELINE_SEMANTIC_EXIT": "1",
+            "FAKE_POSTGRES_LOGS": TIMEOUT_LOG,
+        })
+        self.assertEqual(result, {
+            "baseline_exit": 1,
+            "baseline_workload_exit": 1,
+            "baseline_checks_exit": 0,
+            "baseline_content_exit": 1,
+            "baseline_semantic_capture_exit": 1,
+            "candidate_exit": 0,
+            "candidate_workload_exit": 0,
+            "candidate_checks_exit": 0,
+            "candidate_semantic_capture_exit": 0,
+            "parity_exit": 0,
+            "diagnostics_exit": 0,
+        })
+        baseline_index = calls.index("benchmark-baseline")
+        candidate_index = calls.index("benchmark-candidate")
+        self.assertLess(baseline_index, candidate_index)
+        resets_between = [index for index, call in enumerate(calls)
+                          if call == "psql-reset" and baseline_index < index < candidate_index]
+        self.assertTrue(resets_between)
+        self.assertIn("docker-exec", calls[baseline_index:candidate_index])
+        self.assertLess(candidate_index, calls.index("php-parity-baseline"))
+        self.assertLess(calls.index("php-parity-baseline"), calls.index("php-parity-candidate"))
+        self.assertLess(calls.index("php-parity-candidate"), calls.index("verify-parity"))
+
+    def test_candidate_failure_is_preserved_as_staged_evidence_without_hiding_collection(self):
+        result, calls = self.run_orchestrator({
+            "FAKE_CANDIDATE_EXIT": "1",
+            "FAKE_CANDIDATE_CONTENT_EXIT": "1",
+            "FAKE_CANDIDATE_SEMANTIC_EXIT": "1",
+        })
+        self.assertEqual(result["baseline_exit"], 0)
+        self.assertEqual(result["candidate_workload_exit"], 1)
+        self.assertEqual(result["candidate_checks_exit"], 1)
+        self.assertEqual(result["candidate_exit"], 1)
+        self.assertEqual(result["candidate_semantic_capture_exit"], 1)
+        self.assertIn("benchmark-candidate", calls)
+        self.assertIn("verify-parity", calls)
+
+    def test_infrastructure_failure_is_not_collapsed_into_workload_failure(self):
+        result, calls = self.run_orchestrator({"FAKE_DOCKER_LOGS_FAIL": "1"})
+        self.assertEqual(result["baseline_workload_exit"], 0)
+        self.assertEqual(result["baseline_content_exit"], 0)
+        self.assertEqual(result["baseline_checks_exit"], 1)
+        self.assertEqual(result["baseline_exit"], 1)
+        self.assertEqual(result["candidate_checks_exit"], 1)
+        self.assertEqual(result["candidate_exit"], 1)
+        self.assertIn("benchmark-candidate", calls)
+        self.assertIn("verify-parity", calls)
+
+    def test_parity_failure_and_semantic_capture_failure_are_retained_after_both_trials(self):
+        result, calls = self.run_orchestrator({"FAKE_PARITY_EXIT": "1", "FAKE_BASELINE_SEMANTIC_EXIT": "1"})
+        self.assertEqual(result["parity_exit"], 1)
+        self.assertEqual(result["baseline_semantic_capture_exit"], 1)
+        self.assertEqual(result["candidate_exit"], 0)
+        self.assertIn("benchmark-candidate", calls)
+        self.assertIn("verify-parity", calls)
+
+    def test_shell_syntax_and_no_short_circuit_marker(self):
+        script_path = self.scripts_dir / "compare-public-discovery.sh"
+        for path in (script_path, self.scripts_dir / "run-controlled-discovery-benchmark.sh",
+                     self.scripts_dir / "verify-discovery-backup-restore.sh"):
+            syntax = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, check=False)
+            self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        script = script_path.read_text()
+        self.assertNotIn("normalized_comparator_failed", script)
+        self.assertNotIn("if [[ \"$baseline_status\" -ne 0 ]]; then", script)
+
+    def test_controlled_runner_refuses_hosted_github_runner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            workspace = base / "workspace"
+            workspace.mkdir()
+            output = base / "runner-temp" / "discovery"
+            output.mkdir(parents=True)
+            (output / "fixture.json").write_text("{}")
+            (output / "environment.json").write_text("{}")
+            process = subprocess.run(
+                ["bash", str(self.scripts_dir / "run-controlled-discovery-benchmark.sh")],
+                env={
+                    "PATH": os.environ["PATH"],
+                    "GITHUB_ACTIONS": "true",
+                    "APP_ENV": "testing",
+                    "DB_DATABASE": "ilmu360_discovery_benchmark",
+                    "GITHUB_WORKSPACE": str(workspace),
+                    "RUNNER_TEMP": str(base / "runner-temp"),
+                    "RUNNER_ENVIRONMENT": "github-hosted",
+                    "DISCOVERY_REPETITIONS": "3",
+                    "DISCOVERY_RUNNER_CLASS": "controlled_local",
+                    "TIER": "baseline",
+                    "BASELINE_REVISION": BASE_REV,
+                },
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            self.assertIn("Hosted GitHub runners cannot emit controlled-hardware certification", process.stderr)
 
 
 class WriterInventoryTest(unittest.TestCase):
@@ -403,7 +1649,6 @@ class WriterInventoryTest(unittest.TestCase):
         ])
         self.assertNotIn("tests/Feature/Test.php", references)
 
-
     def test_inventory_scans_canonical_resource_claims_exports_and_quiet_table_writes(self):
         files = {
             "packages/events/src/Features/Catalog/feature.json": json.dumps({
@@ -439,7 +1684,6 @@ class WriterInventoryTest(unittest.TestCase):
         self.assertNotIn("packages/unrelated/src/Normal.php", candidates)
         self.assertIn("packages/unrelated/src/Caller.php", {row["source"] for row in report["export_reference_candidates"]})
 
-
     def test_rejects_obsolete_manifest_ownership_map(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
@@ -450,114 +1694,6 @@ class WriterInventoryTest(unittest.TestCase):
             with patch.object(writer_inventory, "git", return_value=path + "\0"):
                 with self.assertRaisesRegex(ValueError, "Invalid canonical resource ownership"):
                     writer_inventory.inventory(root)
-
-
-schedule_spec = importlib.util.spec_from_file_location("schedule_evidence", pathlib.Path(__file__).with_name("verify-discovery-benchmark.py"))
-schedule_evidence = importlib.util.module_from_spec(schedule_spec)
-schedule_spec.loader.exec_module(schedule_evidence)
-
-
-class DiscoveryBenchmarkEvidenceTest(unittest.TestCase):
-    def test_profile_acceptance_includes_content_gate(self):
-        content = {"accepted": True, "expected": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "observed": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "invalid": 0, "empty_or_incomplete": 0}
-        report = {"accepted": True, "samples_per_scenario": 2, "errors": []}
-        self.assertTrue(schedule_evidence.finalize_profile(dict(report, errors=[]), content)["accepted"])
-        self.assertFalse(schedule_evidence.finalize_profile(dict(report, errors=[]), {})["accepted"])
-        self.assertFalse(schedule_evidence.finalize_profile(dict(report, accepted=False, errors=[]), content)["accepted"])
-
-    def test_semantic_parity_requires_exact_order_totals_and_complete_cases(self):
-        import copy
-        row = {"event_id": "event", "occurrence_id": "occurrence", "title": "Title",
-               "starts_at": "2026-12-09T00:00:00Z", "ends_at": None, "session_ids": [],
-               "effective_venue_id": "venue", "effective_distance_km": None}
-        report = {"revision": "baseline", "reference_clock": "2026-12-08T00:00:00+00:00", "errors": {}, "nearby_native_distance_verified": True,
-                  "cases": {name: {"page": 2 if name == "majlis-page-2" else 1, "per_page": 12,
-                                   "total": 24, "rows": [{**row, "occurrence_id": str(i),
-                                             "effective_distance_km": float(i) if name == "majlis-nearby" else None}
-                                            for i in range(12)]}
-                            for name in schedule_evidence.SCHEDULE_SCENARIOS}}
-        candidate = copy.deepcopy(report)
-        candidate["revision"] = "candidate"
-        candidate["nearby_oracle"] = {"verified": True, "total": 24, "pages": 2, "verified_rows": 24,
-                                      "ordered_occurrence_ids": [str(i) for i in range(24)]}
-        candidate["international_nearby_oracle"] = {"verified": True, "country_code": "SG", "rollback_verified": True,
-                                                    "moved_venue_addresses": 20, "cross_country_occurrences": 30,
-                                                    "total": 24, "pages": 2, "verified_rows": 24, "first_page_ms": 20.0}
-        compare = lambda: schedule_evidence.compare_semantics(report, candidate, "baseline", "candidate")
-        self.assertTrue(compare()["accepted"])
-        candidate["nearby_oracle"]["total"] = 23
-        self.assertFalse(compare()["accepted"])
-        candidate["nearby_oracle"]["total"] = 24
-        candidate["nearby_oracle"]["verified_rows"] = 12
-        self.assertFalse(compare()["accepted"])
-        candidate["nearby_oracle"]["verified_rows"] = 24
-        candidate["international_nearby_oracle"]["rollback_verified"] = False
-        self.assertFalse(compare()["accepted"])
-        candidate["international_nearby_oracle"]["rollback_verified"] = True
-        candidate["nearby_oracle"]["ordered_occurrence_ids"].reverse()
-        self.assertFalse(compare()["accepted"])
-        candidate["nearby_oracle"]["ordered_occurrence_ids"].reverse()
-        candidate["cases"]["majlis-browse"]["rows"].reverse()
-        self.assertEqual(compare()["mismatches"], ["majlis-browse"])
-        candidate["cases"]["majlis-browse"]["rows"].reverse()
-        candidate["cases"]["majlis-browse"]["total"] = 25
-        self.assertFalse(compare()["accepted"])
-        candidate["cases"]["majlis-browse"]["total"] = 24
-        candidate["cases"]["majlis-nearby"]["rows"][0]["effective_distance_km"] = 0.1
-        self.assertEqual(compare()["mismatches"], ["majlis-nearby"])
-        candidate["cases"]["majlis-nearby"]["rows"][0]["effective_distance_km"] = 0.0
-        candidate["nearby_native_distance_verified"] = False
-        self.assertFalse(compare()["accepted"])
-        candidate["nearby_native_distance_verified"] = True
-        candidate["cases"].pop("majlis-nearby")
-        self.assertFalse(compare()["accepted"])
-        self.assertTrue(compare()["errors"])
-
-    def test_semantic_evidence_rejects_malformed_case_collections_without_raising(self):
-        for cases in (None, 1, [], ["majlis-browse"], "bad"):
-            with self.subTest(cases=cases):
-                baseline = {"revision": "before", "reference_clock": "clock", "errors": {}, "cases": cases}
-                candidate = {"revision": "after", "reference_clock": "clock", "errors": {}, "cases": cases}
-                result = schedule_evidence.compare_semantics(baseline, candidate, "before", "after")
-                self.assertFalse(result["accepted"])
-                self.assertEqual(result["compared_cases"], [])
-                self.assertTrue(result["errors"])
-
-    def test_rendered_schedule_evidence_is_shared_and_rejects_empty_or_duplicate_cards(self):
-        import gzip
-        card = b'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-000000000001">'
-        page = b"".join(f'<article wire:key="schedule-occurrence-01900000-0000-7000-8000-{index:012x}">'.encode()
-                        for index in range(1, 13))
-        self.assertEqual(benchmark.schedule_content(page, ""), "valid")
-        self.assertEqual(benchmark.schedule_content(gzip.compress(page), "gzip"), "valid")
-        self.assertEqual(benchmark.schedule_content(b"<article>empty</article>", ""), "empty")
-        self.assertEqual(benchmark.schedule_content(card, ""), "invalid")
-        self.assertEqual(benchmark.schedule_content(page + card, ""), "invalid")
-        self.assertEqual(benchmark.schedule_content(b"not a gzip stream", "gzip"), "invalid")
-        self.assertEqual(benchmark.schedule_content(page.replace(b"01900000", b"--------"), ""), "empty")
-        counts = {"valid": 1, "invalid": 0, "empty": 0}
-        report = {group: {name: {"requests": 1, "schedule_content": dict(counts)}
-                          for name in schedule_evidence.SCHEDULE_SCENARIOS}
-                  for group in ("first_pass", "concurrent")}
-        expected = 2 * len(schedule_evidence.SCHEDULE_SCENARIOS)
-        self.assertTrue(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
-        report["concurrent"]["majlis-nearby"]["schedule_content"] = {"valid": 0, "invalid": 0, "empty": 1}
-        self.assertFalse(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
-        report["concurrent"].pop("majlis-nearby")
-        self.assertFalse(schedule_evidence.verify_rendered_http(report, expected)["accepted"])
-
-    def test_requires_complete_nonempty_hydration(self):
-        context = {"surface": "majlis", "engine": "postgresql", "selected_count": 12,
-                   "hydrated_count": 12, "zero_results": False}
-
-        def log(**changes):
-            return "Discovery schedule performance " + json.dumps({**context, **changes})
-
-        self.assertTrue(schedule_evidence.verify_http([log(), log()], 2)["accepted"])
-        for rows in ([log()], [log(), log(selected_count=0, hydrated_count=0, zero_results=True)],
-                     [log(), log(hydrated_count=0)], [log(), log(hydrated_count=11)],
-                     [log(), "Discovery schedule performance invalid"]):
-            self.assertFalse(schedule_evidence.verify_http(rows, 2)["accepted"])
 
 
 class TelemetryTest(unittest.TestCase):
