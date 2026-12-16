@@ -100,6 +100,8 @@ jobs:
           filters: |
             discovery-release:
               - '.github/discovery-normalized-revision'
+              - '.github/workflows/discovery-benchmarks.yml'
+              - 'scripts/*discovery*'
             php:
               - '**/*.php'
               - 'composer.json'
@@ -172,6 +174,7 @@ jobs:
               - '.github/commerce-revision'
               - '.github/scripts/extraction-caller-inventory.sh'
             workflows:
+              - 'scripts/**'
               - '.github/workflows/**'
               - '.github/actions/**'
               - '.github/scripts/**'
@@ -225,9 +228,14 @@ jobs:
         run: |
           python3 scripts/test-benchmark-public-discovery.py
           php scripts/test-discovery-plan-query-shapes.php
-          node --check scripts/measure-public-discovery-ux.mjs
-          bash -n scripts/compare-public-discovery.sh scripts/run-controlled-discovery-benchmark.sh scripts/verify-discovery-backup-restore.sh
-          python3 -m py_compile scripts/benchmark-public-discovery.py scripts/benchmark-discovery-cache-profile.py scripts/discovery-benchmark-policy.py scripts/prepare-controlled-discovery-evidence.py scripts/summarize-discovery-benchmark.py scripts/verify-discovery-benchmark.py
+          for script in scripts/*discovery*; do
+            case "$script" in
+              *.sh) bash -n "$script" ;;
+              *.py) python3 -m py_compile "$script" ;;
+              *.php) php -l "$script" ;;
+              *.mjs) node --check "$script" ;;
+            esac
+          done
 
   dependencies:
     name: Warm Composer dependency cache
@@ -1415,13 +1423,22 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           FULL_SUITE: ${{ needs.changes.outputs.full-suite }}
-          DISCOVERY_EXPECTED: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency')) }}
+          DISCOVERY_EXPECTED: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency')) }}
+          DISCOVERY_TRUSTED: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          WORKFLOWS_EXPECTED: ${{ needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch' }}
           TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
           DUNE_EXPECTED: ${{ needs.changes.outputs.dune == 'true' || needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
+          if [[ "$WORKFLOWS_EXPECTED" == true ]]; then
+            jq -e '.["workflow-lint"].result == "success"' <<< "$RESULTS"
+          fi
           if [[ "$DISCOVERY_EXPECTED" == true ]]; then
+            if [[ "$DISCOVERY_TRUSTED" != true ]]; then
+              echo "::error::Discovery acceptance requires a trusted same-repository PR; fork changes cannot bypass the benchmark."
+              exit 1
+            fi
             jq -e '.["discovery-release"].result == "success"' <<< "$RESULTS"
           fi
           if [[ "$DUNE_EXPECTED" == true ]]; then

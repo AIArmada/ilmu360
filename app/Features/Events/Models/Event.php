@@ -476,13 +476,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return parent::locations()->whereNull('event_occurrence_id')->whereNull('event_session_id');
     }
 
-    /** @return HasOne<Model, $this> */
-    #[\Override]
-    public function primaryLocation(): HasOne
-    {
-        return parent::primaryLocation()->where('status', 'active')->where('visibility', 'public');
-    }
-
     /** @return HasMany<EventLink, $this> */
     #[\Override]
     public function links(): HasMany
@@ -1731,7 +1724,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             }
         }
 
-        $location = $this->primaryLocation()->first();
+        $location = $this->primaryLocation()->where('status', 'active')->where('visibility', 'public')->first();
         $location = $location instanceof EventLocation ? $location : null;
         $this->setRelation('primaryLocation', $location);
 

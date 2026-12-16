@@ -72,6 +72,7 @@ class EventPayloadData extends Data
             'latestPublishedChangeAnnouncement.replacementEvent',
             'latestPublishedReplacementAnnouncement.replacementEvent',
             'publishedChangeAnnouncements.replacementEvent',
+            'primaryLocation' => static fn (Relation $query): Relation => $query->where('status', 'active')->where('visibility', 'public'),
             'primaryLocation.venueSpace',
             'displayOccurrence.media',
             'displayOccurrence.classifications.term',
