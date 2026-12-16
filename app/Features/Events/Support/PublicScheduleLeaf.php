@@ -109,10 +109,10 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
 
         $location = $this->publicVenueLocation($session->locations, (string) $session->getKey());
 
-        return $location === null ? null : app(VenueAddressResolver::class)->nameForVenueId($location->venue_id);
+        return $location instanceof EventLocation ? app(VenueAddressResolver::class)->nameForVenueId($location->venue_id) : null;
     }
 
-    /** @param iterable<int, EventLocation> $locations */
+    /** @param iterable<int, \Illuminate\Database\Eloquent\Model> $locations */
     private function publicVenueLocation(iterable $locations, ?string $sessionId): ?EventLocation
     {
         $selected = null;

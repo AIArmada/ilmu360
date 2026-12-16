@@ -411,6 +411,12 @@ it('invalidates reference status and deletion within the database transaction ra
             expect($revoked[$index])->not->toBe($initial[$index]);
         }
 
+        Reference::deleting(function (Reference $record) use ($id, $cache, $keys, $revoked): void {
+            if ((string) $record->getKey() === $id) {
+                expect(array_map($cache->version(...), $keys))->toBe($revoked);
+            }
+        });
+
         $reference->delete();
 
         expect(Reference::query()->whereKey($id)->exists())->toBeFalse();
@@ -424,6 +430,23 @@ it('invalidates reference status and deletion within the database transaction ra
 
     expect(array_map($cache->version(...), $keys))->toBe($initial)
         ->and(Reference::query()->active()->whereKey($id)->exists())->toBeTrue();
+});
+
+it('rolls back native reference deletion when transactional discovery invalidation fails', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $reference = Reference::factory()->create(['status' => 'verified']);
+    $key = (string) config('discovery.cache.versions.references_search');
+    $initial = $cache->version($key);
+    $listing = Mockery::mock(ReferenceListingCacheVersion::class);
+    $listing->shouldReceive('bump')->once()->andThrow(new RuntimeException('discovery invalidation failed'));
+    app()->instance(ReferenceListingCacheVersion::class, $listing);
+
+    expect(fn () => $reference->delete())->toThrow(RuntimeException::class, 'discovery invalidation failed')
+        ->and($reference->exists)->toBeTrue()
+        ->and(Reference::query()->whereKey($reference->getKey())->exists())->toBeTrue()
+        ->and($cache->version($key))->toBe($initial);
 });
 
 it('invalidates public schedule generations inside package involvement and schedule mutations', function (): void {

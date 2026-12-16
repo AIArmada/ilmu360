@@ -21,6 +21,7 @@ use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Actions\PrepareReferencePersistenceAction;
+use App\Features\References\Actions\Projection\InvalidateReferenceDiscoveryAction;
 use App\Features\References\Api\ReferencePartTypePresenter;
 use App\Features\References\Queries\PublicAuthorIdsPredicate;
 use App\Features\References\Queries\ReferenceAuthorMatchPredicate;
@@ -48,6 +49,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Throwable;
 
 /**
  * @property string $id
@@ -111,6 +113,26 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         app(PrepareReferencePersistenceAction::class)->handle($this);
 
         parent::prepareForPersistence();
+    }
+
+    #[\Override]
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(function (): ?bool {
+            $deleted = parent::delete();
+
+            if ($deleted === true) {
+                try {
+                    app(InvalidateReferenceDiscoveryAction::class)->handle();
+                } catch (Throwable $exception) {
+                    $this->exists = true;
+
+                    throw $exception;
+                }
+            }
+
+            return $deleted;
+        });
     }
 
     #[\Override]
