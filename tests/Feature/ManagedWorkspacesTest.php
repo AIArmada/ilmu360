@@ -242,7 +242,7 @@ it('carries the speaker workspace context into the event submission wizard', fun
         ->assertSet('data.persons', [$person->id]);
 });
 
-it('lets a speaker member create a paid managed event with a ticket quota', function (): void {
+it('lets a speaker member create a paid managed event with a ticket quota', function (string $price, int $minor): void {
     $user = User::factory()->create();
     $person = Person::factory()->create(['name' => 'Paid Speaker', 'status' => 'verified']);
     $institution = Institution::factory()->create(['name' => 'Paid Speaker Venue', 'status' => 'verified']);
@@ -260,7 +260,7 @@ it('lets a speaker member create a paid managed event with a ticket quota', func
         ->set('form.location_institution_id', $institution->id)
         ->set('form.registration_required', true)
         ->set('form.pricing_mode', 'paid')
-        ->set('form.tickets.0.price', '25.00')
+        ->set('form.tickets.0.price', $price)
         ->set('form.tickets.0.quota', '40')
         ->call('submit')
         ->assertHasNoErrors()
@@ -274,8 +274,8 @@ it('lets a speaker member create a paid managed event with a ticket quota', func
         ->and($event->registration_mode->value)->toBe('required')
         ->and($event->primaryOccurrence?->capacity)->toBe(40)
         ->and($ticket)->toBeInstanceOf(TicketType::class)
-        ->and($ticket?->price)->toBe(2500);
-});
+        ->and($ticket?->price)->toBe($minor);
+})->with([['25.00', 2500], ['25.01', 2501], ['0.01', 1]]);
 
 it('persists the selected ticket seating mode when seating is enabled', function (): void {
     $originalSeatingEnabled = config('events.features.commerce.ticket_seating_enabled');
