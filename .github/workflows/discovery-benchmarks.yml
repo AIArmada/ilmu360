@@ -295,6 +295,7 @@ jobs:
         run: bash scripts/verify-discovery-redis-recovery.sh
 
       - name: Compare baseline and candidate or measure isolated candidate latency
+        id: benchmark
         if: inputs.release_gate || github.event.label.name != 'verify-octane-navigation'
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
@@ -313,7 +314,7 @@ jobs:
         run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
 
       - name: Measure candidate rank expression indexes in a rolled-back transaction
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           test "$GITHUB_ACTIONS" = true
           test "$DB_HOST" = 127.0.0.1
@@ -322,7 +323,7 @@ jobs:
           timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
 
       - name: Measure candidate discovery search and selection indexes in a rolled-back transaction
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           test "$GITHUB_ACTIONS" = true
           test "$DB_HOST" = 127.0.0.1
@@ -331,7 +332,7 @@ jobs:
           timeout --kill-after=10s 15m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-query-indexes.sql > "$RUNNER_TEMP/discovery/query-index-experiment.txt" 2>&1
 
       - name: Verify synthetic PostgreSQL backup and restore
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'baseline' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && matrix.tier == 'baseline' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         timeout-minutes: 10
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -345,7 +346,7 @@ jobs:
           python3 scripts/verify-discovery-telemetry.py "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.log" "$RUNNER_TEMP/discovery/candidate-telemetry.json"
 
       - name: Measure committed mixed-writer generation contention
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'growth' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && matrix.tier == 'growth' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: timeout --kill-after=10s 12m php scripts/benchmark-discovery-writer-contention.php "$RUNNER_TEMP/discovery/writer-contention.json"
 
       - name: Upload comparison evidence
@@ -358,7 +359,7 @@ jobs:
           retention-days: 90
 
       - name: Require valid mixed workload and practical performance budgets
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
           import json, pathlib, sys
