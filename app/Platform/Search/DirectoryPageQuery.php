@@ -30,9 +30,9 @@ final class DirectoryPageQuery
         return self::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started);
     }
 
-
     /**
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $query
      * @param  Builder<TModel>  $hydrationQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
@@ -43,7 +43,7 @@ final class DirectoryPageQuery
     {
         $page = DiscoveryPageBounds::validate($page, $perPage);
 
-        if (! $cacheable || $page !== 1 || $perPage > 50 || mb_strlen($search) > 200 || OwnerContext::resolve() instanceof Model) {
+        if (! $cacheable || ! (bool) config('discovery.cache.enabled', true) || $page !== 1 || $perPage > 50 || mb_strlen($search) > 200 || OwnerContext::resolve() instanceof Model) {
             return self::paginate($query, $page, $perPage, $paginationMeta, $surface);
         }
 
@@ -65,6 +65,7 @@ final class DirectoryPageQuery
         $countMs = 0.0;
         $countExecuted = false;
 
+        /** @var array{ids: list<string>, total: int} $result */
         $result = app(DiscoveryCache::class)->remember(
             $versionKey,
             $key,

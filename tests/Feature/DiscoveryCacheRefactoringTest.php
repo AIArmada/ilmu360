@@ -709,3 +709,34 @@ it('caches only bounded public search page keys and totals and reselects after c
         DB::flushQueryLog();
     }
 });
+
+it('keeps cached venue search pages scoped and invalidates them on visibility changes', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $first = Venue::factory()->create(['name' => 'Page Cache Alpha', 'status' => 'verified', 'visibility' => 'public']);
+    $second = Venue::factory()->create(['name' => 'Page Cache Beta', 'status' => 'verified', 'visibility' => 'public']);
+    $base = Venue::query()->publiclyVisible()->where('venues.status', 'verified');
+    $query = (clone $base)->where('venues.name', 'like', 'Page Cache%')->orderBy('venues.name')->orderBy('venues.id');
+    $meta = ['path' => '/', 'query' => []];
+    $paginate = fn () => DirectoryPageQuery::paginateSearch($query, $base, 1, 1, $meta, 'tempat', 'Page Cache');
+    $cold = $paginate();
+    $warm = $paginate();
+    $restricted = (clone $base)->whereKey($second->getKey());
+    $restrictedQuery = (clone $restricted)->where('venues.name', 'like', 'Page Cache%')->orderBy('venues.name')->orderBy('venues.id');
+    $scoped = DirectoryPageQuery::paginateSearch($restrictedQuery, $restricted, 1, 1, $meta, 'tempat', 'Page Cache');
+    $next = DirectoryPageQuery::paginateSearch($query, $base, 2, 1, $meta, 'tempat', 'Page Cache');
+
+    expect($cold->total())->toBe(2)
+        ->and($warm->items()[0]->getKey())->toBe($first->getKey())
+        ->and($scoped->total())->toBe(1)
+        ->and($scoped->items()[0]->getKey())->toBe($second->getKey())
+        ->and($next->total())->toBe(2)
+        ->and($next->items()[0]->getKey())->toBe($second->getKey());
+
+    $first->update(['visibility' => 'private']);
+    $updated = $paginate();
+
+    expect($updated->total())->toBe(1)
+        ->and($updated->items()[0]->getKey())->toBe($second->getKey());
+});
