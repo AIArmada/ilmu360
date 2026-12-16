@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Observers;
 
-use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 
 final readonly class EventLocationObserver
