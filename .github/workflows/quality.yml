@@ -1415,7 +1415,7 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           FULL_SUITE: ${{ needs.changes.outputs.full-suite }}
-          DISCOVERY_EXPECTED: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency')) }}
+          DISCOVERY_EXPECTED: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.changes.outputs.discovery-release == 'true' || contains(github.event.pull_request.labels.*.name, 'verify-discovery-latency')) }}
           TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
           DUNE_EXPECTED: ${{ needs.changes.outputs.dune == 'true' || needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
