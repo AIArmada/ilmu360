@@ -244,7 +244,7 @@ class EventSearchService implements EventSearchReader
                     DiscoveryPerformance::parentSelection('typesense', 'remote_selected', (hrtime(true) - $started) / 1_000_000, $result->total);
 
                     return $result;
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     $reason = 'remote_error';
                     $this->engineResolver->recordRemoteFailure($admission);
                     Log::warning($failureMessage, ['exception_type' => $e::class]);
