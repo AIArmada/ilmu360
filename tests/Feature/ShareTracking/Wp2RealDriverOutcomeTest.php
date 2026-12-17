@@ -629,6 +629,69 @@ function wp2InheritanceCase(TestCase $testCase): void
     }
 }
 
+function wp2InheritanceReplayLineageCase(TestCase $testCase): void
+{
+    [$database, $previous] = wp2OutcomeWorker('inheritreplay');
+
+    try {
+        $pageUrl = route('events.index');
+        $sharer = User::factory()->create(['email' => 'wp2-replay-sharer@example.test']);
+        $actorA = User::factory()->create(['email' => 'wp2-replay-actor-a@example.test']);
+        $actorB = User::factory()->create(['email' => 'wp2-replay-actor-b@example.test']);
+        $link = wp2OutcomeLink($sharer, $pageUrl);
+        $cookie = wp2OutcomeLanding($pageUrl.'?share='.$link->custom_slug);
+        $service = app(AffiliatesShareTrackingService::class);
+
+        $sourceAKey = ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid());
+        $sourceBKey = ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid());
+
+        expect($service->recordOutcome(ShareOutcomeType::EventRegistration, $sourceAKey, null, $actorA, ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie))))->not->toBeNull()
+            ->and($service->recordOutcome(ShareOutcomeType::EventRegistration, $sourceBKey, null, $actorB, ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie))))->not->toBeNull();
+
+        $sourceAConversion = AffiliateConversion::query()->where('idempotency_key', hash('sha256', $sourceAKey))->firstOrFail();
+        $sourceBConversion = AffiliateConversion::query()->where('idempotency_key', hash('sha256', $sourceBKey))->firstOrFail();
+        $childKey = ShareOutcomeBusinessKey::eventCheckin((string) Str::uuid());
+
+        $inherited = $service->recordInheritedOutcome(ShareOutcomeType::EventCheckin, $childKey, $sourceAKey, null, $actorA, ['staff_assisted' => true]);
+
+        expect($inherited)->not->toBeNull()
+            ->and((string) $sourceAConversion->getKey())->not->toBe((string) $sourceBConversion->getKey())
+            ->and((string) $sourceAConversion->affiliate_attribution_id)->toBe((string) $sourceBConversion->affiliate_attribution_id)
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and(ShareEffectReceipt::query()->where('source_id', $childKey)->count())->toBe(1);
+
+        $childConversion = AffiliateConversion::query()->where('idempotency_key', hash('sha256', $childKey))->firstOrFail();
+
+        expect(data_get($childConversion->metadata, 'inherited_source_business_key'))->toBe($sourceAKey)
+            ->and(data_get($childConversion->metadata, 'inherited_source_conversion_id'))->toBe((string) $sourceAConversion->getKey());
+
+        $exactReplay = $service->recordInheritedOutcome(ShareOutcomeType::EventCheckin, $childKey, $sourceAKey, null, $actorA, ['staff_assisted' => true]);
+
+        expect($exactReplay?->id)->toBe((string) $childConversion->getKey())
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and(ShareEffectReceipt::query()->where('source_id', $childKey)->count())->toBe(1);
+
+        $conflictingReplay = $service->recordInheritedOutcome(ShareOutcomeType::EventCheckin, $childKey, $sourceBKey, null, $actorB, ['staff_assisted' => true]);
+
+        expect($conflictingReplay)->toBeNull()
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and(ShareEffectReceipt::query()->where('source_id', $childKey)->count())->toBe(1)
+            ->and(data_get(AffiliateConversion::query()->findOrFail($childConversion->getKey())->metadata, 'inherited_source_business_key'))->toBe($sourceAKey);
+
+        $correction = app(ShareOutcomeReversals::class)->reverse($sourceAKey, 'registration_cancelled');
+
+        expect($correction)->not->toBeNull();
+
+        $replayAfterCorrection = $service->recordInheritedOutcome(ShareOutcomeType::EventCheckin, $childKey, $sourceAKey, null, $actorA, ['staff_assisted' => true]);
+
+        expect($replayAfterCorrection?->id)->toBe((string) $childConversion->getKey())
+            ->and(AffiliateConversion::query()->count())->toBe(4)
+            ->and(ShareEffectReceipt::query()->where('source_id', $childKey)->count())->toBe(1);
+    } finally {
+        wp2OutcomeTeardown($database, $previous);
+    }
+}
+
 function wp2CorrectionCase(TestCase $testCase): void
 {
     [$database, $previous] = wp2OutcomeWorker('correct');
@@ -1505,6 +1568,10 @@ it("honors TTL expiry and the rolling dedupe window on {$label}", function (): v
 
 it("inherits source provenance for late staff attendance on {$label}", function (): void {
     wp2InheritanceCase($this);
+});
+
+it("replays inherited attendance only for its exact registration source on {$label}", function (): void {
+    wp2InheritanceReplayLineageCase($this);
 });
 
 it("reverses zero facts idempotently and guards posted money on {$label}", function (): void {
