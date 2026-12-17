@@ -564,6 +564,11 @@ function wp2InheritanceCase(TestCase $testCase): void
 
         $sourceReceipt = ShareSourceAttributionReceipt::query()->where('business_key', $sourceKey)->firstOrFail();
 
+        $sourceConversion = AffiliateConversion::query()
+            ->where('idempotency_key', hash('sha256', $sourceKey))
+            ->firstOrFail();
+        $sourceMetadata = is_array($sourceConversion->metadata) ? $sourceConversion->metadata : [];
+
         // Current link disablement cannot erase accrued provenance.
         // Inheritance reads only the frozen source receipt, never any
         // live staff browser cookie.
@@ -571,9 +576,12 @@ function wp2InheritanceCase(TestCase $testCase): void
 
         $testCase->travel(31)->days();
 
+        $childKey = ShareOutcomeBusinessKey::eventCheckin((string) Str::uuid());
+        $childOccurredAt = CarbonImmutable::now();
+
         $inherited = $service->recordInheritedOutcome(
             ShareOutcomeType::EventCheckin,
-            ShareOutcomeBusinessKey::eventCheckin((string) Str::uuid()),
+            $childKey,
             $sourceKey,
             null,
             null,
@@ -587,7 +595,33 @@ function wp2InheritanceCase(TestCase $testCase): void
             ->firstOrFail();
 
         expect((string) $checkinReceipt->attribution_id)->toBe((string) $sourceReceipt->attribution_id)
-            ->and($checkinReceipt->provenance)->toBe(ShareSourceAttributionReceipt::PROVENANCE_REGISTRATION);
+            ->and($checkinReceipt->provenance)->toBe(ShareSourceAttributionReceipt::PROVENANCE_REGISTRATION)
+            ->and($checkinReceipt->occurred_at?->getTimestamp())->toBe($childOccurredAt->getTimestamp());
+
+        $childConversion = AffiliateConversion::query()
+            ->where('idempotency_key', hash('sha256', $childKey))
+            ->firstOrFail();
+        $storedSourceConversion = AffiliateConversion::query()->findOrFail($sourceConversion->getKey());
+
+        expect($childConversion->conversion_type)->toBe(ShareOutcomeType::EventCheckin->value)
+            ->and(wp2ConversionStatusValue($childConversion))->toBe('approved')
+            ->and((string) $childConversion->affiliate_id)->toBe((string) $sourceConversion->affiliate_id)
+            ->and((string) $childConversion->affiliate_attribution_id)->toBe((string) $sourceConversion->affiliate_attribution_id)
+            ->and((string) $childConversion->affiliate_link_id)->toBe((string) $sourceConversion->affiliate_link_id)
+            ->and($childConversion->affiliate_program_id)->toBe($sourceConversion->affiliate_program_id)
+            ->and($childConversion->occurred_at?->getTimestamp())->toBe($childOccurredAt->getTimestamp())
+            ->and($childConversion->approved_at?->getTimestamp())->toBe($childOccurredAt->getTimestamp())
+            ->and($childConversion->occurred_at?->getTimestamp())->toBeGreaterThan($sourceConversion->occurred_at?->getTimestamp())
+            ->and(data_get($childConversion->metadata, 'inherited_source_business_key'))->toBe($sourceKey)
+            ->and(data_get($childConversion->metadata, 'inherited_source_conversion_id'))->toBe((string) $sourceConversion->getKey())
+            ->and(data_get($childConversion->metadata, 'staff_assisted'))->toBeTrue()
+            ->and($inherited?->id)->toBe((string) $childConversion->getKey())
+            ->and($inherited?->linkId)->toBe((string) $sourceConversion->affiliate_link_id)
+            ->and($inherited?->occurredAt?->getTimestamp())->toBe($childOccurredAt->getTimestamp())
+            ->and($storedSourceConversion->occurred_at?->getTimestamp())->toBe($sourceConversion->occurred_at?->getTimestamp())
+            ->and(is_array($storedSourceConversion->metadata) ? $storedSourceConversion->metadata : [])->toBe($sourceMetadata)
+            ->and(data_get($storedSourceConversion->metadata, 'inherited_source_business_key'))->toBeNull()
+            ->and(data_get($storedSourceConversion->metadata, 'inherited_source_conversion_id'))->toBeNull();
 
         $testCase->travelBack();
     } finally {

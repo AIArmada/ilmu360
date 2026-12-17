@@ -914,8 +914,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 $link = $linkId !== '' ? AffiliateLink::query()->find($linkId) : null;
                 $subjectData = $this->resolveOutcomeSubjectData($subject, $attribution, $link);
 
-                $result = $this->recordAffiliateOutcome->post(
-                    attributionId: (string) $attribution->getKey(),
+                $result = $this->recordAffiliateOutcome->postInherited(
+                    sourceBusinessKey: $sourceBusinessKey,
                     conversionType: $type->value,
                     businessKey: $businessKey,
                     payload: [
