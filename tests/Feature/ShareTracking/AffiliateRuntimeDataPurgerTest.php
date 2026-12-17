@@ -200,7 +200,7 @@ it('deletes the marked share profile with only terminated assignment evidence', 
     $customer = User::factory()->create();
 
     $affiliate = wp1MarkedShareAffiliate($user, 'scoped-share-005');
-    $terminatedAt = now()->subDay();
+    $terminatedAt = now()->subDay()->startOfSecond();
     $assignment = AffiliateCustomerAssignment::query()->forceCreate([
         'affiliate_id' => $affiliate->id,
         'owner_type' => $user->getMorphClass(),
