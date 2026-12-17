@@ -51,10 +51,12 @@ final readonly class EventSearchCacheStore implements EventSearchCache
         return $payload['rows'];
     }
 
-    public function generation(): ?string
+    public function generation(bool $initialize = false): ?string
     {
         try {
-            return $this->cache->existingVersion($this->versionKey());
+            return $initialize
+                ? $this->cache->version($this->versionKey())
+                : $this->cache->existingVersion($this->versionKey());
         } catch (Throwable) {
             return null;
         }

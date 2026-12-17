@@ -1036,6 +1036,62 @@ it('caches bounded upcoming schedule pages beyond the default page and bypasses 
         ->and($first->exists)->toBeTrue();
 });
 
+it('establishes a missing schedule generation before selection and avoids a duplicate cold query', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.enabled', true);
+    $event = Event::factory()->create([
+        'title' => 'Cold Schedule Generation Programme',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    $versionKey = 'test:discovery:cold-schedule:'.Str::uuid();
+    config()->set('discovery.cache.versions.events_schedule', $versionKey);
+    $cache = app(DiscoveryCache::class);
+    $service = app(PublicScheduleDiscoveryService::class);
+    $selectionQueries = static fn () => collect(DB::getQueryLog())->pluck('query')
+        ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"') && str_contains($sql, 'as matching_total'));
+
+    expect($cache->existingVersion($versionKey))->toBeNull();
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $cold = $service->search('Cold Schedule Generation Programme', [], 12, 'time');
+        $coldQueries = $selectionQueries();
+        $generation = $cache->existingVersion($versionKey);
+
+        DB::flushQueryLog();
+        $warm = $service->search('Cold Schedule Generation Programme', [], 12, 'time');
+        $warmQueries = $selectionQueries();
+
+        $disabledKey = 'test:discovery:disabled-schedule:'.Str::uuid();
+        config()->set('discovery.cache.versions.events_schedule', $disabledKey);
+        config()->set('discovery.cache.enabled', false);
+        DB::flushQueryLog();
+        $disabled = $service->search('Cold Schedule Generation Programme', [], 12, 'time');
+        $disabledQueries = $selectionQueries();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($cold->total())->toBe(1)
+        ->and($cold->items()[0]->eventId())->toBe((string) $event->getKey())
+        ->and($generation)->toBeString()->not->toBeEmpty()
+        ->and($coldQueries)->toHaveCount(1)
+        ->and($warm->total())->toBe(1)
+        ->and($warmQueries)->toBeEmpty()
+        ->and($cache->existingVersion($versionKey))->toBe($generation)
+        ->and($disabled->total())->toBe(1)
+        ->and($disabledQueries)->toHaveCount(1)
+        ->and($cache->existingVersion($disabledKey))->toBeNull();
+});
+
 it('reselects schedule pages live when the schedule generation changes during hydration', function (): void {
     config()->set('discovery.cache.generation_store', 'database');
     config()->set('discovery.cache.store', 'array');

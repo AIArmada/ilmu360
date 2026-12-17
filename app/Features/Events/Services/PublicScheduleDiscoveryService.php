@@ -60,13 +60,18 @@ final readonly class PublicScheduleDiscoveryService
 
         $currentPage = $criteria->page;
         $cacheScopeKey = $this->scheduleCacheScopeKey($criteria, $currentPage, $criteria->perPage, $criteria->sort);
-        $generationBefore = $cacheScopeKey !== null ? $this->eventSearchCache->generation() : null;
+        $generationBefore = $cacheScopeKey !== null ? $this->eventSearchCache->generation(initialize: true) : null;
+
+        if ($generationBefore === null) {
+            $cacheScopeKey = null;
+        }
+
         $selectionStarted = hrtime(true);
         $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $criteria->perPage, $criteria->sort, $cacheScopeKey);
         $hydrationStarted = hrtime(true);
         $items = $this->hydrateSelectedOccurrences($pageResult['rows']);
 
-        if ($cacheScopeKey !== null && ($generationBefore === null || $this->eventSearchCache->generation() !== $generationBefore)) {
+        if ($cacheScopeKey !== null && $this->eventSearchCache->generation() !== $generationBefore) {
             $pageResult = $this->livePaginateSchedulePage($criteria, $currentPage, $criteria->perPage, $criteria->sort);
             $items = $this->hydrateSelectedOccurrences($pageResult['rows']);
         }
@@ -153,7 +158,7 @@ final readonly class PublicScheduleDiscoveryService
         int $perPage,
         string $sort,
     ): ?string {
-        if (OwnerContext::resolve() instanceof Model || DB::connection()->transactionLevel() > 0) {
+        if (! (bool) config('discovery.cache.enabled', true) || (int) config('discovery.cache.ttls.default_schedule', 60) <= 0 || OwnerContext::resolve() instanceof Model || DB::connection()->transactionLevel() > 0) {
             return null;
         }
 
