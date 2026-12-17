@@ -159,6 +159,49 @@ foreach ($selects as $query) {
     }
 
     $report['plans'][] = $entry;
+
+    if ($requireSchedulePlan && $isScheduleSelection($query) && ! isset($report['schedule_aggregate_experiment'])) {
+        $alternative = discoveryScheduleAggregateExperimentSql($sql);
+        $experiment = ['status' => 'unsupported_shape'];
+
+        if ($alternative !== null) {
+            $experiment = ['status' => 'error', 'alternative_sql' => $alternative, 'plans' => []];
+
+            try {
+                $connection->beginTransaction();
+                $connection->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+                $connection->statement("SET LOCAL statement_timeout = '5s'");
+                $experiment['work_mem'] = $connection->scalar("select current_setting('work_mem')");
+                $originalRows = $connection->select($sql, $query['bindings']);
+                $alternativeRows = $connection->select($alternative, $query['bindings']);
+                $experiment['row_parity'] = json_encode($originalRows, JSON_THROW_ON_ERROR) === json_encode($alternativeRows, JSON_THROW_ON_ERROR);
+
+                if ($experiment['row_parity']) {
+                    foreach (['window', 'aggregate', 'aggregate', 'window'] as $variant) {
+                        $statement = $variant === 'window' ? $sql : $alternative;
+                        $plan = $connection->select('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$statement, $query['bindings']);
+                        $experiment['plans'][] = [
+                            'variant' => $variant,
+                            'plan' => json_decode((string) array_values((array) $plan[0])[0], true, 512, JSON_THROW_ON_ERROR),
+                        ];
+                    }
+
+                    $experiment['status'] = 'measured';
+                } else {
+                    $experiment['status'] = 'row_mismatch';
+                }
+            } catch (Throwable $exception) {
+                $experiment['error'] = $exception->getMessage();
+            } finally {
+                if ($connection->transactionLevel() > 0) {
+                    $connection->rollBack();
+                }
+            }
+        }
+
+        $report['schedule_aggregate_experiment'] = $experiment;
+    }
+
     file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
     if (count($report['plans']) >= 3) {
         break;

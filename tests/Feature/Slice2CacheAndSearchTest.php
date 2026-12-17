@@ -9,6 +9,7 @@ use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCards;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Persistence\EventSearchCacheStore;
@@ -166,6 +167,61 @@ it('bypasses schedule cache without repeating selection when generation initiali
     try {
         DB::flushQueryLog();
         $page = app(PublicScheduleDiscoveryService::class)->search('Schedule Generation Unavailable Majlis', [], 12, 'time');
+        $selections = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"') && str_contains($sql, 'as matching_total'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page->total())->toBe(1)
+        ->and($page->items()[0]->eventId())->toBe((string) $event->getKey())
+        ->and($selections)->toHaveCount(1);
+});
+
+it('propagates a schedule resolver failure without a second database selection', function (): void {
+    $versionKey = (string) config('discovery.cache.versions.events_schedule');
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldReceive('version')->once()->with($versionKey)->andReturn('generation');
+    $cache->shouldReceive('remember')->once()
+        ->andReturnUsing(static fn (string $version, string $key, int $ttl, Closure $resolver): mixed => $resolver());
+    $cache->shouldNotReceive('existingVersion');
+    app()->instance(DiscoveryCache::class, $cache);
+
+    $reads = Mockery::mock(EventScheduleReads::class);
+    $reads->shouldReceive('paginatePublicScheduleOccurrences')->once()
+        ->andThrow(new RuntimeException('schedule query failed'));
+    app()->instance(EventScheduleReads::class, $reads);
+
+    expect(fn () => app(PublicScheduleDiscoveryService::class)->search(null, [], 12, 'time'))
+        ->toThrow(RuntimeException::class, 'schedule query failed');
+});
+
+it('reuses a successful schedule selection when cache publication fails', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Schedule Cache Publication Failure Majlis',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $versionKey = (string) config('discovery.cache.versions.events_schedule');
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldReceive('version')->once()->with($versionKey)->andReturn('generation');
+    $cache->shouldReceive('existingVersion')->once()->with($versionKey)->andReturn('generation');
+    $cache->shouldReceive('remember')->once()
+        ->andReturnUsing(static function (string $version, string $key, int $ttl, Closure $resolver): never {
+            $resolver();
+
+            throw new RuntimeException('cache publication failed');
+        });
+    app()->instance(DiscoveryCache::class, $cache);
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $page = app(PublicScheduleDiscoveryService::class)->search('Schedule Cache Publication Failure Majlis', [], 12, 'time');
         $selections = collect(DB::getQueryLog())->pluck('query')
             ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"') && str_contains($sql, 'as matching_total'));
     } finally {

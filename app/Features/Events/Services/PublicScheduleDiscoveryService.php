@@ -111,10 +111,21 @@ final readonly class PublicScheduleDiscoveryService
             return $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
         }
 
+        $resolved = null;
+        $resolutionFailure = null;
+
         try {
             $cached = $this->eventSearchCache->rememberDefaultSchedulePage(
                 $cacheScopeKey,
-                fn (): array => $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort),
+                function () use ($criteria, $currentPage, $perPage, $sort, &$resolved, &$resolutionFailure): array {
+                    try {
+                        return $resolved = $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
+                    } catch (Throwable $exception) {
+                        $resolutionFailure = $exception;
+
+                        throw $exception;
+                    }
+                },
             );
 
             return [
@@ -123,11 +134,15 @@ final readonly class PublicScheduleDiscoveryService
                 'valid_until' => $cached['valid_until'],
             ];
         } catch (Throwable $exception) {
+            if ($resolutionFailure instanceof Throwable) {
+                throw $resolutionFailure;
+            }
+
             Log::warning('Default schedule page cache failed, using uncached results', [
                 'exception_type' => $exception::class,
             ]);
 
-            return $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
+            return $resolved ?? $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
         }
     }
 
