@@ -41,6 +41,7 @@ final readonly class EventCardRelationshipProvider implements EventSearchRelatio
             'venue.addresses.state',
             'venue.addresses.city',
             'venue.addresses.areaAssignments.area',
+            'primaryLocation' => fn ($query) => $query->where('status', 'active')->where('visibility', 'public'),
             'primaryLocation.venue',
             'primaryLocationVenue.addresses.country',
             'primaryLocationVenue.addresses.state',

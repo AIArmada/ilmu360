@@ -4,29 +4,36 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Persons\Enums\PersonNameType;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Api\PersonSearchCache;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
+use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Features\Persons\Services\PersonSearchService;
+use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
+use App\Features\References\Queries\ReferenceDirectoryQuery;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Tests\Support\Database\SeedsTestBaseline;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class)->use(RefreshDatabase::class);
+pest()->extend(TestCase::class)->use(DatabaseTruncation::class, SeedsTestBaseline::class);
 
 beforeEach(function (): void {
     $request = app()->make('request');
@@ -62,6 +69,15 @@ function remoteAvailableEngineResolver(int $limit = 250): SearchEngineResolver
             return true;
         }
 
+        public function admitRemoteSearch(): string
+        {
+            return 'test-admission';
+        }
+
+        public function recordRemoteSuccess(string $admission): void {}
+
+        public function recordRemoteFailure(string $admission): void {}
+
         public function resultLimit(): int
         {
             return $this->limit;
@@ -77,8 +93,6 @@ function makeFailingPersonSearchService(int $limit = 250): PersonSearchService
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 }
 
@@ -90,8 +104,6 @@ function makeFailingInstitutionSearchService(int $limit = 250): InstitutionSearc
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 }
 
@@ -103,8 +115,6 @@ function makeFailingReferenceSearchService(int $limit = 250): ReferenceSearchSer
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 }
 
@@ -335,7 +345,7 @@ it('keeps exact institution fuzzy matches ahead of lower-scoring fallback candid
     expect($service->publicFuzzySearchIds('Samadx'))->toContain((string) $exactInstitution->id);
 });
 
-it('uses scout database search for persons when the database driver is configured', function () {
+it('uses the local person search index when the database driver is configured', function () {
     config()->set('scout.driver', 'database');
 
     $person = Person::factory()->create([
@@ -600,7 +610,7 @@ it('applies the public institution search strategy to a scoped query', function 
         ->not->toContain((string) $hiddenInstitution->id);
 });
 
-it('falls back to database institution search when public query typesense fails', function () {
+it('uses authoritative database search for a scoped public institution query even when typesense is available', function () {
     $institution = Institution::factory()->create([
         'name' => 'Masjid Biru',
         'status' => 'verified',
@@ -633,14 +643,186 @@ it('passes the public status filter to typesense institution search', function (
 
             return [];
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 
     $service->applyPublicSearch(Institution::query(), 'Masjid Biru');
+
+    expect($service->capturedOptions)->toBeEmpty();
+
+    $service->bustPublicSearchCache();
+    $service->publicSearchIds('Masjid Biru');
 
     expect($service->capturedOptions)->toMatchArray([
         'num_typos' => 0,
         'filter_by' => 'status:=[verified,pending]',
     ]);
+});
+
+it('logs only exception types and aggregate routing diagnostics when remote directory searches fail', function () {
+    config()->set('discovery.performance_logging', true);
+    Log::spy();
+
+    $search = 'Confidential search fixture';
+    $person = makeFailingPersonSearchService();
+    $institution = makeFailingInstitutionSearchService();
+    $reference = makeFailingReferenceSearchService();
+
+    $person->bustPublicSearchCache();
+    $institution->bustPublicSearchCache();
+    $reference->bustPublicSearchCache();
+
+    $person->publicSearchIds($search);
+    $institution->publicSearchIds($search);
+    $reference->publicSearchIds($search);
+
+    foreach (['Person' => 'penceramah', 'Institution' => 'institusi', 'Reference' => 'rujukan'] as $surface => $directory) {
+        Log::shouldHaveReceived('warning')->with(
+            Mockery::on(static fn (string $message): bool => str_starts_with($message, $surface.' Scout public search failed')),
+            ['exception_type' => RuntimeException::class],
+        )->once();
+
+        Log::shouldHaveReceived('info')->with(
+            'Discovery directory candidate performance',
+            Mockery::on(static fn (array $context): bool => isset($context['candidate_ms'])
+                && is_numeric($context['candidate_ms'])
+                && $context['candidate_ms'] >= 0
+                && array_diff_key($context, ['candidate_ms' => true]) === [
+                    'surface' => $directory,
+                    'mode' => 'direct',
+                    'engine' => 'postgresql',
+                    'routing_reason' => 'remote_error',
+                    'candidate_count' => 0,
+                    'fallback' => true,
+                    'zero_candidates' => true,
+                ]),
+        )->once();
+    }
+});
+
+it('does not send person searches to scout when the discovery database driver overrides typesense', function () {
+    config()->set('scout.driver', 'collection');
+    $person = Person::factory()->create([
+        'name' => 'Local Discovery Override',
+        'status' => 'verified',
+    ]);
+
+    app(PersonSearchService::class)->syncPersonRecord($person);
+    app(PersonSearchService::class)->bustPublicSearchCache();
+
+    config()->set('scout.driver', 'typesense');
+    config()->set('discovery.search.driver', 'database');
+
+    $service = new class(app(PersonWorkflow::class), app(PersonSearchCache::class), app(SearchEngineResolver::class), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends PersonSearchService
+    {
+        public int $scoutCalls = 0;
+
+        protected function searchIdsWithScout(string $search, array $options = []): array
+        {
+            $this->scoutCalls++;
+
+            return [];
+        }
+    };
+
+    expect($service->publicSearchIds('Local Discovery Override'))->toContain((string) $person->getKey())
+        ->and($service->scoutCalls)->toBe(0);
+});
+
+it('never caches remote institution candidate ids or masks them with a local cache hit', function (): void {
+    $search = 'isolated candidate cache';
+    $cache = app(InstitutionSearchCache::class);
+    $cache->bumpPublicSearchVersion();
+    $cache->rememberPublicSearchIds($search, static fn (): array => ['local-direct']);
+    $cache->rememberPublicFuzzySearchIds($search, static fn (): array => ['local-fuzzy']);
+
+    $service = new class($cache, remoteAvailableEngineResolver(), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends InstitutionSearchService
+    {
+        public int $calls = 0;
+
+        protected function searchIdsWithScout(string $search, array $options = []): array
+        {
+            return ['remote-'.(++$this->calls)];
+        }
+    };
+
+    expect($service->publicSearchIds($search))->toBe(['remote-1'])
+        ->and($service->publicSearchIds($search))->toBe(['remote-2'])
+        ->and($service->publicFuzzySearchIds($search))->toBe(['remote-3'])
+        ->and($service->publicFuzzySearchIds($search))->toBe(['remote-4'])
+        ->and($cache->rememberPublicSearchIds($search, static fn (): array => []))->toBe(['local-direct'])
+        ->and($cache->rememberPublicFuzzySearchIds($search, static fn (): array => []))->toBe(['local-fuzzy']);
+});
+
+it('records the existing empty remote person fallback without changing local eligibility', function (): void {
+    $person = Person::factory()->create(['name' => 'Zalnuvik Telemetry', 'status' => 'verified']);
+    app(PersonSearchService::class)->syncPersonRecord($person);
+
+    $service = new class(app(PersonWorkflow::class), app(PersonSearchCache::class), remoteAvailableEngineResolver(), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends PersonSearchService
+    {
+        protected function searchIdsWithScout(string $search, array $options = []): array
+        {
+            return [];
+        }
+    };
+
+    config()->set('discovery.performance_logging', true);
+    Log::spy();
+
+    expect($service->publicSearchIds('Zalnuvik Telemetry'))->toContain((string) $person->getKey());
+
+    Log::shouldHaveReceived('info')->with(
+        'Discovery directory candidate performance',
+        Mockery::on(static fn (array $context): bool => isset($context['candidate_ms'])
+            && is_numeric($context['candidate_ms'])
+            && $context['candidate_ms'] >= 0
+            && array_diff_key($context, ['candidate_ms' => true]) === [
+                'surface' => 'penceramah',
+                'mode' => 'direct',
+                'engine' => 'postgresql',
+                'routing_reason' => 'remote_empty',
+                'candidate_count' => 1,
+                'fallback' => true,
+                'zero_candidates' => false,
+            ]),
+    )->once();
+});
+
+it('keeps remote directory failure fallback inside scoped SQL pagination', function (): void {
+    config()->set('discovery.cache.enabled', true);
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    Person::factory()->count(4)->create(['name' => 'BoundedRemotePerson', 'status' => 'verified', 'speaker_status' => 'active']);
+    Institution::factory()->count(4)->create(['name' => 'BoundedRemoteInstitution', 'status' => 'verified']);
+    Reference::factory()->count(4)->create(['title' => 'BoundedRemoteReference', 'status' => 'verified', 'published_at' => now()]);
+
+    $personService = makeFailingPersonSearchService();
+    $institutionService = makeFailingInstitutionSearchService();
+    $persons = new PersonDirectoryQuery($personService, app(EventScheduleReads::class));
+    $institutions = new InstitutionDirectoryQuery($institutionService, app(EventScheduleReads::class));
+    $references = new ReferenceDirectoryQuery(makeFailingReferenceSearchService(), app(ReferenceQueries::class), app(EventScheduleReads::class));
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $personPage = $persons->paginate('BoundedRemotePerson', null, null, null, null, false, false, [], 1, ['path' => '/penceramah', 'query' => []], perPage: 2);
+        $institutionPage = $institutions->paginate('BoundedRemoteInstitution', [], false, [], 1, ['path' => '/institusi', 'query' => []], perPage: 2);
+        $referencePage = $references->paginate('BoundedRemoteReference', false, [], 1, ['path' => '/rujukan', 'query' => []], perPage: 2);
+        $queries = collect(DB::getQueryLog())->pluck('query');
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $matchingIdQueries = $queries->filter(static fn (string $sql): bool => preg_match('/^select "(persons|institutions|references)"\."id" from "/', $sql) === 1
+        && (str_contains($sql, ' like ') || str_contains($sql, ' ilike ') || str_contains($sql, 'person_search_terms') || str_contains($sql, 'strict_word_similarity')));
+
+    expect($personPage->total())->toBe(4)
+        ->and($personPage->count())->toBe(2)
+        ->and($institutionPage->total())->toBe(4)
+        ->and($institutionPage->count())->toBe(2)
+        ->and($referencePage->total())->toBe(4)
+        ->and($referencePage->count())->toBe(2)
+        ->and($matchingIdQueries)->toHaveCount(1)
+        ->and($matchingIdQueries->every(static fn (string $sql): bool => str_starts_with($sql, 'select "references"."id" from "references"')
+            && preg_match('/\blimit 2\b/i', $sql) === 1))->toBeTrue();
 });

@@ -26,29 +26,34 @@
     $sessionReserved = $detail->participantCount($session);
     $sessionRemaining = $detail->effectiveCapacityRemaining($session);
     $sessionFull = $sessionRemaining !== null && $sessionRemaining <= 0;
+    $scheduleLeaf = new \App\Features\Events\Support\PublicScheduleLeaf($event, $occurrence);
     $ownLocation = $detail->primaryLocationFor($session);
-    $occurrenceLocation = $detail->primaryLocationFor($occurrence);
-    $location = $ownLocation ?? $occurrenceLocation ?? $detail->primaryLocationFor($event);
-    $locationVenue = $location?->relationLoaded('venue') ? $location->venue : null;
-    $scopedVenueName = app(\App\Features\Events\Support\VenueAddressResolver::class)->nameForVenueId($location?->venue_id);
-    $locationSpace = $location?->relationLoaded('venueSpace') ? $location->venueSpace : null;
-    $locationInstitution = $location?->relationLoaded('locationable') && $location->locationable instanceof \App\Features\Institutions\Models\Institution ? $location->locationable : null;
-    $locationAddress = $location?->primaryAddress() ?? $locationInstitution?->primaryAddress() ?? app(\App\Features\Events\Support\VenueAddressResolver::class)->forVenueId($location?->venue_id);
-    $primaryAddress = $locationAddress
-        ?? (($ownLocation ?? $occurrenceLocation)?->venue_id !== null
-            ? null
-            : $event->resolvedLocationAddress());
+    $occurrenceLocation = $scheduleLeaf->occurrenceVenueLocation();
+    $effectiveVenueId = $scheduleLeaf->effectiveVenueId();
+    $parentLocation = $detail->primaryLocationFor($event);
+    $location = $ownLocation ?? $occurrenceLocation ?? ($effectiveVenueId !== null && $parentLocation?->venue_id === $effectiveVenueId ? $parentLocation : null);
+    $locationVenue = $location?->relationLoaded('venue') ? $location->venue : ($ownLocation === null && $effectiveVenueId !== null && $event->default_venue_id === $effectiveVenueId ? $event->venue : null);
+    $locationSpaceName = $detail->spaceLabel($location);
+    $locationInstitution = $ownLocation?->relationLoaded('locationable') && $ownLocation->locationable instanceof \App\Features\Institutions\Models\Institution ? $ownLocation->locationable : null;
+    $venueResolver = app(\App\Features\Events\Support\VenueAddressResolver::class);
+    $primaryAddress = $ownLocation === null
+        ? $scheduleLeaf->locationAddress()
+        : ($ownLocation->primaryAddress() ?? $locationInstitution?->primaryAddress() ?? $venueResolver->forVenueId($ownLocation->venue_id)
+            ?? ($ownLocation->venue_id === null ? $scheduleLeaf->locationAddress() : null));
     $addressDisplayLines = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::displayLines($primaryAddress);
-    $venueDisplayName = $scopedVenueName ?? $locationVenue?->name ?? $locationInstitution?->display_name ?? $detail->locationLabel($location) ?? $event->resolvedLocationName();
+    $venueDisplayName = $ownLocation === null
+        ? $scheduleLeaf->locationName()
+        : ($venueResolver->nameForVenueId($ownLocation->venue_id) ?? $locationVenue?->name ?? $locationInstitution?->display_name ?? $detail->locationLabel($ownLocation)
+            ?? ($ownLocation->venue_id === null ? $scheduleLeaf->locationName() : null));
     $isOnlineOnly = (string) $event->delivery_mode === \AIArmada\Events\Data\EventFormat::Online->value
         && $location === null
         && $locationVenue === null
         && $primaryAddress === null;
-    $hasLocationContent = ! $isOnlineOnly && ($venueDisplayName || $locationSpace || $primaryAddress);
+    $hasLocationContent = ! $isOnlineOnly && ($venueDisplayName || $locationSpaceName || $primaryAddress);
     $lat = $primaryAddress?->latitude;
     $lng = $primaryAddress?->longitude;
     $mapQuery = implode(', ', array_unique(array_filter([
-        $scopedVenueName ?? $locationVenue?->name ?? $locationInstitution?->display_name,
+        $venueDisplayName,
         $detail->locationLabel($location),
         $primaryAddress?->line1,
         $primaryAddress?->line2,
@@ -336,7 +341,7 @@
                 <section class="rounded-[2rem] border border-slate-200 bg-white p-6" aria-labelledby="session-location-title">
                     <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-900">{{ __('Lokasi') }}</p>
                     @if($venueDisplayName)<h2 id="session-location-title" class="mt-2 font-heading text-xl font-bold text-emerald-950">{{ $venueDisplayName }}</h2>@endif
-                    @if($locationSpace)<p class="mt-2 text-sm font-semibold text-slate-600">{{ $locationSpace->name }}</p>@endif
+                    @if($locationSpaceName)<p class="mt-2 text-sm font-semibold text-slate-600">{{ $locationSpaceName }}</p>@endif
                     @if($primaryAddress)
                         <address class="mt-2 text-sm leading-6 text-slate-600 not-italic">
                             @if(filled($primaryAddress->line1))<span class="block">{{ $primaryAddress->line1 }}</span>@endif

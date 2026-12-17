@@ -6,6 +6,10 @@ namespace App\Features\Events\Actions\Discovery;
 
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\ShareCardWarmScheduler;
+use App\Features\Institutions\Api\InstitutionListingCacheVersion;
+use App\Features\Persons\Api\PersonListingCacheVersion;
+use App\Features\References\Api\ReferenceListingCacheVersion;
+use Illuminate\Database\Connection;
 
 final readonly class RefreshOccurrenceDiscoveryAction
 {
@@ -13,18 +17,24 @@ final readonly class RefreshOccurrenceDiscoveryAction
         private PublicListingsCacheInvalidator $listings,
         private SyncEventSearchIndexAction $searchIndex,
         private ShareCardWarmScheduler $cards,
+        private InstitutionListingCacheVersion $institutions,
+        private PersonListingCacheVersion $persons,
+        private ReferenceListingCacheVersion $references,
     ) {}
 
-    public function afterSaved(string $eventId): void
+    public function handle(Connection $connection, string $eventId, bool $prewarm): void
     {
         $this->listings->bustMajlisListing();
-        $this->searchIndex->handle($eventId);
-        $this->cards->prewarmForEvent($eventId);
-    }
+        $this->institutions->bump();
+        $this->persons->bump();
+        $this->references->bump();
 
-    public function afterDeleted(string $eventId): void
-    {
-        $this->listings->bustMajlisListing();
-        $this->searchIndex->handle($eventId);
+        $connection->afterCommit(function () use ($eventId, $prewarm): void {
+            $this->searchIndex->handle($eventId);
+
+            if ($prewarm) {
+                $this->cards->prewarmForEvent($eventId);
+            }
+        });
     }
 }

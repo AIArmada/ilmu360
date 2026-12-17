@@ -8,16 +8,14 @@ use App\Features\Places\Api\VenueSearch;
 use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Models\Venue;
 use App\Platform\Search\DatabaseFuzzyMatcher;
-use App\Shared\Contracts\SearchEngineResolver;
-use App\Shared\Discovery\PublicDiscoveryAdapter;
+use App\Platform\Search\DirectorySearchAdapter;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
-class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
+/** @implements DirectorySearchAdapter<Venue> */
+class VenueSearchService implements DirectorySearchAdapter, VenueSearch
 {
     public function __construct(
         private readonly VenueSearchCache $cache,
-        private readonly SearchEngineResolver $engineResolver,
         private readonly DatabaseFuzzyMatcher $fuzzyMatcher,
     ) {}
 
@@ -53,8 +51,8 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
         }
 
         return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => array_values(Venue::query()
-            ->active()
-            ->where('status', 'verified')
+            ->publiclyVisible()
+            ->where('venues.status', 'verified')
             ->select('venues.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('venues.name')
@@ -95,16 +93,43 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             return [];
         }
 
-        return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            $rows = Venue::query()
-                ->active()
-                ->where('status', 'verified')
-                ->select(['id', 'name', 'slug'])
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
+        return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
+            Venue::query()->publiclyVisible()->where('venues.status', 'verified'),
+            $normalizedSearch,
+        ));
+    }
 
-            return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-        });
+    /**
+     * @param  Builder<Venue>  $query
+     * @return list<string>
+     */
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
+    {
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('venues.id'), $normalizedSearch)
+            ->pluck('venues.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
+    }
+
+    /**
+     * @param  Builder<Venue>  $query
+     * @return Builder<Venue>
+     */
+    public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
+    {
+        return $query
+            ->reorder()
+            ->whereRaw(
+                "greatest(strict_word_similarity(?, lower(venues.name)), strict_word_similarity(?, lower(replace(venues.slug, '-', ' ')))) >= ?",
+                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
+            )
+            ->orderByRaw(
+                "greatest(strict_word_similarity(?, lower(venues.name)), strict_word_similarity(?, lower(replace(venues.slug, '-', ' ')))) desc",
+                [$normalizedSearch, $normalizedSearch],
+            )
+            ->orderByRaw('case when lower(venues.name) = ? then 0 else 1 end', [$normalizedSearch])
+            ->orderBy('venues.name')
+            ->orderBy('venues.id');
     }
 
     public function bustPublicSearchCache(): void
@@ -144,8 +169,8 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
     private function applySingleTermDatabaseSearch(Builder $query, string $term, string $wildcardTerm): void
     {
         $query
-            ->whereLike('venues.name', "%{$term}%")
-            ->when($wildcardTerm !== "%{$term}%", static fn (Builder $builder): Builder => $builder->orWhereLike('venues.name', $wildcardTerm))
+            ->whereRaw('lower(venues.name::text) like ?', [mb_strtolower("%{$term}%")])
+            ->when($wildcardTerm !== "%{$term}%", static fn (Builder $builder): Builder => $builder->orWhereRaw('lower(venues.name::text) like ?', [mb_strtolower($wildcardTerm)]))
             ->orWhereLike('venues.slug', "%{$term}%")
             ->orWhereLike('venues.description', "%{$term}%")
             ->when($wildcardTerm !== "%{$term}%", static fn (Builder $builder): Builder => $builder->orWhereLike('venues.description', $wildcardTerm))
@@ -159,61 +184,5 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
                     ->orWhereLike('state', "%{$term}%")
                     ->orWhereLike('country', "%{$term}%");
             });
-    }
-
-    /**
-     * @param  Builder<Venue>  $query
-     * @return Builder<Venue>
-     */
-    private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
-    {
-        return $this->fuzzyMatcher->applyColumnsFilter(
-            $query,
-            ['venues.name', 'venues.slug', 'venues.description'],
-            $normalizedSearch,
-        );
-    }
-
-    /**
-     * @param  Builder<Venue>  $query
-     * @return Builder<Venue>
-     */
-    private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
-    {
-        return $query
-            ->orderByRaw(
-                "case when lower(coalesce(venues.name, '')) = ? then 0 when lower(coalesce(venues.name, '')) like ? then 1 else 2 end",
-                [$normalizedSearch, $normalizedSearch.'%'],
-            )
-            ->orderByRaw("length(coalesce(venues.name, ''))")
-            ->orderBy('venues.name')
-            ->orderBy('venues.id');
-    }
-
-    /**
-     * @param  Builder<Venue>  $query
-     * @return list<string>
-     */
-    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
-    {
-        $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
-        $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
-
-        return $this->fuzzyMatcher->rankCandidates(
-            $query,
-            min(200, $this->engineResolver->resultLimit()),
-            $minimumScore,
-            fn (EloquentCollection $rows): iterable => $rows->map(function (Venue $venue) use ($normalizedSearch, $maximumDistance): array {
-                $candidates = [
-                    (string) $venue->name,
-                    str_replace('-', ' ', (string) $venue->slug),
-                ];
-
-                return [
-                    'id' => (string) $venue->id,
-                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                ];
-            }),
-        );
     }
 }

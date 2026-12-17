@@ -7,13 +7,14 @@ use App\Features\Institutions\Api\InstitutionListingCacheVersion;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class);
+pest()->extend(TestCase::class)->use(DatabaseTruncation::class);
 
 it('bumps owner listing versions independently', function (): void {
     // This unit test only exercises independent cache bumps; the Events
@@ -51,9 +52,9 @@ it('uses configured discovery cache version keys', function (): void {
     app(PersonListingCacheVersion::class)->bump();
     app(ReferenceListingCacheVersion::class)->bump();
 
-    expect(Cache::get((string) config('discovery.cache.versions.institutions_listing')))->toBeString()
-        ->and(Cache::get((string) config('discovery.cache.versions.persons_listing')))->toBeString()
-        ->and(Cache::get((string) config('discovery.cache.versions.references_listing')))->toBeString();
+    expect(Cache::store('database')->get((string) config('discovery.cache.versions.institutions_listing')))->toBeString()
+        ->and(Cache::store('database')->get((string) config('discovery.cache.versions.persons_listing')))->toBeString()
+        ->and(Cache::store('database')->get((string) config('discovery.cache.versions.references_listing')))->toBeString();
 });
 
 it('composes the person version with the Events-owned involvement fingerprint', function (): void {
@@ -69,7 +70,7 @@ it('composes the person version with the Events-owned involvement fingerprint', 
 
     try {
         $emptyPersonVersion = $versions->current()['version'];
-        $baseVersion = Cache::get((string) config('discovery.cache.versions.persons_listing'));
+        $baseVersion = Cache::store('database')->get((string) config('discovery.cache.versions.persons_listing'));
 
         expect($emptyPersonVersion)->toBe($baseVersion.'|0|');
 

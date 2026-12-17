@@ -16,6 +16,19 @@ final readonly class SpaceLocationResolver implements SpaceLocation
         return $snapshot !== '' ? $snapshot : $venueSpaceName;
     }
 
+    public function publicName(
+        ?string $spaceNameSnapshot,
+        ?string $venueSpaceName,
+        ?string $venueSpaceStatus,
+        ?string $venueSpaceVisibility,
+    ): ?string {
+        if ($venueSpaceStatus !== 'active' || $venueSpaceVisibility !== 'public') {
+            return null;
+        }
+
+        return $this->name($spaceNameSnapshot, $venueSpaceName);
+    }
+
     public function effectiveCapacity(?string $venueSpaceId, ?int $venueSpaceCapacity, ?string $institutionId = null): ?int
     {
         if ($venueSpaceId === null) {

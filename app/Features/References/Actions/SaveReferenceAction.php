@@ -67,6 +67,10 @@ final readonly class SaveReferenceAction
             if (! $creating) {
                 $reference = $reference->newQuery()->whereKey($reference->getKey())->lockForUpdate()->firstOrFail();
             }
+
+            if (array_key_exists('author_ids', $data)) {
+                $this->syncRelations->lockAuthors($data['author_ids']);
+            }
             $status = array_key_exists('status', $data)
                 ? ($data['status'] instanceof ReferenceStatus ? $data['status'] : ReferenceStatus::from((string) $data['status']))
                 : ($creating ? ReferenceStatus::Verified : $reference->status);

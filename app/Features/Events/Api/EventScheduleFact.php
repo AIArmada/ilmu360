@@ -26,7 +26,6 @@ final readonly class EventScheduleFact
         public array $eventTimeExpressions,
         public array $sessionIds,
         public bool $isFeatured,
-        public ?float $distanceKm,
     ) {}
 
     public function title(): string

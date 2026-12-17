@@ -48,6 +48,19 @@ class InstitutionName extends Model
         return $this->table ?? throw new \LogicException('A table must be configured for institution_names.');
     }
 
+    /** @param array<string, mixed> $options */
+    #[\Override]
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
+    #[\Override]
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(fn (): ?bool => parent::delete());
+    }
+
     /** @return BelongsTo<Institution, $this> */
     public function institution(): BelongsTo
     {

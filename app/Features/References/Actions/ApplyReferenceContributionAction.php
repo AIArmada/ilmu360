@@ -24,6 +24,12 @@ final readonly class ApplyReferenceContributionAction
     public function handle(Reference $reference, array $payload): array
     {
         return $reference->getConnection()->transaction(function () use ($reference, $payload): array {
+            $reference = $reference->newQuery()->whereKey($reference->getKey())->lockForUpdate()->firstOrFail();
+
+            if (array_key_exists('author_ids', $payload)) {
+                $this->syncRelations->lockAuthors($payload['author_ids']);
+            }
+
             $reference->fill([
                 'title' => $payload['title'] ?? $reference->getAttribute('title'),
                 'type' => array_key_exists('type', $payload)

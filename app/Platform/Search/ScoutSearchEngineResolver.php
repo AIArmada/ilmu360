@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Search;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 
@@ -11,6 +12,7 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
 {
     public function __construct(
         private SearchHealthCheck $healthCheck,
+        private SearchCircuitBreaker $breaker,
     ) {}
 
     public function activeDriver(): string
@@ -36,13 +38,40 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
 
     public function isRemoteEngineAvailable(): bool
     {
+        if (OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
+            return false;
+        }
+
         $driver = $this->activeDriver();
+
+        if ($driver !== strtolower(trim((string) config('scout.driver')))) {
+            return false;
+        }
 
         if ($driver === 'typesense') {
             return $this->healthCheck->isAvailable();
         }
 
         return in_array($driver, ['meilisearch', 'algolia'], true);
+    }
+
+    public function admitRemoteSearch(): ?string
+    {
+        if (! $this->isRemoteEngineAvailable()) {
+            return null;
+        }
+
+        return $this->usesTypesense() ? $this->breaker->admitSearch() : '';
+    }
+
+    public function recordRemoteSuccess(string $admission): void
+    {
+        $this->breaker->recordSuccess($admission);
+    }
+
+    public function recordRemoteFailure(string $admission): void
+    {
+        $this->breaker->recordFailure($admission);
     }
 
     public function resultLimit(): int

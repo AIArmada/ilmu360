@@ -108,6 +108,13 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
 
     }
 
+    /** @param array<string, mixed> $options */
+    #[\Override]
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
     /** @return MorphMany<ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
@@ -156,6 +163,15 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
     protected function active(Builder $query): void
     {
         $query->whereIn('status', ['verified', 'pending']);
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function publiclyVisible(Builder $query): void
+    {
+        $query->active()->where('venues.visibility', 'public');
     }
 
     public function followableName(): string

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Support;
 
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\Models\Event;
 use Carbon\CarbonImmutable;
@@ -26,6 +28,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
         public Event $event,
         public EventOccurrence $occurrence,
         public Collection $sessions = new Collection,
+        public ?float $distanceKm = null,
     ) {}
 
     public function entityType(): string
@@ -89,7 +92,133 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
             $this->sessions
                 ->filter(static fn (EventSession $session): bool => isset($wanted[(string) $session->getKey()]))
                 ->values(),
+            $this->distanceKm,
         );
+    }
+
+    public function occurrenceVenueLocation(): ?EventLocation
+    {
+        return $this->publicVenueLocation($this->occurrence->locations, null);
+    }
+
+    public function sessionVenueName(EventSession $session): ?string
+    {
+        if ($session->event_id !== $this->event->getKey() || $session->event_occurrence_id !== $this->occurrence->getKey()) {
+            return null;
+        }
+
+        $location = $this->publicVenueLocation($session->locations, (string) $session->getKey());
+
+        if (! $location instanceof EventLocation) {
+            return null;
+        }
+
+        return $this->venueLabelWithSpace(
+            app(VenueAddressResolver::class)->nameForVenueId($location->venue_id),
+            $location,
+        );
+    }
+
+    /** @param iterable<int, \Illuminate\Database\Eloquent\Model> $locations */
+    private function publicVenueLocation(iterable $locations, ?string $sessionId): ?EventLocation
+    {
+        $selected = null;
+        $selectedOrder = null;
+
+        foreach ($locations as $location) {
+            if (! $location instanceof EventLocation
+                || $location->getRawOriginal('event_id') !== $this->event->getKey()
+                || $location->getRawOriginal('event_occurrence_id') !== $this->occurrence->getKey()
+                || $location->getRawOriginal('event_session_id') !== $sessionId
+                || $location->getRawOriginal('status') !== 'active'
+                || $location->getRawOriginal('visibility') !== 'public'
+                || ! is_string($location->venue_id)
+                || $location->venue_id === '') {
+                continue;
+            }
+
+            $order = [
+                $location->getRawOriginal('location_role') === 'primary' ? 0 : 1,
+                (int) $location->sort_order,
+                (string) $location->getRawOriginal('created_at'),
+                (string) $location->getKey(),
+            ];
+
+            if ($selectedOrder === null || $order < $selectedOrder) {
+                $selected = $location;
+                $selectedOrder = $order;
+            }
+        }
+
+        return $selected;
+    }
+
+    public function effectiveVenueId(): ?string
+    {
+        $location = $this->occurrenceVenueLocation();
+
+        return $location->venue_id ?? $this->event->default_venue_id ?? $this->event->primaryLocationVenueId();
+    }
+
+    public function locationName(): ?string
+    {
+        $venueId = $this->effectiveVenueId();
+
+        if ($venueId === null) {
+            return $this->venueLabelWithSpace($this->event->institution?->name, $this->occurrenceVenueLocation());
+        }
+
+        $venueName = $venueId === $this->event->default_venue_id
+            ? $this->event->resolvedLocationName()
+            : app(VenueAddressResolver::class)->nameForVenueId($venueId);
+
+        return $this->venueLabelWithSpace($venueName, $this->effectiveVenueLocation($venueId));
+    }
+
+    private function effectiveVenueLocation(string $venueId): ?EventLocation
+    {
+        $occurrenceLocation = $this->occurrenceVenueLocation();
+
+        if ($occurrenceLocation instanceof EventLocation) {
+            return $occurrenceLocation;
+        }
+
+        if (! $this->event->relationLoaded('primaryLocation') && ! $this->event->relationLoaded('publicPrimaryLocation')) {
+            return null;
+        }
+
+        $primaryLocation = $this->event->resolvedPublicPrimaryLocation();
+
+        if (! $primaryLocation instanceof EventLocation
+            || (string) $primaryLocation->getRawOriginal('status') !== 'active'
+            || (string) $primaryLocation->getRawOriginal('visibility') !== 'public'
+            || (string) $primaryLocation->getRawOriginal('venue_id') !== $venueId) {
+            return null;
+        }
+
+        return $primaryLocation;
+    }
+
+    private function venueLabelWithSpace(?string $venueName, ?EventLocation $location): ?string
+    {
+        $spaceName = PublicSpaceName::forLocation($location);
+
+        $parts = array_values(array_filter([$venueName, $spaceName], filled(...)));
+
+        return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    public function locationAddress(): ?Address
+    {
+        $venueId = $this->effectiveVenueId();
+
+        if ($venueId === null) {
+            return $this->event->institution?->primaryAddress();
+        }
+
+        return $venueId === $this->event->default_venue_id
+            ? $this->event->resolvedLocationAddress()
+            : app(VenueAddressResolver::class)->forVenueId($venueId);
     }
 
     public function title(): string

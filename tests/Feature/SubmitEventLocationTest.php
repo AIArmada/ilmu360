@@ -5,7 +5,6 @@ use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
-use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\SubmitEventOptionsProvider;
@@ -289,15 +288,10 @@ it('matches institution alternative names in event filter search options', funct
         'is_primary' => true,
     ]);
 
-    $component = Livewire::test(Index::class);
-
-    /** @var array<string, string> $results */
-    $results = (fn (): array => $this->searchInstitutionOptions(
-        countryId: null,
-        stateId: null,
-        areaAssignments: [],
-        search: 'Masjid Biru',
-    ))->call($component->instance());
+    $results = $this->getJson(route('events.filter-options', [
+        'field' => 'institution_id',
+        'q' => 'Masjid Biru',
+    ]))->assertOk()->json('data');
 
     expect($results)->toHaveKey($institution->id, $institution->display_name);
 });

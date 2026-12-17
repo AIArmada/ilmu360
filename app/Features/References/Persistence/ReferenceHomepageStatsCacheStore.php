@@ -6,6 +6,7 @@ namespace App\Features\References\Persistence;
 
 use App\Features\References\Api\ReferenceHomepageStats;
 use App\Features\References\Models\Reference;
+use App\Platform\Cache\PublicHomepageCountCache;
 use App\Shared\Cache\DiscoveryCache;
 
 final readonly class ReferenceHomepageStatsCacheStore implements ReferenceHomepageStats
@@ -16,23 +17,11 @@ final readonly class ReferenceHomepageStatsCacheStore implements ReferenceHomepa
 
     public function rootReferenceCount(): int
     {
-        return $this->cache->rememberInt(
-            $this->versionKey(),
-            'home:stats:references:active',
-            (int) config('discovery.cache.ttls.homepage_stats', 300),
-            static fn (): int => Reference::active()->root()->count('id'),
-        );
+        return PublicHomepageCountCache::remember($this->cache, 'home:stats:references:active', static fn (): int => Reference::active()->root()->count('id'));
     }
 
     public function forgetCachedCount(): void
     {
-        $this->cache->bump($this->versionKey());
-    }
-
-    private function versionKey(): string
-    {
-        $configured = config('discovery.cache.versions.homepage_stats', 'discovery:v:homepage:stats');
-
-        return is_string($configured) && $configured !== '' ? $configured : 'discovery:v:homepage:stats';
+        PublicHomepageCountCache::bust($this->cache);
     }
 }

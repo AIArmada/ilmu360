@@ -11,5 +11,12 @@ interface SpaceLocation
 {
     public function name(?string $spaceNameSnapshot, ?string $venueSpaceName): ?string;
 
+    public function publicName(
+        ?string $spaceNameSnapshot,
+        ?string $venueSpaceName,
+        ?string $venueSpaceStatus,
+        ?string $venueSpaceVisibility,
+    ): ?string;
+
     public function effectiveCapacity(?string $venueSpaceId, ?int $venueSpaceCapacity, ?string $institutionId = null): ?int;
 }

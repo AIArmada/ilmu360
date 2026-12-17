@@ -461,3 +461,35 @@ it('authorizes canonical space writes and deletes selected spaces atomically', f
         ->and($workflow->delete([$firstId], (string) $administrator->getKey()))->toBe(1)
         ->and(Space::query()->whereKey($firstId)->exists())->toBeFalse();
 });
+
+it('restores removed space links and capacities when the canonical replacement finds an invalid target', function (): void {
+    $original = Institution::factory()->create();
+    $retained = Institution::factory()->create();
+    $other = Institution::factory()->create();
+    $space = Space::factory()->create(['venue_id' => null]);
+    $otherSpace = Space::factory()->create(['venue_id' => null]);
+    $spaceId = (string) $space->getKey();
+    $otherSpaceId = (string) $otherSpace->getKey();
+    $originalId = (string) $original->getKey();
+    $retainedId = (string) $retained->getKey();
+
+    $attach = app(AttachInstitutionSpaceAction::class);
+    $attach->handleMany($spaceId, [$originalId => 80, $retainedId => 120]);
+    $attach->handle((string) $other->getKey(), $otherSpaceId, 200);
+
+    $snapshot = static fn (): array => DB::table('institution_space')
+        ->whereIn('space_id', [$spaceId, $otherSpaceId])
+        ->orderBy('space_id')
+        ->orderBy('institution_id')
+        ->get()
+        ->map(static fn (object $row): array => (array) $row)
+        ->all();
+
+    $before = $snapshot();
+
+    expect(fn () => app(SyncInstitutionSpacesAction::class)->handle($space, [
+        $retainedId => 150,
+        (string) Str::uuid() => 90,
+    ]))->toThrow(ValidationException::class)
+        ->and($snapshot())->toBe($before);
+});

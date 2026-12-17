@@ -6,9 +6,8 @@ namespace App\Features\Events\Observers;
 
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Actions\Discovery\RefreshOccurrenceDiscoveryAction;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-final readonly class EventOccurrenceObserver implements ShouldHandleEventsAfterCommit
+final readonly class EventOccurrenceObserver
 {
     public function __construct(
         private RefreshOccurrenceDiscoveryAction $discovery,
@@ -16,11 +15,13 @@ final readonly class EventOccurrenceObserver implements ShouldHandleEventsAfterC
 
     public function saved(EventOccurrence $occurrence): void
     {
-        $this->discovery->afterSaved((string) $occurrence->event_id);
+        if ($occurrence->wasRecentlyCreated || $occurrence->wasChanged()) {
+            $this->discovery->handle($occurrence->getConnection(), (string) $occurrence->event_id, prewarm: true);
+        }
     }
 
     public function deleted(EventOccurrence $occurrence): void
     {
-        $this->discovery->afterDeleted((string) $occurrence->event_id);
+        $this->discovery->handle($occurrence->getConnection(), (string) $occurrence->event_id, prewarm: false);
     }
 }

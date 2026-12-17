@@ -25,14 +25,12 @@ final readonly class EventScheduleHydrator
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      * @param  list<string>|null  $occurrenceIds
      * @return EloquentCollection<int, Event>
      */
     public function hydrateScheduleEvents(
         array $eventIds,
         bool $withOccurrenceReferences = false,
-        array $distanceByEventId = [],
         ?array $occurrenceIds = null,
     ): EloquentCollection {
         if ($eventIds === []) {
@@ -57,7 +55,7 @@ final readonly class EventScheduleHydrator
         }
 
         /** @var EloquentCollection<string, Event> $events */
-        $events = $this->hydrateEventsForIds($eventIds, $relations);
+        $events = $this->hydrateEventsForIds($eventIds, $relations, $occurrenceIds === [] ? null : $occurrenceIds);
 
         if ($occurrenceIds !== null) {
             $groupedEvents = $events->filter(fn (Event $event): bool => is_array($event->metadata['public_submission_group'] ?? null)
@@ -72,14 +70,6 @@ final readonly class EventScheduleHydrator
             ->map(static fn (string $eventId): ?Event => $events->get($eventId))
             ->filter()
             ->values();
-
-        foreach ($orderedEvents as $event) {
-            $eventId = (string) $event->getKey();
-
-            if (array_key_exists($eventId, $distanceByEventId)) {
-                $event->setAttribute('distance_km', $distanceByEventId[$eventId]);
-            }
-        }
 
         return new EloquentCollection($orderedEvents->all());
     }
@@ -200,6 +190,9 @@ final readonly class EventScheduleHydrator
 
         return [
             ...$this->relationProvider->relations(),
+            'primaryLocation' => static function (Relation $query): void {
+                $query->where('status', 'active')->where('visibility', 'public');
+            },
             'primaryLocation.venue',
             'occurrences' => function (Relation $query) use ($publicScheduleScope): void {
                 $publicScheduleScope($query);
@@ -225,6 +218,9 @@ final readonly class EventScheduleHydrator
             },
             'occurrences.sessions.media',
             'occurrences.sessions.timeExpressions',
+            'occurrences.sessions.locations' => static function (Relation $query): void {
+                $query->where('status', 'active')->where('visibility', 'public');
+            },
             'occurrences.sessions.locations.venue',
             'occurrences.sessions.locations.venueSpace',
             'occurrences.sessions.involvements' => fn (Relation $query) => $query
@@ -249,14 +245,16 @@ final readonly class EventScheduleHydrator
      *
      * @param  list<string>  $eventIds
      * @param  array<int|string, mixed>  $relations
+     * @param  list<string>|null  $occurrenceIds
      * @return EloquentCollection<string, Event>
      */
-    private function hydrateEventsForIds(array $eventIds, array $relations): EloquentCollection
+    private function hydrateEventsForIds(array $eventIds, array $relations, ?array $occurrenceIds): EloquentCollection
     {
-        return $this->constrainCurrentPublicEventState(
+        return PublicEventQuery::constrain(
             Event::query()
                 ->with($relations)
                 ->whereKey($eventIds),
+            occurrenceIds: $occurrenceIds,
         )
             ->get()
             ->keyBy('id');

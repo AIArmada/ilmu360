@@ -336,7 +336,7 @@ it('keeps multi-word search strict to phrase-relevant institutions', function ()
         ->assertDontSee('Pusat Komuniti Besi');
 });
 
-it('paginates direct institution search results without a second count query', function () {
+it('paginates a short direct institution search page without a separate count or window aggregate', function () {
     $institutionName = 'Institution Search '.fake()->unique()->numerify('#####');
     $geo = createTestPackageGeography('Selangor Window', 'Petaling Window', 'Subang Window');
 
@@ -362,10 +362,13 @@ it('paginates direct institution search results without a second count query', f
     ))->toBeEmpty();
 
     $paginatedQueries = $queries->filter(
-        static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
+        static fn (string $query): bool => str_contains($query, 'from "institutions"') && preg_match('/limit (?:[1-9]|1[0-2])(?: offset 0)?$/', $query) === 1,
     );
 
-    expect($paginatedQueries)->toHaveCount(1)
+    expect($paginatedQueries->count())->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(2)
+        ->and($queries->filter(
+            static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
+        ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'select "institutions"."id" from'),
         ))->toBeEmpty()
@@ -898,11 +901,14 @@ it('shows the nearest upcoming public majlis on state-filtered cards with one ba
         static fn (string $query): bool => str_contains($query, 'from "institutions"'),
     );
 
-    expect($listingQueries)->toHaveCount(1);
+    expect($listingQueries->count())->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(2);
 
-    $listingSql = (string) $listingQueries->first();
+    $listingSql = $listingQueries->implode("\n");
 
-    expect($listingSql)->toContain('count(*) over ()')
+    expect($listingSql)->toEndWith('limit 12')
+        ->and(substr_count($listingSql, 'union all'))->toBe(1)
+        ->and(substr_count($listingSql, 'limit 12'))->toBe(3)
+        ->and($listingSql)->not->toContain('count(*) over ()')
         ->and($listingSql)->not->toContain('as "next_event_id"')
         ->and($listingSql)->not->toContain('as "next_event_slug"')
         ->and($listingSql)->not->toContain('as "next_event_title"')
@@ -987,7 +993,7 @@ it('does not show a next-event card when only private future occurrences exist',
         ->not->toContain('data-next-event');
 });
 
-it('issues single like predicates for single-word institution search', function () {
+it('issues single like predicates per bounded rotation branch for single-word institution search', function () {
     Institution::factory()->create([
         'name' => 'Masjid Shah Alam Ujian',
         'status' => 'verified',
@@ -1004,14 +1010,19 @@ it('issues single like predicates for single-word institution search', function 
             && str_contains($query, 'like'),
     );
 
-    expect($searchQueries)->toHaveCount(1);
+    expect($searchQueries->count())->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(2);
 
-    // A single word produces identical phrase and wildcard patterns, so the
-    // scope must not repeat the predicate (A OR A is just A).
-    $searchSql = (string) $searchQueries->first();
+    foreach ($searchQueries as $searchSql) {
+        $branches = explode(' union all ', $searchSql);
 
-    expect(preg_match_all('/"institutions"\."name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $searchSql))->toBe(1)
-        ->and(preg_match_all('/"full_name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $searchSql))->toBe(1);
+        expect($branches)->toHaveCount(2)
+            ->and(substr_count($searchSql, 'limit 12'))->toBe(3);
+
+        foreach ($branches as $branch) {
+            expect(preg_match_all('/"institutions"\."name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $branch))->toBe(1)
+                ->and(preg_match_all('/"full_name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $branch))->toBe(1);
+        }
+    }
 });
 
 it('ignores unknown location slugs instead of failing', function () {

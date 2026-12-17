@@ -27,9 +27,10 @@
 ])
 
 @php
-    $cardFormat = $event->delivery_mode instanceof \AIArmada\Events\Data\EventFormat
-        ? $event->delivery_mode
-        : (\AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode) ?? \AIArmada\Events\Data\EventFormat::InPerson);
+    $deliveryMode = $occurrence?->delivery_mode ?? $event->delivery_mode;
+    $cardFormat = $deliveryMode instanceof \AIArmada\Events\Data\EventFormat
+        ? $deliveryMode
+        : (\AIArmada\Events\Data\EventFormat::tryFrom((string) $deliveryMode) ?? \AIArmada\Events\Data\EventFormat::InPerson);
     $cardFormatLabel = $formatLabel ?? \App\Features\Events\Api\EventFormatPresenter::label($cardFormat);
     $cardApprovalLabel = (string) $event->status === 'approved' ? __('Diluluskan') : null;
     $cardStatusLabel = $statusLabel ?? $event->public_change_badge_label;
@@ -221,11 +222,19 @@
                         $sessionTiming = filled($sessionTimingLabel)
                             ? __((string) $sessionTimingLabel)
                             : \AIArmada\CommerceSupport\Support\UserDateTimeFormatter::format($session->starts_at, 'g:i A');
+                        $sessionVenueName = $occurrence !== null && ! $hideLocation
+                            ? (new \App\Features\Events\Support\PublicScheduleLeaf($event, $occurrence))->sessionVenueName($session)
+                            : null;
                     @endphp
                     <li>
                         <a href="{{ $sessionUrl }}" wire:navigate class="flex items-start gap-2 rounded-lg px-1.5 py-1 text-xs leading-5 text-slate-600 transition-colors hover:bg-emerald-50 hover:text-emerald-800">
                             <span class="shrink-0 font-semibold text-emerald-700">{{ \AIArmada\CommerceSupport\Support\UserDateTimeFormatter::translatedFormat($session->starts_at, 'j M') }} · {{ $sessionTiming }}</span>
-                            <span class="line-clamp-2">{{ $session->title }}</span>
+                            <span class="min-w-0">
+                                <span class="line-clamp-2">{{ $session->title }}</span>
+                                @if(filled($sessionVenueName))
+                                    <span class="block text-slate-500">{{ $sessionVenueName }}</span>
+                                @endif
+                            </span>
                         </a>
                     </li>
                 @endforeach

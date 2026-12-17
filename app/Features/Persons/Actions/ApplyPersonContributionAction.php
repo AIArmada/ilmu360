@@ -6,6 +6,7 @@ namespace App\Features\Persons\Actions;
 
 use AIArmada\Persons\Enums\Gender;
 use App\Features\Persons\Models\Person;
+use App\Platform\Directory\EntityRelationSync;
 use RuntimeException;
 
 /**
@@ -16,6 +17,7 @@ final readonly class ApplyPersonContributionAction
     public function __construct(
         private GeneratePersonSlugAction $generatePersonSlugAction,
         private SyncPersonRelationsAction $syncPersonRelations,
+        private EntityRelationSync $entityRelations,
     ) {}
 
     /**
@@ -25,6 +27,12 @@ final readonly class ApplyPersonContributionAction
     public function handle(Person $person, array $payload): array
     {
         return $person->getConnection()->transaction(function () use ($person, $payload): array {
+            $person = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+
+            if (array_key_exists('address', $payload)) {
+                $this->entityRelations->lockExistingPrimaryAddress($person);
+            }
+
             $person->fill([
                 'name' => $payload['name'] ?? $person->getAttribute('name'),
                 'middle_name' => array_key_exists('middle_name', $payload) ? $payload['middle_name'] : $person->getAttribute('middle_name'),

@@ -6,14 +6,16 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageWriter;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Platform\EventWriteGuard;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Owns event-level event_locations rows behind Event::syncLocation and the
- * default-venue selection observer.
+ * default-venue selection observer. Listing invalidation for every scope
+ * (event, occurrence, session) is owned by EventLocationObserver so the
+ * generation bump commits or rolls back with the location write itself.
  */
 final readonly class SyncEventLocationsAction implements EventLocations
 {
@@ -22,7 +24,11 @@ final readonly class SyncEventLocationsAction implements EventLocations
     /** @param list<string> $spaceIds */
     public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
     {
-        $this->writer->sync($eventId, $venueId, $spaceIds);
+        (new Event)->getConnection()->transaction(function () use ($eventId, $venueId, $spaceIds): void {
+            EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+
+            $this->writer->sync($eventId, $venueId, $spaceIds);
+        });
     }
 
     public function syncSelectedPrimaryLocation(Event $event): void
@@ -33,7 +39,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         );
 
         if ($changed) {
-            $event->unsetRelation('primaryLocation');
+            $event->unsetRelation('primaryLocation')->unsetRelation('publicPrimaryLocation')->unsetRelation('primaryLocationVenue');
         }
     }
 
@@ -41,7 +47,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
         string $eventId,
         bool $venueChanged,
     ): bool {
-        return DB::transaction(function () use ($eventId): bool {
+        return (new Event)->getConnection()->transaction(function () use ($eventId): bool {
             $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
             return $this->syncLockedPrimaryFromSelection($event);

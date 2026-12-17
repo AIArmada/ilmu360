@@ -14,6 +14,7 @@ use App\Features\Events\Queries\Postgres\EventScheduleOccurrencePaginator;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Institutions\Models\Institution;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -30,6 +31,23 @@ it('registers expected discovery search performance indexes on the migrated sche
             && ($index['columns'] ?? null) === ['event_id', 'anchor_type']))->toBeTrue()
         ->and($timeExpressionIndexes->contains(static fn (array $index): bool => ($index['name'] ?? null) === 'event_time_expressions_occ_anchor_type_idx'
             && ($index['columns'] ?? null) === ['event_occurrence_id', 'anchor_type']))->toBeTrue();
+});
+
+it('creates the three proven raw-title GIN indexes without replacing the fuzzy expression index', function (): void {
+    $indexes = DB::table('pg_indexes')
+        ->whereIn('indexname', [
+            'events_title_trgm_idx',
+            'events_title_direct_trgm_idx',
+            'event_occurrences_title_direct_trgm_idx',
+            'event_sessions_title_direct_trgm_idx',
+        ])
+        ->pluck('indexdef', 'indexname');
+
+    expect($indexes)->toHaveCount(4)
+        ->and($indexes->get('events_title_trgm_idx'))->toContain('USING gin', 'lower(', 'gin_trgm_ops')
+        ->and($indexes->get('events_title_direct_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)')
+        ->and($indexes->get('event_occurrences_title_direct_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)')
+        ->and($indexes->get('event_sessions_title_direct_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)');
 });
 
 it('wires PostgresEventDiscovery as the canonical facade across all discovery, schedule, directory, and collection contracts', function (): void {

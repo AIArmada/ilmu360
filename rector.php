@@ -33,9 +33,6 @@ return RectorConfig::configure()
         FillablePropertyToFillableAttributeRector::class,
         HiddenPropertyToHiddenAttributeRector::class,
         WithoutIncrementingPropertyToWithoutIncrementingAttributeRector::class,
-        ConstructorReadonlyAssignToDefaultRector::class => [
-            __DIR__.'/app/Platform/Search/ReconcileSearchIndexJob.php',
-        ],
         NewEloquentBuilderMethodToUseEloquentBuilderAttributeRector::class => [
             __DIR__.'/app/Features/Events/Models/Event.php',
         ],
@@ -52,7 +49,9 @@ return RectorConfig::configure()
             __DIR__.'/app/Features/Registration/Models/EventCheckin.php',
             __DIR__.'/app/Features/Registration/Models/Registration.php',
             __DIR__.'/app/Features/Reports/Models/Report.php',
-            __DIR__.'/app/Features/SavedSearches/Models/SavedSearch.php',
+        ],
+        ConstructorReadonlyAssignToDefaultRector::class => [
+            __DIR__.'/app/Platform/Search/ReconcileSearchIndexJob.php',
         ],
     ])
     ->withBootstrapFiles([
@@ -64,5 +63,5 @@ return RectorConfig::configure()
         LaravelSetList::LARAVEL_130,
         PestSetList::CODING_STYLE,
     ])
-    ->withPreparedSets(codeQuality: true, deadCode: true)
+    ->withPreparedSets(deadCode: true, codeQuality: true)
     ->withPhpSets();

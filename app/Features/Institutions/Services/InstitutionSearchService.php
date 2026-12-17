@@ -7,18 +7,18 @@ namespace App\Features\Institutions\Services;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Institutions\Models\InstitutionName;
-use App\Features\Institutions\Queries\InstitutionNameOrder;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
-use App\Shared\Discovery\PublicDiscoveryAdapter;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class InstitutionSearchService implements \App\Features\Institutions\Api\InstitutionSearch, PublicDiscoveryAdapter
+/** @implements DirectorySearchAdapter<Institution> */
+class InstitutionSearchService implements \App\Features\Institutions\Api\InstitutionSearch, DirectorySearchAdapter
 {
     public function __construct(
         private readonly InstitutionSearchCache $cache,
@@ -39,11 +39,15 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return $query->whereRaw('1 = 0');
         }
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) !== null) {
             try {
-                return $this->applyScoutSearch($query, $normalizedSearch);
+                $result = $this->applyScoutSearch($query, $normalizedSearch);
+                $this->engineResolver->recordRemoteSuccess($admission);
+
+                return $result;
             } catch (Throwable $exception) {
-                $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception, $normalizedSearch);
+                $this->engineResolver->recordRemoteFailure($admission);
+                $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception);
             }
         }
 
@@ -63,18 +67,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
         if ($normalizedSearch === null) {
             return $query->whereRaw('1 = 0');
-        }
-
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                $options = $this->engineResolver->usesTypesense()
-                    ? ['filter_by' => 'status:=[verified,pending]']
-                    : [];
-
-                return $this->applyScoutSearch($query, $normalizedSearch, $options);
-            } catch (Throwable $exception) {
-                $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception, $normalizedSearch);
-            }
         }
 
         return $this->applyDatabaseSearch($query, $normalizedSearch);
@@ -147,25 +139,17 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return [];
         }
 
-        /** @var list<string> $ids */
-        $ids = $this->cache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'num_typos' => 0,
-                        ]
-                        : [];
+        $started = hrtime(true);
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: false);
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception, $normalizedSearch);
-                }
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
+        }
 
-            return $this->publicSearchIdsFromDatabase($normalizedSearch);
-        });
+        $reason = $remote['reason'];
+
+        $ids = $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('institusi', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
 
         return $ids;
     }
@@ -216,25 +200,17 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return [];
         }
 
-        /** @var list<string> $ids */
-        $ids = $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'prioritize_exact_match' => true,
-                        ]
-                        : [];
+        $started = hrtime(true);
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: true);
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception, $normalizedSearch);
-                }
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
+        }
 
-            return $this->publicFuzzySearchIdsFromDatabase($normalizedSearch);
-        });
+        $reason = $remote['reason'];
+
+        $ids = $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('institusi', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
 
         return $ids;
     }
@@ -244,100 +220,55 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     private function publicFuzzySearchIdsFromDatabase(string $normalizedSearch): array
     {
-        $rows = Institution::query()
-            ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
-            ->with('names')
-            ->select(['id', 'name'])
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-    }
-
-    /**
-     * @param  Builder<Institution>  $query
-     * @return list<string>
-     */
-    private function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
-    {
-        $model = $query->getModel();
-
-        $rows = (clone $query)
-            ->reorder()
-            ->select([
-                $model->qualifyColumn($model->getKeyName()),
-                $model->qualifyColumn('name'),
-            ])
-            ->with(['names'])
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-    }
-
-    /**
-     * @param  Builder<Institution>  $query
-     * @return list<string>
-     */
-    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
-    {
-        $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
-        $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
-
-        return $this->fuzzyMatcher->rankCandidates(
-            $query,
-            min(200, $this->engineResolver->resultLimit()),
-            $minimumScore,
-            fn (EloquentCollection $rows): iterable => $rows->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
-                $candidates = [
-                    (string) $institution->name,
-                    ...$institution->names->map(static fn (InstitutionName $name): string => (string) $name->full_name)->all(),
-                ];
-
-                return [
-                    'id' => (string) $institution->id,
-                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                ];
-            }),
+        return $this->scopedFuzzySearchIds(
+            Institution::query()->whereIn('status', InstitutionStatus::publiclyVisibleValues()),
+            $normalizedSearch,
         );
     }
 
     /**
      * @param  Builder<Institution>  $query
-     * @return Builder<Institution>
+     * @return list<string>
      */
-    private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
-
-        return $query->where(function (Builder $candidateQuery) use ($normalizedSearch, $threshold): void {
-            $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, 'institutions.name', $normalizedSearch, $threshold);
-
-            $candidateQuery->orWhereHas('names', function (Builder $nameQuery) use ($normalizedSearch, $threshold): void {
-                $nameQuery->where(function (Builder $innerNameQuery) use ($normalizedSearch, $threshold): void {
-                    $this->fuzzyMatcher->orWherePgTrgm($innerNameQuery, 'full_name', $normalizedSearch, $threshold);
-                });
-            });
-        });
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('institutions.id'), $normalizedSearch)
+            ->pluck('institutions.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**
      * @param  Builder<Institution>  $query
      * @return Builder<Institution>
      */
-    private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
+    public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
-        $nameQuery = InstitutionName::query()
-            ->select('full_name')
-            ->whereColumn('institution_id', 'institutions.id')
-            ->where('is_primary', true)
-            ->limit(1);
-
-        $order = new InstitutionNameOrder($nameQuery->toBase());
-        $query->orderBy($order);
-        $query->getQuery()->addBinding($order->bindings($normalizedSearch), 'order');
+        $threshold = $this->fuzzyMatcher->rankThreshold($normalizedSearch);
+        $aliasScores = DB::query()
+            ->fromSub(
+                DB::table('institution_names')
+                    ->select('institution_id')
+                    ->selectRaw('strict_word_similarity(?, lower(full_name)) as score', [$normalizedSearch]),
+                'institution_name_scores',
+            )
+            ->where('institution_name_scores.score', '>=', $threshold)
+            ->groupBy('institution_name_scores.institution_id')
+            ->select('institution_name_scores.institution_id')
+            ->selectRaw('max(institution_name_scores.score) as alias_score');
 
         return $query
+            ->reorder()
+            ->leftJoinSub($aliasScores, 'institution_alias_scores', 'institution_alias_scores.institution_id', '=', 'institutions.id')
+            ->whereRaw(
+                'greatest(strict_word_similarity(?, lower(institutions.name)), coalesce(institution_alias_scores.alias_score, 0)) >= ?',
+                [$normalizedSearch, $threshold],
+            )
+            ->orderByRaw(
+                'greatest(strict_word_similarity(?, lower(institutions.name)), coalesce(institution_alias_scores.alias_score, 0)) desc',
+                [$normalizedSearch],
+            )
+            ->orderByRaw('case when lower(institutions.name) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderByRaw("length(coalesce(institutions.name, ''))")
             ->orderBy('institutions.name')
             ->orderBy('institutions.id');
@@ -365,20 +296,50 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
     }
 
     /**
+     * @return array{ids: ?list<string>, reason: 'local_selected'|'remote_selected'|'remote_error'|'remote_empty'}
+     */
+    public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
+    {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
+            return ['ids' => null, 'reason' => 'local_selected'];
+        }
+
+        $started = hrtime(true);
+        $mode = $fuzzy ? 'fuzzy' : 'direct';
+
+        try {
+            $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+            $options = $engine === 'typesense'
+                ? [
+                    'filter_by' => 'status:=[verified,pending]',
+                    ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+                ]
+                : [];
+
+            $ids = $this->searchIdsWithScout($normalizedSearch, $options);
+            $this->engineResolver->recordRemoteSuccess($admission);
+
+            DiscoveryPerformance::directoryCandidates('institusi', $mode, $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($ids));
+
+            return ['ids' => $ids, 'reason' => 'remote_selected'];
+        } catch (Throwable $exception) {
+            $this->engineResolver->recordRemoteFailure($admission);
+            $this->logScoutFallback(
+                $fuzzy ? 'Institution Scout fuzzy search failed, falling back to database fuzzy search' : 'Institution Scout public search failed, falling back to database search',
+                $exception,
+            );
+
+            return ['ids' => null, 'reason' => 'remote_error'];
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $options
      * @return list<string>
      */
     protected function searchIdsWithScout(string $search, array $options = []): array
     {
         $limit = $this->engineResolver->resultLimit();
-
-        if ($this->engineResolver->activeDriver() === 'database') {
-            return array_values(Institution::search($search)
-                ->get()
-                ->pluck('id')
-                ->map(static fn (mixed $id): string => (string) $id)
-                ->all());
-        }
 
         $scoutOptions = $this->engineResolver->usesTypesense()
             ? [
@@ -405,11 +366,10 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
         return $this->hitExtractor->extractIds($rawResults);
     }
 
-    protected function logScoutFallback(string $message, Throwable $exception, string $search): void
+    protected function logScoutFallback(string $message, Throwable $exception): void
     {
         Log::warning($message, [
-            'error' => $exception->getMessage(),
-            'search' => $search,
+            'exception_type' => $exception::class,
         ]);
     }
 
