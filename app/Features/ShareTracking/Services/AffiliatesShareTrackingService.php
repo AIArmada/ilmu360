@@ -33,6 +33,7 @@ use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
+use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Api\IssuedGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -2284,22 +2285,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $correction = ShareOutcomeCorrection::query()
-            ->where('business_key', $sourceBusinessKey)
-            ->lockForUpdate()
-            ->first();
-
-        if ($correction instanceof ShareOutcomeCorrection) {
-            return null;
-        }
-
-        $confirmedFraud = AffiliateFraudSignal::query()
-            ->where('conversion_id', $sourceConversion->getKey())
-            ->where('status', FraudSignalStatus::Confirmed->value)
-            ->lockForUpdate()
-            ->exists();
-
-        if ($confirmedFraud) {
+        try {
+            $sourceOwner = OwnerContext::fromTypeAndId($sourceConversion->owner_type, $sourceConversion->owner_id);
+            OwnerContext::withOwner($sourceOwner, function () use ($sourceConversion): void {
+                app(ConversionBeneficiaryReader::class)->lock([(string) $sourceConversion->affiliate_id], spl_object_id($sourceConversion->getConnection()), includeGlobal: true);
+            });
+        } catch (InvalidArgumentException) {
             return null;
         }
 
@@ -2318,6 +2309,25 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         }
 
         if ((string) $sourceConversion->affiliate_id !== (string) $attribution->affiliate_id) {
+            return null;
+        }
+
+        $correction = ShareOutcomeCorrection::query()
+            ->where('business_key', $sourceBusinessKey)
+            ->lockForUpdate()
+            ->first();
+
+        if ($correction instanceof ShareOutcomeCorrection) {
+            return null;
+        }
+
+        $confirmedFraud = AffiliateFraudSignal::query()
+            ->where('conversion_id', $sourceConversion->getKey())
+            ->where('status', FraudSignalStatus::Confirmed->value)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($confirmedFraud) {
             return null;
         }
 
