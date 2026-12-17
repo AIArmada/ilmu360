@@ -220,5 +220,5 @@ it('registers enabled commercial integrity resources on the admin panel for auth
 
     $this->actingAs($unauthorized)
         ->get(AffiliateCustomerAssignmentResource::getUrl(panel: 'admin'))
-        ->assertRedirect();
+        ->assertForbidden();
 });
