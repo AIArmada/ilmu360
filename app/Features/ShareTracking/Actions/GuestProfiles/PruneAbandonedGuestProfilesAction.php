@@ -98,10 +98,13 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         $conversions = app(ReadConversionHistory::class)->globalAffiliateHistoryQuery(spl_object_id($query->getModel()->getConnection()));
         $fraudSignals = AffiliateFraudSignal::query();
 
-        return $this->financialObligations->withoutNonConversionFinancialRecords($query)
-            ->whereNotExists($claims->selectRaw('1')->whereColumn($claims->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
-            ->whereNotExists($conversions->whereColumn('affiliate_id', $affiliateKey))
-            ->whereNotExists($fraudSignals->selectRaw('1')->whereColumn($fraudSignals->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase());
+        return $this->customerAssignmentGuard->excludeAffiliatesWithLiveAssignments(
+            $this->financialObligations->withoutNonConversionFinancialRecords($query)
+                ->whereNotExists($claims->selectRaw('1')->whereColumn($claims->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
+                ->whereNotExists($conversions->whereColumn('affiliate_id', $affiliateKey))
+                ->whereNotExists($fraudSignals->selectRaw('1')->whereColumn($fraudSignals->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase()),
+            spl_object_id($query->getModel()->getConnection()),
+        );
     }
 
     private function isAbandonedGuestProfile(Affiliate $affiliate): bool

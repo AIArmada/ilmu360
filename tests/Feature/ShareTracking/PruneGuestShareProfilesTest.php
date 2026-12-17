@@ -306,11 +306,40 @@ it('keeps a stale guest profile while a live customer assignment exists', functi
 
     $result = app(GuestProfilePruner::class)->prune(retentionDays: 90);
 
-    expect($result['pruned'])->toBe(0)
-        ->and($result['skipped'])->toBe(1)
+    expect($result)->toBe(['scanned' => 0, 'pruned' => 0, 'skipped' => 0])
         ->and(Affiliate::query()->withoutGlobalScope(OwnerScope::class)->whereKey($affiliate->id)->exists())->toBeTrue()
         ->and($assignment->fresh()->status)->toBe('active')
         ->and($assignment->fresh()->terminated_at)->toBeNull();
+});
+
+it('does not let an older live-protected guest starve an eligible newer guest at limit 1', function (): void {
+    ['affiliate' => $protected] = pgspGuestShare();
+    $customer = User::factory()->create();
+
+    AffiliateCustomerAssignment::query()->withoutGlobalScope(OwnerScope::class)->forceCreate([
+        'affiliate_id' => $protected->id,
+        'customer_type' => User::class,
+        'customer_id' => (string) $customer->getKey(),
+        'status' => 'active',
+        'assigned_at' => now()->subDays(100),
+        'conversions_used' => 0,
+        'consent' => [
+            'given_at' => now()->subDays(100)->toIso8601String(),
+            'source' => 'host-checkout',
+        ],
+    ]);
+
+    ['affiliate' => $eligible] = pgspGuestShare();
+
+    pgspBackdate($protected, 120);
+    pgspBackdate($eligible, 100);
+
+    $result = app(GuestProfilePruner::class)->prune(retentionDays: 90, limit: 1);
+
+    expect($eligible->getKey())->not->toBe($protected->getKey())
+        ->and($result)->toBe(['scanned' => 1, 'pruned' => 1, 'skipped' => 0])
+        ->and(Affiliate::query()->withoutGlobalScope(OwnerScope::class)->whereKey($protected->id)->exists())->toBeTrue()
+        ->and(Affiliate::query()->withoutGlobalScope(OwnerScope::class)->whereKey($eligible->id)->exists())->toBeFalse();
 });
 
 it('prunes a stale guest profile with only expired assignment evidence', function (): void {
