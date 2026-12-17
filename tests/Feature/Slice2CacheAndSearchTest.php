@@ -234,6 +234,39 @@ it('reuses a successful schedule selection when cache publication fails', functi
         ->and($selections)->toHaveCount(1);
 });
 
+it('propagates a homepage featured resolver failure without a second database selection', function (): void {
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldReceive('remember')->once()
+        ->andReturnUsing(static fn (string $version, string $key, int $ttl, Closure $resolver): mixed => $resolver());
+    app()->instance(DiscoveryCache::class, $cache);
+
+    $reads = Mockery::mock(EventScheduleReads::class);
+    $reads->shouldReceive('homepageFeaturedOccurrences')->once()->with(9)
+        ->andThrow(new RuntimeException('homepage query failed'));
+    app()->instance(EventScheduleReads::class, $reads);
+
+    expect(fn () => app(PublicScheduleDiscoveryService::class)->homepageSelection(null))
+        ->toThrow(RuntimeException::class, 'homepage query failed');
+});
+
+it('reuses a homepage featured selection after cache publication failure', function (): void {
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldReceive('remember')->once()
+        ->andReturnUsing(static function (string $version, string $key, int $ttl, Closure $resolver): never {
+            $resolver();
+
+            throw new RuntimeException('cache publication failed');
+        });
+    app()->instance(DiscoveryCache::class, $cache);
+
+    $reads = Mockery::mock(EventScheduleReads::class);
+    $reads->shouldReceive('homepageFeaturedOccurrences')->once()->with(9)
+        ->andReturn(['rows' => [], 'valid_until' => null]);
+    app()->instance(EventScheduleReads::class, $reads);
+
+    expect(app(PublicScheduleDiscoveryService::class)->homepageSelection(null))->toBeEmpty();
+});
+
 it('caches homepageSelection featured occurrences and busts on occurrence mutation', function (): void {
     $event = Event::factory()->create([
         'title' => 'Featured Cached Majlis',

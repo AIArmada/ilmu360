@@ -111,7 +111,7 @@ final readonly class PublicScheduleDiscoveryService
             return $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort);
         }
 
-        $resolution = new SchedulePageResolution(
+        $resolution = new ScheduleSelectionResolution(
             fn (): array => $this->livePaginateSchedulePage($criteria, $currentPage, $perPage, $sort),
         );
 
@@ -285,16 +285,18 @@ final readonly class PublicScheduleDiscoveryService
     /** @return Collection<int, PublicScheduleLeafValue> */
     public function homepageSelection(?string $accountId): Collection
     {
+        $resolution = new ScheduleSelectionResolution(
+            fn (): array => $this->scheduleFacts->homepageFeaturedOccurrences(9),
+        );
+
         try {
-            $featuredRows = $this->eventSearchCache->rememberHomepageFeatured(
-                fn (): array => $this->scheduleFacts->homepageFeaturedOccurrences(9),
-            );
+            $featuredRows = $this->eventSearchCache->rememberHomepageFeatured($resolution->resolve(...));
         } catch (Throwable $exception) {
+            $featuredRows = $resolution->resolve()['rows'];
+
             Log::warning('Homepage featured occurrences cache failed, using uncached results', [
                 'exception_type' => $exception::class,
             ]);
-
-            $featuredRows = $this->scheduleFacts->homepageFeaturedOccurrences(9)['rows'];
         }
 
         $selectedRows = $featuredRows;

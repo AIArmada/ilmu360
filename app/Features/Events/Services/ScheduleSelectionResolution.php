@@ -7,20 +7,21 @@ namespace App\Features\Events\Services;
 use Closure;
 use Throwable;
 
-final class SchedulePageResolution
+/** @template TSelection of array<string, mixed> */
+final class ScheduleSelectionResolution
 {
-    /** @var array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}|null */
+    /** @var TSelection|null */
     private ?array $result = null;
 
     private ?Throwable $failure = null;
 
     /**
-     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}  $resolver
+     * @param  Closure(): TSelection  $resolver
      */
     public function __construct(private readonly Closure $resolver) {}
 
     /**
-     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
+     * @return TSelection
      */
     public function resolve(): array
     {
