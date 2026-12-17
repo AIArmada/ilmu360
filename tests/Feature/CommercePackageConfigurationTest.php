@@ -70,8 +70,8 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('affiliates.database.tables.reconciliation_discrepancies'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'reconciliation_discrepancies')
         ->and(config('filament-affiliates.features.admin.policy_versions'))->toBeTrue()
         ->and(config('filament-affiliates.features.admin.customer_assignments'))->toBeTrue()
-        ->and(config('filament-affiliates.features.admin.reconciliation'))->toBeTrue()
-        ->and(config('filament-affiliates.features.admin.budget_commitments'))->toBeTrue();
+        ->and(config('filament-affiliates.features.admin.reconciliation'))->toBeFalse()
+        ->and(config('filament-affiliates.features.admin.budget_commitments'))->toBeFalse();
 });
 
 it('inherits the canonical event database configuration and preserves host integration overrides', function (): void {

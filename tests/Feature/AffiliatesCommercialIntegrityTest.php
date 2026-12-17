@@ -9,17 +9,20 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\Affiliates\States\Active as AffiliateActive;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource;
-use App\Features\Events\Api\TicketAffiliateCommissions;
+use App\Features\Events\EntryPoints\Checkout\RecordTicketAffiliateCommissionsStep;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RoleSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\TicketAffiliateCommissionFixture;
@@ -55,7 +58,7 @@ it('creates the canonical commercial integrity tables on a fresh install', funct
     }
 });
 
-it('blocks ticket affiliate commissions when acceptance postdates the purchase', function (): void {
+it('keeps the paid buyer order intact when ticket policy acceptance is missing or late', function (): void {
     $fixture = TicketAffiliateCommissionFixture::create();
     $affiliate = $fixture['affiliate'];
     $registrationIds = array_map(
@@ -72,18 +75,55 @@ it('blocks ticket affiliate commissions when acceptance postdates the purchase',
     ]);
     $policies->activate($versionId, CarbonImmutable::now()->subDay());
 
-    $commissions = app(TicketAffiliateCommissions::class);
-    $record = fn (): array => $commissions->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds);
+    $session = $fixture['session']->fresh();
+    CheckoutSessionStore::setStepData($session, 'create_event_registrations', ['registration_ids' => $registrationIds]);
 
-    expect($record)
-        ->toThrow(LogicException::class)
+    $step = app(RecordTicketAffiliateCommissionsStep::class);
+
+    expect($step->handle($session)->isSuccessful())->toBeTrue()
+        ->and($fixture['order']->fresh()->isPaid())->toBeTrue()
         ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0);
 
     $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
 
-    expect($record)
-        ->toThrow(LogicException::class)
+    expect($step->handle($session->fresh())->isSuccessful())->toBeTrue()
+        ->and($fixture['order']->fresh()->isPaid())->toBeTrue()
         ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0);
+});
+
+it('records ticket commissions at policy terms when acceptance precedes the purchase', function (): void {
+    $fixture = TicketAffiliateCommissionFixture::create();
+    $affiliate = $fixture['affiliate'];
+    $registrationIds = array_map(
+        static fn (Registration $registration): string => (string) $registration->getKey(),
+        $fixture['registrations'],
+    );
+    $programId = (string) $fixture['session']->payment_data['affiliate_commission']['affiliate_program_id'];
+
+    $fixture['order']->forceFill(['paid_at' => CarbonImmutable::now()->addDay()])->save();
+
+    $policies = app(ProgramPolicyAdministration::class);
+    $versionId = $policies->createDraft($programId, [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $policies->activate($versionId, CarbonImmutable::now()->subDay());
+    $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
+
+    $session = $fixture['session']->fresh();
+    CheckoutSessionStore::setStepData($session, 'create_event_registrations', ['registration_ids' => $registrationIds]);
+
+    expect(app(RecordTicketAffiliateCommissionsStep::class)->handle($session)->isSuccessful())->toBeTrue();
+
+    $conversions = AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->get();
+
+    expect($conversions)->toHaveCount(2);
+
+    foreach ($conversions as $conversion) {
+        expect($conversion->program_policy_version_id)->toBe($versionId)
+            ->and($conversion->commission_minor)->toBe((int) round($conversion->subtotal_minor * 0.2));
+    }
 });
 
 it('requires consent evidence and isolates customer assignments to the owning merchant', function (): void {
@@ -116,17 +156,30 @@ it('requires consent evidence and isolates customer assignments to the owning me
         ->and(OwnerContext::withOwner($owner, static fn (): ?object => app(CustomerAssignmentReader::class)->activeFor(User::class, (string) $customer->getKey(), null))?->id)->toBe($assignmentId);
 });
 
-it('keeps the new affiliate admin resources behind native permissions for guests', function (): void {
-    expect(AffiliateProgramPolicyVersionResource::canViewAny())->toBeFalse()
-        ->and(AffiliateProgramPolicyVersionResource::canCreate())->toBeFalse()
-        ->and(AffiliateProgramPolicyVersionResource::canEdit(new AffiliateProgramPolicyVersion))->toBeFalse()
-        ->and(AffiliateProgramPolicyVersionResource::canDelete(new AffiliateProgramPolicyVersion))->toBeFalse()
-        ->and(AffiliateCustomerAssignmentResource::canViewAny())->toBeFalse()
-        ->and(AffiliateCustomerAssignmentResource::canCreate())->toBeFalse()
-        ->and(AffiliateCustomerAssignmentResource::canEdit(new AffiliateCustomerAssignment))->toBeFalse()
-        ->and(AffiliateCustomerAssignmentResource::canDelete(new AffiliateCustomerAssignment))->toBeFalse()
-        ->and(AffiliateBudgetCommitmentResource::canViewAny())->toBeFalse()
-        ->and(AffiliateBudgetCommitmentResource::canCreate())->toBeFalse()
-        ->and(AffiliateReconciliationDiscrepancyResource::canViewAny())->toBeFalse()
-        ->and(AffiliateReconciliationDiscrepancyResource::canCreate())->toBeFalse();
+it('registers enabled commercial integrity resources on the admin panel for authorized staff only', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $this->seed(RoleSeeder::class);
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('admin');
+
+    $this->actingAs($administrator)
+        ->get(AffiliateProgramPolicyVersionResource::getUrl(panel: 'admin'))
+        ->assertOk();
+
+    $this->actingAs($administrator)
+        ->get(AffiliateCustomerAssignmentResource::getUrl(panel: 'admin'))
+        ->assertOk();
+
+    expect(array_values(Filament::getPanel('admin')->getResources()))
+        ->toContain(AffiliateProgramPolicyVersionResource::class)
+        ->toContain(AffiliateCustomerAssignmentResource::class)
+        ->not->toContain(AffiliateReconciliationDiscrepancyResource::class)
+        ->not->toContain(AffiliateBudgetCommitmentResource::class);
+
+    $unauthorized = User::factory()->create();
+
+    $this->actingAs($unauthorized)
+        ->get(AffiliateProgramPolicyVersionResource::getUrl(panel: 'admin'))
+        ->assertRedirect();
 });
