@@ -14,5 +14,11 @@ interface SearchEngineResolver
 
     public function isRemoteEngineAvailable(): bool;
 
+    public function admitRemoteSearch(): ?string;
+
+    public function recordRemoteSuccess(string $admission): void;
+
+    public function recordRemoteFailure(string $admission): void;
+
     public function resultLimit(): int;
 }

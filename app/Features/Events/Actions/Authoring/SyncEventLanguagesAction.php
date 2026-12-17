@@ -7,6 +7,7 @@ namespace App\Features\Events\Actions\Authoring;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction as PackageSyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
+use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
 use App\Platform\Language\Models\Language;
@@ -22,7 +23,10 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SyncEventLanguagesAction
 {
-    public function __construct(private PackageSyncEventLanguagesAction $sync) {}
+    public function __construct(
+        private PackageSyncEventLanguagesAction $sync,
+        private PublicListingsCacheInvalidator $listings,
+    ) {}
 
     /**
      * @param  array<int, string>|string  $languages
@@ -57,9 +61,15 @@ final readonly class SyncEventLanguagesAction
                 metadata: ['source' => 'commerce_languages'],
             ));
 
+            $after = $this->languageDiff($eventId);
+
+            if ($after !== $before) {
+                $this->listings->bustMajlisListing();
+            }
+
             return [
                 'before' => $before,
-                'after' => $this->languageDiff($eventId),
+                'after' => $after,
             ];
         });
     }

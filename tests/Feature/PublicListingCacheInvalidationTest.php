@@ -1,8 +1,9 @@
 <?php
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
-use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
@@ -18,11 +19,13 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\References\Api\ReferenceHomepageStats;
 use App\Features\References\Models\Reference;
+use App\Models\User;
 use App\Shared\Cache\DiscoveryCache;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
     config()->set('cache.default', 'array');
@@ -39,8 +42,7 @@ function primeMajlisListingCache(): array
 {
     $version = app(DiscoveryCache::class)->version((string) config('discovery.cache.versions.events_schedule'));
     $keys = [
-        "default_events_search:country:global:per:12:{$version}",
-        'default_schedule_page:country:global:per:12:tz:UTC:min:'.now()->utc()->format('YmdHi').":{$version}",
+        "default_schedule_page:country:global:per:12:{$version}",
         "homepage_featured_occurrences:{$version}",
     ];
 
@@ -154,32 +156,27 @@ it('clears majlis listing cache when event is submitted from public submit form'
         ->assertHasNoErrors()
         ->assertRedirect(route('submit-event.success'));
 
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
-
     assertMajlisCacheWasCleared($keys);
     assertHomepageStatsCacheWasCleared($homepageKeys);
 });
 
 it('clears majlis listing cache when events are edited or deleted', function () {
-    $event = Event::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Public,
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(7),
+    ]);
 
     $keysAfterPrimeForUpdate = primeMajlisListingCache();
     $homepageKeysAfterPrimeForUpdate = primeHomepageStatsCache();
     $event->update(['title' => 'Updated '.Str::random(8)]);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterPrimeForUpdate);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterPrimeForUpdate);
 
     $keysAfterPrimeForDelete = primeMajlisListingCache();
     $homepageKeysAfterPrimeForDelete = primeHomepageStatsCache();
     $event->delete();
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterPrimeForDelete);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterPrimeForDelete);
 });
@@ -188,31 +185,21 @@ it('clears majlis listing cache when admin-managed related records are created',
     $keysAfterInstitutionPrime = primeMajlisListingCache();
     $homepageKeysAfterInstitutionPrime = primeHomepageStatsCache();
     Institution::factory()->create(['status' => 'verified']);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterInstitutionPrime);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterInstitutionPrime);
 
     $keysAfterPersonPrime = primeMajlisListingCache();
     $homepageKeysAfterPersonPrime = primeHomepageStatsCache();
     Person::factory()->create(['status' => 'verified']);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterPersonPrime);
     assertHomepageStatsCacheWasCleared($homepageKeysAfterPersonPrime);
 
     $keysAfterTagPrime = primeMajlisListingCache();
     submitEventTerm('issue');
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterTagPrime);
 
     $keysAfterVenuePrime = primeMajlisListingCache();
     Venue::factory()->create(['status' => 'verified']);
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterVenuePrime);
 });
 
@@ -232,23 +219,15 @@ it('clears homepage stats cache when event key people are created or deleted', f
         'visibility' => 'public',
     ]);
 
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-
     assertHomepageStatsCacheWasCleared($homepageKeysAfterCreate);
 
     $homepageKeysAfterDelete = primeHomepageStatsCache();
     $eventKeyPerson->delete();
 
-    // afterCommit observer events never fire: global RefreshDatabase rolls back
-    app(PublicListingsCacheInvalidator::class)->bustHomepageStats();
-
     assertHomepageStatsCacheWasCleared($homepageKeysAfterDelete);
 });
 
 it('clears majlis listing cache when geography records are created updated or deleted', function () {
-    $cache = app(PublicListingsCacheInvalidator::class);
-
     $keysAfterCountryCreate = primeMajlisListingCache();
     $country = ensureTestAddressCountry(
         iso2: 'TL',
@@ -257,61 +236,186 @@ it('clears majlis listing cache when geography records are created updated or de
         timezones: ['UTC'],
         phoneCode: '999',
     );
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryCreate);
 
     $keysAfterCountryUpdate = primeMajlisListingCache();
     $country->update(['name' => 'Updated Testland']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryUpdate);
 
     $keysAfterStateCreate = primeMajlisListingCache();
     $state = createTestAddressArea('Alpha State', 1, country: $country);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterStateCreate);
 
     $keysAfterStateUpdate = primeMajlisListingCache();
     $state->update(['name' => 'Updated Alpha State']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterStateUpdate);
 
     $keysAfterDistrictCreate = primeMajlisListingCache();
     $district = createTestAddressArea('Alpha District', 2, parent: $state, country: $country);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterDistrictCreate);
 
     $keysAfterDistrictUpdate = primeMajlisListingCache();
     $district->update(['name' => 'Updated Alpha District']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterDistrictUpdate);
 
     $keysAfterSubdistrictCreate = primeMajlisListingCache();
     $subdistrict = createTestAddressArea('Alpha Subdistrict', 3, parent: $district, country: $country);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterSubdistrictCreate);
 
     $keysAfterSubdistrictUpdate = primeMajlisListingCache();
     $subdistrict->update(['name' => 'Updated Alpha Subdistrict']);
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterSubdistrictUpdate);
 
     $keysAfterSubdistrictDelete = primeMajlisListingCache();
     $subdistrict->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterSubdistrictDelete);
 
     $keysAfterDistrictDelete = primeMajlisListingCache();
     $district->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterDistrictDelete);
 
     $keysAfterStateDelete = primeMajlisListingCache();
     $state->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterStateDelete);
 
     $keysAfterCountryDelete = primeMajlisListingCache();
     $country->delete();
-    $cache->bustMajlisListing();
     assertMajlisCacheWasCleared($keysAfterCountryDelete);
+});
+
+it('never consumes or overwrites shared homepage counts under an active owner', function (): void {
+    $owner = User::factory()->create();
+    $version = app(DiscoveryCache::class)->version((string) config('discovery.cache.versions.homepage_stats'));
+    $keys = [
+        "home:stats:events:active:{$version}",
+        "home:stats:institutions:active:{$version}",
+        "home:stats:persons:active:{$version}",
+        "home:stats:references:active:{$version}",
+    ];
+
+    foreach ($keys as $key) {
+        Cache::put($key, 987654321, 300);
+    }
+
+    OwnerContext::withOwner($owner, function (): void {
+        expect(app(EventHomepageStats::class)->activeEventCount())->toBe(Event::active()->count('id'))
+            ->and(app(InstitutionHomepageStats::class)->activeInstitutionCount())->toBe(Institution::active()->count('id'))
+            ->and(app(PersonHomepageStats::class)->activePersonCount())->toBe(Person::active()->count('id'))
+            ->and(app(ReferenceHomepageStats::class)->rootReferenceCount())->toBe(Reference::active()->root()->count('id'));
+    });
+
+    foreach ($keys as $key) {
+        expect(Cache::get($key))->toBe(987654321);
+    }
+});
+
+it('invalidates a location restored by an independent writer waiting on the event lock', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Public,
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(7),
+        'default_venue_id' => null,
+    ]);
+    $original = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    $replacement = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    $event->syncLocation((string) $original->getKey());
+
+    $connection = $event->getConnection();
+    $database = (string) $connection->scalar('select current_database()');
+    expect($database)->toMatch('/^ilmu360_test(?:_test_[1-9][0-9]*)?$/')
+        ->and($connection->transactionLevel())->toBe(0);
+
+    $versionKey = (string) config('discovery.cache.versions.events_schedule');
+    $cache = app(DiscoveryCache::class);
+    $before = $cache->version($versionKey);
+    $parentPid = (int) $connection->scalar('select pg_backend_pid()');
+
+    $worker = <<<'PHP'
+    require 'vendor/autoload.php';
+    $app = require 'bootstrap/app.php';
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    if (! $app->environment('testing') || preg_match('/^ilmu360_test(?:_test_[1-9][0-9]*)?$/', $argv[1]) !== 1) {
+        throw new RuntimeException('Refusing a non-test discovery race database.');
+    }
+    $connection = Illuminate\Support\Facades\DB::connection();
+    if ($connection->scalar('select current_database()') !== $argv[1]) {
+        throw new RuntimeException('Discovery worker connected to the wrong database.');
+    }
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    if (config('cache.prefix') !== $argv[4]) {
+        throw new RuntimeException('Discovery worker uses a different cache prefix.');
+    }
+    AIArmada\CommerceSupport\Support\OwnerContext::setForRequest(null);
+    $connection->statement("SET lock_timeout = '30s'");
+    echo 'READY '.(int) $connection->scalar('select pg_backend_pid()').PHP_EOL;
+    flush();
+    app(App\Features\Events\Api\EventLocations::class)->sync($argv[2], $argv[3]);
+    echo 'COMMITTED'.PHP_EOL;
+    PHP;
+
+    $process = new Process([
+        PHP_BINARY, '-r', $worker, '--', $database, (string) $event->getKey(),
+        (string) $original->getKey(), (string) config('cache.prefix'),
+    ], base_path(), [
+        'APP_ENV' => 'testing',
+        'DB_CONNECTION' => (string) config('database.default'),
+        'DB_DATABASE' => $database,
+        'DB_URL' => '',
+        'DB_HOST' => (string) $connection->getConfig('host'),
+        'DB_PORT' => (string) $connection->getConfig('port'),
+        'DB_USERNAME' => (string) $connection->getConfig('username'),
+        'DB_PASSWORD' => (string) $connection->getConfig('password'),
+        'CACHE_PREFIX' => (string) config('cache.prefix'),
+        'CACHE_STORE' => 'array',
+        'QUEUE_CONNECTION' => 'sync',
+        'SESSION_DRIVER' => 'array',
+        'MAIL_MAILER' => 'array',
+        'DISCOVERY_GENERATION_STORE' => 'database',
+    ], null, 60);
+
+    $connection->beginTransaction();
+
+    try {
+        $event->syncLocation((string) $replacement->getKey());
+        $replacementVersion = $cache->version($versionKey);
+        expect($replacementVersion)->not->toBe($before);
+
+        $process->start();
+        $ready = $process->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'READY '));
+        expect($ready)->toBeTrue($process->getErrorOutput());
+        preg_match('/READY ([0-9]+)/', $process->getOutput(), $matches);
+        expect($matches)->toHaveCount(2);
+
+        $workerPid = (int) $matches[1];
+        $deadline = microtime(true) + 15;
+        $blocked = false;
+
+        do {
+            $blocked = (bool) $connection->scalar('select cast(? as integer) = any(pg_blocking_pids(cast(? as integer)))', [$parentPid, $workerPid]);
+
+            if (! $blocked) {
+                usleep(10_000);
+            }
+        } while (! $blocked && $process->isRunning() && microtime(true) < $deadline);
+
+        expect($blocked)->toBeTrue('The independent writer must wait for the event lock before the replacement commits.');
+        $connection->commit();
+
+        $process->wait();
+        expect($process->isSuccessful())->toBeTrue($process->getErrorOutput())
+            ->and($process->getOutput())->toContain('COMMITTED')
+            ->and($cache->version($versionKey))->not->toBe($replacementVersion)
+            ->and(EventLocation::query()->where('event_id', $event->getKey())->whereNull('event_occurrence_id')->whereNull('event_session_id')->where('location_role', 'primary')->value('venue_id'))->toBe((string) $original->getKey());
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+
+        $process->stop();
+    }
 });

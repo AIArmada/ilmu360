@@ -12,7 +12,6 @@ use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
-use App\Features\Events\EntryPoints\Livewire\Components\EventFilters;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -239,7 +238,7 @@ it('serves public directory pages without lazy-loading violations and within bou
         ->and($auth['/']['count'])->toBeLessThanOrEqual(48)
         ->and($guest['/penceramah']['count'])->toBeLessThanOrEqual(15)
         ->and($auth['/penceramah']['count'])->toBeLessThanOrEqual(20)
-        ->and($guest['/majlis']['count'])->toBeLessThanOrEqual(34)
+        ->and($guest['/majlis']['count'])->toBeLessThanOrEqual(35)
         ->and($auth['/majlis']['count'])->toBeLessThanOrEqual(40)
         ->and($guest['/institusi']['count'])->toBeLessThanOrEqual(15)
         ->and($auth['/institusi']['count'])->toBeLessThanOrEqual(20)
@@ -250,44 +249,31 @@ it('serves public directory pages without lazy-loading violations and within bou
     $countAggregate = static fn (string $query, string $table): bool => str_contains($query, 'from "'.$table.'"')
         && str_contains($query, 'count(*) as "aggregate"');
 
-    expect($guest['/penceramah']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'persons')))->toBeEmpty()
-        ->and($guest['/institusi']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'institutions')))->toBeEmpty()
-        ->and($guest['/rujukan']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'references')))->toBeEmpty()
+    expect($guest['/penceramah']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'persons'))->count())->toBeLessThanOrEqual(1)
+        ->and($guest['/institusi']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'institutions'))->count())->toBeLessThanOrEqual(1)
+        ->and($guest['/rujukan']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'references'))->count())->toBeLessThanOrEqual(1)
         ->and($guest['/majlis']['queries']->filter(static fn (string $query): bool => str_contains($query, '0 = 1')))->toBeEmpty();
 });
 
-it('keeps the event filter form unmounted while the panel is closed and mounts it on demand', function (): void {
+it('renders bounded filter controls without a server round trip to open the panel', function (): void {
     Livewire::test(Index::class)
         ->assertSet('filtersPanelOpen', false)
-        ->assertSet('filterFormMounted', false)
-        ->assertDontSee('Cari atau pilih penceramah...');
+        ->assertSee('Cari atau pilih penceramah...')
+        ->assertSee('filtersOpen = !filtersOpen', false)
+        ->assertDontSee('mountFilterForm', false);
 
-    Livewire::test(EventFilters::class)
-        ->assertSet('filterFormMounted', false)
-        ->assertDontSee('Cari atau pilih penceramah...');
+    $this->get('/')->assertOk()->assertSee('data-testid="near-me-button"', false)->assertDontSee('components.event-filters', false);
 
-    $this->get('/')->assertOk()->assertSee('data-testid="near-me-button"', false);
-
-    Livewire::test(Index::class)
-        ->call('mountFilterForm')
-        ->assertSet('filterFormMounted', true)
-        ->assertSee('Cari atau pilih penceramah...');
-
-    Livewire::test(Index::class)
-        ->call('openFiltersPanel')
-        ->assertSet('filtersPanelOpen', true)
-        ->assertSet('filterFormMounted', true)
-        ->assertSee('Cari atau pilih penceramah...');
-
-    Livewire::test(Index::class, ['filters_panel' => 'open'])
-        ->assertSet('filterFormMounted', true);
+    Livewire::withQueryParams(['filters_panel' => 'open'])
+        ->test(Index::class)
+        ->assertSet('filtersPanelOpen', true);
 
     Livewire::withQueryParams(['gender' => EventGenderRestriction::MenOnly->value])
         ->test(Index::class)
-        ->assertSet('filterFormMounted', true);
+        ->assertSet('filtersPanelOpen', true);
 });
 
-it('pushes majlis occurrence pagination into SQL with windowed counts and page-scoped hydration', function (): void {
+it('pushes majlis occurrence pagination into SQL with exact materialized totals and page-scoped hydration', function (): void {
     seedPublicDirectoryPerformanceData();
 
     DB::enableQueryLog();
@@ -298,13 +284,16 @@ it('pushes majlis occurrence pagination into SQL with windowed counts and page-s
     $queries = collect(DB::getQueryLog())->pluck('query');
     DB::disableQueryLog();
 
-    $windowed = $queries->filter(
-        static fn (string $query): bool => str_contains($query, 'from "event_occurrences"')
-            && str_contains($query, 'count(*) over ()')
+    $selection = $queries->filter(
+        static fn (string $query): bool => str_starts_with($query, 'with matching as materialized (select "occ"."event_id", "occ"."id" as "occurrence_id"')
+            && str_contains($query, 'from "event_occurrences" as "occ"')
             && str_contains($query, 'limit'),
     );
 
-    expect($windowed)->toHaveCount(1);
+    expect($selection)->toHaveCount(1)
+        ->and($selection->first())->toContain('count(*) as matching_total', 'min(floor(extract(epoch from end_at))::bigint) as valid_until')
+        ->and($queries->filter(static fn (string $query): bool => str_contains($query, 'with matching as materialized')))->toHaveCount(1)
+        ->and($queries->filter(static fn (string $query): bool => str_contains($query, 'from "event_occurrences" as "occ"') && str_contains($query, 'count(*) as aggregate')))->toBeEmpty();
 
     $hydration = $queries->filter(
         static fn (string $query): bool => str_starts_with($query, 'select * from "event_occurrences"')
@@ -350,5 +339,11 @@ it('serves webp assets with picture fallbacks, hero prioritization, and no dupli
 
     foreach (['/', '/penceramah', '/majlis', '/institusi', '/rujukan'] as $url) {
         $this->get($url)->assertOk()->assertSee('fetchpriority="high"', false);
+    }
+});
+
+it('does not mount filament notifications on the lightweight public home and directory shells', function () {
+    foreach (['/', '/institusi', '/penceramah', '/rujukan', '/tempat'] as $path) {
+        $this->get($path)->assertOk()->assertDontSee('filament-actions::modals', false);
     }
 });

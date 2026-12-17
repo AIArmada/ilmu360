@@ -153,6 +153,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Person> $persons
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventLocation> $locations
  * @property-read EventLocation|null $primaryLocation
+ * @property-read EventLocation|null $publicPrimaryLocation
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventClassification> $classifications
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventSubmission> $submissions
  * @property-read EventSubmission|null $latestSubmission
@@ -778,6 +779,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function syncLocation(?string $venueId = null, array $spaceIds = []): void
     {
         app(EventLocations::class)->sync((string) $this->getKey(), $venueId, $spaceIds);
+        $this->unsetRelation('primaryLocation')->unsetRelation('publicPrimaryLocation')->unsetRelation('primaryLocationVenue');
     }
 
     public function isGroupedSubmission(): bool
@@ -1611,7 +1613,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
     public function primaryLocationVenueId(): ?string
     {
-        $venueId = $this->loadedPrimaryLocation()?->venue_id;
+        $venueId = $this->resolvedPublicPrimaryLocation()?->venue_id;
 
         return is_string($venueId) && $venueId !== '' ? $venueId : null;
     }
@@ -1670,7 +1672,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $primaryLocationVenueId = $this->primaryLocationVenueId();
 
         if ($primaryLocationVenueId !== null) {
-            if ($this->relationLoaded('primaryLocationVenue')) {
+            if ($this->relationLoaded('primaryLocationVenue') && (string) $this->primaryLocationVenue?->getKey() === $primaryLocationVenueId) {
                 return $this->primaryLocationVenue?->primaryAddress();
             }
 
@@ -1697,7 +1699,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $primaryLocationVenueId = $this->primaryLocationVenueId();
 
         if ($primaryLocationVenueId !== null) {
-            if ($this->relationLoaded('primaryLocationVenue')) {
+            if ($this->relationLoaded('primaryLocationVenue') && (string) $this->primaryLocationVenue?->getKey() === $primaryLocationVenueId) {
                 return $this->primaryLocationVenue?->name;
             }
 
@@ -1714,19 +1716,33 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      * package venue relation is deliberately left unloaded because its
      * polymorphic relations are not morph-mapped.
      */
-    private function loadedPrimaryLocation(): ?EventLocation
+    public function resolvedPublicPrimaryLocation(): ?EventLocation
     {
+        if ($this->relationLoaded('publicPrimaryLocation')) {
+            return $this->publicPrimaryLocation;
+        }
+
         if ($this->relationLoaded('primaryLocation')) {
             $location = $this->primaryLocation;
 
-            return $location instanceof EventLocation ? $location : null;
+            if ($location === null || ($location->status === 'active' && $location->visibility === 'public')) {
+                return $location;
+            }
         }
 
-        $location = $this->primaryLocation()->first();
+        $location = $this->publicPrimaryLocation()->first();
         $location = $location instanceof EventLocation ? $location : null;
-        $this->setRelation('primaryLocation', $location);
+        $this->setRelation('publicPrimaryLocation', $location);
 
         return $location;
+    }
+
+    /**
+     * @return HasOne<Model, $this>
+     */
+    public function publicPrimaryLocation(): HasOne
+    {
+        return $this->primaryLocation()->where('status', 'active')->where('visibility', 'public');
     }
 
     /**

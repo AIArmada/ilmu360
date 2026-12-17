@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries\Postgres;
 
+use AIArmada\CommerceSupport\Support\StringSimilarity;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -12,11 +13,13 @@ use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
 use App\Features\Events\Api\EventScheduleFactSet;
 use App\Features\Events\Api\EventScheduleTimeFact;
+use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Policies\PublicSchedulePolicy;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
+use App\Platform\Search\DiscoveryPageBounds;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -33,42 +36,9 @@ final readonly class EventScheduleOccurrencePaginator
     ) {}
 
     /**
-     * @param  array<string, mixed>  $filters
-     */
-    public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet
-    {
-        return $this->collectFactBatches(
-            $this->filterQueryBuilder->buildPublicEventQuery($query, $filters)
-                ->with($this->scheduleHydrator->scheduleFactRelations()),
-        );
-    }
-
-    /** @param Builder<Event> $query */
-    private function collectFactBatches(Builder $query): EventScheduleFactSet
-    {
-        $eventIds = [];
-        $leaves = [];
-
-        $query->reorder()->chunkById(200, function (EloquentCollection $events) use (&$eventIds, &$leaves): void {
-            $facts = $this->scheduleFactSet($events);
-
-            foreach ($facts->eventIds as $id) {
-                $eventIds[] = $id;
-            }
-
-            foreach ($facts->leaves as $leaf) {
-                $leaves[] = $leaf;
-            }
-        }, 'events.id', 'id');
-
-        return new EventScheduleFactSet($eventIds, $leaves);
-    }
-
-    /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactsForEventIds(array $eventIds, array $distanceByEventId = []): EventScheduleFactSet
+    public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet
     {
         $eventIds = array_values(array_unique($eventIds));
 
@@ -93,20 +63,23 @@ final readonly class EventScheduleOccurrencePaginator
         /** @var EloquentCollection<int, Event> $orderedEvents */
         $orderedEvents = new EloquentCollection($events->all());
 
-        return $this->scheduleFactSet($orderedEvents, $distanceByEventId);
+        return $this->scheduleFactSet($orderedEvents);
     }
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
         array $filters,
         int $page,
         int $perPage,
+        string $sort = 'time',
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?float $radiusKm = null,
     ): array {
-        $occurrencesTable = (new EventOccurrence)->getTable();
         $parentFilters = $filters;
 
         foreach ([
@@ -119,21 +92,93 @@ final readonly class EventScheduleOccurrencePaginator
             'starts_time_from',
             'starts_time_until',
             'has_end_time',
+            'country_id',
+            'state_id',
+            'city_id',
+            'area_assignments',
+            'venue_id',
+            'bbox',
+            'polygon',
+            'event_format',
         ] as $occurrenceTimeKey) {
             unset($parentFilters[$occurrenceTimeKey]);
         }
 
         $parentFilters['time_scope'] = 'all';
 
-        $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($query, $parentFilters)->select('events.id');
+        $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
+        $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters, requireOccurrence: false);
+        $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery, $latitude, $longitude, $radiusKm);
+
+        if ($result['total'] > 0 || $normalizedQuery === null || mb_strlen($normalizedQuery) < 3) {
+            return $result;
+        }
+
+        return $this->filterQueryBuilder->readIndexedFuzzy(
+            $this->filterQueryBuilder->buildFuzzyPublicEventQuery($normalizedQuery, $parentFilters, requireOccurrence: false),
+            $normalizedQuery,
+            fn (EventBuilder $ranked): array => $this->paginateMatchingOccurrences(
+                $ranked,
+                $filters,
+                $page,
+                $perPage,
+                $sort,
+                $normalizedQuery,
+                $latitude,
+                $longitude,
+                $radiusKm,
+                fuzzy: true,
+            ),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
+     */
+    private function paginateMatchingOccurrences(
+        EventBuilder $parentEventQuery,
+        array $filters,
+        int $page,
+        int $perPage,
+        string $sort,
+        ?string $normalizedQuery,
+        ?float $latitude,
+        ?float $longitude,
+        ?float $radiusKm,
+        bool $fuzzy = false,
+    ): array {
+        $occurrencesTable = (new EventOccurrence)->getTable();
         $timeScope = $this->filterQueryBuilder->normalizeTimeScope($filters['time_scope'] ?? null);
 
+        $parentEventQuery->select('events.id', 'events.title', 'events.default_venue_id', 'events.institution_id', 'events.delivery_mode');
+
+        if ($sort === 'popular') {
+            $parentEventQuery->withCount('savedBy');
+        }
+
+        $parents = $parentEventQuery->toBase();
+
+        if (! empty($parents->joins)) {
+            $parents->distinct();
+        }
+
         $occurrenceQuery = DB::table("{$occurrencesTable} as occ")
-            ->join('events as ev', 'ev.id', '=', 'occ.event_id')
-            ->whereIn('occ.event_id', $parentEventQuery->toBase())
+            ->joinSub($parents, 'ev', 'ev.id', '=', 'occ.event_id')
             ->whereIn('occ.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('occ.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereNotNull('occ.starts_at');
+            ->whereNotNull('occ.starts_at')
+            ->select('occ.event_id', 'occ.id as occurrence_id');
+
+        $this->filterQueryBuilder->applyOccurrenceLocationFilters($occurrenceQuery, $filters, $latitude, $longitude, (int) ($radiusKm ?? 15));
+
+        if ($latitude !== null && $longitude !== null && $sort === 'distance') {
+            $occurrenceQuery->orderBy('distance_km');
+        }
+
+        if ($sort === 'popular') {
+            $occurrenceQuery->orderByDesc('ev.saved_by_count');
+        }
 
         $this->applyOccurrenceWindowFilters($occurrenceQuery, $filters, 'occ');
         $this->applyOccurrenceTimeExpressionFilters($occurrenceQuery, $filters);
@@ -141,45 +186,133 @@ final readonly class EventScheduleOccurrencePaginator
         $titleExpression = "trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title))";
         $direction = $timeScope === 'past' ? 'desc' : 'asc';
 
+        if ($sort === 'relevance' && $normalizedQuery !== null) {
+            if ($fuzzy) {
+                $occurrenceQuery->orderByRaw('strict_word_similarity(?, lower(ev.title)) desc', [StringSimilarity::normalize($normalizedQuery)]);
+            } else {
+                $occurrenceQuery->orderByRaw(
+                    "CASE WHEN {$titleExpression} ILIKE ? THEN 0 WHEN ev.title ILIKE ? THEN 1 ELSE 2 END",
+                    ["%{$normalizedQuery}%", "%{$normalizedQuery}%"],
+                );
+            }
+        }
+
         $occurrenceQuery
             ->orderBy('occ.starts_at', $direction)
             ->orderByRaw("{$titleExpression} {$direction}")
             ->orderBy('occ.id', $direction);
 
-        $rows = (clone $occurrenceQuery)
-            ->select('occ.event_id', 'occ.id as occurrence_id')
-            ->selectRaw('count(*) over () as matching_total')
-            ->forPage(max(1, $page), max(1, $perPage))
-            ->get();
+        $perPage = max(1, $perPage);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
 
-        $firstRow = $rows->first();
-        $total = $firstRow !== null ? (int) $firstRow->matching_total : 0;
+        $trackBoundary = $timeScope === 'upcoming';
+        $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
 
-        if ($firstRow === null && $page > 1) {
-            $total = (int) (clone $occurrenceQuery)->count();
+        if ($trackBoundary && in_array($sort, ['time', 'distance'], true)) {
+            return $this->paginateUpcomingChronological(
+                $occurrenceQuery,
+                $page,
+                $perPage,
+                $latitude !== null && $longitude !== null,
+                $latitude !== null && $longitude !== null && $sort === 'distance',
+            );
         }
 
-        $hasMatchingEvents = $total > 0
-            || $this->filterQueryBuilder->normalizeSearchQuery($query) === null
-            || (clone $parentEventQuery)->exists();
+        $pageQuery = (clone $occurrenceQuery)->forPage($page, $perPage);
+
+        $pageQuery->selectRaw('count(*) over () as matching_total');
+
+        if ($trackBoundary) {
+            $pageQuery->selectRaw("min({$endEpoch}) over () as valid_until");
+        }
+
+        $rows = $pageQuery->get();
+        $validUntil = null;
+
+        if ($rows->isNotEmpty()) {
+            $first = $rows->first();
+            $total = (int) $first->matching_total;
+            $validUntil = $trackBoundary && isset($first->valid_until) ? (int) $first->valid_until : null;
+        } elseif ($page > 1) {
+            $aggregateQuery = (clone $occurrenceQuery)->reorder()->select([]);
+            $aggregateQuery->setBindings([], 'select');
+            $aggregateQuery->setBindings([], 'order');
+            $aggregateQuery->selectRaw('count(*) as matching_total'.($trackBoundary ? ", min({$endEpoch}) as valid_until" : ''));
+            $aggregate = $aggregateQuery->first();
+            $total = (int) ($aggregate->matching_total ?? 0);
+            $validUntil = $trackBoundary && isset($aggregate->valid_until) ? (int) $aggregate->valid_until : null;
+        } else {
+            $total = 0;
+        }
 
         return [
             'rows' => array_values($rows
                 ->map(static fn (object $row): array => [
                     'event_id' => (string) $row->event_id,
                     'occurrence_id' => (string) $row->occurrence_id,
+                    ...(is_numeric($row->distance_km ?? null) ? ['distance_km' => (float) $row->distance_km] : []),
                 ])
                 ->all()),
             'total' => $total,
-            'has_matching_events' => $hasMatchingEvents,
+            'valid_until' => $validUntil,
+        ];
+    }
+
+    /**
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
+     */
+    private function paginateUpcomingChronological(
+        QueryBuilder $query,
+        int $page,
+        int $perPage,
+        bool $hasNearby,
+        bool $distanceOrder,
+    ): array {
+        $matching = (clone $query)->reorder()
+            ->addSelect('occ.starts_at as sort_start')
+            ->selectRaw("trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title)) as sort_title")
+            ->selectRaw('coalesce(occ.ends_at, occ.starts_at) as end_at');
+
+        $order = ($distanceOrder ? 'distance_km asc, ' : '').'sort_start asc, sort_title asc, occurrence_id asc';
+        $distance = $hasNearby ? ', selected_page.distance_km' : '';
+        $sql = 'with matching as materialized ('.$matching->toSql().')'
+            .', selected_page as (select * from matching order by '.$order.' limit ? offset ?)'
+            .', totals as (select count(*) as matching_total, min(floor(extract(epoch from end_at))::bigint) as valid_until from matching)'
+            .' select selected_page.event_id, selected_page.occurrence_id'.$distance.', totals.matching_total, totals.valid_until'
+            .' from totals left join selected_page on true order by '.$order;
+
+        $result = $matching->getConnection()->select($sql, [
+            ...$matching->getBindings(),
+            $perPage,
+            ($page - 1) * $perPage,
+        ]);
+
+        $metadata = $result[0] ?? null;
+        $rows = [];
+
+        foreach ($result as $row) {
+            if ($row->occurrence_id === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'event_id' => (string) $row->event_id,
+                'occurrence_id' => (string) $row->occurrence_id,
+                ...(is_numeric($row->distance_km ?? null) ? ['distance_km' => (float) $row->distance_km] : []),
+            ];
+        }
+
+        return [
+            'rows' => $rows,
+            'total' => (int) ($metadata->matching_total ?? 0),
+            'valid_until' => isset($metadata->valid_until) ? (int) $metadata->valid_until : null,
         ];
     }
 
     /**
      * @param  EloquentCollection<int, Event>  $events
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactSet(EloquentCollection $events, array $distanceByEventId = []): EventScheduleFactSet
+    public function scheduleFactSet(EloquentCollection $events): EventScheduleFactSet
     {
         $eventIds = [];
         $leaves = [];
@@ -192,8 +325,6 @@ final readonly class EventScheduleOccurrencePaginator
             $eventId = (string) $event->getKey();
             $eventIds[] = $eventId;
 
-            $distance = $distanceByEventId[$eventId] ?? ($event->getAttributes()['distance_km'] ?? null);
-            $distanceKm = is_numeric($distance) ? (float) $distance : null;
             $eventTimeFacts = $this->scheduleTimeFacts($event->timeExpressions);
 
             foreach ($event->occurrences as $occurrence) {
@@ -228,7 +359,6 @@ final readonly class EventScheduleOccurrencePaginator
                     eventTimeExpressions: $eventTimeFacts,
                     sessionIds: $sessionIds,
                     isFeatured: (bool) $occurrence->is_featured,
-                    distanceKm: $distanceKm,
                 );
             }
         }

@@ -27,9 +27,7 @@ function createCascadeTestEvent(Venue $venue, string $title): Event
 
 function cascadeTestFieldNames($component): array
 {
-    return collect($component->instance()->getForm('form')->getFlatFields(withHidden: true))
-        ->map(fn (mixed $field): string => $field->getName())
-        ->all();
+    return array_map(static fn (string $role): string => 'area_assignments.'.$role, array_keys($component->instance()->areaControls()));
 }
 
 it('builds Indonesian slot fields and filters events down the cascade', function (): void {
@@ -85,13 +83,12 @@ it('builds Indonesian slot fields and filters events down the cascade', function
         ],
     ])->test(Index::class);
 
-    $fields = collect($component->instance()->getForm('form')->getFlatFields(withHidden: true))
-        ->keyBy(fn (mixed $field): string => $field->getName());
+    $fields = $component->instance()->areaControls();
 
-    expect($fields)->toHaveKey('area_assignments.regency')
-        ->and($fields)->toHaveKey('area_assignments.district')
-        ->and($fields['area_assignments.regency']->getLabel())->toBe('Kabupaten')
-        ->and($fields['area_assignments.district']->getLabel())->toBe('Kecamatan');
+    expect($fields)->toHaveKey('regency')
+        ->and($fields)->toHaveKey('district')
+        ->and($fields['regency'])->toBe('Kabupaten')
+        ->and($fields['district'])->toBe('Kecamatan');
 
     $titles = collect($component->instance()->scheduleItems->items())
         ->map(static fn (PublicScheduleLeaf $leaf): string => $leaf->title())
@@ -146,12 +143,11 @@ it('builds the stateless Singapore cascade and filters events by planning area',
         ],
     ])->test(Index::class);
 
-    $fields = collect($component->instance()->getForm('form')->getFlatFields(withHidden: true))
-        ->keyBy(fn (mixed $field): string => $field->getName());
+    $fields = $component->instance()->areaControls();
 
-    expect($fields)->toHaveKey('area_assignments.region')
-        ->and($fields)->toHaveKey('area_assignments.planning_area')
-        ->and($fields['area_assignments.region']->getLabel())->toBe('Wilayah Perancangan')
+    expect($fields)->toHaveKey('region')
+        ->and($fields)->toHaveKey('planning_area')
+        ->and($fields['region'])->toBe('Wilayah Perancangan')
         ->and($component->instance()->states())->toBeEmpty();
 
     $titles = collect($component->instance()->scheduleItems->items())

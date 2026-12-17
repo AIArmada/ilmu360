@@ -39,12 +39,12 @@ use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Models\User;
 use App\Platform\Language\Models\Language;
 use App\Platform\Models\MorphModelResolver;
+use App\Platform\Ui\InteractsWithToasts;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\Cache\SelectionCatalog;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -62,10 +62,12 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property-read Collection<int, PublicScheduleLeaf> $scheduleLeaves
  * @property-read Collection<int, PublicScheduleLeaf> $siblingScheduleLeaves
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 #[Title('Event Details')]
 class Show extends Component
 {
+    use InteractsWithToasts;
+
     /** @var array<string, bool> */
     private array $eventOwnership = [];
 
@@ -867,10 +869,7 @@ class Show extends Component
         }
 
         if ($this->eventActionsDisabled()) {
-            FilamentNotification::make()
-                ->title(__('Tindakan ini ditutup kerana jadual majlis belum tersedia.'))
-                ->warning()
-                ->send();
+            $this->toast(__('Tindakan ini ditutup kerana jadual majlis belum tersedia.'), 'warning');
 
             return;
         }
@@ -879,10 +878,7 @@ class Show extends Component
 
         if (! $state['available']) {
             if (filled($state['reason'])) {
-                FilamentNotification::make()
-                    ->title((string) $state['reason'])
-                    ->warning()
-                    ->send();
+                $this->toast((string) $state['reason'], 'warning');
             }
 
             return;
@@ -899,10 +895,7 @@ class Show extends Component
         if ($checkinResult['status'] === 'duplicate') {
             $this->isCheckedIn = true;
 
-            FilamentNotification::make()
-                ->title(__('Anda sudah check-in untuk majlis ini.'))
-                ->success()
-                ->send();
+            $this->successToast(__('Anda sudah check-in untuk majlis ini.'));
 
             return;
         }
@@ -910,10 +903,7 @@ class Show extends Component
         $this->isCheckedIn = true;
         unset($this->checkInState);
 
-        FilamentNotification::make()
-            ->title(__('Check-in berjaya direkodkan.'))
-            ->success()
-            ->send();
+        $this->successToast(__('Check-in berjaya direkodkan.'));
     }
 
     #[Computed]
@@ -971,10 +961,7 @@ class Show extends Component
         if ($requiresActiveEvent
             && ($this->eventActionsDisabled()
                 || (! $this->{$stateProperty} && $this->event->goingWindow()->hasEndedAt(now())))) {
-            FilamentNotification::make()
-                ->title(__('Tindakan ini ditutup kerana jadual majlis belum tersedia.'))
-                ->warning()
-                ->send();
+            $this->toast(__('Tindakan ini ditutup kerana jadual majlis belum tersedia.'), 'warning');
 
             return;
         }

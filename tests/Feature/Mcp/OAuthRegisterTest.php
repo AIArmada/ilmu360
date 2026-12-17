@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\User;
+use Composer\InstalledVersions;
+use GuzzleHttp\Psr7\HttpFactory;
+use Http\Discovery\Psr17FactoryDiscovery;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
@@ -9,6 +12,9 @@ use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\PassportServiceProvider;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ServerRequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
 
 it('boots Passport and MCP auth providers for connector routes', function (): void {
     expect(app()->providerIsLoaded(PassportServiceProvider::class))->toBeTrue()
@@ -17,6 +23,38 @@ it('boots Passport and MCP auth providers for connector routes', function (): vo
         ->and(Route::has('passport.token'))->toBeTrue()
         ->and(Route::has('mcp.oauth.authorization-server.nested'))->toBeTrue()
         ->and(Route::has('mcp.oauth.protected-resource.nested'))->toBeTrue();
+});
+
+it('discovers native PSR-17 factories for Passport OAuth requests and responses', function (): void {
+    $serverRequests = Psr17FactoryDiscovery::findServerRequestFactory();
+    $responses = Psr17FactoryDiscovery::findResponseFactory();
+    $streams = Psr17FactoryDiscovery::findStreamFactory();
+
+    expect($serverRequests)->toBeInstanceOf(ServerRequestFactoryInterface::class)
+        ->and($responses)->toBeInstanceOf(ResponseFactoryInterface::class)
+        ->and($streams)->toBeInstanceOf(StreamFactoryInterface::class)
+        ->and(InstalledVersions::isInstalled('http-interop/http-factory-guzzle'))->toBeFalse();
+
+    $native = new HttpFactory;
+
+    expect($native)->toBeInstanceOf(ServerRequestFactoryInterface::class)
+        ->and($native)->toBeInstanceOf(ResponseFactoryInterface::class)
+        ->and($native)->toBeInstanceOf(StreamFactoryInterface::class)
+        ->and($native->createServerRequest('POST', 'https://ilmu360.test/oauth/token')->getMethod())->toBe('POST')
+        ->and($native->createResponse(200)->getStatusCode())->toBe(200);
+
+    $request = $serverRequests->createServerRequest('POST', 'https://ilmu360.test/oauth/token')
+        ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
+        ->withBody($streams->createStream('grant_type=authorization_code'));
+    $response = $responses->createResponse(200)
+        ->withHeader('Content-Type', 'application/json')
+        ->withBody($streams->createStream('{"token_type":"Bearer"}'));
+
+    expect($request->getMethod())->toBe('POST')
+        ->and($request->getUri()->getPath())->toBe('/oauth/token')
+        ->and((string) $request->getBody())->toBe('grant_type=authorization_code')
+        ->and($response->getStatusCode())->toBe(200)
+        ->and((string) $response->getBody())->toBe('{"token_type":"Bearer"}');
 });
 
 it('registers MCP OAuth clients without using Passport schema introspection', function (): void {

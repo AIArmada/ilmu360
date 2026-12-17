@@ -2,7 +2,6 @@
     "schema": 1,
     "name": "Events",
     "owns": [
-        "store:default-event-search",
         "store:event-institution-quick-add-maps-proof",
         "store:event-involvement-fingerprint",
         "store:event-media-extraction",
@@ -23,7 +22,6 @@
         "EntryPoints/Http/EventSubmissionController.php",
         "EntryPoints/Http/SeriesDirectoryController.php",
         "EntryPoints/Http/ShareCardController.php",
-        "EntryPoints/Livewire/Components/EventFilters.php",
         "EntryPoints/Livewire/Pages/Dashboard/Events/CreateAdvanced.php",
         "EntryPoints/Livewire/Pages/Index.php",
         "EntryPoints/Livewire/Pages/Occurrence.php",

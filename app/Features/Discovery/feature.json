@@ -4,6 +4,7 @@
     "owns": [],
     "exports": [
         "EntryPoints/Http/AdminCatalogController.php",
+        "EntryPoints/Http/CatalogController.php",
         "EntryPoints/Http/EventSearchController.php",
         "EntryPoints/Http/SearchController.php",
         "FeatureServiceProvider.php"

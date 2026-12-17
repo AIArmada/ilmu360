@@ -6,10 +6,8 @@ namespace App\Features\References\Observers;
 
 use AIArmada\References\Models\ReferenceContributor;
 use App\Features\References\Actions\Projection\ReindexReferenceContributorEffectsAction;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-/** Framework observer adapter; the feature Action owns the behavior. */
-final readonly class ReferenceContributorObserver implements ShouldHandleEventsAfterCommit
+final readonly class ReferenceContributorObserver
 {
     public function __construct(private ReindexReferenceContributorEffectsAction $effects) {}
 

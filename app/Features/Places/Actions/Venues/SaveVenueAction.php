@@ -6,12 +6,12 @@ namespace App\Features\Places\Actions\Venues;
 
 use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\Models\Venue;
+use App\Platform\Directory\EntityRelationSync;
 use App\Platform\Models\MorphModelResolver;
 use BackedEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -28,6 +28,7 @@ final readonly class SaveVenueAction
         private SyncVenueMediaAction $syncVenueMedia,
         private SyncVenueFacilitiesAction $syncVenueFacilities,
         private SyncVenueRelationsAction $syncVenueRelations,
+        private EntityRelationSync $entityRelations,
     ) {}
 
     /**
@@ -42,6 +43,10 @@ final readonly class SaveVenueAction
             if (! $creating) {
                 MorphModelResolver::assert($venue, 'venue');
                 $venue = $venue->newQuery()->whereKey($venue->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            if (! $creating && array_key_exists('address', $data)) {
+                $this->entityRelations->lockExistingPrimaryAddress($venue);
             }
 
             $address = is_array($data['address'] ?? null) ? $data['address'] : [];
@@ -62,20 +67,11 @@ final readonly class SaveVenueAction
                 'visibility' => array_key_exists('visibility', $data) ? (string) $data['visibility'] : ($creating ? 'public' : (string) ($venue->getAttribute('visibility') ?? 'public')),
             ]);
 
-            $venueClass = Venue::class;
-
             if ($creating) {
-                if (! $venue->getKey()) {
-                    $venue->setAttribute($venue->getKeyName(), (string) Str::uuid());
-                }
-
                 $venue->setAttribute('slug', $this->generateVenueSlugAction->handle((string) $venue->getAttribute('name'), $address));
-                $saved = $venueClass::withoutEvents(fn () => $venue->save());
-            } else {
-                $saved = $venue->save();
             }
 
-            if (! $saved) {
+            if (! $venue->save()) {
                 throw new RuntimeException('Venue was not saved.');
             }
 
@@ -101,7 +97,7 @@ final readonly class SaveVenueAction
             if ($creating) {
                 $venue = $venue->fresh(['addresses']) ?? $venue;
                 $venue->setAttribute('slug', $this->generateVenueSlugAction->forVenue($venue));
-                if (! $venueClass::withoutEvents(fn () => $venue->saveQuietly())) {
+                if (! $venue->saveQuietly()) {
                     throw new RuntimeException('Venue slug was not saved.');
                 }
             }

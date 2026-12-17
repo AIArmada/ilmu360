@@ -30,6 +30,13 @@ class RateLimitServiceProvider extends ServiceProvider
         // Public search: 30 per minute per IP
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
+        RateLimiter::for('discovery-catalog', function (Request $request): Limit {
+            $actor = $request->user('sanctum');
+            $identity = $actor !== null ? 'account:'.$actor->getAuthIdentifier() : 'ip:'.$request->ip();
+
+            return Limit::perMinute(120)->by($identity);
+        });
+
         RateLimiter::for('event-submission', function (Request $request): Limit {
             $authenticated = $request->user() !== null || $request->user('sanctum') !== null;
 

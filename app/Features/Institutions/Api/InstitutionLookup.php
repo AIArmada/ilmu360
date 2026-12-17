@@ -6,6 +6,7 @@ namespace App\Features\Institutions\Api;
 
 use App\Features\Reports\Api\ReportSubject;
 use App\Shared\Directory\FollowableSubject;
+use App\Shared\Discovery\PublicSearchIdsSql;
 
 /**
  * Consumers: Institutions/FeatureServiceProvider.php, Engagement/Queries, Engagement/Services, Engagement/EntryPoints, Prayer/Support, Events/Queries
@@ -167,8 +168,7 @@ interface InstitutionLookup
 
     public function resolveReportSubject(string $identifier): ?ReportSubject;
 
-    /** @return list<string> */
-    public function publicSearchIds(string $search): array;
+    public function publicSearchIdsSql(string $search): PublicSearchIdsSql;
 
     public function institutionMorphType(): string;
 

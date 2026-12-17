@@ -14,12 +14,9 @@
 
 @php
     $event = $scheduleLeaf->event;
-    $location = $scheduleLeaf->occurrence->locations->first()
-        ?? $scheduleLeaf->sessions->first()?->locations->first();
     $sessions = $sessions ?? $scheduleLeaf->sessions;
-    $locationPrimary = app(\App\Features\Events\Support\VenueAddressResolver::class)->nameForVenueId($location?->venue_id) ?? $location?->venue?->name ?? $location?->label ?? $event->resolvedLocationName();
-    $address = app(\App\Features\Events\Support\VenueAddressResolver::class)->forVenueId($location?->venue_id);
-    $address ??= $event->resolvedLocationAddress();
+    $locationPrimary = $scheduleLeaf->locationName() ?? __('Lokasi belum ditetapkan');
+    $address = $scheduleLeaf->locationAddress();
     $locationSecondary = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::formatShort($address) ?: null;
     $statusLabel = $event->public_change_badge_label;
     $statusClass = match (true) {
@@ -47,6 +44,7 @@
     :hide-location="$hideLocation"
     :hide-reference="$hideReference"
     :occurrence="$scheduleLeaf->occurrence"
+    :distance-km="$scheduleLeaf->distanceKm"
     :sessions="$sessions"
     :role-label="$roleLabel"
     :signal-component="$signalComponent"

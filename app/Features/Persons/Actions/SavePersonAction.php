@@ -10,6 +10,7 @@ use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Persons\Api\PersonSubmissionAccess;
 use App\Features\Persons\Models\Person;
+use App\Platform\Directory\EntityRelationSync;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -31,6 +32,7 @@ final readonly class SavePersonAction
         private SyncPersonMediaAction $syncPersonMedia,
         private SyncPersonRelationsAction $syncPersonRelations,
         private PersonSubmissionAccess $submissionAccess,
+        private EntityRelationSync $entityRelations,
     ) {}
 
     /**
@@ -48,6 +50,10 @@ final readonly class SavePersonAction
             $person = $person instanceof Person
                 ? $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail()
                 : new Person;
+
+            if (! $creating && array_key_exists('address', $data)) {
+                $this->entityRelations->lockExistingPrimaryAddress($person);
+            }
 
             $address = is_array($data['address'] ?? null) ? $data['address'] : [];
             $addressProvided = array_key_exists('address', $data) && is_array($data['address'] ?? null);

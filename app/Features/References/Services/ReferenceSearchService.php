@@ -8,14 +8,17 @@ use AIArmada\References\Enums\ReferenceContributorRole;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
+use App\Features\References\Queries\PublicAuthorIdsPredicate;
+use App\Features\References\Queries\ReferenceRankPredicate;
 use App\Features\References\Support\ReferenceScopedSearch;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
-use App\Shared\Discovery\PublicDiscoveryAdapter;
 use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -23,8 +26,9 @@ use Throwable;
 
 /**
  * @implements ReferenceScopedSearch<Reference>
+ * @implements DirectorySearchAdapter<Reference>
  */
-class ReferenceSearchService implements \App\Features\References\Api\ReferenceSearch, PublicDiscoveryAdapter, ReferenceScopedSearch
+class ReferenceSearchService implements \App\Features\References\Api\ReferenceSearch, DirectorySearchAdapter, ReferenceScopedSearch
 {
     private const string PUBLIC_TYPESENSE_FILTER = 'status:=[verified,pending] && published_at:>0';
 
@@ -48,15 +52,34 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return $query->whereRaw('1 = 0');
         }
 
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
+        if (($admission = $this->engineResolver->admitRemoteSearch()) !== null) {
             try {
-                return $this->applyScoutSearch($query, $normalizedSearch);
+                $result = $this->applyScoutSearch($query, $normalizedSearch);
+                $this->engineResolver->recordRemoteSuccess($admission);
+
+                return $result;
             } catch (Throwable $exception) {
-                $this->logScoutFallback('Reference Scout search failed, falling back to database search', $exception, $normalizedSearch);
+                $this->engineResolver->recordRemoteFailure($admission);
+                $this->logScoutFallback('Reference Scout search failed, falling back to database search', $exception);
             }
         }
 
         return $this->applyDatabaseSearch($query, $normalizedSearch);
+    }
+
+    /**
+     * @param  Builder<Reference>  $query
+     * @return Builder<Reference>
+     */
+    public function applyPublicSearch(Builder $query, string $search): Builder
+    {
+        $normalizedSearch = $this->normalizedSearch($search);
+
+        if ($normalizedSearch === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $this->applyDatabaseSearch($query, $normalizedSearch, publicOnly: true);
     }
 
     /**
@@ -101,24 +124,19 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return [];
         }
 
-        return $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
-                            'num_typos' => 0,
-                        ]
-                        : [];
+        $started = hrtime(true);
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: false);
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception, $normalizedSearch);
-                }
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
+        }
 
-            return $this->publicSearchIdsFromDatabase($normalizedSearch);
-        });
+        $reason = $remote['reason'];
+
+        $ids = $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('rujukan', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
@@ -152,24 +170,19 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return [];
         }
 
-        return $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
-                            'prioritize_exact_match' => true,
-                        ]
-                        : [];
+        $started = hrtime(true);
+        $remote = $this->remotePublicSearchIds($normalizedSearch, fuzzy: true);
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception, $normalizedSearch);
-                }
-            }
+        if ($remote['ids'] !== null) {
+            return $remote['ids'];
+        }
 
-            return $this->publicFuzzySearchIdsFromDatabase($normalizedSearch);
-        });
+        $reason = $remote['reason'];
+
+        $ids = $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('rujukan', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
@@ -180,7 +193,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         return array_values(Reference::query()
             ->active()
             ->select('references.id')
-            ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
+            ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch, publicOnly: true))
             ->orderBy('references.title')
             ->pluck('references.id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -192,192 +205,101 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     private function publicFuzzySearchIdsFromDatabase(string $normalizedSearch): array
     {
-        $rows = Reference::query()
-            ->active()
-            ->select(['id', 'title', 'parent_id', 'publisher', 'edition_label', 'edition_number', 'isbn', 'language', 'year'])
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
+        return $this->scopedFuzzySearchIds(Reference::query()->active(), $normalizedSearch);
     }
 
     /**
      * @param  Builder<Reference>  $query
      * @return list<string>
      */
-    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
-        $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
-
-        return $this->fuzzyMatcher->rankCandidates(
-            $query,
-            min(200, $this->engineResolver->resultLimit()),
-            $minimumScore,
-            function (EloquentCollection $rows) use ($normalizedSearch, $maximumDistance): iterable {
-                $authorNames = $this->inheritedAuthorNamesByReferenceId($rows);
-
-                return $rows->map(function (Reference $reference) use ($normalizedSearch, $authorNames, $maximumDistance): array {
-                    $candidates = [
-                        (string) $reference->title,
-                        $authorNames[(string) $reference->getKey()] ?? '',
-                        (string) ($reference->publisher ?? ''),
-                        (string) ($reference->edition_label ?? ''),
-                        (string) ($reference->edition_number ?? ''),
-                        (string) ($reference->isbn ?? ''),
-                        (string) ($reference->language ?? ''),
-                        (string) ($reference->year ?? ''),
-                    ];
-
-                    return [
-                        'id' => (string) $reference->id,
-                        'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                    ];
-                });
-            },
-        );
-    }
-
-    /**
-     * @param  Builder<Reference>  $query
-     * @return list<string>
-     */
-    private function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
-    {
-        $model = $query->getModel();
-
-        $rows = (clone $query)
-            ->reorder()
-            ->select([
-                $model->qualifyColumn($model->getKeyName()),
-                $model->qualifyColumn('title'),
-                $model->qualifyColumn('parent_id'),
-                $model->qualifyColumn('publisher'),
-                $model->qualifyColumn('edition_label'),
-                $model->qualifyColumn('edition_number'),
-                $model->qualifyColumn('isbn'),
-                $model->qualifyColumn('language'),
-                $model->qualifyColumn('year'),
-            ])
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-    }
-
-    /**
-     * Author display names for fuzzy scoring, resolved through the owning
-     * work (two hierarchy levels) in a fixed handful of queries.
-     *
-     * @param  EloquentCollection<int, Reference>  $rows
-     * @return array<string, string>
-     */
-    private function inheritedAuthorNamesByReferenceId(EloquentCollection $rows): array
-    {
-        if ($rows->isEmpty()) {
-            return [];
-        }
-
-        $parentIds = $rows
-            ->map(static fn (Reference $reference): ?string => $reference->parent_id !== null ? (string) $reference->parent_id : null)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-
-        /** @var array<string, string|null> $grandparentByParent */
-        $grandparentByParent = $parentIds === []
-            ? []
-            : Reference::query()->whereKey($parentIds)
-                ->pluck('parent_id', 'id')
-                ->map(static fn (mixed $id): ?string => $id !== null ? (string) $id : null)
-                ->all();
-
-        $ownerByReference = [];
-
-        foreach ($rows as $reference) {
-            $referenceId = (string) $reference->getKey();
-            $parentId = $reference->parent_id !== null ? (string) $reference->parent_id : null;
-            $grandparentId = $parentId !== null ? ($grandparentByParent[$parentId] ?? null) : null;
-
-            $ownerByReference[$referenceId] = $grandparentId ?? $parentId ?? $referenceId;
-        }
-
-        $namesByOwner = $this->authorNamesByOwnerId(array_values(array_unique($ownerByReference)));
-        $namesByReference = [];
-
-        foreach ($ownerByReference as $referenceId => $ownerId) {
-            $namesByReference[$referenceId] = $namesByOwner[$ownerId] ?? '';
-        }
-
-        return $namesByReference;
-    }
-
-    /**
-     * @param  list<string>  $ownerIds
-     * @return array<string, string>
-     */
-    private function authorNamesByOwnerId(array $ownerIds): array
-    {
-        if ($ownerIds === []) {
-            return [];
-        }
-
-        $contributorsTable = (string) config(
-            'references.database.tables.reference_contributors',
-            'reference_contributors',
-        );
-
-        $rows = DB::table($contributorsTable.' as reference_author_link')
-            ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
-            ->whereIn('reference_author_link.reference_id', $ownerIds)
-            ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
-            ->where('reference_author_link.contributor_type', $this->personLookup->personMorphType())
-            ->orderBy('reference_author_link.contributor_id')
-            ->get([
-                'reference_author_link.reference_id',
-                'reference_author_person.name',
-                'reference_author_person.middle_name',
-                'reference_author_person.family_name',
-            ]);
-
-        $namesByOwner = [];
-
-        foreach ($rows as $row) {
-            $name = trim(implode(' ', array_filter([
-                (string) ($row->name ?? ''),
-                (string) ($row->middle_name ?? ''),
-                (string) ($row->family_name ?? ''),
-            ], static fn (string $part): bool => $part !== '')));
-
-            if ($name === '') {
-                continue;
-            }
-
-            $ownerId = (string) $row->reference_id;
-            $namesByOwner[$ownerId] = trim(($namesByOwner[$ownerId] ?? '').' '.$name);
-        }
-
-        return $namesByOwner;
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('references.id'), $normalizedSearch)
+            ->pluck('references.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**
      * @param  Builder<Reference>  $query
      * @return Builder<Reference>
      */
-    private function applyDatabaseSearch(Builder $query, string $normalizedSearch): Builder
+    public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
+        $threshold = $this->fuzzyMatcher->rankThreshold($normalizedSearch);
+        $authorScores = $this->fuzzyAuthorScores($normalizedSearch, $threshold);
+        $rank = DB::query()->selectRaw(
+            'greatest(strict_word_similarity(?, lower("references".title)), strict_word_similarity(?, lower("references".publisher)), strict_word_similarity(?, lower("references".edition_label)), strict_word_similarity(?, "references".edition_number::text), strict_word_similarity(?, lower("references".isbn)), strict_word_similarity(?, lower("references".language)), strict_word_similarity(?, "references".year::text), fuzzy_author_scores.score)',
+            array_fill(0, 7, $normalizedSearch),
+        );
+
+        if ($query->getQuery()->columns === null) {
+            $query->select('references.*');
+        }
+
+        return $query
+            ->reorder()
+            ->leftJoinSub($authorScores, 'fuzzy_author_scores', 'fuzzy_author_scores.target_id', '=', 'references.id')
+            ->whereRaw(new ReferenceRankPredicate($rank), [...$rank->getBindings(), $threshold])
+            ->orderByDesc($rank)
+            ->orderByRaw('case when lower("references".title) = ? then 0 else 1 end', [$normalizedSearch])
+            ->orderBy('references.title')
+            ->orderBy('references.id');
+    }
+
+    private function fuzzyAuthorScores(string $search, float $threshold): QueryBuilder
+    {
+        $contributorsTable = (string) config('references.database.tables.reference_contributors', 'reference_contributors');
+        $publicReferences = Reference::query()->active()->select('references.id');
+
+        $targets = DB::table('references as fuzzy_target')
+            ->selectRaw('fuzzy_target.id as target_id, fuzzy_target.id as author_owner_id')
+            ->unionAll(DB::table('references as fuzzy_target')
+                ->whereNotNull('fuzzy_target.parent_id')
+                ->selectRaw('fuzzy_target.id as target_id, fuzzy_target.parent_id as author_owner_id'))
+            ->unionAll(DB::table('references as fuzzy_target')
+                ->join('references as fuzzy_parent', 'fuzzy_parent.id', '=', 'fuzzy_target.parent_id')
+                ->whereIn('fuzzy_parent.id', clone $publicReferences)
+                ->whereNotNull('fuzzy_parent.parent_id')
+                ->selectRaw('fuzzy_target.id as target_id, fuzzy_parent.parent_id as author_owner_id'));
+
+        $publicAuthors = $this->personLookup->publicAuthorIdsSql();
+        $authorScore = "strict_word_similarity(?, lower(concat_ws(' ', reference_author_person.name, reference_author_person.middle_name, reference_author_person.family_name)))";
+
+        return DB::table($contributorsTable.' as reference_author_link')
+            ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
+            ->joinSub($targets, 'fuzzy_author_targets', 'fuzzy_author_targets.author_owner_id', '=', 'reference_author_link.reference_id')
+            ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
+            ->where('reference_author_link.contributor_type', $this->personLookup->personMorphType())
+            ->whereIn('reference_author_link.reference_id', $publicReferences)
+            ->whereRaw(new PublicAuthorIdsPredicate($publicAuthors), $publicAuthors->bindings)
+            ->whereRaw("{$authorScore} >= ?", [$search, $threshold])
+            ->select('fuzzy_author_targets.target_id')
+            ->selectRaw("max({$authorScore}) as score", [$search])
+            ->groupBy('fuzzy_author_targets.target_id');
+    }
+
+    /**
+     * @param  Builder<Reference>  $query
+     * @return Builder<Reference>
+     */
+    private function applyDatabaseSearch(Builder $query, string $normalizedSearch, bool $publicOnly = false): Builder
+    {
+        $literalSearch = '%'.$normalizedSearch.'%';
         $collapsedWildcardSearch = '%'.str_replace(' ', '%', $normalizedSearch).'%';
         $searchTokens = array_values(array_filter(
             explode(' ', $normalizedSearch),
             static fn (string $token): bool => $token !== '' && (mb_strlen($token) >= 2 || ctype_digit($token))
         ));
 
-        return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-            $innerQuery
-                ->whereLike('references.title', "%{$normalizedSearch}%")
-                ->orWhereLike('references.title', $collapsedWildcardSearch)
-                ->orWhereAuthorNameLike("%{$normalizedSearch}%")
+        return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $literalSearch, $collapsedWildcardSearch, $searchTokens, $publicOnly): void {
+            $innerQuery->whereRaw('lower("references".title::text) like ?', [mb_strtolower($literalSearch)]);
+
+            if ($collapsedWildcardSearch !== $literalSearch) {
+                $innerQuery->orWhereRaw('lower("references".title::text) like ?', [mb_strtolower($collapsedWildcardSearch)]);
+            }
+
+            $innerQuery->orWhereAuthorNameLike($literalSearch, $publicOnly)
                 ->orWhereLike('references.publisher', "%{$normalizedSearch}%")
                 ->orWhereLike('references.description', "%{$normalizedSearch}%")
                 ->orWhereLike('references.edition_label', "%{$normalizedSearch}%")
@@ -395,12 +317,12 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 return;
             }
 
-            $innerQuery->orWhere(function (Builder $tokenQuery) use ($searchTokens): void {
-                foreach ($searchTokens as $token) {
-                    $tokenQuery->where(function (Builder $singleTokenQuery) use ($token): void {
+            $innerQuery->orWhere(function (Builder $tokenQuery) use ($searchTokens, $publicOnly): void {
+                foreach (array_unique($searchTokens) as $token) {
+                    $tokenQuery->where(function (Builder $singleTokenQuery) use ($token, $publicOnly): void {
                         $singleTokenQuery
-                            ->whereLike('references.title', "%{$token}%")
-                            ->orWhereAuthorNameLike("%{$token}%")
+                            ->whereRaw('lower("references".title::text) like ?', [mb_strtolower("%{$token}%")])
+                            ->orWhereAuthorNameLike("%{$token}%", $publicOnly)
                             ->orWhereLike('references.publisher', "%{$token}%")
                             ->orWhereLike('references.description', "%{$token}%")
                             ->orWhereLike('references.edition_label', "%{$token}%")
@@ -415,36 +337,6 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         });
     }
 
-    /**
-     * @param  Builder<Reference>  $query
-     * @return Builder<Reference>
-     */
-    private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
-    {
-        $columns = [
-            'references.title',
-            'references.publisher',
-            'references.edition_label',
-            'references.isbn',
-            'references.language',
-        ];
-        $patterns = $this->fuzzyMatcher->candidatePatterns($normalizedSearch);
-
-        $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
-
-        return $query->where(function (Builder $candidateQuery) use ($columns, $normalizedSearch, $threshold, $patterns): void {
-            foreach ($columns as $column) {
-                $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, $column, $normalizedSearch, $threshold);
-            }
-
-            foreach ($patterns as $pattern) {
-                $candidateQuery
-                    ->orWhereAuthorNameLike($pattern)
-                    ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);
-            }
-        });
-    }
-
     private function numericSearchColumn(string $column): ExpressionContract
     {
         return new Expression(match ($column) {
@@ -455,21 +347,40 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
     }
 
     /**
-     * @param  Builder<Reference>  $query
-     * @return Builder<Reference>
+     * @return array{ids: ?list<string>, reason: 'local_selected'|'remote_selected'|'remote_error'}
      */
-    private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
+    public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
     {
-        $wrappedTitleColumn = '"references"."title"';
+        if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
+            return ['ids' => null, 'reason' => 'local_selected'];
+        }
 
-        return $query
-            ->orderByRaw(
-                "case when lower(coalesce({$wrappedTitleColumn}, '')) = ? then 0 when lower(coalesce({$wrappedTitleColumn}, '')) like ? then 1 else 2 end",
-                [$normalizedSearch, $normalizedSearch.'%'],
-            )
-            ->orderByRaw("length(coalesce({$wrappedTitleColumn}, ''))")
-            ->orderBy('references.title')
-            ->orderBy('references.id');
+        $started = hrtime(true);
+        $mode = $fuzzy ? 'fuzzy' : 'direct';
+
+        try {
+            $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+            $options = $engine === 'typesense'
+                ? [
+                    'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
+                    ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+                ]
+                : [];
+
+            $ids = $this->searchIdsWithScout($normalizedSearch, $options);
+            $this->engineResolver->recordRemoteSuccess($admission);
+            DiscoveryPerformance::directoryCandidates('rujukan', $mode, $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($ids));
+
+            return ['ids' => $ids, 'reason' => 'remote_selected'];
+        } catch (Throwable $exception) {
+            $this->engineResolver->recordRemoteFailure($admission);
+            $this->logScoutFallback(
+                $fuzzy ? 'Reference Scout fuzzy search failed, falling back to database fuzzy search' : 'Reference Scout public search failed, falling back to database search',
+                $exception,
+            );
+
+            return ['ids' => null, 'reason' => 'remote_error'];
+        }
     }
 
     /**
@@ -479,14 +390,6 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
     protected function searchIdsWithScout(string $search, array $options = []): array
     {
         $limit = $this->engineResolver->resultLimit();
-
-        if ($this->engineResolver->activeDriver() === 'database') {
-            return array_values(Reference::search($search)
-                ->get()
-                ->pluck('id')
-                ->map(static fn (mixed $id): string => (string) $id)
-                ->all());
-        }
 
         $scoutOptions = $this->engineResolver->usesTypesense()
             ? [
@@ -531,11 +434,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         return $query->whereIn($query->getModel()->qualifyColumn('id'), $ids);
     }
 
-    protected function logScoutFallback(string $message, Throwable $exception, string $search): void
+    protected function logScoutFallback(string $message, Throwable $exception): void
     {
         Log::warning($message, [
-            'error' => $exception->getMessage(),
-            'search' => $search,
+            'exception_type' => $exception::class,
         ]);
     }
 
