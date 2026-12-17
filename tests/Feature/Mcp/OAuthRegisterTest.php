@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Composer\InstalledVersions;
 use GuzzleHttp\Psr7\HttpFactory;
 use Http\Discovery\Psr17FactoryDiscovery;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -11,6 +12,9 @@ use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\PassportServiceProvider;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ServerRequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
 
 it('boots Passport and MCP auth providers for connector routes', function (): void {
     expect(app()->providerIsLoaded(PassportServiceProvider::class))->toBeTrue()
@@ -26,9 +30,18 @@ it('discovers native PSR-17 factories for Passport OAuth requests and responses'
     $responses = Psr17FactoryDiscovery::findResponseFactory();
     $streams = Psr17FactoryDiscovery::findStreamFactory();
 
-    expect($serverRequests)->toBeInstanceOf(HttpFactory::class)
-        ->and($responses)->toBeInstanceOf(HttpFactory::class)
-        ->and($streams)->toBeInstanceOf(HttpFactory::class);
+    expect($serverRequests)->toBeInstanceOf(ServerRequestFactoryInterface::class)
+        ->and($responses)->toBeInstanceOf(ResponseFactoryInterface::class)
+        ->and($streams)->toBeInstanceOf(StreamFactoryInterface::class)
+        ->and(InstalledVersions::isInstalled('http-interop/http-factory-guzzle'))->toBeFalse();
+
+    $native = new HttpFactory;
+
+    expect($native)->toBeInstanceOf(ServerRequestFactoryInterface::class)
+        ->and($native)->toBeInstanceOf(ResponseFactoryInterface::class)
+        ->and($native)->toBeInstanceOf(StreamFactoryInterface::class)
+        ->and($native->createServerRequest('POST', 'https://ilmu360.test/oauth/token')->getMethod())->toBe('POST')
+        ->and($native->createResponse(200)->getStatusCode())->toBe(200);
 
     $request = $serverRequests->createServerRequest('POST', 'https://ilmu360.test/oauth/token')
         ->withHeader('Content-Type', 'application/x-www-form-urlencoded')

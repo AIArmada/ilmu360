@@ -130,6 +130,9 @@ it('falls back to live schedule query when DiscoveryCache fails on default sched
     ]);
 
     $cache = Mockery::mock(DiscoveryCache::class);
+    $versionKey = (string) config('discovery.cache.versions.events_schedule');
+    $cache->shouldReceive('version')->once()->with($versionKey)->andReturn('generation');
+    $cache->shouldReceive('existingVersion')->once()->with($versionKey)->andReturn('generation');
     $cache->shouldReceive('remember')
         ->once()
         ->andThrow(new RuntimeException('cache unavailable'));
@@ -139,6 +142,40 @@ it('falls back to live schedule query when DiscoveryCache fails on default sched
 
     expect(collect($page->items())->map(fn (PublicScheduleLeaf $leaf): string => $leaf->title())->all())
         ->toContain('Schedule Cache Fallback Majlis');
+});
+
+it('bypasses schedule cache without repeating selection when generation initialization fails', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Schedule Generation Unavailable Majlis',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldReceive('version')->once()
+        ->with((string) config('discovery.cache.versions.events_schedule'))
+        ->andThrow(new RuntimeException('generation unavailable'));
+    $cache->shouldNotReceive('remember');
+    $cache->shouldNotReceive('existingVersion');
+    app()->instance(DiscoveryCache::class, $cache);
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $page = app(PublicScheduleDiscoveryService::class)->search('Schedule Generation Unavailable Majlis', [], 12, 'time');
+        $selections = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"') && str_contains($sql, 'as matching_total'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page->total())->toBe(1)
+        ->and($page->items()[0]->eventId())->toBe((string) $event->getKey())
+        ->and($selections)->toHaveCount(1);
 });
 
 it('caches homepageSelection featured occurrences and busts on occurrence mutation', function (): void {
