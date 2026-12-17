@@ -113,5 +113,4 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
     {
         $this->removal->delete((string) $affiliate->getKey(), preservePublicLinks: true);
     }
-
 }
