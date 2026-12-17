@@ -820,7 +820,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 ? $this->ownerForAffiliateAttribution($sourceAttribution)
                 : null;
 
-            return OwnerContext::withOwner($owner, function () use ($sourceAttribution, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
+            return OwnerContext::withOwner($owner, function () use ($sourceAttribution, $sourceBusinessKey, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
                 $existingReceipt = ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->lockForUpdate()->first();
 
                 if ($existingReceipt instanceof ShareSourceAttributionReceipt) {
