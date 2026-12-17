@@ -4,6 +4,7 @@ import math
 import re
 import runpy
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 POLICY = runpy.run_path(str(Path(__file__).with_name("discovery-benchmark-policy.py")))
@@ -281,6 +282,106 @@ def scoped_timeout_kind(record, tier, timeout, lines):
     return "statement_timeout" if any(STATEMENT_TIMEOUT_PATTERN.search(line) for line in segment[:access_index]) else None
 
 
+def concurrent_statement_shape(case, sql):
+    sql = sql.lower()
+    if case == "rujukan-search":
+        return 'from "references"' in sql and 'reference_author_link' in sql and ' ilike ' in sql
+    if case == "rujukan-typo":
+        return 'from "references"' in sql and 'word_similarity(' in sql
+    if case == "majlis-nearby":
+        return 'nearby_addressables' in sql and 'st_dwithin(' in sql
+    return False
+
+
+def scoped_concurrent_timeout(record, tier, timeout, lines):
+    if not isinstance(record, dict) or set(record) != {"sample", "request_id", "log_start", "log_end", "round", "batch"}:
+        return None
+    sample = record["sample"]
+    start, end = record["log_start"], record["log_end"]
+    batch = record["batch"]
+    if (not eligible_timeout_sample(sample, tier, timeout)
+            or sample["case"] not in TIMEOUT_URIS
+            or type(record["round"]) is not int or not 1 <= record["round"] <= POLICY["RELEASE_REQUESTS_PER_CASE"]
+            or type(start) is not int or type(end) is not int or not 0 <= start < end <= len(lines)
+            or not isinstance(batch, list) or not 1 <= len(batch) <= POLICY["RELEASE_WORKERS"]):
+        return None
+    by_id = {}
+    cases = set()
+    for row in batch:
+        if not isinstance(row, dict) or set(row) != {"request_id", "sample"}:
+            return None
+        request_id, item = row["request_id"], row["sample"]
+        if (not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)
+                or request_id in by_id or not isinstance(item, dict) or set(item) != FAILURE_SAMPLE_KEYS
+                or not isinstance(item.get("case"), str) or item["case"] not in EXPECTED_SCENARIOS or item["case"] in cases
+                or type(item.get("status")) is not int or item["status"] not in (200, 500)
+                or not _finite(item.get("elapsed_ms"))):
+            return None
+        if item["status"] == 200 and (item["error"] is not None or not _finite(item["ttfb_ms"])
+                                     or item["schedule_content"] != ("valid" if item["case"] in SCHEDULE_SCENARIOS else None)):
+            return None
+        cases.add(item["case"])
+        by_id[request_id] = item
+    if ([item for item in by_id.values() if item["status"] != 200] != [sample]
+            or not isinstance(record["request_id"], str) or by_id.get(record["request_id"]) != sample):
+        return None
+    accesses = {}
+    application_errors = []
+    for index, line in enumerate(lines[start:end]):
+        if " testing.ERROR: " in line:
+            application_errors.append((index, line))
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or not str(entry.get("logger", "")).startswith("http.log.access"):
+            continue
+        request = entry.get("request")
+        if not isinstance(request, dict) or not isinstance(request.get("headers"), dict):
+            return None
+        headers = {key.lower(): value for key, value in request["headers"].items()}
+        request_ids = headers.get("x-discovery-request-id")
+        if not isinstance(request_ids, list) or len(request_ids) != 1 or not isinstance(request_ids[0], str):
+            return None
+        request_id = request_ids[0]
+        if (request_id not in by_id or request_id in accesses
+                or entry.get("status") != by_id[request_id]["status"] or request.get("method") != "GET"):
+            return None
+        accesses[request_id] = (index, entry)
+    if set(accesses) != set(by_id) or len(application_errors) != 1:
+        return None
+    index, access = accesses[record["request_id"]]
+    error_index, error = application_errors[0]
+    if (error_index >= index or "SQLSTATE[57014]" not in error or not STATEMENT_TIMEOUT_PATTERN.search(error)
+            or not concurrent_statement_shape(sample["case"], error)
+            or access["request"].get("uri") != TIMEOUT_URIS[sample["case"]]
+            or not _finite(access.get("duration")) or not _finite(access.get("ts"))
+            or access["duration"] * 1000 < POLICY["STATEMENT_TIMEOUT_MS"]
+            or abs(access["duration"] * 1000 - sample["elapsed_ms"]) > 1000):
+        return None
+    return access["ts"]
+
+
+def concurrent_postgres_evidence(record, access_ts, postgres_log):
+    lines = postgres_log.splitlines() if isinstance(postgres_log, str) else []
+    matches = []
+    for index, line in enumerate(lines[:-1]):
+        match = re.fullmatch(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+) UTC \[(\d+)\] ERROR:\s+canceling statement due to statement timeout", line.strip())
+        if not match:
+            continue
+        timestamp, pid = match.groups()
+        try:
+            timestamp_seconds = datetime.fromisoformat(timestamp).replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+        statement = lines[index + 1]
+        if (statement.startswith(f"{timestamp} UTC [{pid}] STATEMENT:")
+                and abs(access_ts - timestamp_seconds) <= 2
+                and concurrent_statement_shape(record["sample"]["case"], statement)):
+            matches.append(line.strip())
+    return matches[0] if len(matches) == 1 else None
+
+
 def classify_workload_timeout(report, server_log="", postgres_log=""):
     errors = []
     report = report if isinstance(report, dict) else {}
@@ -296,8 +397,12 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
         errors.append("Comparator timeout exception requires the contractual release trial configuration")
     records = report.get("comparator_timeouts")
     lines = server_log.splitlines() if isinstance(server_log, str) else []
-    if not isinstance(records, list) or not records:
-        records = []
+    concurrent_records = report.get("comparator_concurrent_timeouts")
+    if not isinstance(records, list) or not isinstance(concurrent_records, list):
+        errors.append("Malformed comparator timeout evidence")
+        records = records if isinstance(records, list) else []
+        concurrent_records = concurrent_records if isinstance(concurrent_records, list) else []
+    if not records and not concurrent_records:
         errors.append("Missing request-scoped comparator timeout evidence")
     samples = []
     excluded = set()
@@ -318,34 +423,64 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
         excluded.add(name)
         timeout_kinds[name] = kind
         samples.append(sample)
-    if not samples or report.get("first_pass_failures") != samples or report.get("failure") != {
-        "phase": "first_pass", "reason": "http_error", "sample": samples[0],
-    }:
-        errors.append("Comparator failure does not match the complete classified first-pass failure list")
+    first_excluded = set(excluded)
+    concurrent_rounds = {}
+    concurrent_samples = []
+    concurrent_pg_lines = set()
+    previous_round = 0
+    for record in concurrent_records:
+        access_ts = scoped_concurrent_timeout(record, tier, timeout, lines)
+        if access_ts is None:
+            errors.append("Concurrent comparator timeout lacks unique request, batch, and application error evidence")
+            continue
+        sample = record["sample"]
+        name = sample["case"]
+        pg_line = concurrent_postgres_evidence(record, access_ts, postgres_log)
+        batch_ids = {row["request_id"] for row in record["batch"]}
+        if (name in excluded or ids & batch_ids or record["log_start"] < previous_end
+                or record["round"] < previous_round or any(row["sample"]["case"] in excluded for row in record["batch"])
+                or pg_line is None or pg_line in concurrent_pg_lines):
+            errors.append("Concurrent comparator timeout has duplicate, overlapping or unmatched independent PostgreSQL evidence")
+            continue
+        ids.update(batch_ids)
+        previous_end = record["log_end"]
+        previous_round = record["round"]
+        concurrent_pg_lines.add(pg_line)
+        excluded.add(name)
+        timeout_kinds[name] = "statement_timeout"
+        concurrent_rounds[name] = record["round"]
+        concurrent_samples.append(sample)
+    first = (samples or concurrent_samples or [{}])[0]
+    phase = "first_pass" if samples else "concurrent"
+    if (not samples and not concurrent_samples or report.get("first_pass_failures") != samples
+            or report.get("failure") != {"phase": phase, "reason": "http_error", "sample": first}):
+        errors.append("Comparator terminal result does not match its classified failure records")
 
     expected = POLICY["RELEASE_REQUESTS_PER_CASE"]
     expected_total = expected * len(EXPECTED_SCENARIOS)
     matched = EXPECTED_SCENARIOS - excluded
+    concurrent_expected = {name: concurrent_rounds.get(name, expected) for name in EXPECTED_SCENARIOS - first_excluded}
+    completed_expected = sum(concurrent_expected.values())
     first_pass = report.get("first_pass")
     concurrent = report.get("concurrent")
     if (not isinstance(first_pass, dict) or set(first_pass) != EXPECTED_SCENARIOS
-            or not isinstance(concurrent, dict) or set(concurrent) != matched
+            or not isinstance(concurrent, dict) or set(concurrent) != set(concurrent_expected)
             or report.get("expected_concurrent_requests") != expected_total
-            or report.get("completed_concurrent_requests") != expected * len(matched)
-            or report.get("missing_concurrent_requests") != expected * len(excluded)):
-        errors.append("Comparator must complete every unaffected scenario at the full release request count")
+            or report.get("completed_concurrent_requests") != completed_expected
+            or report.get("missing_concurrent_requests") != expected_total - completed_expected):
+        errors.append("Comparator must complete every unaffected scenario and retain all partial failed-scenario requests")
     else:
-        for phase, rows in (("first_pass", first_pass), ("concurrent", concurrent)):
+        for group, rows in (("first_pass", first_pass), ("concurrent", concurrent)):
             for name, row in rows.items():
-                count = 1 if phase == "first_pass" else expected
-                failed = int(phase == "first_pass" and name in excluded)
-                statuses = {"500": 1} if failed else {"200": count}
+                count = 1 if group == "first_pass" else concurrent_expected[name]
+                failed = int(name in (first_excluded if group == "first_pass" else concurrent_rounds))
+                statuses = ({"500": 1, **({"200": count - 1} if count > 1 else {})} if failed else {"200": count})
                 content = {"valid": count - failed, "invalid": failed, "empty": 0} if name in SCHEDULE_SCENARIOS else None
                 if (not isinstance(row, dict) or type(row.get("requests")) is not int or row["requests"] != count
                         or type(row.get("errors")) is not int or row["errors"] != failed
                         or row.get("status_counts") != statuses or row.get("schedule_content") != content
-                        or (not failed and any(not _finite(row.get(metric)) for metric in ("p95_ms", "ttfb_p95_ms")))):
-                    errors.append(f"Invalid comparator HTTP evidence for {phase}/{name}")
+                        or (count > failed and any(not _finite(row.get(metric)) for metric in ("p95_ms", "ttfb_p95_ms")))):
+                    errors.append(f"Invalid comparator HTTP evidence for {group}/{name}")
     workload = report.get("mixed_workload")
     batches = POLICY["RELEASE_WRITE_BATCHES"]
     if (not isinstance(workload, dict)
@@ -363,7 +498,6 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
     if len(postgres_lines) < statement_count:
         errors.append("Independent PostgreSQL statement-timeout evidence is missing")
     eligible = not errors
-    first = samples[0] if samples else {}
     kinds = set(timeout_kinds.values())
     classification = next(iter(kinds)) if len(kinds) == 1 else "mixed_execution_timeouts"
     return {
@@ -371,7 +505,7 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
         "classification": classification if eligible else "invalid",
         "typed": eligible,
         "evidence": {
-            "phase": "first_pass",
+            "phase": phase,
             "reason": "http_error",
             "scenario": first.get("case"),
             "status": first.get("status"),
@@ -382,6 +516,9 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
             "timeout_kinds": timeout_kinds,
             "statement_timeout_lines": postgres_lines[:5],
             "scoped_records": records,
+            "concurrent_scoped_records": concurrent_records,
+            "concurrent_exclusion_rounds": concurrent_rounds,
+            "concurrent_postgres_lines": sorted(concurrent_pg_lines),
         },
         "errors": errors,
     }

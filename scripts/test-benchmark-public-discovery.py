@@ -255,6 +255,9 @@ def release_report(latency, revision, tier="baseline"):
             "batches": batches,
         },
         "first_pass": first_pass,
+        "first_pass_failures": [],
+        "comparator_timeouts": [],
+        "comparator_concurrent_timeouts": [],
         "concurrent": {name: dict(row) for name in summary.EXPECTED_SCENARIOS},
     }
 
@@ -472,8 +475,9 @@ class BenchmarkTest(unittest.TestCase):
                 def sample(base_url, case, timeout):
                     name = case["id"]
                     request_id = case.get("request_id")
-                    calls.append((name, request_id is not None, timeout))
-                    if request_id and name in excluded:
+                    first_pass = case.get("benchmark_phase") != "concurrent"
+                    calls.append((name, first_pass, timeout))
+                    if first_pass and request_id and name in excluded:
                         if name == "majlis-typo":
                             self.assertEqual(timeout, 35)
                             if late_success:
@@ -489,7 +493,7 @@ class BenchmarkTest(unittest.TestCase):
                             target.write(log)
                         return {"case": name, "status": 500, "elapsed_ms": elapsed, "ttfb_ms": None,
                                 "wire_body_bytes": 0, "error": None, "schedule_content": "invalid" if name.startswith("majlis-") else None}
-                    if not request_id:
+                    if not first_pass:
                         self.assertEqual(timeout, 30)
                         self.assertNotIn(name, excluded)
                     return {"case": name, "status": 200, "elapsed_ms": 10.0, "ttfb_ms": 9.0,
@@ -513,6 +517,72 @@ class BenchmarkTest(unittest.TestCase):
                 self.assertEqual(report["mixed_workload"]["committed_writes_in_successful_batches"], 66)
                 result = schedule_evidence.classify_workload_timeout(report, server_log.read_text(), TIMEOUT_LOG * 2)
                 self.assertTrue(result["eligible"], result["errors"])
+
+    def test_comparator_isolates_a_proven_concurrent_failure_and_finishes_all_other_work(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            fixture_path = root / "fixture.json"
+            fixture_path.write_text(json.dumps(fixture("growth")))
+            output = root / "report.json"
+            server_log = root / "baseline-server.log"
+            server_log.touch()
+            arguments = ["benchmark", "--base-url", "http://127.0.0.1", "--tier", "growth",
+                         "--fixture-report", str(fixture_path), "--revision", BASE_REV, "--output", str(output),
+                         "--confirm-disposable-environment", "--writer-checkout", str(root),
+                         "--comparator-server-log", str(server_log), "--requests-per-case", "100", "--timeout", "30"]
+            counts = {}
+            concurrent_case = "rujukan-search"
+            timestamp = 1797492398.0207543
+            pg = ('2026-12-17 07:26:38.016 UTC [4521] ERROR:  canceling statement due to statement timeout\n'
+                  '2026-12-17 07:26:38.016 UTC [4521] STATEMENT:  select "references"."id" from "references" where "references"."title" ilike $1 and exists (select 1 from reference_contributors as reference_author_link)\n')
+
+            def sample(base_url, case, timeout):
+                name = case["id"]
+                request_id = case["request_id"]
+                is_concurrent = case.get("benchmark_phase") == "concurrent"
+                if is_concurrent:
+                    counts[name] = counts.get(name, 0) + 1
+                failed = is_concurrent and name == concurrent_case and counts[name] == 40
+                status = 500 if failed else 200
+                elapsed = 25042.0 if failed else 10.0
+                access = {"logger": "http.log.access.log0", "status": status, "duration": elapsed / 1000,
+                          "ts": timestamp, "request": {"method": "GET", "uri": benchmark.case_path(case),
+                                                       "headers": {"X-Discovery-Request-Id": [request_id]}}}
+                error = ('[2026-12-17 07:26:38] testing.ERROR: SQLSTATE[57014]: Query canceled: 7 ERROR:  canceling statement due to statement timeout (SQL: select "references"."id" from "references" where "references"."title" ilike %riyadhus salihin% and exists (select 1 from reference_contributors as reference_author_link))\n' if failed else "")
+                with server_log.open("a") as target:
+                    target.write(error + json.dumps(access) + "\n")
+                return {"case": name, "status": status, "elapsed_ms": elapsed, "ttfb_ms": None if failed else 9.0,
+                        "wire_body_bytes": 0 if failed else 100, "error": None,
+                        "schedule_content": "valid" if name.startswith("majlis-") else None}
+
+            with patch.object(sys, "argv", arguments), patch.object(benchmark, "request", side_effect=sample), \
+                    patch.dict(benchmark.os.environ, {"GITHUB_ACTIONS": "true", "DB_DATABASE": "ilmu360_discovery_benchmark"}), \
+                    patch.object(benchmark, "write_pair", return_value={"success": True, "committed_writes": 2}) as write:
+                status = benchmark.main()
+            report = json.loads(output.read_text())
+            self.assertEqual(status, 1)
+            self.assertEqual(len(report["first_pass"]), 21)
+            self.assertEqual(report["first_pass_failures"], [])
+            self.assertEqual(report["concurrent"][concurrent_case]["requests"], 40)
+            self.assertEqual(report["concurrent"][concurrent_case]["status_counts"], {"200": 39, "500": 1})
+            self.assertEqual(report["completed_concurrent_requests"], 2040)
+            self.assertEqual(report["missing_concurrent_requests"], 60)
+            self.assertEqual(write.call_count, 33)
+            self.assertTrue(all(count == 100 for name, count in counts.items() if name != concurrent_case))
+            result = schedule_evidence.classify_workload_timeout(report, server_log.read_text(), pg)
+            self.assertTrue(result["eligible"], result["errors"])
+            self.assertEqual(result["evidence"]["concurrent_exclusion_rounds"], {concurrent_case: 40})
+            self.assertFalse(schedule_evidence.classify_workload_timeout(report, server_log.read_text(), "")["eligible"])
+            self.assertFalse(schedule_evidence.classify_workload_timeout(report, server_log.read_text(), pg.replace("07:26:38.016", "07:26:28.016"))["eligible"])
+            invalid = copy.deepcopy(report)
+            invalid["concurrent"][concurrent_case]["errors"] = 0
+            self.assertFalse(schedule_evidence.classify_workload_timeout(invalid, server_log.read_text(), pg)["eligible"])
+            invalid = copy.deepcopy(report)
+            invalid["comparator_concurrent_timeouts"][0]["round"] = 39
+            self.assertFalse(schedule_evidence.classify_workload_timeout(invalid, server_log.read_text(), pg)["eligible"])
+            invalid = copy.deepcopy(report)
+            invalid["mixed_workload"]["successful_write_batches"] -= 1
+            self.assertFalse(schedule_evidence.classify_workload_timeout(invalid, server_log.read_text(), pg)["eligible"])
 
     def test_concurrent_failure_stops_after_current_batch(self):
         status, report = self.run_trial(fail_concurrent=True)

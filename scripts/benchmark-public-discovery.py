@@ -189,6 +189,7 @@ def main():
         parser.error("comparator exceptions require the dedicated mixed-workload loopback CI fixture")
     verifier = runpy.run_path(str(Path(__file__).with_name("verify-discovery-benchmark.py"))) if args.comparator_server_log else None
     comparator_timeouts = []
+    concurrent_timeouts = []
     excluded = set()
     first_pass = []
     first_pass_failures = []
@@ -223,6 +224,7 @@ def main():
             "failure": failure,
             "first_pass_failures": first_pass_failures,
             "comparator_timeouts": comparator_timeouts,
+            "comparator_concurrent_timeouts": concurrent_timeouts,
             "expected_concurrent_requests": expected,
             "completed_concurrent_requests": len(samples),
             "missing_concurrent_requests": expected - len(samples),
@@ -289,12 +291,33 @@ def main():
                     failure = {"phase": "concurrent", "reason": "deadline"}
                     break
                 batch = workload[offset:offset + args.workers]
+                start = None
+                if verifier is not None:
+                    start = len(args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines())
+                    batch = [dict(case, request_id=uuid.uuid4().hex, benchmark_phase="concurrent") for case in batch]
                 results = list(executor.map(lambda case: request(base_url, case, args.timeout), batch))
                 samples.extend(results)
-                failed = next((sample for sample in results if not successful(sample)), None)
-                if failed is not None:
-                    failure = {"phase": "concurrent", "reason": "http_error", "sample": failed}
-                    announce("failed", failed)
+                failed = [sample for sample in results if not successful(sample)]
+                if failed:
+                    record = None
+                    if verifier is not None and len(failed) == 1 and verifier["eligible_timeout_sample"](failed[0], args.tier, args.timeout):
+                        batch_evidence = [{"request_id": case["request_id"], "sample": sample} for case, sample in zip(batch, results, strict=True)]
+                        request_id = next(row["request_id"] for row in batch_evidence if row["sample"] is failed[0])
+                        for _ in range(41):
+                            lines = args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines()
+                            candidate_record = {"sample": failed[0], "request_id": request_id, "log_start": start,
+                                                "log_end": len(lines), "round": round_index + 1, "batch": batch_evidence}
+                            if verifier["scoped_concurrent_timeout"](candidate_record, args.tier, args.timeout, lines):
+                                record = candidate_record
+                                break
+                            time.sleep(.05)
+                    if record is not None:
+                        concurrent_timeouts.append(record)
+                        excluded.add(failed[0]["case"])
+                        announce("isolated_comparator_timeout", failed[0])
+                    else:
+                        failure = {"phase": "concurrent", "reason": "http_error", "sample": failed[0]}
+                        announce("failed", failed[0])
                 checkpoint()
                 if failure:
                     break
@@ -306,8 +329,10 @@ def main():
             announce(f"round {round_index + 1}/{args.requests_per_case}")
             if failure:
                 break
-    if failure is None and comparator_timeouts:
-        failure = {"phase": "first_pass", "reason": "http_error", "sample": comparator_timeouts[0]["sample"]}
+    if failure is None and (comparator_timeouts or concurrent_timeouts):
+        phase = "first_pass" if comparator_timeouts else "concurrent"
+        record = (comparator_timeouts or concurrent_timeouts)[0]
+        failure = {"phase": phase, "reason": "http_error", "sample": record["sample"]}
     report = checkpoint()
     announce("complete" if report["complete"] and not failure else f"stopped: {failure}")
     return int(bool(failure) or not report["complete"] or any(not row["success"] for row in write_samples) or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))

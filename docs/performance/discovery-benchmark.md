@@ -33,8 +33,8 @@ FrankenPHP binary and workload:
   international (`SG`) oracle.
 
 The final hosted gate requires `release_evidence_valid`. The exact historical
-comparator may be marked unavailable for a narrowly scoped first-pass
-execution deadline, never for an unexplained transport failure. Policy v7
+comparator may be marked unavailable for a narrowly scoped execution
+deadline, never for an unexplained transport failure. Policy v8
 recognizes the existing request-correlated PostgreSQL statement timeout
 (HTTP 500, configured 25-second statement timeout, independently matching
 PostgreSQL and application logs) and, only on Growth's observed historical
@@ -56,7 +56,19 @@ controlled-certification criterion receives this grace.
 
 All 21 first-pass scenarios must be classified, every unaffected scenario must
 complete all 100 concurrent requests, and all 33 mixed write batches must
-succeed. Malformed, forged, missing, unrelated HTTP failures, untyped transport
+succeed. If a known PostgreSQL-timeout scenario passes first-pass screening
+but fails during concurrency, the runner retains the complete batch's client
+samples and unique request IDs. Isolation is allowed only for a sole failed
+HTTP 500 in that batch, with matching access records for every request, a
+single application SQLSTATE 57014 statement-timeout error with the expected
+SQL shape, and an independent PostgreSQL ERROR/STATEMENT pair of that shape
+within two seconds of the failed access. The failed scenario is omitted only
+from subsequent rounds; all its prior successes and failed request remain
+in the raw report, and its partial metrics are not comparable. The validator
+reconciles the exclusion round against the exact per-scenario and global
+request counts. No generic concurrent failures or concurrent PHP timeouts
+are exempted. This is partial historical comparison, not a complete
+comparator certification. Malformed, forged, missing, unrelated HTTP failures, untyped transport
 errors, incorrect counts and failed writes remain blocking. An eligible
 comparator is recorded as `unavailable_workload_timeout`, with each excluded
 scenario and timeout kind explicitly reported; `full_parity` remains false,
