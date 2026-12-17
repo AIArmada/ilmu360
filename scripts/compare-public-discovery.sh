@@ -39,7 +39,7 @@ grep -q "^        index frankenphp-worker.php$" "$output/benchmark.Caddyfile" ||
 
 server_pid=""
 sampler_pid=""
-export PGOPTIONS="${PGOPTIONS:-} -c statement_timeout=25000 -c lock_timeout=10000"
+export PGOPTIONS="${PGOPTIONS:-} -c statement_timeout=25000 -c lock_timeout=10000 -c log_temp_files=0 -c log_min_error_statement=error"
 
 stop_sampler() {
     if [[ -n "$sampler_pid" ]]; then

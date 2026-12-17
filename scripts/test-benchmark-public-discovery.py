@@ -1501,10 +1501,12 @@ case "$script" in
     done
     if [[ "$output" == *baseline-http.json ]]; then
       echo "benchmark-baseline" >> "$FAKE_CALL_LOG"
+      echo "benchmark-baseline-pgoptions=$PGOPTIONS" >> "$FAKE_CALL_LOG"
       printf '{{}}' > "$output"
       exit "${{FAKE_BASELINE_EXIT:-0}}"
     fi
     echo "benchmark-candidate" >> "$FAKE_CALL_LOG"
+    echo "benchmark-candidate-pgoptions=$PGOPTIONS" >> "$FAKE_CALL_LOG"
     printf '{{}}' > "$output"
     exit "${{FAKE_CANDIDATE_EXIT:-0}}"
     ;;
@@ -1657,6 +1659,14 @@ exit "${FAKE_PSQL_EXIT:-0}"
         self.assertLess(candidate_index, calls.index("php-parity-baseline"))
         self.assertLess(calls.index("php-parity-baseline"), calls.index("php-parity-candidate"))
         self.assertLess(calls.index("php-parity-candidate"), calls.index("verify-parity"))
+
+    def test_both_trials_collect_temporary_file_logs_without_changing_timeout_budgets(self):
+        result, calls = self.run_orchestrator()
+        expected_options = " -c statement_timeout=25000 -c lock_timeout=10000 -c log_temp_files=0 -c log_min_error_statement=error"
+        self.assertIn("benchmark-baseline-pgoptions=" + expected_options, calls)
+        self.assertIn("benchmark-candidate-pgoptions=" + expected_options, calls)
+        self.assertEqual(result["baseline_checks_exit"], 0)
+        self.assertEqual(result["candidate_checks_exit"], 0)
 
     def test_candidate_failure_is_preserved_as_staged_evidence_without_hiding_collection(self):
         result, calls = self.run_orchestrator({

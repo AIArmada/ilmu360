@@ -19,6 +19,11 @@ FrankenPHP binary and workload:
 - HTTP 200, populated schedule content, rendered schedule telemetry, exact
   fixture report, exact revisions, dependency lock/path provenance and schema
   migration provenance.
+- Per-trial PostgreSQL temporary-file counters and server logs. Both measured
+  trials enable session-level `log_temp_files=0` on the guarded disposable
+  benchmark database, recording spill sizes and SQL where PostgreSQL supplies
+  statement context. These logs are diagnostic evidence, not new acceptance
+  thresholds; no production database setting is changed.
 - Independent worker lifecycle, live worker telemetry, Redis interruption
   recovery and PostgreSQL backup/restore verification for both release tiers.
 - Semantic parity for the eight `majlis-*` schedule scenarios, including the

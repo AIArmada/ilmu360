@@ -173,7 +173,7 @@ final class DirectoryPageQuery
         $total = $first !== null ? (int) $first->matching_total : 0;
 
         return [
-            'ids' => $rows->map(static fn (object $row): string => (string) $row->discovery_id)->values()->all(),
+            'ids' => array_values($rows->map(static fn (object $row): string => (string) $row->discovery_id)->all()),
             'total' => $total,
         ];
     }
