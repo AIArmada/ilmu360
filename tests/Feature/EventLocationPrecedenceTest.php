@@ -139,9 +139,10 @@ it('selects the same event-level primary row for the loaded presenter and the ca
 
     // Occurrence-scoped primary inserted first: it must never stand in for
     // the event-level primary, no matter the collection order.
+    $occurrence = $event->occurrences()->firstOrFail();
     EventLocation::create([
         'event_id' => (string) $event->getKey(),
-        'event_occurrence_id' => (string) Str::uuid(),
+        'event_occurrence_id' => (string) $occurrence->getKey(),
         'event_session_id' => null,
         'location_role' => 'primary',
         'venue_id' => (string) $decoyVenue->getKey(),
