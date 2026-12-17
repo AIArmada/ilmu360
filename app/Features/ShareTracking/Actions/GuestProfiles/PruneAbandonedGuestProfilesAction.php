@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\GuestProfiles;
 
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionHistory;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
@@ -22,6 +23,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
     public function __construct(
         private AffiliateFinancialObligationReader $financialObligations,
         private AffiliateRemoval $removal,
+        private CustomerAssignmentRemovalGuard $customerAssignmentGuard,
     ) {}
 
     /**
@@ -63,7 +65,8 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
                     || ! ShareTrackingProfile::isMarkedGuest($affiliate)
                     || $affiliate->created_at === null
                     || $affiliate->created_at->greaterThan($cutoff)
-                    || ! $this->isAbandonedGuestProfile($affiliate)) {
+                    || ! $this->isAbandonedGuestProfile($affiliate)
+                    || $this->customerAssignmentGuard->hasLiveAssignments((string) $affiliate->getKey(), spl_object_id($affiliate->getConnection()))) {
                     return null;
                 }
 
@@ -95,10 +98,13 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         $conversions = app(ReadConversionHistory::class)->globalAffiliateHistoryQuery(spl_object_id($query->getModel()->getConnection()));
         $fraudSignals = AffiliateFraudSignal::query();
 
-        return $this->financialObligations->withoutNonConversionFinancialRecords($query)
-            ->whereNotExists($claims->selectRaw('1')->whereColumn($claims->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
-            ->whereNotExists($conversions->whereColumn('affiliate_id', $affiliateKey))
-            ->whereNotExists($fraudSignals->selectRaw('1')->whereColumn($fraudSignals->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase());
+        return $this->customerAssignmentGuard->excludeAffiliatesWithLiveAssignments(
+            $this->financialObligations->withoutNonConversionFinancialRecords($query)
+                ->whereNotExists($claims->selectRaw('1')->whereColumn($claims->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
+                ->whereNotExists($conversions->whereColumn('affiliate_id', $affiliateKey))
+                ->whereNotExists($fraudSignals->selectRaw('1')->whereColumn($fraudSignals->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase()),
+            spl_object_id($query->getModel()->getConnection()),
+        );
     }
 
     private function isAbandonedGuestProfile(Affiliate $affiliate): bool

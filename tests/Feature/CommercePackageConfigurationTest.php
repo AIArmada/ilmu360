@@ -55,7 +55,23 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('signals.integrations.links.clicked_event_name'))->toBe('link.clicked')
         ->and(config('signals.integrations.links.tracked_property.slug'))->toBe('commerce-links')
         ->and(config('communications.features.native_capture'))->toBe((bool) Env::get('COMMUNICATIONS_NATIVE_CAPTURE', true))
-        ->and(config('communications.features'))->toHaveKeys(['auto_capture_allowlist', 'auto_capture_denylist', 'auto_capture_families', 'auto_capture_triggers', 'auto_capture_ignored_channels']);
+        ->and(config('communications.features'))->toHaveKeys(['auto_capture_allowlist', 'auto_capture_denylist', 'auto_capture_families', 'auto_capture_triggers', 'auto_capture_ignored_channels'])
+        ->and(config('affiliates.commissions.line_pricing.enabled'))->toBe(Env::get('AFFILIATES_LINE_PRICING_ENABLED', true))
+        ->and(config('affiliates.commissions.line_pricing.include_discount'))->toBeTrue()
+        ->and(config('affiliates.commissions.line_pricing.include_tax'))->toBeFalse()
+        ->and(config('affiliates.commissions.line_pricing.include_shipping'))->toBeFalse()
+        ->and(config('affiliates.customer_attribution.require_consent'))->toBe(Env::get('AFFILIATES_CUSTOMER_ATTRIBUTION_REQUIRE_CONSENT', true))
+        ->and(config('affiliates.database.tables.program_policy_versions'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'program_policy_versions')
+        ->and(config('affiliates.database.tables.policy_acceptances'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'policy_acceptances')
+        ->and(config('affiliates.database.tables.customer_assignments'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'customer_assignments')
+        ->and(config('affiliates.database.tables.conversion_lines'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'conversion_lines')
+        ->and(config('affiliates.database.tables.budget_commitments'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'budget_commitments')
+        ->and(config('affiliates.database.tables.conversion_decisions'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'conversion_decisions')
+        ->and(config('affiliates.database.tables.reconciliation_discrepancies'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'reconciliation_discrepancies')
+        ->and(config('filament-affiliates.features.admin.policy_versions'))->toBeFalse()
+        ->and(config('filament-affiliates.features.admin.customer_assignments'))->toBeTrue()
+        ->and(config('filament-affiliates.features.admin.reconciliation'))->toBeFalse()
+        ->and(config('filament-affiliates.features.admin.budget_commitments'))->toBeFalse();
 });
 
 it('inherits the canonical event database configuration and preserves host integration overrides', function (): void {

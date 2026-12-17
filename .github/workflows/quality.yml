@@ -725,6 +725,7 @@ jobs:
             tests/Feature/ShareTracking/CommittedShareSignalsTest.php \
             tests/Feature/Referrals/Host/ReferralQualificationTest.php \
             tests/Feature/Rewards/Host/RewardDigestRaceTest.php \
+            tests/Feature/Rewards/Host/RewardPayoutLifecycleTest.php \
             tests/Feature/FilamentGlobalRolePanelAccessTest.php \
             tests/Feature/ContributionPagesTest.php \
             tests/Feature/ContributionMediaAndUpdateTest.php \
@@ -762,8 +763,12 @@ jobs:
             tests/Feature/FilamentEventResourceTest.php \
             tests/Feature/PersonAdminFollowersTableTest.php \
             tests/Feature/TicketAffiliateCommissionTest.php \
+            tests/Feature/AffiliatesCommercialIntegrityTest.php \
+            tests/Feature/CommercePackageConfigurationTest.php \
             tests/Feature/SignupAttributionSourceResolverTest.php \
             tests/Feature/ShareTracking/Wp1TrustBoundaryTest.php \
+            tests/Feature/ShareTracking/Wp1FinanceSettlementTest.php \
+            tests/Feature/ShareTracking/AffiliateRuntimeDataPurgerTest.php \
             tests/Feature/ShareTracking/PruneGuestShareProfilesTest.php \
             tests/Feature/Location/VisitorCountryResolverTest.php \
             tests/Unit/LocationSlugResolverTest.php \

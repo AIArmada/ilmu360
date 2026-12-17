@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Actions\DeleteAttributions;
 use AIArmada\Affiliates\Features\Attribution\Actions\DisarmAffiliateTracking;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
@@ -129,6 +130,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private RemoveNonfinancialConversions $removeNonfinancialConversions,
         private DeleteAttributions $deleteAttributions,
         private AffiliateRemoval $affiliateRemoval,
+        private CustomerAssignmentRemovalGuard $customerAssignmentGuard,
     ) {}
 
     /**
@@ -1214,7 +1216,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             $preservedConversionIds = $this->monetaryConversionIds($affiliate);
             $referencedLinkIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_link_id');
             $referencedAttributionIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_attribution_id');
-            $hasFinancialRecords = $preservedConversionIds !== [] || $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey());
+            $hasFinancialRecords = $preservedConversionIds !== [] || $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey())
+                || $this->customerAssignmentGuard->hasLiveAssignments((string) $affiliate->getKey(), spl_object_id($affiliate->getConnection()));
 
             $this->revokeActivityCredentials->handle($affiliate->lifecycleReference());
 
