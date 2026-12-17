@@ -62,22 +62,4 @@ return [
         'enabled' => false,
         'max_depth' => env('AFFILIATES_UPLINE_MAX_DEPTH', 10),
     ],
-
-    'commissions' => [
-        'auto_approve' => env('AFFILIATES_AUTO_APPROVE', false),
-        'default_status' => 'pending',
-        'default_rate' => env('AFFILIATES_DEFAULT_COMMISSION_RATE', 1000),
-        'minimum_minor' => env('AFFILIATES_MINIMUM_COMMISSION_MINOR', 0),
-        'maximum_minor' => env('AFFILIATES_MAXIMUM_COMMISSION_MINOR'),
-        'line_pricing' => [
-            'enabled' => env('AFFILIATES_LINE_PRICING_ENABLED', true),
-            'include_discount' => true,
-            'include_tax' => false,
-            'include_shipping' => false,
-        ],
-    ],
-
-    'customer_attribution' => [
-        'require_consent' => env('AFFILIATES_CUSTOMER_ATTRIBUTION_REQUIRE_CONSENT', true),
-    ],
 ];
