@@ -51,9 +51,11 @@ origin/main in commerce == target. Base: refactor @ 2ea3c74acee7673b8f96f9be86dc
       CommercePackageConfigurationTest, Wp1FinanceSettlementTest,
       AffiliateRuntimeDataPurgerTest, RewardPayoutLifecycleTest (consumer-level proofs for
       ShareTracking/Registration/Events/Rewards actual paths; existing focused entries kept).
-- [x] CommercePackageConfigurationTest: assert new canonical config keys/tables; replace the
-      3 AFFILIATE_NETWORK_* Env consumptions (only hits repo-wide) with literal package
-      defaults; keep the negative affiliate-network-not-installed assertion.
+- [x] CommercePackageConfigurationTest: assert new canonical config keys/tables. The
+      AFFILIATE_NETWORK_* env names are the package-owned canonical affiliates.merchant.*
+      contract (upstream config lines 234-244), not downstream aliases: retain those
+      canonical-key assertions and the negative affiliate-network-not-installed assertion.
+      App-level scan confirms zero AFFILIATE_NETWORK_* consumption in app/config code.
 - [x] New AffiliatesCommercialIntegrityTest (consumer paths, not package-test duplicates):
       fresh schema tables; ticket-checkout acceptance gating + policy stamp/terms via
       TicketAffiliateCommissionFixture path; customer-assignment consent + owner isolation;

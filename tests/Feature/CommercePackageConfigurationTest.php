@@ -27,8 +27,8 @@ it('preserves current Commerce configuration options in host overrides', functio
         ->and(config('rewards.payouts.operation_lease_seconds'))->toBe(300)
         ->and(config('ticketing.notifications.transfer.enabled'))->toBeTrue()
         ->and(config('ticketing.features.auto_revoke_passes_on_order_terminal'))->toBe(Env::get('TICKETING_AUTO_REVOKE_PASSES_ON_ORDER_TERMINAL', true))
-        ->and(config('affiliates.merchant.auto_register_middleware'))->toBeFalse()
-        ->and(config('affiliates.merchant.middleware_group'))->toBe('web')
+        ->and(config('affiliates.merchant.auto_register_middleware'))->toBe(Env::get('AFFILIATE_NETWORK_AUTO_REGISTER_MIDDLEWARE', false))
+        ->and(config('affiliates.merchant.middleware_group'))->toBe(Env::get('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'))
         ->and(config('filament-persons.resources.institution.label_column'))->toBe('name')
         ->and(config('filament-persons.resources.institution'))->toHaveKey('search_columns');
 });
@@ -37,7 +37,7 @@ it('retains canonical nested Commerce settings alongside application overrides',
     expect(config('affiliates.accounting.single_payer_reference'))->toBe(Env::get('AFFILIATES_SINGLE_PAYER_REFERENCE'))
         ->and(config('affiliates.accounting.single_payer_reference'))->toBe('ilmu360-test-payer')
         ->and(Composer\InstalledVersions::isInstalled('aiarmada/affiliate-network'))->toBeFalse()
-        ->and(config('affiliates.merchant.connect_timeout_seconds'))->toBe(3)
+        ->and(config('affiliates.merchant.connect_timeout_seconds'))->toBe(Env::get('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3))
         ->and(config('affiliates.tax.pdf_driver'))->toBe(Env::get('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'))
         ->and(config('authz.scopes'))->toMatchArray(['enabled' => true, 'auto_create' => true, 'enforce' => false])
         ->and(config('cart.database.tables.snapshots'))->toBe(Env::get('CART_SNAPSHOTS_TABLE', 'cart_snapshots'))
