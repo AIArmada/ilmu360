@@ -113,7 +113,7 @@ it('records ticket commissions at policy terms when acceptance precedes the purc
     try {
         $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
     } finally {
-        CarbonImmutable::setTestNow(null);
+        CarbonImmutable::setTestNow();
     }
 
     $session = $fixture['session']->fresh();
