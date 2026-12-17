@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active as AffiliateActive;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -23,6 +24,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\TicketAffiliateCommissionFixture;
@@ -84,7 +86,30 @@ it('keeps the paid buyer order intact when ticket policy acceptance is missing o
         ->and($fixture['order']->fresh()->isPaid())->toBeTrue()
         ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0);
 
-    $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
+    $affiliateOwner = User::query()->findOrFail($affiliate->owner_id);
+    $stranger = User::factory()->create();
+
+    expect(fn () => OwnerContext::withOwner($stranger, fn () => $policies->accept(
+        $programId,
+        $versionId,
+        (string) $affiliate->getKey(),
+        (string) $affiliate->getKey(),
+        'host-checkout',
+    )))->toThrow(AuthorizationException::class);
+
+    CarbonImmutable::setTestNow($fixture['order']->paid_at->addHour());
+
+    try {
+        OwnerContext::withOwner($affiliateOwner, fn () => $policies->accept(
+            $programId,
+            $versionId,
+            (string) $affiliate->getKey(),
+            (string) $affiliate->getKey(),
+            'host-checkout',
+        ));
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 
     expect($step->handle($session->fresh())->isSuccessful())->toBeTrue()
         ->and($fixture['order']->fresh()->isPaid())->toBeTrue()
@@ -108,10 +133,23 @@ it('records ticket commissions at policy terms when acceptance precedes the purc
     ]);
     $policies->activate($versionId, CarbonImmutable::now()->subDay());
 
+    AffiliateProgramMembership::query()
+        ->where('affiliate_id', $affiliate->getKey())
+        ->where('program_id', $programId)
+        ->update(['approved_at' => $fixture['order']->paid_at->subHours(2)]);
+
+    $affiliateOwner = User::query()->findOrFail($affiliate->owner_id);
+
     CarbonImmutable::setTestNow($fixture['order']->paid_at->subHour());
 
     try {
-        $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
+        OwnerContext::withOwner($affiliateOwner, fn () => $policies->accept(
+            $programId,
+            $versionId,
+            (string) $affiliate->getKey(),
+            (string) $affiliate->getKey(),
+            'host-checkout',
+        ));
     } finally {
         CarbonImmutable::setTestNow();
     }
