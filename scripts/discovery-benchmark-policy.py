@@ -1,6 +1,6 @@
 import math
 
-POLICY_VERSION = "discovery-v6"
+POLICY_VERSION = "discovery-v7"
 RELEASE_TIERS = ("baseline", "growth")
 CAPACITY_TIERS = ("scale", "stress")
 # (acceptable, excellent, stretch) origin TTFB p95 in milliseconds.
@@ -34,6 +34,8 @@ RELEASE_DURATION_LIMIT_SECONDS = 1500
 # Comparator PostgreSQL sessions use PGOPTIONS statement_timeout=25000.
 STATEMENT_TIMEOUT_MS = 25000
 STATEMENT_TIMEOUT_GRACE_MS = 5000
+PHP_EXECUTION_TIMEOUT_SECONDS = 30
+PHP_TIMEOUT_EVIDENCE_GRACE_SECONDS = 5
 # Mixed load includes invalidations and cold requests; full HTTP completion
 # is distinct from browser search completion (which includes rendering).
 MIXED_TTFB_LIMIT_MS = 600

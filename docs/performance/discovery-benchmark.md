@@ -32,22 +32,38 @@ FrankenPHP binary and workload:
   independent exhaustive nearby two-page oracle and rollback-only
   international (`SG`) oracle.
 
-The final hosted gate requires `release_evidence_valid`. A pinned comparator
-workload failure is eligible for the comparator-unavailable classification only
-when the report is an incomplete release-tier HTTP 500 failure at the configured
-statement timeout, both the comparator application log and independent
-PostgreSQL log contain the actual statement-timeout message, and the partial
-trial contains no unrelated HTTP failures, failed write batches, or invalid
-successful schedule content. Generic SQLSTATE 57014 cancellation is not a
-statement-timeout proof.
-Malformed, forged, missing, transport, non-HTTP, wrong-count or untyped failure
-evidence is rejected. When eligible, the comparator status is recorded as
-`unavailable_workload_timeout`, baseline state is reset, and the candidate trial
-still runs. Unavailable comparator metrics are explicitly marked
-`not_comparable`; `full_parity` is false and no speedup is claimed. Valid
-matched complete cases still use the material regression rule strictly above
-`max(50ms, 20% of baseline)` on either p95 metric; a material regression in
-any valid matched scenario fails hosted release acceptance.
+The final hosted gate requires `release_evidence_valid`. The exact historical
+comparator may be marked unavailable for a narrowly scoped first-pass
+execution deadline, never for an unexplained transport failure. Policy v7
+recognizes the existing request-correlated PostgreSQL statement timeout
+(HTTP 500, configured 25-second statement timeout, independently matching
+PostgreSQL and application logs) and, only on Growth's observed historical
+`majlis-typo` and `institusi-typo` requests, a PHP execution timeout. The PHP
+case requires HTTP 500, the exact 30-second fatal exception, a single access
+record matching request ID and URI with a duration at the execution deadline,
+and the corresponding FrankenPHP baseline worker termination/restart
+(exit 255). Statement and PHP timeouts are classified separately, with
+independent PostgreSQL evidence still mandatory for each statement timeout.
+
+The 30-second application and benchmark request budget, 25-second statement
+timeout, concurrency, 100 requests per scenario, 33 successful mixed write
+batches, and total scheduling duration are unchanged. Only those two serial
+Growth comparator requests may collect a late failure response for five
+additional seconds, to avoid losing a fatal HTTP 500 to the client/server
+deadline race. A successful response outside the original 30-second budget
+is rejected. No candidate request, concurrent request, other route, or
+controlled-certification criterion receives this grace.
+
+All 21 first-pass scenarios must be classified, every unaffected scenario must
+complete all 100 concurrent requests, and all 33 mixed write batches must
+succeed. Malformed, forged, missing, unrelated HTTP failures, untyped transport
+errors, incorrect counts and failed writes remain blocking. An eligible
+comparator is recorded as `unavailable_workload_timeout`, with each excluded
+scenario and timeout kind explicitly reported; `full_parity` remains false,
+unavailable metrics are `not_comparable`, and no speedup is claimed for them.
+Valid matched complete cases still use the material regression rule strictly
+above `max(50ms, 20% of baseline)` on either p95 metric; a material regression
+in any valid matched scenario fails hosted release acceptance.
 
 Baseline semantic reader failures are accepted only for a typed
 `statement_timeout` on `majlis-nearby` covered by the candidate's independent

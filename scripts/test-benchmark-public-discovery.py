@@ -317,6 +317,23 @@ def timeout_server_log(scenario="majlis-nearby"):
     }) + "\n"
 
 
+def php_timeout_server_log(scenario="majlis-typo", request_id="a" * 32):
+    fatal = r'[2026-12-17 06:50:35] testing.ERROR: Maximum execution time of 30 seconds exceeded {"exception":"[object] (Symfony\\Component\\ErrorHandler\\Error\\FatalError(code: 0): Maximum execution time of 30 seconds exceeded at /home/runner/work/ilmu360/ilmu360-baseline/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Concerns/HasTimestamps.php:169)'
+    access = {
+        "level": "error", "ts": 1797490235.2169306, "logger": "http.log.access.log0",
+        "msg": "handled request", "status": 500, "duration": 30.002390413,
+        "request": {"method": "GET", "uri": schedule_evidence.PHP_TIMEOUT_URIS[scenario],
+                    "headers": {"X-Discovery-Request-Id": [request_id]}},
+    }
+    restart = {
+        "level": "warn", "ts": 1797490235.2367928, "logger": "frankenphp",
+        "msg": "unexpected termination, restarting",
+        "worker": "/home/runner/work/ilmu360/ilmu360-baseline/public/frankenphp-worker.php",
+        "exit_status": 255,
+    }
+    return fatal + "\n" + json.dumps(access) + "\n" + json.dumps(restart) + "\n"
+
+
 def timeout_report(scenario="majlis-nearby", tier="baseline", elapsed_ms=25033.0):
     report = release_report(100, BASE_REV, tier)
     for phase in ("first_pass", "concurrent"):
@@ -435,6 +452,67 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(report["completed_concurrent_requests"], 0)
         self.assertEqual(len(report["first_pass"]), len(benchmark.discovery_cases()))
         self.assertEqual(len(report["first_pass_failures"]), len(benchmark.discovery_cases()))
+
+    def test_growth_comparator_finishes_unaffected_reads_and_writes_after_proven_deadlines(self):
+        for late_success in (False, True):
+            with self.subTest(late_success=late_success), tempfile.TemporaryDirectory() as directory:
+                root = pathlib.Path(directory)
+                fixture_path = root / "fixture.json"
+                fixture_path.write_text(json.dumps(fixture("growth")))
+                output = root / "report.json"
+                server_log = root / "baseline-server.log"
+                server_log.touch()
+                arguments = ["benchmark", "--base-url", "http://127.0.0.1", "--tier", "growth",
+                             "--fixture-report", str(fixture_path), "--revision", BASE_REV, "--output", str(output),
+                             "--confirm-disposable-environment", "--writer-checkout", str(root),
+                             "--comparator-server-log", str(server_log), "--requests-per-case", "100", "--timeout", "30"]
+                excluded = {"rujukan-search", "rujukan-typo", "majlis-typo"}
+                calls = []
+
+                def sample(base_url, case, timeout):
+                    name = case["id"]
+                    request_id = case.get("request_id")
+                    calls.append((name, request_id is not None, timeout))
+                    if request_id and name in excluded:
+                        if name == "majlis-typo":
+                            self.assertEqual(timeout, 35)
+                            if late_success:
+                                return {"case": name, "status": 200, "elapsed_ms": 31000.0, "ttfb_ms": 31000.0,
+                                        "wire_body_bytes": 100, "error": None, "schedule_content": "valid"}
+                            log = php_timeout_server_log(name, request_id)
+                            elapsed = 30003.0
+                        else:
+                            self.assertEqual(timeout, 30)
+                            log = timeout_server_log(name).replace("a" * 32, request_id)
+                            elapsed = 25033.0
+                        with server_log.open("a") as target:
+                            target.write(log)
+                        return {"case": name, "status": 500, "elapsed_ms": elapsed, "ttfb_ms": None,
+                                "wire_body_bytes": 0, "error": None, "schedule_content": "invalid" if name.startswith("majlis-") else None}
+                    if not request_id:
+                        self.assertEqual(timeout, 30)
+                        self.assertNotIn(name, excluded)
+                    return {"case": name, "status": 200, "elapsed_ms": 10.0, "ttfb_ms": 9.0,
+                            "wire_body_bytes": 100, "error": None, "schedule_content": "valid" if name.startswith("majlis-") else None}
+
+                with patch.object(sys, "argv", arguments), patch.object(benchmark, "request", side_effect=sample), \
+                        patch.dict(benchmark.os.environ, {"GITHUB_ACTIONS": "true", "DB_DATABASE": "ilmu360_discovery_benchmark"}), \
+                        patch.object(benchmark, "write_pair", return_value={"success": True, "committed_writes": 2}) as write:
+                    status = benchmark.main()
+                report = json.loads(output.read_text())
+                self.assertEqual(status, 1)
+                if late_success:
+                    self.assertEqual(report["failure"]["reason"], "response_deadline_exceeded")
+                    self.assertEqual(report["completed_concurrent_requests"], 0)
+                    self.assertEqual(write.call_count, 0)
+                    continue
+                self.assertEqual(len(report["first_pass"]), 21)
+                self.assertEqual(len(report["first_pass_failures"]), 3)
+                self.assertEqual(report["completed_concurrent_requests"], 1800)
+                self.assertEqual(write.call_count, 33)
+                self.assertEqual(report["mixed_workload"]["committed_writes_in_successful_batches"], 66)
+                result = schedule_evidence.classify_workload_timeout(report, server_log.read_text(), TIMEOUT_LOG * 2)
+                self.assertTrue(result["eligible"], result["errors"])
 
     def test_concurrent_failure_stops_after_current_batch(self):
         status, report = self.run_trial(fail_concurrent=True)
@@ -688,6 +766,57 @@ class EvidenceIntegrityTest(unittest.TestCase):
         self.assertTrue(result["eligible"], result["errors"])
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG)["eligible"])
         report["comparator_timeouts"].pop()
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)["eligible"])
+
+    def test_php_execution_timeout_requires_fatal_access_and_worker_restart(self):
+        for scenario in schedule_evidence.PHP_TIMEOUT_URIS:
+            with self.subTest(scenario=scenario):
+                report = timeout_report(scenario, "growth", 30003.0)
+                report["comparator_timeouts"][0]["log_end"] = 3
+                server = php_timeout_server_log(scenario)
+                classify = lambda log: schedule_evidence.classify_workload_timeout(report, log, "")
+                result = classify(server)
+                self.assertTrue(result["eligible"], result["errors"])
+                self.assertEqual(result["classification"], "php_execution_timeout")
+                self.assertEqual(result["evidence"]["timeout_kinds"], {scenario: "php_execution_timeout"})
+                for invalid in (server.replace("a" * 32, "b" * 32), server.replace("30 seconds exceeded", "29 seconds exceeded"),
+                                server.replace('"exit_status": 255', '"exit_status": 1'),
+                                server.replace("ilmu360-baseline/public", "ilmu360/public"),
+                                server.replace('"duration": 30.002390413', '"duration": 1.0'),
+                                "\n".join(server.splitlines()[:2]) + "\n",
+                                "\n".join(server.splitlines()[1:]) + "\n"):
+                    self.assertFalse(classify(invalid)["eligible"])
+                transport = copy.deepcopy(report)
+                transport["first_pass_failures"][0]["status"] = 0
+                transport["first_pass_failures"][0]["error"] = "TimeoutError"
+                self.assertFalse(schedule_evidence.classify_workload_timeout(transport, server, "")["eligible"])
+                report["tier"] = "baseline"
+                self.assertFalse(classify(server)["eligible"])
+
+    def test_mixed_statement_and_php_timeout_requires_complete_matched_workload(self):
+        report = timeout_report("rujukan-search", "growth")
+        second = timeout_report("rujukan-typo", "growth")
+        third = timeout_report("majlis-typo", "growth", 30003.0)
+        for other, name, request_id, start, end in (
+            (second, "rujukan-typo", "b" * 32, 2, 4),
+            (third, "majlis-typo", "c" * 32, 4, 7),
+        ):
+            sample = other["first_pass_failures"][0]
+            report["first_pass"][name] = other["first_pass"][name]
+            report["concurrent"].pop(name)
+            report["first_pass_failures"].append(sample)
+            report["comparator_timeouts"].append({"sample": sample, "request_id": request_id, "log_start": start, "log_end": end})
+            report["completed_concurrent_requests"] -= 100
+            report["missing_concurrent_requests"] += 100
+        server = timeout_server_log("rujukan-search") + timeout_server_log("rujukan-typo").replace("a" * 32, "b" * 32) + php_timeout_server_log(request_id="c" * 32)
+        result = schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)
+        self.assertTrue(result["eligible"], result["errors"])
+        self.assertEqual(result["classification"], "mixed_execution_timeouts")
+        self.assertEqual(result["evidence"]["timeout_kinds"], {
+            "rujukan-search": "statement_timeout", "rujukan-typo": "statement_timeout", "majlis-typo": "php_execution_timeout",
+        })
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG)["eligible"])
+        report["mixed_workload"]["successful_write_batches"] -= 1
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)["eligible"])
 
     def test_concurrent_timeout_cannot_hide_other_failures_or_failed_writes(self):

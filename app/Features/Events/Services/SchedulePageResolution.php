@@ -15,7 +15,7 @@ final class SchedulePageResolution
     private ?Throwable $failure = null;
 
     /**
-     * @param Closure(): array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int} $resolver
+     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}  $resolver
      */
     public function __construct(private readonly Closure $resolver) {}
 
@@ -24,7 +24,7 @@ final class SchedulePageResolution
      */
     public function resolve(): array
     {
-        if ($this->failure !== null) {
+        if ($this->failure instanceof Throwable) {
             throw $this->failure;
         }
 

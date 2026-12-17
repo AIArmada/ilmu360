@@ -159,7 +159,7 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--confirm-disposable-environment", action="store_true", required=True)
     parser.add_argument("--diagnose-first-pass-errors", action="store_true", help="Finish the single diagnostic first pass after an HTTP failure; never begin concurrent work on a failed first pass.")
-    parser.add_argument("--comparator-server-log", type=Path, help="Continue the pinned comparator after only a proven, request-scoped first-pass statement timeout.")
+    parser.add_argument("--comparator-server-log", type=Path, help="Continue the pinned comparator after only a proven, request-scoped first-pass execution timeout.")
     parser.add_argument("--requests-per-case", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=15)
@@ -248,17 +248,19 @@ def main():
         if verifier is not None:
             request_id = uuid.uuid4().hex
             start = len(args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines())
-        sample = request(base_url, dict(case, request_id=request_id) if request_id else case, args.timeout)
+        response_timeout = verifier["comparator_response_timeout"](case["id"], args.tier, args.timeout) if verifier is not None else args.timeout
+        sample = request(base_url, dict(case, request_id=request_id) if request_id else case, response_timeout)
+        late_success = response_timeout > args.timeout and successful(sample) and sample["elapsed_ms"] > args.timeout * 1000
         first_pass.append(sample)
         announce("first_pass", sample)
-        if not successful(sample):
+        if not successful(sample) or late_success:
             first_pass_failures.append(sample)
             record = None
             if verifier is not None and verifier["eligible_timeout_sample"](sample, args.tier, args.timeout):
-                for _ in range(21):
+                for _ in range(41):
                     lines = args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines()
                     candidate_record = {"sample": sample, "request_id": request_id, "log_start": start, "log_end": len(lines)}
-                    if verifier["scoped_timeout_record"](candidate_record, args.tier, args.timeout, lines):
+                    if verifier["scoped_timeout_kind"](candidate_record, args.tier, args.timeout, lines):
                         record = candidate_record
                         break
                     time.sleep(.05)
@@ -266,7 +268,7 @@ def main():
                 comparator_timeouts.append(record)
                 excluded.add(case["id"])
             else:
-                failure = failure or {"phase": "first_pass", "reason": "http_error", "sample": sample}
+                failure = failure or {"phase": "first_pass", "reason": "response_deadline_exceeded" if late_success else "http_error", "sample": sample}
         checkpoint()
         if failure and not args.diagnose_first_pass_errors:
             break

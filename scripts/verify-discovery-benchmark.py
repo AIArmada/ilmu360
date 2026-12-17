@@ -14,6 +14,9 @@ STATEMENT_TIMEOUT_PATTERN = re.compile(
     r"canceling statement due to statement timeout",
     re.IGNORECASE,
 )
+PHP_TIMEOUT_PATTERN = re.compile(
+    r'testing\.ERROR: Maximum execution time of 30 seconds exceeded \{"exception":"\[object\] \(Symfony\\\\Component\\\\ErrorHandler\\\\Error\\\\FatalError\(code: 0\): Maximum execution time of 30 seconds exceeded at ',
+)
 HEX_40 = re.compile(r"^[0-9a-f]{40}$")
 HEX_64 = re.compile(r"^[0-9a-f]{64}$")
 FAILURE_SAMPLE_KEYS = {
@@ -177,26 +180,42 @@ def verify_provenance(provenance, *, baseline_revision, candidate_revision,
     return errors
 
 
-# The pinned pre-cutover comparator has two known expensive query shapes. Never
-# exempt another route, a transport failure, or a concurrent workload failure.
 TIMEOUT_URIS = {
     "majlis-nearby": "/majlis?lat=3.15&lng=101.55&radius_km=25&sort=distance&filters_panel=closed",
     "rujukan-search": "/rujukan?search=Riyadhus+Salihin",
     "rujukan-typo": "/rujukan?search=salihn",
 }
+PHP_TIMEOUT_URIS = {
+    "institusi-typo": "/institusi?search=masjd",
+    "majlis-typo": "/majlis?search=magrib",
+}
+
+
+def comparator_response_timeout(case, tier, timeout):
+    if tier == "growth" and case in PHP_TIMEOUT_URIS and timeout == POLICY["PHP_EXECUTION_TIMEOUT_SECONDS"]:
+        return timeout + POLICY["PHP_TIMEOUT_EVIDENCE_GRACE_SECONDS"]
+    return timeout
 
 
 def eligible_timeout_sample(sample, tier, timeout):
     if not isinstance(sample, dict) or set(sample) != FAILURE_SAMPLE_KEYS:
         return False
     case = sample.get("case")
+    if not isinstance(case, str) or not _finite(timeout):
+        return False
     allowed = {"majlis-nearby"} if tier == "baseline" else set(TIMEOUT_URIS) if tier == "growth" else set()
     elapsed = sample.get("elapsed_ms")
+    if tier == "growth" and case in PHP_TIMEOUT_URIS:
+        minimum = POLICY["PHP_EXECUTION_TIMEOUT_SECONDS"] * 1000
+        maximum = (POLICY["PHP_EXECUTION_TIMEOUT_SECONDS"] + POLICY["PHP_TIMEOUT_EVIDENCE_GRACE_SECONDS"]) * 1000
+        valid_deadline = timeout == POLICY["PHP_EXECUTION_TIMEOUT_SECONDS"]
+    else:
+        minimum = POLICY["STATEMENT_TIMEOUT_MS"]
+        maximum = timeout * 1000 + POLICY["STATEMENT_TIMEOUT_GRACE_MS"]
+        valid_deadline = case in allowed
     return (
-        isinstance(case, str) and case in allowed
-        and type(sample.get("status")) is int and sample["status"] == 500
-        and _finite(elapsed) and _finite(timeout)
-        and POLICY["STATEMENT_TIMEOUT_MS"] <= elapsed <= timeout * 1000 + POLICY["STATEMENT_TIMEOUT_GRACE_MS"]
+        valid_deadline and type(sample.get("status")) is int and sample["status"] == 500
+        and _finite(elapsed) and minimum <= elapsed <= maximum
         and sample.get("ttfb_ms") is None
         and type(sample.get("wire_body_bytes")) is int and sample["wire_body_bytes"] == 0
         and sample.get("error") is None
@@ -204,40 +223,62 @@ def eligible_timeout_sample(sample, tier, timeout):
     )
 
 
-def scoped_timeout_record(record, tier, timeout, lines):
+def scoped_timeout_kind(record, tier, timeout, lines):
     if not isinstance(record, dict) or set(record) != {"sample", "request_id", "log_start", "log_end"}:
-        return False
+        return None
     sample = record["sample"]
     request_id = record["request_id"]
     start, end = record["log_start"], record["log_end"]
     if (not eligible_timeout_sample(sample, tier, timeout)
             or not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)
             or type(start) is not int or type(end) is not int or not 0 <= start < end <= len(lines)):
-        return False
+        return None
     segment = lines[start:end]
-    if not any(STATEMENT_TIMEOUT_PATTERN.search(line) for line in segment):
-        return False
     accesses = []
-    for line in segment:
+    restarts = []
+    for index, line in enumerate(segment):
         try:
             entry = json.loads(line)
         except ValueError:
             continue
-        if not isinstance(entry, dict) or not str(entry.get("logger", "")).startswith("http.log.access"):
+        if not isinstance(entry, dict):
             continue
-        accesses.append(entry)
-    # First pass is strictly serial, before any writer or concurrent reader.
-    # Exactly one access record must tie the exception window to the request.
+        if str(entry.get("logger", "")).startswith("http.log.access"):
+            accesses.append((index, entry))
+        elif (entry.get("logger") == "frankenphp"
+              and entry.get("msg") == "unexpected termination, restarting"
+              and type(entry.get("exit_status")) is int and entry["exit_status"] == 255
+              and isinstance(entry.get("worker"), str)
+              and entry["worker"].endswith("/ilmu360-baseline/public/frankenphp-worker.php")):
+            restarts.append((index, entry))
     if len(accesses) != 1:
-        return False
-    entry = accesses[0]
+        return None
+    access_index, entry = accesses[0]
     request = entry.get("request")
     if not isinstance(request, dict) or not isinstance(request.get("headers"), dict):
-        return False
+        return None
     headers = {key.lower(): value for key, value in request["headers"].items()}
-    return (entry.get("status") == 500 and request.get("method") == "GET"
-            and request.get("uri") == TIMEOUT_URIS[sample["case"]]
-            and headers.get("x-discovery-request-id") == [request_id])
+    case = sample["case"]
+    expected_uri = PHP_TIMEOUT_URIS.get(case) or TIMEOUT_URIS.get(case)
+    if (type(entry.get("status")) is not int or entry["status"] != 500
+            or request.get("method") != "GET" or request.get("uri") != expected_uri
+            or headers.get("x-discovery-request-id") != [request_id]):
+        return None
+    if case in PHP_TIMEOUT_URIS:
+        fatal_indices = [i for i, line in enumerate(segment) if PHP_TIMEOUT_PATTERN.search(line)]
+        duration = entry.get("duration")
+        access_ts = entry.get("ts")
+        if (len(fatal_indices) != 1 or fatal_indices[0] >= access_index
+                or len(restarts) != 1 or restarts[0][0] <= access_index
+                or not _finite(duration) or not _finite(access_ts)
+                or not POLICY["PHP_EXECUTION_TIMEOUT_SECONDS"] <= duration <= comparator_response_timeout(case, tier, timeout)
+                or abs(duration * 1000 - sample["elapsed_ms"]) > 1000):
+            return None
+        restart_ts = restarts[0][1].get("ts")
+        if not _finite(restart_ts) or not 0 <= restart_ts - access_ts <= 2:
+            return None
+        return "php_execution_timeout"
+    return "statement_timeout" if any(STATEMENT_TIMEOUT_PATTERN.search(line) for line in segment[:access_index]) else None
 
 
 def classify_workload_timeout(report, server_log="", postgres_log=""):
@@ -260,10 +301,12 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
         errors.append("Missing request-scoped comparator timeout evidence")
     samples = []
     excluded = set()
+    timeout_kinds = {}
     previous_end = 0
     ids = set()
     for record in records:
-        if not scoped_timeout_record(record, tier, timeout, lines):
+        kind = scoped_timeout_kind(record, tier, timeout, lines)
+        if kind is None:
             errors.append("Comparator timeout lacks matching sequential request and application error evidence")
             continue
         sample = record["sample"]
@@ -273,6 +316,7 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
         previous_end = record["log_end"]
         ids.add(record["request_id"])
         excluded.add(name)
+        timeout_kinds[name] = kind
         samples.append(sample)
     if not samples or report.get("first_pass_failures") != samples or report.get("failure") != {
         "phase": "first_pass", "reason": "http_error", "sample": samples[0],
@@ -315,13 +359,16 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
         errors.append("Comparator timeout exception requires the complete successful mixed write workload")
     postgres_lines = [{"source": "baseline-postgres.log", "line": line.strip()[:500]}
                       for line in postgres_log.splitlines() if STATEMENT_TIMEOUT_PATTERN.search(line)] if isinstance(postgres_log, str) else []
-    if len(postgres_lines) < len(samples) or not postgres_lines:
+    statement_count = sum(kind == "statement_timeout" for kind in timeout_kinds.values())
+    if len(postgres_lines) < statement_count:
         errors.append("Independent PostgreSQL statement-timeout evidence is missing")
     eligible = not errors
     first = samples[0] if samples else {}
+    kinds = set(timeout_kinds.values())
+    classification = next(iter(kinds)) if len(kinds) == 1 else "mixed_execution_timeouts"
     return {
         "eligible": eligible,
-        "classification": "statement_timeout" if eligible else "invalid",
+        "classification": classification if eligible else "invalid",
         "typed": eligible,
         "evidence": {
             "phase": "first_pass",
@@ -332,6 +379,7 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
             "error": first.get("error"),
             "excluded_scenarios": sorted(excluded),
             "matched_scenarios": sorted(matched),
+            "timeout_kinds": timeout_kinds,
             "statement_timeout_lines": postgres_lines[:5],
             "scoped_records": records,
         },
