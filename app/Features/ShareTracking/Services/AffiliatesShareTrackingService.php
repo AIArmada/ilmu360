@@ -33,6 +33,7 @@ use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
+use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Api\IssuedGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -753,6 +754,60 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         return $this->mapOutcome($conversion);
     }
 
+    private function isAlignedInheritedLineage(AffiliateConversion $childConversion, string $sourceBusinessKey): bool
+    {
+        if ($childConversion->affiliate_attribution_id === null) {
+            return false;
+        }
+
+        $sourceConversion = AffiliateConversion::query()
+            ->where('idempotency_key', hash('sha256', $sourceBusinessKey))
+            ->first();
+
+        if (! $sourceConversion instanceof AffiliateConversion || $sourceConversion->affiliate_attribution_id === null) {
+            return false;
+        }
+
+        if ((string) $childConversion->affiliate_id !== (string) $sourceConversion->affiliate_id
+            || (string) $childConversion->affiliate_attribution_id !== (string) $sourceConversion->affiliate_attribution_id
+            || $childConversion->affiliate_link_id !== $sourceConversion->affiliate_link_id
+            || $childConversion->affiliate_program_id !== $sourceConversion->affiliate_program_id
+            || $childConversion->owner_type !== $sourceConversion->owner_type
+            || (string) $childConversion->owner_id !== (string) $sourceConversion->owner_id) {
+            return false;
+        }
+
+        $metadata = is_array($childConversion->metadata) ? $childConversion->metadata : [];
+        $hasSourceBusinessKeyStamp = array_key_exists('inherited_source_business_key', $metadata);
+        $hasSourceConversionStamp = array_key_exists('inherited_source_conversion_id', $metadata);
+
+        if (! $hasSourceBusinessKeyStamp || ! $hasSourceConversionStamp) {
+            return false;
+        }
+
+        return $metadata['inherited_source_business_key'] === $sourceBusinessKey
+            && $metadata['inherited_source_conversion_id'] === (string) $sourceConversion->getKey();
+    }
+
+    private function alignedInheritedReplayConversion(string $businessKey, string $sourceBusinessKey, ?string $receiptAttributionId, ?string $expectedAttributionId = null): ?AffiliateConversion
+    {
+        $childConversion = AffiliateConversion::query()->where('idempotency_key', hash('sha256', $businessKey))->first();
+
+        if (! $childConversion instanceof AffiliateConversion) {
+            return null;
+        }
+
+        if ($receiptAttributionId !== null && (string) $childConversion->affiliate_attribution_id !== $receiptAttributionId) {
+            return null;
+        }
+
+        if ($expectedAttributionId !== null && (string) $childConversion->affiliate_attribution_id !== $expectedAttributionId) {
+            return null;
+        }
+
+        return $this->isAlignedInheritedLineage($childConversion, $sourceBusinessKey) ? $childConversion : null;
+    }
+
     private function isInvalidConversion(AffiliateConversion $conversion): bool
     {
         $status = $conversion->getAttribute('status');
@@ -807,32 +862,69 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         $receipt = ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->first();
 
         if ($receipt instanceof ShareSourceAttributionReceipt) {
+            if ($receipt->isAttributed()) {
+                $childConversion = $this->alignedInheritedReplayConversion($businessKey, $sourceBusinessKey, (string) $receipt->attribution_id);
+
+                if (! $childConversion instanceof AffiliateConversion) {
+                    return null;
+                }
+
+                $this->dispatchReferralQualification($type, $businessKey);
+                $this->dispatchActivityRewardIfUnattributed($type, $sourceTransitionId, $businessKey);
+
+                return $this->isInvalidConversion($childConversion) ? null : $this->mapOutcome($childConversion);
+            }
+
             $this->dispatchReferralQualification($type, $businessKey);
             $this->dispatchActivityRewardIfUnattributed($type, $sourceTransitionId, $businessKey);
 
-            return $this->mapReceiptReplay($receipt, $businessKey);
+            return null;
         }
 
-        $outcome = DB::transaction(function () use ($type, $businessKey, $sourceTransitionId, $sourceBusinessKey, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
+        $replayRejected = false;
+        $outcome = DB::transaction(function () use ($type, $businessKey, $sourceTransitionId, $sourceBusinessKey, $subject, $metadata, $actor, $occurredAt, &$replayRejected): ?ShareTrackingOutcomeData {
+            $replayRejected = false;
             $sourceAttribution = $this->lockedValidInheritanceSource($sourceBusinessKey);
 
             $owner = $sourceAttribution instanceof AffiliateAttribution
                 ? $this->ownerForAffiliateAttribution($sourceAttribution)
                 : null;
 
-            return OwnerContext::withOwner($owner, function () use ($sourceAttribution, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
+            return OwnerContext::withOwner($owner, function () use ($sourceAttribution, $sourceBusinessKey, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt, &$replayRejected): ?ShareTrackingOutcomeData {
                 $existingReceipt = ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->lockForUpdate()->first();
 
                 if ($existingReceipt instanceof ShareSourceAttributionReceipt) {
-                    return $this->mapReceiptReplay($existingReceipt, $businessKey);
+                    if (! $existingReceipt->isAttributed()) {
+                        return null;
+                    }
+
+                    $childConversion = $this->alignedInheritedReplayConversion(
+                        $businessKey,
+                        $sourceBusinessKey,
+                        (string) $existingReceipt->attribution_id,
+                        $sourceAttribution instanceof AffiliateAttribution ? (string) $sourceAttribution->getKey() : null,
+                    );
+
+                    if (! $childConversion instanceof AffiliateConversion) {
+                        $replayRejected = true;
+
+                        return null;
+                    }
+
+                    return $this->isInvalidConversion($childConversion) ? null : $this->mapOutcome($childConversion);
                 }
 
                 $existingConversion = AffiliateConversion::query()
                     ->where('idempotency_key', hash('sha256', $businessKey))
-                    ->lockForUpdate()
                     ->first();
 
                 if ($existingConversion instanceof AffiliateConversion) {
+                    if ($existingConversion->affiliate_attribution_id !== null
+                        && ! $this->isAlignedInheritedLineage($existingConversion, $sourceBusinessKey)) {
+                        $replayRejected = true;
+
+                        return null;
+                    }
                     $storedAttribution = $existingConversion->affiliate_attribution_id !== null
                         ? AffiliateAttribution::query()->where('affiliate_id', $existingConversion->affiliate_id)->whereKey($existingConversion->affiliate_attribution_id)->first()
                         : null;
@@ -906,7 +998,24 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 );
 
                 if (! $frozen->isAttributed() || $frozen->attributionId !== (string) $attribution->getKey()) {
-                    return $this->mapReceiptReplayAttribution($frozen->attributionId, $businessKey);
+                    if (! $frozen->isAttributed()) {
+                        return null;
+                    }
+
+                    $childConversion = $this->alignedInheritedReplayConversion(
+                        $businessKey,
+                        $sourceBusinessKey,
+                        (string) $frozen->attributionId,
+                        (string) $attribution->getKey(),
+                    );
+
+                    if (! $childConversion instanceof AffiliateConversion) {
+                        $replayRejected = true;
+
+                        return null;
+                    }
+
+                    return $this->isInvalidConversion($childConversion) ? null : $this->mapOutcome($childConversion);
                 }
 
                 $linkId = $this->nullableString($attribution->affiliate_link_id) ?? '';
@@ -914,8 +1023,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 $link = $linkId !== '' ? AffiliateLink::query()->find($linkId) : null;
                 $subjectData = $this->resolveOutcomeSubjectData($subject, $attribution, $link);
 
-                $result = $this->recordAffiliateOutcome->post(
-                    attributionId: (string) $attribution->getKey(),
+                $result = $this->recordAffiliateOutcome->postInherited(
+                    sourceBusinessKey: $sourceBusinessKey,
                     conversionType: $type->value,
                     businessKey: $businessKey,
                     payload: [
@@ -970,8 +1079,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             // InnoDB; the retry replays the committed winner decision.
         }, 3);
 
-        $this->dispatchReferralQualification($type, $businessKey);
-        $this->dispatchActivityRewardIfUnattributed($type, $sourceTransitionId, $businessKey);
+        if (! $replayRejected) {
+            $this->dispatchReferralQualification($type, $businessKey);
+            $this->dispatchActivityRewardIfUnattributed($type, $sourceTransitionId, $businessKey);
+        }
 
         return $outcome;
     }
@@ -2284,22 +2395,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $correction = ShareOutcomeCorrection::query()
-            ->where('business_key', $sourceBusinessKey)
-            ->lockForUpdate()
-            ->first();
-
-        if ($correction instanceof ShareOutcomeCorrection) {
-            return null;
-        }
-
-        $confirmedFraud = AffiliateFraudSignal::query()
-            ->where('conversion_id', $sourceConversion->getKey())
-            ->where('status', FraudSignalStatus::Confirmed->value)
-            ->lockForUpdate()
-            ->exists();
-
-        if ($confirmedFraud) {
+        try {
+            $sourceOwner = OwnerContext::fromTypeAndId($sourceConversion->owner_type, $sourceConversion->owner_id);
+            OwnerContext::withOwner($sourceOwner, function () use ($sourceConversion): void {
+                app(ConversionBeneficiaryReader::class)->lock([(string) $sourceConversion->affiliate_id], spl_object_id($sourceConversion->getConnection()), includeGlobal: true);
+            });
+        } catch (InvalidArgumentException) {
             return null;
         }
 
@@ -2318,6 +2419,25 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         }
 
         if ((string) $sourceConversion->affiliate_id !== (string) $attribution->affiliate_id) {
+            return null;
+        }
+
+        $correction = ShareOutcomeCorrection::query()
+            ->where('business_key', $sourceBusinessKey)
+            ->lockForUpdate()
+            ->first();
+
+        if ($correction instanceof ShareOutcomeCorrection) {
+            return null;
+        }
+
+        $confirmedFraud = AffiliateFraudSignal::query()
+            ->where('conversion_id', $sourceConversion->getKey())
+            ->where('status', FraudSignalStatus::Confirmed->value)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($confirmedFraud) {
             return null;
         }
 
