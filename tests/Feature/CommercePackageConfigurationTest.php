@@ -68,7 +68,7 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('affiliates.database.tables.budget_commitments'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'budget_commitments')
         ->and(config('affiliates.database.tables.conversion_decisions'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'conversion_decisions')
         ->and(config('affiliates.database.tables.reconciliation_discrepancies'))->toBe(Env::get('AFFILIATES_TABLE_PREFIX', 'affiliate_').'reconciliation_discrepancies')
-        ->and(config('filament-affiliates.features.admin.policy_versions'))->toBeTrue()
+        ->and(config('filament-affiliates.features.admin.policy_versions'))->toBeFalse()
         ->and(config('filament-affiliates.features.admin.customer_assignments'))->toBeTrue()
         ->and(config('filament-affiliates.features.admin.reconciliation'))->toBeFalse()
         ->and(config('filament-affiliates.features.admin.budget_commitments'))->toBeFalse();

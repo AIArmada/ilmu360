@@ -100,8 +100,6 @@ it('records ticket commissions at policy terms when acceptance precedes the purc
     );
     $programId = (string) $fixture['session']->payment_data['affiliate_commission']['affiliate_program_id'];
 
-    $fixture['order']->forceFill(['paid_at' => CarbonImmutable::now()->addDay()])->save();
-
     $policies = app(ProgramPolicyAdministration::class);
     $versionId = $policies->createDraft($programId, [
         'commission_type' => 'percentage',
@@ -109,7 +107,14 @@ it('records ticket commissions at policy terms when acceptance precedes the purc
         'require_acceptance' => true,
     ]);
     $policies->activate($versionId, CarbonImmutable::now()->subDay());
-    $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
+
+    CarbonImmutable::setTestNow($fixture['order']->paid_at->subHour());
+
+    try {
+        $policies->accept($programId, $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'host-checkout');
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
 
     $session = $fixture['session']->fresh();
     CheckoutSessionStore::setStepData($session, 'create_event_registrations', ['registration_ids' => $registrationIds]);
@@ -164,22 +169,18 @@ it('registers enabled commercial integrity resources on the admin panel for auth
     $administrator->assignRole('admin');
 
     $this->actingAs($administrator)
-        ->get(AffiliateProgramPolicyVersionResource::getUrl(panel: 'admin'))
-        ->assertOk();
-
-    $this->actingAs($administrator)
         ->get(AffiliateCustomerAssignmentResource::getUrl(panel: 'admin'))
         ->assertOk();
 
     expect(array_values(Filament::getPanel('admin')->getResources()))
-        ->toContain(AffiliateProgramPolicyVersionResource::class)
         ->toContain(AffiliateCustomerAssignmentResource::class)
+        ->not->toContain(AffiliateProgramPolicyVersionResource::class)
         ->not->toContain(AffiliateReconciliationDiscrepancyResource::class)
         ->not->toContain(AffiliateBudgetCommitmentResource::class);
 
     $unauthorized = User::factory()->create();
 
     $this->actingAs($unauthorized)
-        ->get(AffiliateProgramPolicyVersionResource::getUrl(panel: 'admin'))
+        ->get(AffiliateCustomerAssignmentResource::getUrl(panel: 'admin'))
         ->assertRedirect();
 });

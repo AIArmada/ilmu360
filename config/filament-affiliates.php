@@ -9,7 +9,7 @@ return [
             'payouts' => true,
             'programs' => true,
             'commission_management' => true,
-            'policy_versions' => true,
+            'policy_versions' => false,
             'customer_assignments' => true,
             'reconciliation' => false,
             'budget_commitments' => false,
