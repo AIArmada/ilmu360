@@ -92,7 +92,7 @@ it('requires consent evidence and isolates customer assignments to the owning me
     $owner = User::factory()->create();
     $foreignOwner = User::factory()->create();
     $customer = User::factory()->create();
-    $affiliate = commercialIntegrityAffiliate($owner);
+    $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => commercialIntegrityAffiliate($owner));
 
     $assignmentId = OwnerContext::withOwner($owner, function () use ($affiliate, $customer): string {
         $admin = app(CustomerAssignmentAdministration::class);
@@ -108,7 +108,7 @@ it('requires consent evidence and isolates customer assignments to the owning me
         ]);
     });
 
-    $persisted = AffiliateCustomerAssignment::query()->findOrFail($assignmentId);
+    $persisted = OwnerContext::withOwner($owner, fn (): AffiliateCustomerAssignment => AffiliateCustomerAssignment::query()->findOrFail($assignmentId));
 
     expect($persisted->owner_type)->toBe($owner->getMorphClass())
         ->and((string) $persisted->owner_id)->toBe((string) $owner->getKey())
