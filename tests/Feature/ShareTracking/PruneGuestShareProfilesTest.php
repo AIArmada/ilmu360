@@ -313,6 +313,31 @@ it('keeps a stale guest profile while a live customer assignment exists', functi
         ->and($assignment->fresh()->terminated_at)->toBeNull();
 });
 
+it('prunes a stale guest profile with only expired assignment evidence', function (): void {
+    ['affiliate' => $affiliate] = pgspGuestShare();
+    $customer = User::factory()->create();
+
+    $assignment = AffiliateCustomerAssignment::query()->withoutGlobalScope(OwnerScope::class)->forceCreate([
+        'affiliate_id' => $affiliate->id,
+        'customer_type' => User::class,
+        'customer_id' => (string) $customer->getKey(),
+        'status' => 'expired',
+        'assigned_at' => now()->subDays(100),
+        'expires_at' => now()->subDays(90),
+        'conversions_used' => 0,
+        'consent' => [
+            'given_at' => now()->subDays(100)->toIso8601String(),
+            'source' => 'host-checkout',
+        ],
+    ]);
+
+    pgspBackdate($affiliate);
+
+    expect(app(GuestProfilePruner::class)->prune(retentionDays: 90)['pruned'])->toBe(1)
+        ->and(Affiliate::query()->withoutGlobalScope(OwnerScope::class)->whereKey($affiliate->id)->exists())->toBeFalse()
+        ->and($assignment->fresh()->status)->toBe('expired');
+});
+
 it('rejects nonpositive pruning limits rather than deleting one guest profile', function (int $limit): void {
     ['affiliate' => $affiliate] = pgspGuestShare();
     pgspBackdate($affiliate);

@@ -226,6 +226,61 @@ it('deletes the marked share profile with only terminated assignment evidence', 
         ->and($assignment->fresh()->termination_reason)->toBe('merchant ended assignment');
 });
 
+it('deletes the marked share profile with only expired assignment evidence', function (): void {
+    $user = User::factory()->create();
+    $customer = User::factory()->create();
+
+    $affiliate = wp1MarkedShareAffiliate($user, 'scoped-share-006');
+    $assignment = AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => $affiliate->id,
+        'owner_type' => $user->getMorphClass(),
+        'owner_id' => $user->getKey(),
+        'customer_type' => User::class,
+        'customer_id' => (string) $customer->getKey(),
+        'status' => 'expired',
+        'assigned_at' => now()->subDays(2),
+        'expires_at' => now()->subDay(),
+        'conversions_used' => 0,
+        'consent' => [
+            'given_at' => now()->subDays(2)->toIso8601String(),
+            'source' => 'host-checkout',
+        ],
+    ]);
+
+    app(AffiliatesShareTrackingService::class)->deleteUserTracking($user);
+
+    expect(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeFalse()
+        ->and($assignment->fresh()->status)->toBe('expired');
+});
+
+it('preserves the marked share profile for a foreign-owner live assignment', function (): void {
+    $user = User::factory()->create();
+    $foreignOwner = User::factory()->create();
+    $customer = User::factory()->create();
+
+    $affiliate = wp1MarkedShareAffiliate($user, 'scoped-share-007');
+    $assignment = AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => $affiliate->id,
+        'owner_type' => $foreignOwner->getMorphClass(),
+        'owner_id' => $foreignOwner->getKey(),
+        'customer_type' => User::class,
+        'customer_id' => (string) $customer->getKey(),
+        'status' => 'active',
+        'assigned_at' => now()->subDay(),
+        'conversions_used' => 0,
+        'consent' => [
+            'given_at' => now()->subDay()->toIso8601String(),
+            'source' => 'host-checkout',
+        ],
+    ]);
+
+    app(AffiliatesShareTrackingService::class)->deleteUserTracking($user);
+
+    expect(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeTrue()
+        ->and($assignment->fresh()->status)->toBe('active')
+        ->and($assignment->fresh()->terminated_at)->toBeNull();
+});
+
 it('exposes no global affiliate runtime purge path', function (): void {
     expect(class_exists('App\Services\ShareTracking\AffiliateRuntimeDataPurger'))->toBeFalse()
         ->and(config('share-tracking.runtime_data_purge'))->toBeNull();
