@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 return [
+    'performance_logging' => (bool) env('DISCOVERY_PERFORMANCE_LOGGING', false),
+
     'cache' => [
         'store' => env('DISCOVERY_CACHE_STORE'),
+        'generation_store' => env('DISCOVERY_GENERATION_STORE', 'database'),
         'enabled' => (bool) env('DISCOVERY_CACHE_ENABLED', true),
         'ttls' => [
             'catalog' => 3600,
@@ -13,7 +16,7 @@ return [
             'homepage_featured' => 120,
             'homepage_stats' => 300,
             'submission_options' => 900,
-            'health_check' => 30,
+            'health_check' => 45,
             'sitemap' => 3600,
             'http_catalog_max_age' => 300,
             'http_catalog_stale_while_revalidate' => 600,
@@ -44,10 +47,17 @@ return [
         ],
     ],
 
+    'pagination' => [
+        'max_offset' => 10000,
+    ],
+
     'search' => [
         'driver' => env('DISCOVERY_SEARCH_DRIVER'),
         'result_limit' => 250,
         'fuzzy_candidate_limit' => 1500,
         'pg_trgm_threshold' => 0.25,
+        'circuit_failure_threshold' => (int) env('DISCOVERY_SEARCH_CIRCUIT_FAILURE_THRESHOLD', 3),
+        'circuit_cooldown_seconds' => (int) env('DISCOVERY_SEARCH_CIRCUIT_COOLDOWN_SECONDS', 120),
+        'circuit_window_seconds' => (int) env('DISCOVERY_SEARCH_CIRCUIT_WINDOW_SECONDS', 300),
     ],
 ];

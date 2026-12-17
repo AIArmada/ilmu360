@@ -20,8 +20,9 @@ final readonly class EloquentPlaceCatalog implements PlaceCatalog
     public function venues(?string $search = null, int $limit = 50): array
     {
         $query = Venue::query()
-            ->whereIn('status', ['verified', 'pending'])
-            ->orderBy('name');
+            ->publiclyVisible()
+            ->orderBy('name')
+            ->orderBy('id');
 
         $normalizedSearch = trim((string) $search);
 

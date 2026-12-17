@@ -91,3 +91,19 @@ it('returns an empty Typesense result without requesting another page', function
 
     expect($ids)->toBeEmpty()->and($calls)->toBe(1);
 });
+
+it('rejects an over-budget Typesense candidate set before requesting more pages', function (): void {
+    $calls = 0;
+
+    expect(function () use (&$calls): array {
+        return (new ScoutRawHitExtractor)->collectTypesenseIds(2, static function () use (&$calls): array {
+            $calls++;
+
+            return [
+                'found' => 9,
+                'hits' => [['document' => ['id' => 'a']], ['document' => ['id' => 'b']]],
+            ];
+        });
+    })->toThrow(RuntimeException::class, 'Typesense candidate page budget exceeded.')
+        ->and($calls)->toBe(1);
+});

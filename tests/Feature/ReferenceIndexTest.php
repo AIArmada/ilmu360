@@ -5,6 +5,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
+use App\Features\References\Queries\ReferenceDirectoryQuery;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -369,4 +370,173 @@ it('scrolls reference pagination to the results region', function () {
     get('/rujukan')
         ->assertSuccessful()
         ->assertSee('const targetSelector = &#039;#reference-results&#039;;', false);
+});
+
+it('keeps the followed reference scope during typo tolerant search', function () {
+    $user = User::factory()->create();
+    $followed = Reference::factory()->create([
+        'title' => 'Bulugh al-Maram',
+        'status' => 'verified',
+    ]);
+    Reference::factory()->create([
+        'title' => 'Bulugh al-Maram Other Edition',
+        'status' => 'verified',
+    ]);
+
+    $user->follow($followed);
+
+    Livewire::actingAs($user)
+        ->test('pages.references.index')
+        ->set('followed_only', true)
+        ->set('search', 'Bulugh al Mram')
+        ->assertSee('Bulugh al-Maram')
+        ->assertDontSee('Bulugh al-Maram Other Edition');
+});
+
+it('does not match public references through a nonpublic author in direct or fuzzy search', function (): void {
+    $author = Person::factory()->create(['name' => 'Zamharir Quthub', 'status' => 'verified']);
+
+    app(ReferenceWorkflow::class)->saveFromAdmin([
+        'title' => 'Risalah Mengenal Adab',
+        'type' => 'book',
+        'record_kind' => 'work',
+        'author_ids' => [(string) $author->getKey()],
+        'status' => 'verified',
+    ]);
+
+    $service = app(ReferenceSearchService::class);
+    $query = Reference::query()->active();
+
+    expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(1)
+        ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(1);
+
+    $author->update(['status' => 'rejected']);
+
+    expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(0)
+        ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(0);
+});
+
+it('matches inherited author names through public works editions and parts without duplicate rows', function (): void {
+    $author = Person::factory()->create(['name' => 'Quthb Zamharir Unique', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Original Text', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Edited Text', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Text Volume', 'parent_id' => $edition->getKey()]);
+    $service = app(ReferenceSearchService::class);
+
+    $matchedIds = $service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all();
+
+    expect($matchedIds)->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
+
+    $fuzzy = $service->applyPublicFuzzySearch(Reference::query()->active()->select('references.id'), 'zamharr');
+
+    expect(substr_count($fuzzy->toSql(), 'join "persons" as "reference_author_person"'))->toBe(1)
+        ->and($fuzzy->pluck('references.id')->all())->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()])
+        ->and((clone $fuzzy)->reorder()->count())->toBe(3);
+
+    $edition->update(['status' => 'rejected']);
+
+    expect($service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all())->toBe([$work->getKey()])
+        ->and($fuzzy->pluck('references.id')->all())->toBe([$work->getKey()]);
+
+    $author->update(['status' => 'rejected']);
+
+    expect($fuzzy->pluck('references.id')->all())->toBeEmpty();
+});
+
+it('never renders a revoked author or authorship inherited through a nonpublic reference', function (): void {
+    $author = Person::factory()->create(['name' => 'Private Author Quthub', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Reference Visibility Work', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Reference Visibility Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Reference Visibility Part', 'parent_id' => $edition->getKey()]);
+
+    get('/rujukan?search='.urlencode('Reference Visibility'))
+        ->assertSuccessful()
+        ->assertSee('Private Author Quthub');
+
+    $author->update(['status' => 'rejected']);
+
+    get('/rujukan?search='.urlencode('Reference Visibility'))
+        ->assertSuccessful()
+        ->assertSee('Reference Visibility Work')
+        ->assertDontSee('Private Author Quthub');
+
+    get(route('references.show', $work))
+        ->assertSuccessful()
+        ->assertDontSee('Private Author Quthub');
+
+    $author->update(['status' => 'verified']);
+    $edition->update(['status' => 'rejected']);
+
+    get('/rujukan?search='.urlencode('Reference Visibility Part'))
+        ->assertSuccessful()
+        ->assertSee('Reference Visibility Part')
+        ->assertDontSee('Private Author Quthub');
+
+    get(route('references.show', $part))
+        ->assertSuccessful()
+        ->assertDontSee('Private Author Quthub');
+});
+
+it('preserves repeated-token reference matches without repeating identical SQL predicates', function (): void {
+    $reference = Reference::factory()->create(['title' => 'Quthub Study']);
+    $service = app(ReferenceSearchService::class);
+    $query = $service->applyPublicSearch(Reference::query()->active(), 'quthub quthub');
+
+    expect($query->pluck('references.id')->all())->toBe([$reference->getKey()]);
+});
+
+it('evaluates each author-name candidate set once per distinct search pattern', function (): void {
+    $author = Person::factory()->create(['name' => 'Quthub CandidateSet', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Candidate Work', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Candidate Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Candidate Part', 'parent_id' => $edition->getKey()]);
+    $query = app(ReferenceSearchService::class)->applyPublicSearch(Reference::query()->active(), 'candidateset');
+
+    expect(substr_count($query->toSql(), 'join "persons" as "reference_author_person"'))->toBe(1)
+        ->and($query->pluck('references.id')->all())->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
+
+    $edition->update(['status' => 'rejected']);
+
+    expect($query->pluck('references.id')->all())->toBe([$work->getKey()]);
+});
+
+it('selects an exact ranked reference page and total without repeating author ranking', function (): void {
+    config()->set('discovery.search.driver', 'database');
+    $first = Reference::factory()->create(['title' => 'Bulugh al Maram Alpha', 'status' => 'verified', 'published_at' => now()]);
+    $second = Reference::factory()->create(['title' => 'Bulugh al Maram Beta', 'status' => 'verified', 'published_at' => now()]);
+    $directory = app(ReferenceDirectoryQuery::class);
+    $paginate = fn (int $page) => $directory->paginate(
+        search: 'Bulugh al Mram',
+        followedOnly: true,
+        followingReferenceIds: [(string) $first->getKey(), (string) $second->getKey()],
+        page: $page,
+        paginationMeta: ['path' => '/rujukan', 'query' => []],
+        perPage: 1,
+    );
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $page = $paginate(1);
+        $ranked = collect(DB::getQueryLog())->pluck('query')
+            ->filter(static fn (string $sql): bool => str_contains($sql, 'fuzzy_author_scores'));
+        $next = $paginate(2);
+        $empty = $paginate(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page->total())->toBe(2)
+        ->and($page->count())->toBe(1)
+        ->and($next->total())->toBe(2)
+        ->and($next->count())->toBe(1)
+        ->and($page->items()[0]->getKey())->not->toBe($next->items()[0]->getKey())
+        ->and($empty->total())->toBe(2)
+        ->and($empty->items())->toBeEmpty()
+        ->and($ranked)->toHaveCount(1)
+        ->and($ranked->first())->toContain('count(*) over () as matching_total')
+        ->and($page->items()[0]->getAttributes())->not->toHaveKey('matching_total')
+        ->and($page->items()[0]->getRawOriginal())->not->toHaveKey('matching_total');
 });

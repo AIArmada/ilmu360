@@ -11,6 +11,7 @@ use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\SubmitPerson;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
@@ -18,6 +19,7 @@ use App\Models\User;
 use App\Platform\Language\Models\Language;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AIArmada\EventRoleSeeder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -288,31 +290,16 @@ it('redirects guests to login when trying to follow from a directory card', func
 });
 
 it('uses a stable random person order instead of alphabetical sorting', function () {
-    $directoryOffset = Person::publicDirectoryOrderOffset();
-    $personId = static function (string $sortCharacter, string $tailCharacter) use ($directoryOffset): string {
-        $characters = array_fill(0, 32, '0');
-        $characters[$directoryOffset - 1] = $sortCharacter;
-        $characters[31] = $tailCharacter;
-        $normalized = implode('', $characters);
-
-        return sprintf(
-            '%s-%s-%s-%s-%s',
-            substr($normalized, 0, 8),
-            substr($normalized, 8, 4),
-            substr($normalized, 12, 4),
-            substr($normalized, 16, 4),
-            substr($normalized, 20, 12),
-        );
-    };
+    $this->travelTo('2026-12-08 10:00:00');
 
     $firstAlphabetical = Person::factory()->create([
-        'id' => $personId('f', '1'),
+        'id' => '019a0000-0000-7000-8000-000000000001',
         'name' => 'Adam Penceramah Rawak',
         'status' => 'verified',
     ]);
 
     $secondAlphabetical = Person::factory()->create([
-        'id' => $personId('0', '2'),
+        'id' => '019a0000-0000-7000-8000-000000000002',
         'name' => 'Zaid Penceramah Rawak',
         'status' => 'verified',
     ]);
@@ -465,7 +452,7 @@ it('resets pagination when filters change and preserves filter query strings', f
         ->assertSee(trans_choice(':count active filter|:count active filters', 1, ['count' => 1]));
 });
 
-it('preserves direct search service relevance order', function () {
+it('preserves direct remote search service relevance order', function () {
     $firstPerson = Person::factory()->create([
         'name' => 'Ranked Search First',
         'status' => 'verified',
@@ -476,10 +463,11 @@ it('preserves direct search service relevance order', function () {
     ]);
 
     $searchService = Mockery::mock(PersonSearchService::class);
-    $searchService->shouldReceive('publicSearchIds')
+    $searchService->shouldReceive('normalizedSearch')->with('ranked')->andReturn('ranked');
+    $searchService->shouldReceive('remotePublicSearchIds')
         ->once()
         ->with('ranked')
-        ->andReturn([(string) $secondPerson->getKey(), (string) $firstPerson->getKey()]);
+        ->andReturn(['ids' => [(string) $secondPerson->getKey(), (string) $firstPerson->getKey()], 'reason' => 'remote_selected']);
     app()->instance(PersonSearchService::class, $searchService);
 
     $component = Livewire::test('pages.persons.index')
@@ -494,7 +482,7 @@ it('preserves direct search service relevance order', function () {
         ]);
 });
 
-it('preserves fuzzy search service relevance order', function () {
+it('preserves fuzzy remote search service relevance order', function () {
     $firstPerson = Person::factory()->create([
         'name' => 'Fuzzy Search First',
         'status' => 'verified',
@@ -505,14 +493,18 @@ it('preserves fuzzy search service relevance order', function () {
     ]);
 
     $searchService = Mockery::mock(PersonSearchService::class);
-    $searchService->shouldReceive('publicSearchIds')
+    $searchService->shouldReceive('normalizedSearch')->with('fuzzy')->andReturn('fuzzy');
+    $searchService->shouldReceive('remotePublicSearchIds')
         ->once()
         ->with('fuzzy')
-        ->andReturn([]);
-    $searchService->shouldReceive('publicFuzzySearchIds')
+        ->andReturn(['ids' => null, 'reason' => 'remote_empty']);
+    $searchService->shouldReceive('applyPublicSearch')
         ->once()
-        ->with('fuzzy')
-        ->andReturn([(string) $secondPerson->getKey(), (string) $firstPerson->getKey()]);
+        ->andReturnUsing(static fn (Builder $query): Builder => $query->whereRaw('1 = 0'));
+    $searchService->shouldReceive('remotePublicSearchIds')
+        ->once()
+        ->with('fuzzy', true)
+        ->andReturn(['ids' => [(string) $secondPerson->getKey(), (string) $firstPerson->getKey()], 'reason' => 'remote_selected']);
     app()->instance(PersonSearchService::class, $searchService);
 
     $component = Livewire::test('pages.persons.index')
@@ -660,7 +652,8 @@ it('shows the empty state when person search has no public matches', function ()
 
 it('shows a neutral state while a speaker search is too short', function () {
     $searchService = Mockery::mock(PersonSearchService::class);
-    $searchService->shouldNotReceive('publicSearchIds');
+    $searchService->shouldNotReceive('remotePublicSearchIds');
+    $searchService->shouldNotReceive('applyPublicSearch');
     app()->instance(PersonSearchService::class, $searchService);
 
     get('/penceramah?search=Ka')
@@ -1085,4 +1078,105 @@ it('scrolls person pagination to the results region', function () {
     get('/penceramah')
         ->assertSuccessful()
         ->assertSee('const targetSelector = &#039;#person-results&#039;;', false);
+});
+
+it('keeps the followed speaker scope during typo tolerant search', function () {
+    $user = User::factory()->create();
+    $followed = Person::factory()->create([
+        'name' => 'Ahmad Fauzi',
+        'status' => 'verified',
+    ]);
+    $other = Person::factory()->create([
+        'name' => 'Ahmad Hafiz',
+        'status' => 'verified',
+    ]);
+
+    $user->follow($followed);
+    app(PersonSearchService::class)->syncPersonRecord($followed);
+    app(PersonSearchService::class)->syncPersonRecord($other);
+
+    Livewire::actingAs($user)
+        ->test('pages.persons.index')
+        ->set('followed_only', true)
+        ->set('search', 'Ahmda')
+        ->assertSee('Ahmad Fauzi')
+        ->assertDontSee('Ahmad Hafiz');
+});
+
+it('continues rotated speaker browsing beyond the numbered cap and resets on filter change', function (): void {
+    config()->set('discovery.pagination.max_offset', 12);
+    config()->set('discovery.search.driver', 'database');
+    Person::factory()->count(25)->create(['status' => 'verified', 'speaker_status' => 'active']);
+
+    $component = Livewire::test('pages.persons.index');
+    $firstIds = collect($component->instance()->persons->items())->pluck('id')->all();
+    $component->call('gotoPage', 2);
+    $secondIds = collect($component->instance()->persons->items())->pluck('id')->all();
+    $component->call('continueDirectory')->assertSee(__('Start again'));
+    $last = $component->instance()->persons;
+    $ids = [...$firstIds, ...$secondIds, ...collect($last->items())->pluck('id')->all()];
+
+    expect($last->currentPage())->toBe(3)
+        ->and($ids)->toHaveCount(25)
+        ->and(array_unique($ids))->toBe($ids);
+
+    $component->set('sort', 'name')->assertSet('directory_cursor', null);
+    expect($component->instance()->persons->currentPage())->toBe(1);
+});
+
+it('does not disclose private or unrelated occurrence involvements in public speaker facts', function (): void {
+    $public = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $private = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $pastOnly = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $replaced = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subHour(),
+        'starts_at' => now()->subDays(2),
+    ]);
+    $past = $event->occurrences()->firstOrFail();
+    $future = $event->occurrences()->create([
+        'starts_at' => now()->addDays(4),
+        'ends_at' => now()->addDays(4)->addHours(2),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+
+    foreach ([
+        [$public, $future->getKey(), 'public', 'active'],
+        [$private, $future->getKey(), 'private', 'active'],
+        [$pastOnly, $past->getKey(), 'public', 'active'],
+        [$replaced, $future->getKey(), 'public', 'replaced'],
+    ] as [$person, $occurrenceId, $visibility, $status]) {
+        App\Features\Events\Models\EventKeyPerson::query()->create([
+            'event_id' => $event->getKey(),
+            'event_occurrence_id' => $occurrenceId,
+            'involveable_type' => 'person',
+            'involveable_id' => $person->getKey(),
+            'role_code' => 'speaker',
+            'status' => $status,
+            'visibility' => $visibility,
+        ]);
+    }
+
+    $facts = app(EventScheduleReads::class)->personDirectoryFacts([
+        (string) $public->getKey(),
+        (string) $private->getKey(),
+        (string) $pastOnly->getKey(),
+        (string) $replaced->getKey(),
+    ]);
+
+    expect($facts[(string) $public->getKey()]['events_count'])->toBe(1)
+        ->and($facts[(string) $private->getKey()]['events_count'])->toBe(0)
+        ->and($facts[(string) $private->getKey()]['next_event_title'])->toBeNull()
+        ->and($facts[(string) $pastOnly->getKey()]['events_count'])->toBe(0)
+        ->and($facts[(string) $replaced->getKey()]['events_count'])->toBe(0)
+        ->and($facts[(string) $replaced->getKey()]['next_event_title'])->toBeNull();
+
+    $component = Livewire::test('pages.persons.index')->call('toggleUpcomingOnly');
+    $ids = collect($component->instance()->persons->items())->pluck('id')->all();
+
+    expect($ids)->toContain((string) $public->getKey())
+        ->and($ids)->not->toContain((string) $private->getKey(), (string) $pastOnly->getKey(), (string) $replaced->getKey());
 });

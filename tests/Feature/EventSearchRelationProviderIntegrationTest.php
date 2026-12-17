@@ -9,9 +9,9 @@ use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
-use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\EventCategoryCatalog;
-use App\Features\Events\Api\EventSearchCache;
+use App\Features\Events\Api\EventDiscoveryReader;
+use App\Features\Events\Api\EventDiscoveryReaders;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventCardsQuery;
 use App\Features\Events\Queries\EventCategoryPresenter;
@@ -27,6 +27,7 @@ use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Events\Queries\TypesenseEventDiscovery;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
+use App\Features\Persons\Models\Person;
 use App\Features\Places\Api\PlaceCatalog;
 use App\Features\Places\Api\SpaceLocation;
 use App\Features\References\Api\ReferenceQueries;
@@ -222,7 +223,9 @@ it('does not expose hidden occurrences in a full public event array', function (
         ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $hidden->getKey());
 });
 
-it('does not hydrate private events or hidden schedules from a stale cached default page', function (): void {
+it('does not hydrate private events or hidden schedules from stale discovery hits', function (): void {
+    config()->set('scout.driver', 'database');
+
     $events = Event::factory()->count(3)->create([
         'status' => 'approved',
         'visibility' => 'public',
@@ -230,11 +233,17 @@ it('does not hydrate private events or hidden schedules from a stale cached defa
         'starts_at' => now()->addDay(),
     ]);
     $ids = $events->modelKeys();
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch(null, [], 20, 'time');
+    $stale = OwnerContext::withOwner(null, fn () => app(PostgresEventDiscovery::class)->search($criteria));
+    expect(array_column($stale->items, 'id'))->toContain(...$ids);
+
     $events[1]->update(['visibility' => 'private']);
     $events[2]->occurrences()->update(['visibility' => 'private']);
 
-    $this->mock(EventSearchCache::class, function (Mockery\MockInterface $mock) use ($ids): void {
-        $mock->shouldReceive('rememberDefaultSearch')->once()->andReturn(new DefaultEventSearchCacheResult($ids, count($ids)));
+    $reader = Mockery::mock(EventDiscoveryReader::class);
+    $reader->shouldReceive('search')->once()->andReturn($stale);
+    $this->mock(EventDiscoveryReaders::class, function (Mockery\MockInterface $mock) use ($reader): void {
+        $mock->shouldReceive('database')->once()->andReturn($reader);
     });
 
     $page = OwnerContext::withOwner(null, fn () => app(EventSearchService::class)->search());
@@ -297,4 +306,43 @@ it('uses only public occurrence dates when filtering public discovery and choosi
 
     $targets = app(App\Features\Events\Api\EventSubmissions::class)->searchPublicContributionTargets('Public Scope Regression');
     expect(array_column($targets, 'slug'))->toBe([(string) $event->slug]);
+});
+
+it('matches independent public person and reference candidate sets without correlated event pivots', function (): void {
+    $person = Person::factory()->create(['name' => 'Quthub Unique Relation', 'status' => 'verified']);
+    $reference = Reference::factory()->create(['title' => 'Quthub Unique Relation', 'status' => 'verified']);
+    $attributes = [
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ];
+    $speakerEvent = Event::factory()->create([...$attributes, 'title' => 'First Matching Event']);
+    $bookEvent = Event::factory()->create([...$attributes, 'title' => 'Second Matching Event']);
+    $privateLinkEvent = Event::factory()->create([...$attributes, 'title' => 'Restricted Book Event']);
+
+    $speakerEvent->keyPeople()->create([
+        'involveable_type' => 'person',
+        'involveable_id' => $person->getKey(),
+        'role_code' => 'speaker',
+        'status' => 'active',
+        'visibility' => 'public',
+    ]);
+    $bookEvent->references()->attach($reference);
+    $privateLinkEvent->references()->attach($reference, ['visibility' => 'private']);
+
+    $builder = app(EventFilterQueryBuilder::class);
+    $query = $builder->buildPublicEventQuery('Quthub Unique Relation', ['time_scope' => 'all']);
+
+    expect($query->pluck('events.id')->all())
+        ->toEqualCanonicalizing([$speakerEvent->getKey(), $bookEvent->getKey()])
+        ->and($query->toSql())->toContain('or "events"."id" in (select "event_involvements"."event_id"')
+        ->and($query->toSql())->not->toContain('union (select "event_involvements"."event_id"')
+        ->and($query->toSql())->not->toContain('union all (select "event_involvements"."event_id"')
+        ->and($query->toSql())->not->toContain('"events"."id" = "event_references"."event_id"');
+
+    $person->update(['status' => 'rejected']);
+    $reference->update(['status' => 'rejected']);
+
+    expect($builder->buildPublicEventQuery('Quthub Unique Relation', ['time_scope' => 'all'])->pluck('events.id')->all())->toBeEmpty();
 });

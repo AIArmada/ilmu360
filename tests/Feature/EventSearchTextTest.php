@@ -50,6 +50,37 @@ describe('Event Search Filters', function () {
             ->assertDontSee('Ceramah Subuh');
     });
 
+    it('preserves token union title membership while eliminating subsumed plain phrase predicates', function (): void {
+        $public = [
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ];
+        $first = createVisibleEventForSearch([...$public, 'title' => 'Kuliah sahaja']);
+        $second = createVisibleEventForSearch([...$public, 'title' => 'Maghrib sahaja']);
+        $both = createVisibleEventForSearch([...$public, 'title' => 'Kuliah Maghrib']);
+        createVisibleEventForSearch([...$public, 'title' => 'Ceramah Subuh']);
+        $builder = app(App\Features\Events\Queries\Postgres\EventFilterQueryBuilder::class);
+        $filters = [
+            'time_scope' => 'all',
+            'search_include_institutions' => false,
+            'search_include_persons' => false,
+            'search_include_references' => false,
+        ];
+
+        $query = $builder->buildPublicEventQuery('Kuliah Maghrib', $filters);
+        expect($query->getBindings())->not->toContain('%Kuliah Maghrib%', '%Kuliah%Maghrib%')
+            ->and($query->pluck('events.id')->all())->toEqualCanonicalizing([$first->getKey(), $second->getKey(), $both->getKey()]);
+
+        $short = $builder->buildPublicEventQuery('Al Il', $filters);
+        expect($short->getBindings())->toContain('%Al Il%', '%Al%Il%');
+
+        $wildcard = $builder->buildPublicEventQuery('Kuliah _hrib', $filters);
+        expect($wildcard->getBindings())->toContain('%Kuliah _hrib%', '%Kuliah%_hrib%');
+    });
+
     it('shows public event containers on the public events index', function () {
         $institution = Institution::factory()->create([
             'name' => 'Masjid Hierarki',
@@ -131,7 +162,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
         ]);
-        $matchEvent->persons()->attach($matchPerson->id);
+        $matchEvent->persons()->attach($matchPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $otherEvent = createVisibleEventForSearch([
             'title' => 'Kuliah Person B',
@@ -140,7 +171,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
         ]);
-        $otherEvent->persons()->attach($otherPerson->id);
+        $otherEvent->persons()->attach($otherPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $response = $this->get(eventsIndexUrl('search=Samad'));
 
@@ -158,6 +189,8 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(1),
         ]);
         $matchEvent->keyPeople()->create([
+            'visibility' => 'public',
+            'status' => 'active',
             'display_name' => 'Ustaz Tarmizi Jamaluddin',
             'role_code' => EventKeyPersonRole::Speaker->value,
             'sort_order' => 1,
@@ -171,6 +204,8 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(1),
         ]);
         $otherEvent->keyPeople()->create([
+            'visibility' => 'public',
+            'status' => 'active',
             'display_name' => 'Ustaz Hafiz Rahim',
             'role_code' => EventKeyPersonRole::Speaker->value,
             'sort_order' => 1,
@@ -201,7 +236,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
         ]);
-        $matchEvent->persons()->attach($matchPerson->id);
+        $matchEvent->persons()->attach($matchPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $otherEvent = createVisibleEventForSearch([
             'title' => 'Kuliah Nama Penceramah B',
@@ -210,7 +245,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
         ]);
-        $otherEvent->persons()->attach($otherPerson->id);
+        $otherEvent->persons()->attach($otherPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $response = $this->get(eventsIndexUrl(['person_name_search' => 'Samad']));
 
@@ -228,6 +263,8 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(1),
         ]);
         $matchEvent->keyPeople()->create([
+            'visibility' => 'public',
+            'status' => 'active',
             'display_name' => 'Bilal Rashid',
             'role_code' => EventKeyPersonRole::Bilal->value,
             'sort_order' => 1,
@@ -241,6 +278,8 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(1),
         ]);
         $otherEvent->keyPeople()->create([
+            'visibility' => 'public',
+            'status' => 'active',
             'display_name' => 'Ustaz Halim Yusof',
             'role_code' => EventKeyPersonRole::Speaker->value,
             'sort_order' => 1,
@@ -294,6 +333,8 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(1),
         ]);
         $matchEvent->keyPeople()->create([
+            'visibility' => 'public',
+            'status' => 'active',
             'display_name' => $imam->name,
             'involveable_type' => 'person',
             'involveable_id' => $imam->id,
@@ -521,6 +562,8 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(1),
         ]);
         $personEvent->keyPeople()->create([
+            'visibility' => 'public',
+            'status' => 'active',
             'involveable_type' => 'person',
             'involveable_id' => $person->id,
             'display_name' => $person->name,
@@ -715,26 +758,30 @@ describe('Event Search Filters', function () {
             query: 'Samdax',
             filters: [],
             perPage: 20,
-            sort: 'time',
+            sort: 'relevance',
         );
 
         expect(collect($events->items())->pluck('title')->all())
             ->toContain('Samadx')
             ->and($events->total)->toBe(252);
 
-        $hits = app(EventSearchService::class)->searchIds('Samdax', [], 20);
+        $service = app(EventSearchService::class);
+        $hits = $service->searchIds('Samdax', [], 20, 'time');
+        $chronological = $service->search('Samdax', [], 20, 'time');
 
         expect($hits->total)->toBe(252)
-            ->and($hits->eventIds)->toHaveCount(20);
+            ->and($hits->eventIds)->toHaveCount(20)
+            ->and(collect($chronological->items())->pluck('title')->all())->not->toContain('Samadx')
+            ->and($hits->eventIds)->toBe(collect($chronological->items())->pluck('id')->all());
 
         $discovery = app(PostgresEventDiscovery::class);
-        $facts = $discovery->publicScheduleFactSet('Samadx', ['time_scope' => 'all']);
-        $lastPage = $discovery->paginatePublicScheduleOccurrences('Samadx', ['time_scope' => 'all'], 13, 20, 'time');
+        $directLastPage = $discovery->paginatePublicScheduleOccurrences('Samadx', ['time_scope' => 'all'], 13, 20, 'time');
+        $fuzzyLastPage = $discovery->paginatePublicScheduleOccurrences('Samdax', ['time_scope' => 'all'], 13, 20, 'time');
 
-        expect(array_unique($facts->eventIds))->toHaveCount(252)
-            ->and($facts->leaves)->toHaveCount(252)
-            ->and($lastPage['total'])->toBe(252)
-            ->and($lastPage['rows'])->toHaveCount(12);
+        expect($directLastPage['total'])->toBe(252)
+            ->and($directLastPage['rows'])->toHaveCount(12)
+            ->and($fuzzyLastPage['total'])->toBe(252)
+            ->and($fuzzyLastPage['rows'])->toBe($directLastPage['rows']);
     });
 
     it('updates event results live when search changes', function () {

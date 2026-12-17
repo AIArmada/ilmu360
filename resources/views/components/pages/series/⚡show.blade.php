@@ -2,8 +2,8 @@
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Engagement\Api\SubjectFollowCommands;
-use App\Features\Events\Api\EventPageSchedule;
 use App\Features\Events\Api\Data\EventScheduleCard;
+use App\Features\Events\Api\EventPageSchedule;
 use App\Features\Events\Models\Series;
 use App\Shared\Auth\IntendedRedirect;
 use Illuminate\Support\Collection;
@@ -13,7 +13,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new
-    #[Layout('layouts.app')]
+    #[Layout('layouts.public')]
     #[Title('Siri')]
     class extends Component
     {

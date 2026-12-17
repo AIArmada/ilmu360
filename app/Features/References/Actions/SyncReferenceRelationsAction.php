@@ -17,6 +17,11 @@ final readonly class SyncReferenceRelationsAction
         private SyncReferenceContributorsAction $syncContributors,
     ) {}
 
+    public function lockAuthors(mixed $authorIds): void
+    {
+        $this->syncContributors->lockAuthors($authorIds);
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */

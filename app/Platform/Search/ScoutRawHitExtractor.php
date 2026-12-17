@@ -10,6 +10,8 @@ use RuntimeException;
 
 final class ScoutRawHitExtractor
 {
+    private const int MAX_CANDIDATE_PAGES = 4;
+
     /**
      * Extract normalized string record IDs from a raw Scout search payload.
      *
@@ -61,7 +63,7 @@ final class ScoutRawHitExtractor
         $ids = [];
         $expected = null;
 
-        for ($page = 1; ; $page++) {
+        for ($page = 1; $page <= self::MAX_CANDIDATE_PAGES; $page++) {
             $payload = $fetchPage($perPage, $page);
 
             if (! is_array($payload) || ! is_int($payload['found'] ?? null) || ! is_array($payload['hits'] ?? null)) {
@@ -72,6 +74,10 @@ final class ScoutRawHitExtractor
 
             if ($expected < 0 || $payload['found'] !== $expected) {
                 throw new RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            if ($expected > $perPage * self::MAX_CANDIDATE_PAGES) {
+                throw new RuntimeException('Typesense candidate page budget exceeded.');
             }
 
             $pageIds = $this->extractIds($payload);
@@ -92,6 +98,8 @@ final class ScoutRawHitExtractor
                 return array_values($ids);
             }
         }
+
+        throw new RuntimeException('Typesense candidate page budget exceeded.');
     }
 
     private function extractHitId(mixed $hit): ?string

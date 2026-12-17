@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import '../../vendor/livewire/flux/dist/flux.css';
+@import '../../vendor/filament/schemas/resources/css/index.css';
+@import '../../public/css/filament/filament/app.css';
+@import './shared.css';
+
+@source '../../vendor/filament/**/*.blade.php';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/livewire/flux/stubs/resources/views/flux/**/*.blade.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';

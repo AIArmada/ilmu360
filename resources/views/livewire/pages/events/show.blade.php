@@ -1,7 +1,3 @@
-@push('head')
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
-@endpush
-
 @section('title', $event->title.' - '.config('app.name'))
 @section('meta_description', Str::limit($event->description_text !== '' ? $event->description_text : __('Lihat masa, lokasi, penceramah, dan maklumat pendaftaran untuk majlis ilmu ini di :app.', ['app' => config('app.name')]), 160))
 @section('meta_og_type', 'event')
@@ -33,7 +29,7 @@
     $eventLocation = $detail->primaryLocationFor($event);
     $locationVenue = $eventLocation?->relationLoaded('venue') ? $eventLocation->venue : null;
     $scopedVenueName = app(\App\Features\Events\Support\VenueAddressResolver::class)->nameForVenueId($eventLocation?->venue_id);
-    $locationSpace = $eventLocation?->relationLoaded('venueSpace') ? $eventLocation->venueSpace : null;
+    $locationSpaceName = $detail->spaceLabel($eventLocation);
     $primaryAddress = $eventLocation?->primaryAddress()
         ?? app(\App\Features\Events\Support\VenueAddressResolver::class)->forVenueId($eventLocation?->venue_id)
         ?? $event->resolvedLocationAddress();
@@ -111,7 +107,7 @@
         && $organizerAddress !== null
         && (string) $organizerAddress->getKey() === (string) $primaryAddress->getKey();
     $placeTitle = $locationIsOrganizer ? $organizer->name : $venueDisplayName;
-    $placeSpace = $locationSpace && $locationSpace->name !== $placeTitle ? $locationSpace->name : null;
+    $placeSpace = $locationSpaceName && $locationSpaceName !== $placeTitle ? $locationSpaceName : null;
 
     // The place card is the reader's visual anchor for "where is this?".
     // Prefer the actual venue/institution image, then the matching placeholder:

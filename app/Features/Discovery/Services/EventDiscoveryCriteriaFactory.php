@@ -11,9 +11,11 @@ use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Platform\Location\SpatialAddressQuery;
+use App\Platform\Search\DiscoveryPageBounds;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder
 {
@@ -34,6 +36,18 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         ?float $radiusKm = null,
         ?int $page = null,
     ): EventDiscoveryCriteria {
+        if ($text !== null && mb_strlen($text) > 255) {
+            throw ValidationException::withMessages(['search' => 'Search must not exceed 255 characters.']);
+        }
+
+        foreach (['area_assignments', 'person_ids', 'reference_ids', 'reference_author_search', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids', 'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'event_category_ids', 'language_codes', 'event_format', 'age_group', 'key_person_roles'] as $key) {
+            if (is_array($filters[$key] ?? null) && count($filters[$key]) > 50) {
+                throw ValidationException::withMessages([$key => 'Select no more than 50 filter values.']);
+            }
+        }
+
+        $perPage = clamp($perPage, 1, 50);
+        $page = DiscoveryPageBounds::validate($page ?? Paginator::resolveCurrentPage(), $perPage);
         $normalizedFilters = $this->normalizeFilters($filters);
         $normalizedText = $this->normalizeText($text);
         $startsAfter = $this->parseDate($normalizedFilters['starts_after'] ?? null, false);
@@ -65,10 +79,14 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             ]),
             latitude: $latitude,
             longitude: $longitude,
-            radiusKm: $radiusKm,
-            page: max(1, $page ?? Paginator::resolveCurrentPage()),
+            radiusKm: $radiusKm === null ? null : clamp($radiusKm, 1.0, 1000.0),
+            page: $page,
             perPage: $perPage,
-            requiresDatabaseFiltering: $this->requiresDatabaseFiltering($normalizedFilters),
+            requiresDatabaseFiltering: $normalizedText === null
+                || $sort !== 'relevance'
+                || $normalizedFilters !== []
+                || $latitude !== null
+                || $longitude !== null,
             filters: $normalizedFilters,
         );
     }
@@ -221,32 +239,5 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         $date = UserDateTimeFormatter::parseUserDateToUtc($value, $endOfDay);
 
         return $date instanceof CarbonImmutable ? $date : ($date?->toImmutable());
-    }
-
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    private function requiresDatabaseFiltering(array $filters): bool
-    {
-        return $this->arrayValue($filters['prayer_time'] ?? null) !== []
-            || array_key_exists('matching_event_id', $filters)
-            || $this->uuidList($filters['saved_event_ids'] ?? null) !== []
-            || $this->uuidList($filters['going_event_ids'] ?? null) !== []
-            || $this->arrayValue($filters['reference_author_search'] ?? null) !== []
-            || $this->normalizeText($filters['person_in_charge_search'] ?? null) !== null
-            || $this->normalizeText($filters['person_name_search'] ?? null) !== null
-            || $this->normalizeText($filters['starts_time_from'] ?? null) !== null
-            || $this->normalizeText($filters['starts_time_until'] ?? null) !== null
-            || filled($filters['venue_id'] ?? null)
-            || $this->spatialAddressQuery->parseBoundingBox($filters['bbox'] ?? null) !== null
-            || $this->spatialAddressQuery->normalizePolygonWkt($filters['polygon'] ?? null) !== null;
-    }
-
-    /**
-     * @return list<mixed>
-     */
-    private function arrayValue(mixed $value): array
-    {
-        return is_array($value) ? array_values($value) : ($value === null ? [] : [$value]);
     }
 }

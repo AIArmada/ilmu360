@@ -12,6 +12,7 @@ use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
 
 final readonly class SpatialAddressQuery
@@ -347,6 +348,34 @@ final readonly class SpatialAddressQuery
         string $institutionMorphType,
         ?array $columns = null,
     ): void {
+        $this->applyNearbyOwnerDistance(
+            $query->getQuery(),
+            $lat,
+            $lng,
+            $radiusKm,
+            $eventsTable,
+            $effectiveVenueSql,
+            $venueExistsSql,
+            $venueMorphType,
+            $institutionMorphType,
+            $columns ?? ["{$eventsTable}.*"],
+        );
+        $query->orderBy('distance_km');
+    }
+
+    /** @param list<string> $columns */
+    public function applyNearbyOwnerDistance(
+        QueryBuilder $query,
+        float $lat,
+        float $lng,
+        int $radiusKm,
+        string $eventsTable,
+        Expression $effectiveVenueSql,
+        Expression $venueExistsSql,
+        string $venueMorphType,
+        string $institutionMorphType,
+        array $columns,
+    ): void {
         SpatialLocation::validateCoordinates($lat, $lng);
 
         $radiusKm = max(1, $radiusKm);
@@ -354,39 +383,35 @@ final readonly class SpatialAddressQuery
         $addressesTable = AddressingTableResolver::resolve('addresses');
         $institutionIdExpression = "{$eventsTable}.institution_id";
         $connection = $query->getConnection();
-        $grammar = $query->getQuery()->getGrammar();
+        $grammar = $query->getGrammar();
 
         if ($this->isPostgisActive()) {
-            $nearbyOwners = $connection->table("{$addressesTable} as nearby_addresses")
-                ->join("{$addressablesTable} as nearby_addressables", 'nearby_addressables.address_id', '=', 'nearby_addresses.id')
+            $effectiveOwner = $query->newQuery()
+                ->select(SpatialAddressSql::effectiveVenueSelect($effectiveVenueSql, $grammar))
+                ->addSelect(SpatialAddressSql::effectiveOwnerIdSelect($effectiveVenueSql, $eventsTable, $grammar))
+                ->addSelect(SpatialAddressSql::effectiveOwnerTypeSelect($effectiveVenueSql, $grammar))
+                ->addBinding([$institutionMorphType, $venueMorphType], 'select')
+                ->offset(0);
+
+            $ownerDistance = $connection->table("{$addressablesTable} as nearby_addressables")
+                ->join("{$addressesTable} as nearby_addresses", 'nearby_addresses.id', '=', 'nearby_addressables.address_id')
+                ->whereColumn('nearby_addressables.addressable_id', 'nearby_effective_owner.owner_id')
+                ->whereColumn('nearby_addressables.addressable_type', 'nearby_effective_owner.owner_type')
                 ->where('nearby_addressables.is_primary', true)
-                ->whereIn('nearby_addressables.addressable_type', [$venueMorphType, $institutionMorphType])
                 ->whereNotNull('nearby_addresses.location')
                 ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
-                ->select('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type')
-                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) / 1000.0 as distance_km', [$lng, $lat])
-                ->groupBy('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type');
-
-            $venue = $effectiveVenueSql->getValue($grammar);
-            $venueExists = $venueExistsSql->getValue($grammar);
+                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat])
+                ->havingRaw('count(*) > 0');
 
             $query
-                ->joinSub($nearbyOwners, 'nearby_owners', function ($join) use ($venue, $venueExists, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
-                    $join->where(function ($owners) use ($venue, $venueExists, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
-                        $owners->where(function ($institution) use ($venue, $institutionIdExpression, $institutionMorphType): void {
-                            $institution->whereRaw("({$venue}) is null")
-                                ->where('nearby_owners.addressable_type', $institutionMorphType)
-                                ->whereColumn('nearby_owners.addressable_id', $institutionIdExpression);
-                        })->orWhere(function ($venueOwner) use ($venue, $venueExists, $venueMorphType): void {
-                            $venueOwner->whereRaw($venueExists)
-                                ->where('nearby_owners.addressable_type', $venueMorphType)
-                                ->whereRaw("nearby_owners.addressable_id = ({$venue})");
-                        });
-                    });
+                ->joinLateral($effectiveOwner, 'nearby_effective_owner')
+                ->joinLateral($ownerDistance, 'nearby_owners')
+                ->where(function ($owner) use ($venueExistsSql): void {
+                    $owner->whereNull('nearby_effective_owner.venue_id')
+                        ->orWhereRaw($venueExistsSql);
                 })
-                ->select($columns ?? ["{$eventsTable}.*"])
-                ->addSelect('nearby_owners.distance_km')
-                ->orderBy('distance_km', 'asc');
+                ->select($columns)
+                ->addSelect('nearby_owners.distance_km');
 
             return;
         }
@@ -415,20 +440,19 @@ final readonly class SpatialAddressQuery
             ->whereNotNull($longitudeExpression)
             ->whereRaw(SpatialAddressSql::coordinateBounds($latitudeExpression), [$box['min_lat'], $box['max_lat']])
             ->whereRaw(SpatialAddressSql::coordinateBounds($longitudeExpression), [$box['min_lng'], $box['max_lng']])
-            ->select($columns ?? ["{$eventsTable}.*"])
+            ->select($columns)
             ->addSelect(SpatialAddressSql::eventHaversineDistance($latitudeExpression, $longitudeExpression))
-            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression), [...$distanceBindings, $radiusKm])
-            ->orderBy('distance_km', 'asc');
-        $query->getQuery()->addBinding($distanceBindings, 'select');
+            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression), [...$distanceBindings, $radiusKm]);
+        $query->addBinding($distanceBindings, 'select');
     }
 
     /**
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>|QueryBuilder  $query
      */
     public function applyEventWithinBounds(
-        Builder $query,
+        Builder|QueryBuilder $query,
         float $west,
         float $south,
         float $east,
@@ -470,10 +494,10 @@ final readonly class SpatialAddressQuery
     /**
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>|QueryBuilder  $query
      */
     public function applyEventWithinPolygon(
-        Builder $query,
+        Builder|QueryBuilder $query,
         string $wkt,
         string $eventsTable,
         Expression $effectiveVenueSql,
@@ -535,11 +559,11 @@ final readonly class SpatialAddressQuery
     /**
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
-     * @param  \Closure(\Illuminate\Database\Query\Builder): void  $constrainAddress
+     * @param  Builder<TModel>|QueryBuilder  $query
+     * @param  \Closure(QueryBuilder): void  $constrainAddress
      */
     private function applyEventDualOwnerExists(
-        Builder $query,
+        Builder|QueryBuilder $query,
         string $eventsTable,
         Expression $effectiveVenueSql,
         Expression $venueExistsSql,
@@ -549,7 +573,7 @@ final readonly class SpatialAddressQuery
         string $addressesTable,
         \Closure $constrainAddress,
     ): void {
-        $query->where(function (Builder $spatialQuery) use (
+        $query->where(function (Builder|QueryBuilder $spatialQuery) use (
             $eventsTable,
             $effectiveVenueSql,
             $venueExistsSql,
@@ -560,7 +584,7 @@ final readonly class SpatialAddressQuery
             $constrainAddress,
         ): void {
             $spatialQuery
-                ->where(function (Builder $venueBranch) use (
+                ->where(function (Builder|QueryBuilder $venueBranch) use (
                     $effectiveVenueSql,
                     $venueExistsSql,
                     $venueMorphType,
@@ -583,7 +607,7 @@ final readonly class SpatialAddressQuery
                             $constrainAddress($subQuery);
                         });
                 })
-                ->orWhere(function (Builder $institutionBranch) use (
+                ->orWhere(function (Builder|QueryBuilder $institutionBranch) use (
                     $eventsTable,
                     $effectiveVenueSql,
                     $institutionMorphType,

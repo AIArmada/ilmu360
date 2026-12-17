@@ -50,6 +50,8 @@ return new class extends Migration
 
         DB::statement('CREATE INDEX IF NOT EXISTS institutions_name_trgm_idx ON institutions USING gin (name gin_trgm_ops)');
 
+        DB::statement('CREATE INDEX IF NOT EXISTS institutions_md5_rank_idx ON institutions ((md5(id::text) COLLATE "C"), id)');
+
         DB::statement('CREATE UNIQUE INDEX institutions_source_external_ref_unique ON institutions (source, external_ref) WHERE source IS NOT NULL AND external_ref IS NOT NULL');
 
         Schema::create('institution_import_exclusions', function (Blueprint $table) {

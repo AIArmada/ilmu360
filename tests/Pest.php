@@ -133,6 +133,19 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
 */
 
 $committedDatabaseTests = [
+    __DIR__.'/Feature/Laravel13CacheSerializationTest.php',
+    __DIR__.'/Feature/PersonContributionOptimizationTest.php',
+    __DIR__.'/Feature/PersonSearchCacheTest.php',
+    __DIR__.'/Feature/SecurityHardeningRegressionTest.php',
+    __DIR__.'/Feature/SubmitEventInstitutionOptionsCacheTest.php',
+    __DIR__.'/Feature/SearchCircuitBreakerTest.php',
+    __DIR__.'/Feature/Slice2CacheAndSearchTest.php',
+    __DIR__.'/Feature/PublicListingCacheInvalidationTest.php',
+    __DIR__.'/Feature/EventSearchTest.php',
+    __DIR__.'/Feature/DiscoveryCacheRefactoringTest.php',
+    __DIR__.'/Feature/DiscoveryLockOrderingTest.php',
+    __DIR__.'/Browser/PlaywrightSmokeTest.php',
+    __DIR__.'/Feature/Wave2InfrastructureTest.php',
     __DIR__.'/Feature/AiBudgetPolicyTest.php',
     __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
     __DIR__.'/Feature/InstitutionCommittedSlugTest.php',
@@ -161,66 +174,71 @@ pest()->in(...$databaseFreeTests)->beforeEach(function (): void {
 // Tier 3: committed-state integration with native truncation and reseeding.
 pest()->use(DatabaseTruncation::class, SeedsTestBaseline::class)->in(...$committedDatabaseTests);
 pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in(
-    'Browser',
-    ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests, $databaseFreeTests)),
+    ...array_values(array_diff(
+        [...(glob(__DIR__.'/Feature/*') ?: []), ...(glob(__DIR__.'/Browser/*') ?: [])],
+        $committedDatabaseTests,
+        $databaseFreeTests,
+    )),
 );
 
 // Tier 4: existing real-driver group and Browser partition retain their proofs.
 
-pest()->extend(TestCase::class)
-    ->beforeEach(function () {
-        static $livewireOwnerContextListenersRegistered = false;
+pest()->extend(TestCase::class)->in('Feature', 'Browser');
 
-        PreventRequestForgery::except('*');
+pest()->beforeEach(function () {
+    static $livewireOwnerContextListenersRegistered = false;
 
-        setPermissionsTeamId(null);
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-        OwnerContext::setForRequest(null);
+    PreventRequestForgery::except('*');
 
-        if (! $livewireOwnerContextListenersRegistered) {
-            Livewire::listen('pre-mount', static function (mixed ...$_): void {
-                ensureTestLivewireOwnerContext();
-            });
-            Livewire::listen('mount', static function (mixed ...$_): void {
-                ensureTestLivewireOwnerContext();
-            });
-            Livewire::listen('hydrate', static function (mixed ...$_): void {
-                ensureTestLivewireOwnerContext();
-            });
+    setPermissionsTeamId(null);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    OwnerContext::setForRequest(null);
 
-            $livewireOwnerContextListenersRegistered = true;
-        }
+    if (! $livewireOwnerContextListenersRegistered) {
+        Livewire::listen('pre-mount', static function (mixed ...$_): void {
+            ensureTestLivewireOwnerContext();
+        });
+        Livewire::listen('mount', static function (mixed ...$_): void {
+            ensureTestLivewireOwnerContext();
+        });
+        Livewire::listen('hydrate', static function (mixed ...$_): void {
+            ensureTestLivewireOwnerContext();
+        });
 
-        $compiledViewPath = storage_path('framework/views/testing_'.ParallelTesting::token());
-        $mediaTemporaryPath = storage_path('media-library/temp/testing_'.ParallelTesting::token());
+        $livewireOwnerContextListenersRegistered = true;
+    }
 
-        File::ensureDirectoryExists($compiledViewPath);
-        File::ensureDirectoryExists($mediaTemporaryPath);
-        config()->set('view.compiled', $compiledViewPath);
-        config()->set('media-library.temporary_directory_path', $mediaTemporaryPath);
-        // Optimizer binaries add per-conversion process overhead in tests and
-        // no test asserts optimizer output.
-        config()->set('media-library.image_optimizers', []);
+    $compiledViewPath = storage_path('framework/views/testing_'.ParallelTesting::token());
+    $mediaTemporaryPath = storage_path('media-library/temp/testing_'.ParallelTesting::token());
 
-        if (app()->resolved('blade.compiler')) {
-            $compiler = app('blade.compiler');
+    File::ensureDirectoryExists($compiledViewPath);
+    File::ensureDirectoryExists($mediaTemporaryPath);
+    config()->set('view.compiled', $compiledViewPath);
+    config()->set('media-library.temporary_directory_path', $mediaTemporaryPath);
+    // Optimizer binaries add per-conversion process overhead in tests and
+    // no test asserts optimizer output.
+    config()->set('media-library.image_optimizers', []);
 
-            (function () use ($compiledViewPath): void {
-                $this->cachePath = $compiledViewPath;
-            })->bindTo($compiler, $compiler)();
-        }
+    if (app()->resolved('blade.compiler')) {
+        $compiler = app('blade.compiler');
 
-        config()->set('services.turnstile.enabled', false);
-        config()->set('services.turnstile.site_key');
-        config()->set('services.turnstile.secret_key');
-        config()->set('services.turnstile.expected_action', 'submit_event');
-        config()->set('services.turnstile.hostnames', ['ilmu360.test']);
+        (function () use ($compiledViewPath): void {
+            $this->cachePath = $compiledViewPath;
+        })->bindTo($compiler, $compiler)();
+    }
 
-        // Bust submission option and default listing caches to prevent stale data in tests
-        app(EventSubmissionOptionsCache::class)->invalidate();
-        app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
-    })
-    ->in('Feature', 'Browser');
+    config()->set('services.turnstile.enabled', false);
+    config()->set('services.turnstile.site_key');
+    config()->set('services.turnstile.secret_key');
+    config()->set('services.turnstile.expected_action', 'submit_event');
+    config()->set('services.turnstile.hostnames', ['ilmu360.test']);
+
+    // Bust submission option and default listing caches to prevent stale data in tests.
+    // Skipped on the database-free partition, where generation writes would execute SQL.
+    app(EventSubmissionOptionsCache::class)->invalidate();
+    app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
+})
+    ->in(...array_merge(array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $databaseFreeTests)), ['Browser']));
 
 pest()->group('real-driver')->in(
     'Feature/DonationChannelDefaultPostgresRaceTest.php',

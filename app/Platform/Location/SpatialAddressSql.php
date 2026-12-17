@@ -18,17 +18,34 @@ final readonly class SpatialAddressSql implements Expression
         return $this->sql;
     }
 
+    public static function effectiveVenueSelect(Expression $venue, Grammar $grammar): self
+    {
+        return new self('('.$venue->getValue($grammar).') as venue_id');
+    }
+
+    public static function effectiveOwnerIdSelect(Expression $venue, string $eventsTable, Grammar $grammar): self
+    {
+        $eventsTable = self::identifier($eventsTable);
+
+        return new self('coalesce(('.$venue->getValue($grammar).'), '.$eventsTable.'.institution_id) as owner_id');
+    }
+
+    public static function effectiveOwnerTypeSelect(Expression $venue, Grammar $grammar): self
+    {
+        return new self('case when ('.$venue->getValue($grammar).') is null then ? else ? end as owner_type');
+    }
+
     public static function postgisWithin(string $alias): self
     {
         $alias = self::identifier($alias);
 
-        return new self("ST_DWithin({$alias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)");
+        return new self("ST_DWithin({$alias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, false)");
     }
 
     public static function postgisDistance(string $alias, bool $nullable = false): self
     {
         $alias = self::identifier($alias);
-        $distance = "(ST_Distance({$alias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)";
+        $distance = "(ST_Distance({$alias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false) / 1000.0)";
 
         return new self(($nullable ? "case when {$alias}.location is not null then {$distance} end" : $distance).' as distance_km');
     }

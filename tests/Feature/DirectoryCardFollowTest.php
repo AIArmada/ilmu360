@@ -4,8 +4,11 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Enums\FollowStatus;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use App\Features\Engagement\Api\EngagementSubjectType;
+use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
@@ -141,3 +144,53 @@ it('reverses a directory card follow outcome with the typed metadata shape', fun
         ->and(ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->count())->toBe(1)
         ->and(Follow::query()->whereKey($follow->getKey())->value('status'))->toBe(FollowStatus::Active);
 });
+
+it('keeps global directory follow state isolated from owner-specific and other-account follows', function (string $type, string $page, EngagementSubjectType $subjectType): void {
+    $account = User::factory()->create();
+    $otherAccount = User::factory()->create();
+    $owner = User::factory()->create();
+    $globalSubject = directoryFollowSubject($type);
+    $ownedSubject = directoryFollowSubject($type);
+    $otherSubject = directoryFollowSubject($type);
+
+    config()->set([
+        'engagement.owner.enabled' => true,
+        'engagement.owner.include_global' => true,
+        'engagement.owner.auto_assign_on_create' => true,
+    ]);
+
+    $createFollow = static function (User $actor, Institution|Person|Reference $subject): void {
+        Follow::factory()->create([
+            'follower_type' => $actor->getMorphClass(),
+            'follower_id' => $actor->getKey(),
+            'followable_type' => $subject->getMorphClass(),
+            'followable_id' => $subject->getKey(),
+        ]);
+    };
+
+    OwnerContext::withOwner(null, function () use ($createFollow, $account, $globalSubject, $otherAccount, $otherSubject): void {
+        $createFollow($account, $globalSubject);
+        $createFollow($otherAccount, $otherSubject);
+    });
+    OwnerContext::withOwner($owner, function () use ($createFollow, $account, $ownedSubject, $subjectType, $globalSubject, $owner): void {
+        $createFollow($account, $ownedSubject);
+        $reader = app(SubjectFollows::class);
+
+        expect($reader->followedSubjectIds((string) $account->getKey(), $subjectType))
+            ->toContain((string) $ownedSubject->getKey());
+
+        $globalIds = OwnerContext::withOwner(null, fn (): array => $reader->followedSubjectIds((string) $account->getKey(), $subjectType));
+
+        expect($globalIds)->toBe([(string) $globalSubject->getKey()])
+            ->and(OwnerContext::resolve()?->is($owner))->toBeTrue();
+    });
+
+    Livewire::actingAs($account)->test($page)
+        ->set('followed_only', true)
+        ->assertSee((string) $globalSubject->name)
+        ->assertDontSee((string) $ownedSubject->name)
+        ->assertDontSee((string) $otherSubject->name);
+})->with([
+    ['institution', 'pages.institutions.index', EngagementSubjectType::Institution],
+    ['person', 'pages.persons.index', EngagementSubjectType::Person],
+]);

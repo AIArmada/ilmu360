@@ -31,13 +31,6 @@ use App\Platform\Mcp\McpSurfaceRegistry;
 use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Contracts\AddressCatalogEffects;
 
-/**
- * Discovery owns the public search-filter normalization, validation and
- * catalog rules, plus cache invalidation orchestration through its public Api.
- * Cross-feature model hydration remains a root integration concern until it
- * can be decoupled behind explicit read-side public boundaries.
- * No database tables or cache stores are newly claimed by this module.
- */
 class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void

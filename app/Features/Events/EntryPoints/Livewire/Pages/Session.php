@@ -20,7 +20,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 #[Title('Maklumat Sesi')]
 class Session extends Occurrence
 {
