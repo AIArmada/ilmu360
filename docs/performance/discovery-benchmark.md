@@ -34,7 +34,7 @@ FrankenPHP binary and workload:
 
 The final hosted gate requires `release_evidence_valid`. The exact historical
 comparator may be marked unavailable for a narrowly scoped execution
-deadline, never for an unexplained transport failure. Policy v10
+deadline, never for an unexplained transport failure. Policy v11
 recognizes the existing request-correlated PostgreSQL statement timeout
 (HTTP 500, configured 25-second statement timeout, independently matching
 PostgreSQL and application logs) and, only on Growth's observed historical
@@ -72,7 +72,10 @@ timing and payload evidence. Every statement timeout, including first pass, must
 independent PostgreSQL ERROR/STATEMENT pair matching its SQL shape and
 access timestamp within two seconds. Unrelated cancellations and reuse of
 the same cancellation across requests are rejected. Complete
-reports containing contradictory failure records are rejected. No generic
+reports containing contradictory failure records are rejected. All measured
+GETs require a direct HTTP 200, nonempty response and valid timing evidence:
+redirects are not followed, and the minimum successful response size is
+retained and validated for complete and partial reports. No generic
 concurrent failures or concurrent PHP timeouts
 are exempted. This is partial historical comparison, not a complete
 comparator certification. Malformed, forged, missing, unrelated HTTP failures, untyped transport

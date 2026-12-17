@@ -235,6 +235,7 @@ def release_report(latency, revision, tier="baseline"):
         "p95_ms": latency,
         "p99_ms": latency,
         "ttfb_p95_ms": latency,
+        "wire_body_bytes_min": 100,
     }
     first_pass = {
         name: {
@@ -245,6 +246,7 @@ def release_report(latency, revision, tier="baseline"):
             "p95_ms": latency,
             "p99_ms": latency,
             "ttfb_p95_ms": latency,
+            "wire_body_bytes_min": 100,
         }
         for name in summary.EXPECTED_SCENARIOS
     }
@@ -417,10 +419,47 @@ class BenchmarkTest(unittest.TestCase):
         response.__enter__.return_value = response
         response.status = 200
         response.read.side_effect = http.client.IncompleteRead(b"partial", 7)
-        with patch.object(benchmark.urllib.request, "urlopen", return_value=response):
+        with patch.object(benchmark.DIRECT_HTTP, "open", return_value=response):
             result = benchmark.request("http://127.0.0.1", {"id": "test", "path": "/", "query": {}}, 1)
         self.assertEqual(result["status"], 0)
         self.assertEqual(benchmark.summarize([result])["test"]["errors"], 1)
+
+    def test_redirect_and_empty_response_are_not_success(self):
+        handler = benchmark.DirectResponseHandler()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "/"))
+        redirect = benchmark.urllib.error.HTTPError("http://127.0.0.1/test", 302, "Found", {}, None)
+        case = {"id": "test", "path": "/test", "query": {}}
+        with patch.object(benchmark.DIRECT_HTTP, "open", side_effect=redirect):
+            result = benchmark.request("http://127.0.0.1", case, 1)
+        self.assertEqual(result["status"], 302)
+        self.assertFalse(benchmark.successful_response(result))
+
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.headers = {}
+        response.read.return_value = b""
+        with patch.object(benchmark.DIRECT_HTTP, "open", return_value=response):
+            result = benchmark.request("http://127.0.0.1", case, 1)
+        self.assertEqual(result["status"], 200)
+        self.assertEqual(result["error"], "EmptyResponse")
+        self.assertFalse(benchmark.successful_response(result))
+        aggregate = benchmark.summarize([result])["test"]
+        self.assertEqual(aggregate["errors"], 1)
+        self.assertIsNone(aggregate["wire_body_bytes_min"])
+        response.read.return_value = b"valid content"
+        with patch.object(benchmark.DIRECT_HTTP, "open", return_value=response):
+            result = benchmark.request("http://127.0.0.1", case, 1)
+        self.assertTrue(benchmark.successful_response(result))
+        self.assertEqual(benchmark.summarize([result])["test"]["wire_body_bytes_min"], 13)
+
+    def test_complete_and_partial_reports_reject_empty_success_payloads(self):
+        complete = release_report(100, BASE_REV)
+        complete["concurrent"]["homepage"]["wire_body_bytes_min"] = 0
+        self.assertTrue(any("response evidence" in error for error in summary._complete_trial_errors(complete, "baseline")))
+        partial = timeout_report()
+        partial["concurrent"]["homepage"]["wire_body_bytes_min"] = 0
+        self.assertFalse(schedule_evidence.classify_workload_timeout(partial, timeout_server_log(), TIMEOUT_LOG)["eligible"])
 
     def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True, fail_concurrent=False, diagnose=False):
         with tempfile.TemporaryDirectory() as directory:

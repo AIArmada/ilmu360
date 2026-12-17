@@ -156,6 +156,8 @@ def _complete_trial_errors(report, label):
                     or type(row.get("requests")) is not int or row["requests"] != expected
                     or row.get("status_counts") != {"200": expected}):
                 errors.append(f"{label}: {group}/{name} invalid HTTP evidence")
+            if (type(row.get("wire_body_bytes_min")) is not int or row["wire_body_bytes_min"] <= 0):
+                errors.append(f"{label}: {group}/{name} missing nonempty response evidence")
             if group == "concurrent" and (not _finite(row.get("p95_ms")) or not _finite(row.get("ttfb_p95_ms"))):
                 errors.append(f"{label}: {group}/{name} invalid latency metric")
     return errors

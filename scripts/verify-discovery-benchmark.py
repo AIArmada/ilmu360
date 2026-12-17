@@ -505,7 +505,9 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
                 if (not isinstance(row, dict) or type(row.get("requests")) is not int or row["requests"] != count
                         or type(row.get("errors")) is not int or row["errors"] != failed
                         or row.get("status_counts") != statuses or row.get("schedule_content") != content
-                        or (count > failed and any(not _finite(row.get(metric)) for metric in ("p95_ms", "ttfb_p95_ms")))):
+                        or (count > failed and (any(not _finite(row.get(metric)) for metric in ("p95_ms", "ttfb_p95_ms"))
+                                               or type(row.get("wire_body_bytes_min")) is not int or row["wire_body_bytes_min"] <= 0))
+                        or (count == failed and row.get("wire_body_bytes_min") is not None)):
                     errors.append(f"Invalid comparator HTTP evidence for {group}/{name}")
     workload = report.get("mixed_workload")
     batches = POLICY["RELEASE_WRITE_BATCHES"]

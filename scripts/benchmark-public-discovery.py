@@ -53,6 +53,27 @@ def schedule_content(body, encoding):
     return "valid"
 
 
+class DirectResponseHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+DIRECT_HTTP = urllib.request.build_opener(DirectResponseHandler())
+
+
+def successful_response(sample):
+    elapsed = sample.get("elapsed_ms")
+    ttfb = sample.get("ttfb_ms")
+    size = sample.get("wire_body_bytes")
+    return (
+        type(sample.get("status")) is int and sample["status"] == 200
+        and sample.get("error") is None
+        and type(elapsed) in (int, float) and math.isfinite(elapsed) and elapsed >= 0
+        and type(ttfb) in (int, float) and math.isfinite(ttfb) and 0 <= ttfb <= elapsed
+        and type(size) is int and size > 0
+    )
+
+
 def request(base_url, case, timeout):
     url = base_url + case_path(case)
     started = time.perf_counter()
@@ -67,12 +88,14 @@ def request(base_url, case, timeout):
         if case.get("request_id"):
             headers["X-Discovery-Request-Id"] = case["request_id"]
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with DIRECT_HTTP.open(req, timeout=timeout) as response:
             ttfb = (time.perf_counter() - started) * 1000
             body = response.read()
             size = len(body)
             status = response.status
             encoding = response.headers.get("Content-Encoding", "")
+            if status == 200 and not body:
+                failure = "EmptyResponse"
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
@@ -115,7 +138,7 @@ def summarize(samples):
         grouped.setdefault(sample["case"], []).append(sample)
     result = {}
     for case, rows in grouped.items():
-        successful = [r for r in rows if 200 <= r["status"] < 300]
+        successful = [r for r in rows if successful_response(r)]
         latencies = [r["elapsed_ms"] for r in successful]
         result[case] = {
             "requests": len(rows),
@@ -125,6 +148,7 @@ def summarize(samples):
             "p95_ms": percentile(latencies, .95),
             "p99_ms": percentile(latencies, .99),
             "ttfb_p95_ms": percentile([r["ttfb_ms"] for r in successful if r["ttfb_ms"] is not None], .95),
+            "wire_body_bytes_min": min((r["wire_body_bytes"] for r in successful), default=None),
             "wire_body_bytes_p95": percentile([r["wire_body_bytes"] for r in successful], .95),
             "schedule_content": {value: sum(r.get("schedule_content") == value for r in rows)
                                  for value in ("valid", "invalid", "empty")} if case.startswith("majlis-") else None,
@@ -159,7 +183,7 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--confirm-disposable-environment", action="store_true", required=True)
     parser.add_argument("--diagnose-first-pass-errors", action="store_true", help="Finish the single diagnostic first pass after an HTTP failure; never begin concurrent work on a failed first pass.")
-    parser.add_argument("--comparator-server-log", type=Path, help="Continue the pinned comparator after only a proven, request-scoped first-pass execution timeout.")
+    parser.add_argument("--comparator-server-log", type=Path, help="Continue the pinned comparator after only a proven, request-scoped execution timeout.")
     parser.add_argument("--requests-per-case", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=15)
@@ -199,9 +223,6 @@ def main():
     deadline = time.monotonic() + args.duration_limit
     expected = len(cases) * args.requests_per_case
     failure = None
-
-    def successful(sample):
-        return sample["status"] == 200
 
     def announce(phase, sample=None):
         detail = "" if sample is None else f" case={sample['case']} status={sample['status']} elapsed_ms={sample['elapsed_ms']:.1f} error={sample.get('error')}"
@@ -252,10 +273,10 @@ def main():
             start = len(args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines())
         response_timeout = verifier["comparator_response_timeout"](case["id"], args.tier, args.timeout) if verifier is not None else args.timeout
         sample = request(base_url, dict(case, request_id=request_id) if request_id else case, response_timeout)
-        late_success = response_timeout > args.timeout and successful(sample) and sample["elapsed_ms"] > args.timeout * 1000
+        late_success = response_timeout > args.timeout and successful_response(sample) and sample["elapsed_ms"] > args.timeout * 1000
         first_pass.append(sample)
         announce("first_pass", sample)
-        if not successful(sample) or late_success:
+        if not successful_response(sample) or late_success:
             first_pass_failures.append(sample)
             record = None
             if verifier is not None and verifier["eligible_timeout_sample"](sample, args.tier, args.timeout):
@@ -297,7 +318,7 @@ def main():
                     batch = [dict(case, request_id=uuid.uuid4().hex, benchmark_phase="concurrent") for case in batch]
                 results = list(executor.map(lambda case: request(base_url, case, args.timeout), batch))
                 samples.extend(results)
-                failed = [sample for sample in results if not successful(sample)]
+                failed = [sample for sample in results if not successful_response(sample)]
                 if failed:
                     record = None
                     if verifier is not None and len(failed) == 1 and verifier["eligible_timeout_sample"](failed[0], args.tier, args.timeout):
