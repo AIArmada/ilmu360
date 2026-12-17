@@ -763,7 +763,8 @@ it('paginates fuzzy occurrences in PostgreSQL after applying temporal and visibi
     }
 
     expect($fuzzyQueries)->toHaveCount(1)
-        ->and($fuzzyQueries->first())->toContain('count(*) over () as matching_total');
+        ->and($fuzzyQueries->first())->toContain('with matching as materialized')
+        ->and($fuzzyQueries->first())->toContain('count(*) as matching_total');
 
     $second = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 2, 1);
     $empty = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 3, 1);
@@ -1151,6 +1152,7 @@ it('shares the exact total and earliest expiry across unfiltered schedule pages 
     try {
         $page = $reader->paginatePublicScheduleOccurrences(null, $filters, 1, 1);
         $next = $reader->paginatePublicScheduleOccurrences(null, $filters, 2, 1);
+        $empty = $reader->paginatePublicScheduleOccurrences(null, $filters, 3, 1);
         $queries = collect(DB::getQueryLog())->pluck('query')
             ->filter(static fn (string $sql): bool => str_contains($sql, 'from "event_occurrences" as "occ"'))
             ->implode("\n");
@@ -1158,8 +1160,6 @@ it('shares the exact total and earliest expiry across unfiltered schedule pages 
         DB::disableQueryLog();
         DB::flushQueryLog();
     }
-
-    $empty = $reader->paginatePublicScheduleOccurrences(null, $filters, 3, 1);
 
     expect($page['total'])->toBe(2)
         ->and($next['total'])->toBe(2)
@@ -1170,8 +1170,9 @@ it('shares the exact total and earliest expiry across unfiltered schedule pages 
         ->and($empty['rows'])->toBeEmpty()
         ->and($empty['total'])->toBe(2)
         ->and($empty['valid_until'])->toBe(now()->addDays(3)->timestamp)
-        ->and(substr_count($queries, 'count(*) over () as matching_total'))->toBe(2)
-        ->and(substr_count($queries, 'over () as valid_until'))->toBe(2)
+        ->and(substr_count($queries, 'with matching as materialized'))->toBe(3)
+        ->and(substr_count($queries, 'count(*) as matching_total'))->toBe(3)
+        ->and(substr_count($queries, 'min(floor(extract(epoch from end_at))::bigint) as valid_until'))->toBe(3)
         ->and($queries)->not->toContain('count(*) as "aggregate"');
 });
 

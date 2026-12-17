@@ -207,6 +207,17 @@ final readonly class EventScheduleOccurrencePaginator
 
         $trackBoundary = $timeScope === 'upcoming';
         $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
+
+        if ($trackBoundary && in_array($sort, ['time', 'distance'], true)) {
+            return $this->paginateUpcomingChronological(
+                $occurrenceQuery,
+                $page,
+                $perPage,
+                $latitude !== null && $longitude !== null,
+                $latitude !== null && $longitude !== null && $sort === 'distance',
+            );
+        }
+
         $pageQuery = (clone $occurrenceQuery)->forPage($page, $perPage);
 
         $pageQuery->selectRaw('count(*) over () as matching_total');
@@ -244,6 +255,57 @@ final readonly class EventScheduleOccurrencePaginator
                 ->all()),
             'total' => $total,
             'valid_until' => $validUntil,
+        ];
+    }
+
+    /**
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
+     */
+    private function paginateUpcomingChronological(
+        QueryBuilder $query,
+        int $page,
+        int $perPage,
+        bool $hasNearby,
+        bool $distanceOrder,
+    ): array {
+        $matching = (clone $query)->reorder()
+            ->addSelect('occ.starts_at as sort_start')
+            ->selectRaw("trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title)) as sort_title")
+            ->selectRaw('coalesce(occ.ends_at, occ.starts_at) as end_at');
+
+        $order = ($distanceOrder ? 'distance_km asc, ' : '').'sort_start asc, sort_title asc, occurrence_id asc';
+        $distance = $hasNearby ? ', selected_page.distance_km' : '';
+        $sql = 'with matching as materialized ('.$matching->toSql().')'
+            .', selected_page as (select * from matching order by '.$order.' limit ? offset ?)'
+            .', totals as (select count(*) as matching_total, min(floor(extract(epoch from end_at))::bigint) as valid_until from matching)'
+            .' select selected_page.event_id, selected_page.occurrence_id'.$distance.', totals.matching_total, totals.valid_until'
+            .' from totals left join selected_page on true order by '.$order;
+
+        $result = $matching->getConnection()->select($sql, [
+            ...$matching->getBindings(),
+            $perPage,
+            ($page - 1) * $perPage,
+        ]);
+
+        $metadata = $result[0] ?? null;
+        $rows = [];
+
+        foreach ($result as $row) {
+            if ($row->occurrence_id === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'event_id' => (string) $row->event_id,
+                'occurrence_id' => (string) $row->occurrence_id,
+                ...(is_numeric($row->distance_km ?? null) ? ['distance_km' => (float) $row->distance_km] : []),
+            ];
+        }
+
+        return [
+            'rows' => $rows,
+            'total' => (int) ($metadata->matching_total ?? 0),
+            'valid_until' => isset($metadata->valid_until) ? (int) $metadata->valid_until : null,
         ];
     }
 
