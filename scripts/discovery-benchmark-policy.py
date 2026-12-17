@@ -1,6 +1,6 @@
 import math
 
-POLICY_VERSION = "discovery-v8"
+POLICY_VERSION = "discovery-v9"
 RELEASE_TIERS = ("baseline", "growth")
 CAPACITY_TIERS = ("scale", "stress")
 # (acceptable, excellent, stretch) origin TTFB p95 in milliseconds.

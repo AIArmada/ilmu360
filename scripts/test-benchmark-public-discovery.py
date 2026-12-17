@@ -367,6 +367,18 @@ def concurrent_timeout_report():
 
 
 class BenchmarkTest(unittest.TestCase):
+    def test_complete_trial_rejects_contradictory_timeout_evidence(self):
+        for key, value in (
+            ("failure", {"phase": "first_pass"}),
+            ("first_pass_failures", [{"case": "majlis-nearby"}]),
+            ("comparator_timeouts", [{"case": "majlis-nearby"}]),
+            ("comparator_concurrent_timeouts", [{"case": "rujukan-search"}]),
+        ):
+            with self.subTest(key=key):
+                report = release_report(100, BASE_REV)
+                report[key] = value
+                self.assertTrue(any("contradictory failure evidence" in error for error in summary._complete_trial_errors(report, "baseline")))
+
     def test_every_user_workload_has_a_case_and_a_budget(self):
         cases = benchmark.discovery_cases()
         ids = [case["id"] for case in cases]
@@ -574,6 +586,36 @@ class BenchmarkTest(unittest.TestCase):
             self.assertEqual(result["evidence"]["concurrent_exclusion_rounds"], {concurrent_case: 40})
             self.assertFalse(schedule_evidence.classify_workload_timeout(report, server_log.read_text(), "")["eligible"])
             self.assertFalse(schedule_evidence.classify_workload_timeout(report, server_log.read_text(), pg.replace("07:26:38.016", "07:26:28.016"))["eligible"])
+            record = report["comparator_concurrent_timeouts"][0]
+            peer = next(row for row in record["batch"] if row["request_id"] != record["request_id"])
+            log_lines = server_log.read_text().splitlines()
+            access_index = next(index for index in range(record["log_start"], record["log_end"])
+                                if peer["request_id"] in log_lines[index])
+            access = json.loads(log_lines[access_index])
+            access["request"]["uri"] = "/not-the-scheduled-scenario"
+            log_lines[access_index] = json.dumps(access)
+            self.assertFalse(schedule_evidence.classify_workload_timeout(report, "\n".join(log_lines), pg)["eligible"])
+            invalid = copy.deepcopy(report)
+            peer = next(row for row in invalid["comparator_concurrent_timeouts"][0]["batch"] if row["request_id"] != record["request_id"])
+            peer["sample"]["ttfb_ms"] = peer["sample"]["elapsed_ms"] + 1
+            self.assertFalse(schedule_evidence.classify_workload_timeout(invalid, server_log.read_text(), pg)["eligible"])
+            # A concurrent PostgreSQL cancellation must not also prove a first-pass timeout.
+            initial = timeout_report("majlis-nearby", "growth")
+            combined = copy.deepcopy(report)
+            initial_log = timeout_server_log("majlis-nearby")
+            combined["first_pass"]["majlis-nearby"] = initial["first_pass"]["majlis-nearby"]
+            combined["concurrent"].pop("majlis-nearby")
+            combined["completed_concurrent_requests"] -= 100
+            combined["missing_concurrent_requests"] += 100
+            combined["failure"] = initial["failure"]
+            combined["first_pass_failures"] = initial["first_pass_failures"]
+            combined["comparator_timeouts"] = initial["comparator_timeouts"]
+            combined_record = combined["comparator_concurrent_timeouts"][0]
+            combined_record["log_start"] += len(initial_log.splitlines())
+            combined_record["log_end"] += len(initial_log.splitlines())
+            combined_log = initial_log + server_log.read_text()
+            self.assertTrue(schedule_evidence.classify_workload_timeout(combined, combined_log, TIMEOUT_LOG + pg)["eligible"])
+            self.assertFalse(schedule_evidence.classify_workload_timeout(combined, combined_log, pg)["eligible"])
             invalid = copy.deepcopy(report)
             invalid["concurrent"][concurrent_case]["errors"] = 0
             self.assertFalse(schedule_evidence.classify_workload_timeout(invalid, server_log.read_text(), pg)["eligible"])

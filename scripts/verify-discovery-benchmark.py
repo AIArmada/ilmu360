@@ -11,6 +11,8 @@ POLICY = runpy.run_path(str(Path(__file__).with_name("discovery-benchmark-policy
 SCHEDULE_CASE_COUNT = POLICY["SCHEDULE_CASE_COUNT"]
 EXPECTED_SCENARIOS = set(POLICY["SCENARIO_KINDS"])
 SCHEDULE_SCENARIOS = {name for name in POLICY["SCENARIO_KINDS"] if name.startswith("majlis-")}
+BENCHMARK = runpy.run_path(str(Path(__file__).with_name("benchmark-public-discovery.py")))
+CASE_URIS = {case["id"]: BENCHMARK["case_path"](case) for case in BENCHMARK["discovery_cases"]()}
 STATEMENT_TIMEOUT_PATTERN = re.compile(
     r"canceling statement due to statement timeout",
     re.IGNORECASE,
@@ -318,6 +320,9 @@ def scoped_concurrent_timeout(record, tier, timeout, lines):
                 or not _finite(item.get("elapsed_ms"))):
             return None
         if item["status"] == 200 and (item["error"] is not None or not _finite(item["ttfb_ms"])
+                                     or item["ttfb_ms"] > item["elapsed_ms"]
+                                     or item["elapsed_ms"] > timeout * 1000
+                                     or type(item["wire_body_bytes"]) is not int or item["wire_body_bytes"] <= 0
                                      or item["schedule_content"] != ("valid" if item["case"] in SCHEDULE_SCENARIOS else None)):
             return None
         cases.add(item["case"])
@@ -345,7 +350,10 @@ def scoped_concurrent_timeout(record, tier, timeout, lines):
             return None
         request_id = request_ids[0]
         if (request_id not in by_id or request_id in accesses
-                or entry.get("status") != by_id[request_id]["status"] or request.get("method") != "GET"):
+                or type(entry.get("status")) is not int or entry["status"] != by_id[request_id]["status"]
+                or request.get("method") != "GET" or request.get("uri") != CASE_URIS[by_id[request_id]["case"]]
+                or not _finite(entry.get("duration")) or not _finite(entry.get("ts"))
+                or abs(entry["duration"] * 1000 - by_id[request_id]["elapsed_ms"]) > 1000):
             return None
         accesses[request_id] = (index, entry)
     if set(accesses) != set(by_id) or len(application_errors) != 1:
@@ -492,10 +500,12 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
                    or type(batch.get("committed_writes")) is not int or batch["committed_writes"] != 2
                    for batch in workload["batches"])):
         errors.append("Comparator timeout exception requires the complete successful mixed write workload")
-    postgres_lines = [{"source": "baseline-postgres.log", "line": line.strip()[:500]}
-                      for line in postgres_log.splitlines() if STATEMENT_TIMEOUT_PATTERN.search(line)] if isinstance(postgres_log, str) else []
-    statement_count = sum(kind == "statement_timeout" for kind in timeout_kinds.values())
-    if len(postgres_lines) < statement_count:
+    postgres_error_lines = [line.strip() for line in postgres_log.splitlines()
+                            if STATEMENT_TIMEOUT_PATTERN.search(line)] if isinstance(postgres_log, str) else []
+    postgres_lines = [{"source": "baseline-postgres.log", "line": line[:500]} for line in postgres_error_lines]
+    first_pass_statement_count = sum(timeout_kinds[name] == "statement_timeout" for name in first_excluded)
+    first_pass_postgres_lines = [line for line in postgres_error_lines if line not in concurrent_pg_lines]
+    if len(first_pass_postgres_lines) < first_pass_statement_count:
         errors.append("Independent PostgreSQL statement-timeout evidence is missing")
     eligible = not errors
     kinds = set(timeout_kinds.values())

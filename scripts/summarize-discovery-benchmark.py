@@ -111,6 +111,10 @@ def _complete_trial_errors(report, label):
             errors.append(f"{label}: release duration limit was reduced")
     if report.get("complete") is not True:
         errors.append(f"{label}: incomplete trial")
+    if report.get("failure") is not None or any(report.get(key, []) != [] for key in (
+        "first_pass_failures", "comparator_timeouts", "comparator_concurrent_timeouts",
+    )):
+        errors.append(f"{label}: complete trial contains contradictory failure evidence")
     if type(requests) is not int or requests < 1:
         errors.append(f"{label}: invalid request count")
         return errors
