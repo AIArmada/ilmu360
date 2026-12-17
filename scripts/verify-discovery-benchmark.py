@@ -226,7 +226,7 @@ def eligible_timeout_sample(sample, tier, timeout):
     )
 
 
-def scoped_timeout_kind(record, tier, timeout, lines):
+def scoped_timeout_evidence(record, tier, timeout, lines):
     if not isinstance(record, dict) or set(record) != {"sample", "request_id", "log_start", "log_end"}:
         return None
     sample = record["sample"]
@@ -267,24 +267,34 @@ def scoped_timeout_kind(record, tier, timeout, lines):
             or request.get("method") != "GET" or request.get("uri") != expected_uri
             or headers.get("x-discovery-request-id") != [request_id]):
         return None
+    duration = entry.get("duration")
+    access_ts = entry.get("ts")
+    if (not _finite(duration) or not _finite(access_ts)
+            or abs(duration * 1000 - sample["elapsed_ms"]) > 1000):
+        return None
     if case in PHP_TIMEOUT_URIS:
         fatal_indices = [i for i, line in enumerate(segment) if PHP_TIMEOUT_PATTERN.search(line)]
-        duration = entry.get("duration")
-        access_ts = entry.get("ts")
         if (len(fatal_indices) != 1 or fatal_indices[0] >= access_index
                 or len(restarts) != 1 or restarts[0][0] <= access_index
-                or not _finite(duration) or not _finite(access_ts)
                 or not POLICY["PHP_EXECUTION_TIMEOUT_SECONDS"] <= duration <= comparator_response_timeout(case, tier, timeout)
                 or abs(duration * 1000 - sample["elapsed_ms"]) > 1000):
             return None
         restart_ts = restarts[0][1].get("ts")
         if not _finite(restart_ts) or not 0 <= restart_ts - access_ts <= 2:
             return None
-        return "php_execution_timeout"
-    return "statement_timeout" if any(STATEMENT_TIMEOUT_PATTERN.search(line) for line in segment[:access_index]) else None
+        return "php_execution_timeout", access_ts
+    application_errors = [(index, line) for index, line in enumerate(segment) if " testing.ERROR: " in line]
+    if len(application_errors) != 1:
+        return None
+    error_index, error = application_errors[0]
+    if (error_index >= access_index or "SQLSTATE[57014]" not in error
+            or not STATEMENT_TIMEOUT_PATTERN.search(error) or not statement_timeout_shape(case, error)
+            or duration * 1000 < POLICY["STATEMENT_TIMEOUT_MS"]):
+        return None
+    return "statement_timeout", access_ts
 
 
-def concurrent_statement_shape(case, sql):
+def statement_timeout_shape(case, sql):
     sql = sql.lower()
     if case == "rujukan-search":
         return 'from "references"' in sql and 'reference_author_link' in sql and ' ilike ' in sql
@@ -361,7 +371,7 @@ def scoped_concurrent_timeout(record, tier, timeout, lines):
     index, access = accesses[record["request_id"]]
     error_index, error = application_errors[0]
     if (error_index >= index or "SQLSTATE[57014]" not in error or not STATEMENT_TIMEOUT_PATTERN.search(error)
-            or not concurrent_statement_shape(sample["case"], error)
+            or not statement_timeout_shape(sample["case"], error)
             or access["request"].get("uri") != TIMEOUT_URIS[sample["case"]]
             or not _finite(access.get("duration")) or not _finite(access.get("ts"))
             or access["duration"] * 1000 < POLICY["STATEMENT_TIMEOUT_MS"]
@@ -370,7 +380,7 @@ def scoped_concurrent_timeout(record, tier, timeout, lines):
     return access["ts"]
 
 
-def concurrent_postgres_evidence(record, access_ts, postgres_log):
+def statement_timeout_postgres_evidence(case, access_ts, postgres_log):
     lines = postgres_log.splitlines() if isinstance(postgres_log, str) else []
     matches = []
     for index, line in enumerate(lines[:-1]):
@@ -385,7 +395,7 @@ def concurrent_postgres_evidence(record, access_ts, postgres_log):
         statement = lines[index + 1]
         if (statement.startswith(f"{timestamp} UTC [{pid}] STATEMENT:")
                 and abs(access_ts - timestamp_seconds) <= 2
-                and concurrent_statement_shape(record["sample"]["case"], statement)):
+                and statement_timeout_shape(case, statement)):
             matches.append(line.strip())
     return matches[0] if len(matches) == 1 else None
 
@@ -417,13 +427,21 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
     timeout_kinds = {}
     previous_end = 0
     ids = set()
+    first_pass_pg_lines = set()
     for record in records:
-        kind = scoped_timeout_kind(record, tier, timeout, lines)
-        if kind is None:
+        evidence = scoped_timeout_evidence(record, tier, timeout, lines)
+        if evidence is None:
             errors.append("Comparator timeout lacks matching sequential request and application error evidence")
             continue
+        kind, access_ts = evidence
         sample = record["sample"]
         name = sample["case"]
+        if kind == "statement_timeout":
+            pg_line = statement_timeout_postgres_evidence(name, access_ts, postgres_log)
+            if pg_line is None or pg_line in first_pass_pg_lines:
+                errors.append("First-pass comparator timeout lacks distinct correlated PostgreSQL evidence")
+                continue
+            first_pass_pg_lines.add(pg_line)
         if name in excluded or record["request_id"] in ids or record["log_start"] < previous_end:
             errors.append("Duplicate or overlapping comparator timeout evidence")
         previous_end = record["log_end"]
@@ -443,11 +461,11 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
             continue
         sample = record["sample"]
         name = sample["case"]
-        pg_line = concurrent_postgres_evidence(record, access_ts, postgres_log)
+        pg_line = statement_timeout_postgres_evidence(name, access_ts, postgres_log)
         batch_ids = {row["request_id"] for row in record["batch"]}
         if (name in excluded or ids & batch_ids or record["log_start"] < previous_end
                 or record["round"] < previous_round or any(row["sample"]["case"] in excluded for row in record["batch"])
-                or pg_line is None or pg_line in concurrent_pg_lines):
+                or pg_line is None or pg_line in concurrent_pg_lines or pg_line in first_pass_pg_lines):
             errors.append("Concurrent comparator timeout has duplicate, overlapping or unmatched independent PostgreSQL evidence")
             continue
         ids.update(batch_ids)
@@ -500,13 +518,8 @@ def classify_workload_timeout(report, server_log="", postgres_log=""):
                    or type(batch.get("committed_writes")) is not int or batch["committed_writes"] != 2
                    for batch in workload["batches"])):
         errors.append("Comparator timeout exception requires the complete successful mixed write workload")
-    postgres_error_lines = [line.strip() for line in postgres_log.splitlines()
-                            if STATEMENT_TIMEOUT_PATTERN.search(line)] if isinstance(postgres_log, str) else []
-    postgres_lines = [{"source": "baseline-postgres.log", "line": line[:500]} for line in postgres_error_lines]
-    first_pass_statement_count = sum(timeout_kinds[name] == "statement_timeout" for name in first_excluded)
-    first_pass_postgres_lines = [line for line in postgres_error_lines if line not in concurrent_pg_lines]
-    if len(first_pass_postgres_lines) < first_pass_statement_count:
-        errors.append("Independent PostgreSQL statement-timeout evidence is missing")
+    postgres_lines = [{"source": "baseline-postgres.log", "line": line[:500]}
+                      for line in sorted(first_pass_pg_lines | concurrent_pg_lines)]
     eligible = not errors
     kinds = set(timeout_kinds.values())
     classification = next(iter(kinds)) if len(kinds) == 1 else "mixed_execution_timeouts"

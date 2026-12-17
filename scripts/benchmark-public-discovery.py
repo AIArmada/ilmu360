@@ -262,7 +262,7 @@ def main():
                 for _ in range(41):
                     lines = args.comparator_server_log.read_text(encoding="utf-8", errors="replace").splitlines()
                     candidate_record = {"sample": sample, "request_id": request_id, "log_start": start, "log_end": len(lines)}
-                    if verifier["scoped_timeout_kind"](candidate_record, args.tier, args.timeout, lines):
+                    if verifier["scoped_timeout_evidence"](candidate_record, args.tier, args.timeout, lines):
                         record = candidate_record
                         break
                     time.sleep(.05)

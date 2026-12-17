@@ -1,4 +1,5 @@
 import copy
+from datetime import datetime, timezone
 import http.client
 import importlib.util
 import json
@@ -37,7 +38,21 @@ LOCK_HASH = "d" * 64
 PACKAGE_HASH = "e" * 64
 MIGRATION_HASH = "f" * 64
 CLOCK = "2026-12-08T00:00:00+00:00"
-TIMEOUT_LOG = "2026-12-16 13:00:35.828 UTC [2185] ERROR:  canceling statement due to statement timeout\n"
+STATEMENT_FIXTURES = {
+    "rujukan-search": ("2026-12-16 13:00:05.828", 2183, 'select "references"."id" from "references" where "references"."title" ilike $1 and exists (select 1 from reference_contributors as reference_author_link)'),
+    "rujukan-typo": ("2026-12-16 13:00:30.828", 2184, 'select "id" from "references" where word_similarity($1, lower("references"."title")) >= 0.25'),
+    "majlis-nearby": ("2026-12-16 13:00:35.828", 2185, 'select count(*) from "events" inner join (select * from "addressables" as "nearby_addressables" where ST_DWithin(location, $1, $2)) as matches on true'),
+}
+
+
+def statement_timeout_log(scenario="majlis-nearby"):
+    timestamp, pid, sql = STATEMENT_FIXTURES[scenario]
+    prefix = f"{timestamp} UTC [{pid}]"
+    return f"{prefix} ERROR:  canceling statement due to statement timeout\n{prefix} STATEMENT:  {sql}\n"
+
+
+TIMEOUT_LOG = statement_timeout_log()
+REFERENCE_TIMEOUT_LOGS = statement_timeout_log("rujukan-search") + statement_timeout_log("rujukan-typo")
 UNSET = object()
 
 
@@ -312,9 +327,12 @@ def write_controlled_repetitions(root, evidence, expected):
 
 
 def timeout_server_log(scenario="majlis-nearby"):
-    return TIMEOUT_LOG + json.dumps({
+    timestamp, _, sql = STATEMENT_FIXTURES[scenario]
+    app_error = f"[{timestamp[:19]}] testing.ERROR: SQLSTATE[57014]: Query canceled: 7 ERROR:  canceling statement due to statement timeout (SQL: {sql})\n"
+    return app_error + json.dumps({
         "logger": "http.log.access.log0",
-        "status": 500,
+        "status": 500, "ts": datetime.fromisoformat(timestamp).replace(tzinfo=timezone.utc).timestamp() + .01,
+        "duration": 25.033,
         "request": {"method": "GET", "uri": schedule_evidence.TIMEOUT_URIS[scenario],
                     "headers": {"X-Discovery-Request-Id": ["a" * 32]}},
     }) + "\n"
@@ -527,7 +545,7 @@ class BenchmarkTest(unittest.TestCase):
                 self.assertEqual(report["completed_concurrent_requests"], 1800)
                 self.assertEqual(write.call_count, 33)
                 self.assertEqual(report["mixed_workload"]["committed_writes_in_successful_batches"], 66)
-                result = schedule_evidence.classify_workload_timeout(report, server_log.read_text(), TIMEOUT_LOG * 2)
+                result = schedule_evidence.classify_workload_timeout(report, server_log.read_text(), REFERENCE_TIMEOUT_LOGS)
                 self.assertTrue(result["eligible"], result["errors"])
 
     def test_comparator_isolates_a_proven_concurrent_failure_and_finishes_all_other_work(self):
@@ -860,7 +878,7 @@ class EvidenceIntegrityTest(unittest.TestCase):
         self.assertEqual(result["evidence"]["elapsed_ms"], 25033.0)
         self.assertEqual(len(result["evidence"]["statement_timeout_lines"]), 1)
         growth = timeout_report("rujukan-search", "growth")
-        self.assertTrue(schedule_evidence.classify_workload_timeout(growth, timeout_server_log("rujukan-search"), TIMEOUT_LOG)["eligible"])
+        self.assertTrue(schedule_evidence.classify_workload_timeout(growth, timeout_server_log("rujukan-search"), statement_timeout_log("rujukan-search"))["eligible"])
 
     def test_growth_comparator_requires_complete_evidence_for_both_reference_timeouts(self):
         report = timeout_report("rujukan-search", "growth")
@@ -874,11 +892,11 @@ class EvidenceIntegrityTest(unittest.TestCase):
         })
         report.update(completed_concurrent_requests=1900, missing_concurrent_requests=200)
         server = timeout_server_log("rujukan-search") + timeout_server_log("rujukan-typo").replace("a" * 32, "b" * 32)
-        result = schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)
+        result = schedule_evidence.classify_workload_timeout(report, server, REFERENCE_TIMEOUT_LOGS)
         self.assertTrue(result["eligible"], result["errors"])
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG)["eligible"])
         report["comparator_timeouts"].pop()
-        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, REFERENCE_TIMEOUT_LOGS)["eligible"])
 
     def test_php_execution_timeout_requires_fatal_access_and_worker_restart(self):
         for scenario in schedule_evidence.PHP_TIMEOUT_URIS:
@@ -921,7 +939,7 @@ class EvidenceIntegrityTest(unittest.TestCase):
             report["completed_concurrent_requests"] -= 100
             report["missing_concurrent_requests"] += 100
         server = timeout_server_log("rujukan-search") + timeout_server_log("rujukan-typo").replace("a" * 32, "b" * 32) + php_timeout_server_log(request_id="c" * 32)
-        result = schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)
+        result = schedule_evidence.classify_workload_timeout(report, server, REFERENCE_TIMEOUT_LOGS)
         self.assertTrue(result["eligible"], result["errors"])
         self.assertEqual(result["classification"], "mixed_execution_timeouts")
         self.assertEqual(result["evidence"]["timeout_kinds"], {
@@ -929,7 +947,7 @@ class EvidenceIntegrityTest(unittest.TestCase):
         })
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG)["eligible"])
         report["mixed_workload"]["successful_write_batches"] -= 1
-        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, TIMEOUT_LOG * 2)["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(report, server, REFERENCE_TIMEOUT_LOGS)["eligible"])
 
     def test_concurrent_timeout_cannot_hide_other_failures_or_failed_writes(self):
         report = concurrent_timeout_report()
@@ -1064,8 +1082,14 @@ class EvidenceIntegrityTest(unittest.TestCase):
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, "", TIMEOUT_LOG)["eligible"])
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, "SQLSTATE[57014]: user cancellation", TIMEOUT_LOG)["eligible"])
         self.assertFalse(schedule_evidence.classify_workload_timeout(report, TIMEOUT_LOG, "SQLSTATE[57014]: user cancellation")["eligible"])
-        self.assertTrue(schedule_evidence.classify_workload_timeout(
+        self.assertFalse(schedule_evidence.classify_workload_timeout(
             timeout_report(), timeout_server_log(), "ERROR:  canceling statement due to statement timeout")["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(
+            timeout_report(), timeout_server_log(), TIMEOUT_LOG.replace("13:00:35.828", "13:00:25.828"))["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(
+            timeout_report(), timeout_server_log(), statement_timeout_log("rujukan-typo"))["eligible"])
+        self.assertFalse(schedule_evidence.classify_workload_timeout(
+            timeout_report(), timeout_server_log(), TIMEOUT_LOG * 2)["eligible"])
 
 
 class ComparisonTest(unittest.TestCase):
