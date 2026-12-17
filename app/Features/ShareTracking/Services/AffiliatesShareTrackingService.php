@@ -11,9 +11,11 @@ use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Actions\DeleteAttributions;
 use AIArmada\Affiliates\Features\Attribution\Actions\DisarmAffiliateTracking;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
@@ -129,6 +131,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private RemoveNonfinancialConversions $removeNonfinancialConversions,
         private DeleteAttributions $deleteAttributions,
         private AffiliateRemoval $affiliateRemoval,
+        private CustomerAssignmentAdministration $customerAssignments,
     ) {}
 
     /**
@@ -1247,6 +1250,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 return;
             }
 
+            $this->terminateCustomerAssignmentsForAffiliate((string) $affiliate->getKey());
+
             $this->affiliateRemoval->delete((string) $affiliate->getKey(), preservePublicLinks: true);
         }));
     }
@@ -1419,6 +1424,20 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                     ->orWhere('subtotal_minor', '!=', 0)
                     ->orWhereIn('status', ShareTrackingFinance::settledStatusValues());
             });
+    }
+
+    private function terminateCustomerAssignmentsForAffiliate(string $affiliateId): void
+    {
+        $assignmentIds = AffiliateCustomerAssignment::query()
+            ->where('affiliate_id', $affiliateId)
+            ->where('status', 'active')
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+
+        foreach ($assignmentIds as $assignmentId) {
+            $this->customerAssignments->terminate($assignmentId, 'Share profile removed');
+        }
     }
 
     /**

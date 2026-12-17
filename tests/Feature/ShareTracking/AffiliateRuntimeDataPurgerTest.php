@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -159,6 +160,53 @@ it('never deletes an unmarked commercial profile through tracking cleanup', func
         ->and(AffiliateAttribution::query()->where('affiliate_id', $commercial->id)->exists())->toBeTrue()
         ->and(AffiliateTouchpoint::query()->where('affiliate_id', $commercial->id)->exists())->toBeTrue()
         ->and(AffiliateConversion::query()->where('affiliate_id', $commercial->id)->exists())->toBeTrue();
+});
+
+it('terminates customer assignments when the marked share profile is removed', function (): void {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $customer = User::factory()->create();
+
+    $affiliate = wp1MarkedShareAffiliate($user, 'scoped-share-003');
+    $assignment = AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => $affiliate->id,
+        'owner_type' => $user->getMorphClass(),
+        'owner_id' => $user->getKey(),
+        'customer_type' => User::class,
+        'customer_id' => (string) $customer->getKey(),
+        'status' => 'active',
+        'assigned_at' => now()->subDay(),
+        'conversions_used' => 0,
+        'consent' => [
+            'given_at' => now()->subDay()->toIso8601String(),
+            'source' => 'host-checkout',
+        ],
+    ]);
+
+    $otherAffiliate = wp1MarkedShareAffiliate($otherUser, 'scoped-share-004');
+    $otherAssignment = AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => $otherAffiliate->id,
+        'owner_type' => $otherUser->getMorphClass(),
+        'owner_id' => $otherUser->getKey(),
+        'customer_type' => User::class,
+        'customer_id' => (string) $customer->getKey(),
+        'status' => 'active',
+        'assigned_at' => now()->subDay(),
+        'conversions_used' => 0,
+        'consent' => [
+            'given_at' => now()->subDay()->toIso8601String(),
+            'source' => 'host-checkout',
+        ],
+    ]);
+
+    app(AffiliatesShareTrackingService::class)->deleteUserTracking($user);
+
+    expect(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeFalse()
+        ->and($assignment->fresh()->status)->toBe('terminated')
+        ->and($assignment->fresh()->terminated_at)->not->toBeNull()
+        ->and($assignment->fresh()->termination_reason)->toBe('Share profile removed')
+        ->and(Affiliate::query()->whereKey($otherAffiliate->id)->exists())->toBeTrue()
+        ->and($otherAssignment->fresh()->status)->toBe('active');
 });
 
 it('exposes no global affiliate runtime purge path', function (): void {
