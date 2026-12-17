@@ -680,12 +680,18 @@ function wp2InheritanceReplayLineageCase(TestCase $testCase): void
 
         $correction = app(ShareOutcomeReversals::class)->reverse($sourceAKey, 'registration_cancelled');
 
-        expect($correction)->not->toBeNull();
+        expect($correction)->not->toBeNull()
+            ->and($correction?->conversionId)->toBe((string) $sourceAConversion->getKey())
+            ->and($correction?->businessKey)->toBe($sourceAKey)
+            ->and(wp2ConversionStatusValue(AffiliateConversion::query()->findOrFail($sourceAConversion->getKey())))->toBe('reversed')
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and(wp2ConversionStatusValue(AffiliateConversion::query()->findOrFail($childConversion->getKey())))->toBe('approved')
+            ->and(ShareEffectReceipt::query()->where('source_id', $childKey)->count())->toBe(1);
 
         $replayAfterCorrection = $service->recordInheritedOutcome(ShareOutcomeType::EventCheckin, $childKey, $sourceAKey, null, $actorA, ['staff_assisted' => true]);
 
         expect($replayAfterCorrection?->id)->toBe((string) $childConversion->getKey())
-            ->and(AffiliateConversion::query()->count())->toBe(4)
+            ->and(AffiliateConversion::query()->count())->toBe(3)
             ->and(ShareEffectReceipt::query()->where('source_id', $childKey)->count())->toBe(1);
     } finally {
         wp2OutcomeTeardown($database, $previous);
