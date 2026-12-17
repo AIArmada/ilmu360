@@ -55,7 +55,7 @@ final readonly class EventScheduleHydrator
         }
 
         /** @var EloquentCollection<string, Event> $events */
-        $events = $this->hydrateEventsForIds($eventIds, $relations);
+        $events = $this->hydrateEventsForIds($eventIds, $relations, $occurrenceIds === [] ? null : $occurrenceIds);
 
         if ($occurrenceIds !== null) {
             $groupedEvents = $events->filter(fn (Event $event): bool => is_array($event->metadata['public_submission_group'] ?? null)
@@ -245,14 +245,16 @@ final readonly class EventScheduleHydrator
      *
      * @param  list<string>  $eventIds
      * @param  array<int|string, mixed>  $relations
+     * @param  list<string>|null  $occurrenceIds
      * @return EloquentCollection<string, Event>
      */
-    private function hydrateEventsForIds(array $eventIds, array $relations): EloquentCollection
+    private function hydrateEventsForIds(array $eventIds, array $relations, ?array $occurrenceIds): EloquentCollection
     {
-        return $this->constrainCurrentPublicEventState(
+        return PublicEventQuery::constrain(
             Event::query()
                 ->with($relations)
                 ->whereKey($eventIds),
+            occurrenceIds: $occurrenceIds,
         )
             ->get()
             ->keyBy('id');

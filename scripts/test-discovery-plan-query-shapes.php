@@ -42,4 +42,11 @@ if (! isDiscoveryDomainSelect('select * from events join event_occurrences on tr
     throw new RuntimeException('Domain plans must include normalized discovery reads, but not cache queries or writes.');
 }
 
+if (! isDiscoveryScheduleSelection('select "occ"."event_id", count(*) over () as matching_total from "event_occurrences" as "occ" where "occ"."id" = ?')
+    || isDiscoveryScheduleSelection('select * from "event_occurrences" as "occ"')
+    || isDiscoveryScheduleSelection('select count(*) over () as matching_total from institutions')
+    || isDiscoveryScheduleSelection('delete from "event_occurrences" as "occ"')) {
+    throw new RuntimeException('Schedule spill diagnostics must identify actual occurrence selection statements.');
+}
+
 echo "Discovery query attempt reconciliation passed.\n";

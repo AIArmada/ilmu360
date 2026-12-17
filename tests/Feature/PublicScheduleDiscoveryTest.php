@@ -670,6 +670,49 @@ it('revalidates public state between fact selection and final hydration', functi
     expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($eventIds))->toBeEmpty();
 });
 
+it('revalidates only selected occurrences during page hydration without dropping the general parent scope', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Selected Occurrence Hydration',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $selected = $event->occurrences()->firstOrFail();
+    $other = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Other Public Occurrence',
+        'slug' => 'other-public-occurrence',
+        'starts_at' => now()->addDays(3),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+    $eventIds = [(string) $event->getKey()];
+    $selectedIds = [(string) $selected->getKey()];
+    $discovery = app(PostgresEventDiscovery::class);
+
+    DB::enableQueryLog();
+
+    try {
+        DB::flushQueryLog();
+        $hydrated = $discovery->hydrateScheduleEvents($eventIds, occurrenceIds: $selectedIds);
+        $parentQuery = collect(DB::getQueryLog())->first(static fn (array $query): bool => str_starts_with($query['query'], 'select * from "events"') && str_contains($query['query'], 'exists (select * from "event_occurrences"'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($hydrated->pluck('id')->all())->toBe($eventIds)
+        ->and($hydrated->first()->occurrences->pluck('id')->all())->toBe($selectedIds)
+        ->and($parentQuery)->not->toBeNull()
+        ->and($parentQuery['query'])->toContain('"event_occurrences"."id" in (')
+        ->and($parentQuery['bindings'])->toContain($selectedIds[0]);
+
+    $selected->updateQuietly(['visibility' => 'private']);
+
+    expect($discovery->hydrateScheduleEvents($eventIds, occurrenceIds: $selectedIds))->toBeEmpty()
+        ->and($discovery->hydrateScheduleEvents($eventIds)->first()->occurrences->pluck('id')->all())->toBe([(string) $other->getKey()]);
+});
+
 it('paginates fuzzy occurrences in PostgreSQL after applying temporal and visibility filters', function (): void {
     $early = Event::factory()->create([
         'title' => 'Melawati',

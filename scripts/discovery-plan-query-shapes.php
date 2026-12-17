@@ -8,6 +8,13 @@ function isDiscoveryDomainSelect(string $sql): bool
         && preg_match('/\b(events|event_occurrences|event_sessions|institutions|persons|references|venues|addresses|event_references|event_involvements)\b/i', $sql) === 1;
 }
 
+function isDiscoveryScheduleSelection(string $sql): bool
+{
+    return isDiscoveryDomainSelect($sql)
+        && str_contains(strtolower($sql), 'as matching_total')
+        && preg_match('/\bfrom\s+"?event_occurrences"?\s+as\s+"?occ"?\b/i', $sql) === 1;
+}
+
 function summarizeDiscoveryQueryShapes(array $queries, array $attempted): array
 {
     $shapes = [];

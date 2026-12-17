@@ -24,6 +24,7 @@ FrankenPHP binary and workload:
   benchmark database, recording spill sizes and SQL where PostgreSQL supplies
   statement context. These logs are diagnostic evidence, not new acceptance
   thresholds; no production database setting is changed.
+- Hosted Growth runs additionally collect post-workload, read-only `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` for the actual browse, nearby and search schedule selection queries under `candidate-spill-plans/`. Cache resets and plan execution occur after the measured trials and their semantic, backup and lifecycle checks. Controlled repetitions and existing release thresholds are unchanged; the plan step reports capture errors independently.
 - Independent worker lifecycle, live worker telemetry, Redis interruption
   recovery and PostgreSQL backup/restore verification for both release tiers.
 - Semantic parity for the eight `majlis-*` schedule scenarios, including the

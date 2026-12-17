@@ -465,6 +465,39 @@ jobs:
         if: ${{ !cancelled() && env.DISCOVERY_DIAGNOSTICS == 'true' && steps.fixture.outcome == 'success' && matrix.tier == 'growth' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: timeout --kill-after=10s 12m php scripts/benchmark-discovery-writer-contention.php "$RUNNER_TEMP/discovery/writer-contention.json"
 
+      - name: Capture growth schedule spill execution plans
+        if: ${{ !cancelled() && inputs.release_gate && matrix.tier == 'growth' && steps.benchmark.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' && steps.controlled.outputs.mode != 'true' }}
+        timeout-minutes: 12
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+          DISCOVERY_REQUIRE_SCHEDULE_PLAN: 'true'
+        shell: bash
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = testing
+          test "$DB_HOST" = 127.0.0.1
+          test "$PGHOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          test "$APP_URL" = http://127.0.0.1:8099
+          output="$RUNNER_TEMP/discovery"
+          mkdir -p "$output/candidate-spill-plans"
+          status=0
+          captured=0
+          while IFS=$'\t' read -r scenario path; do
+            case "$scenario" in
+              majlis-browse|majlis-nearby|majlis-search) ;;
+              *) continue ;;
+            esac
+            captured=$((captured + 1))
+            docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || { status=1; continue; }
+            php artisan cache:clear database --no-interaction >/dev/null || { status=1; continue; }
+            report="$output/candidate-spill-plans/$scenario.json"
+            timeout --kill-after=10s 180 php scripts/capture-discovery-plans.php "$GITHUB_WORKSPACE" "$scenario" "$path" "$report" > "$output/candidate-spill-plans/$scenario.log" 2>&1 || status=1
+          done < "$output/scenarios.tsv"
+          test "$captured" = 3 || status=1
+          printf '%s\n' "$status" > "$output/candidate-spill-plans.status"
+          exit "$status"
+
       - name: Upload comparison evidence
         if: always()
         uses: actions/upload-artifact@v7

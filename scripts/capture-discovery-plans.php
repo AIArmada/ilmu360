@@ -79,7 +79,10 @@ $selects = array_values(array_filter($queries, static fn (array $query): bool =>
 $requireFuzzyPlan = getenv('DISCOVERY_REQUIRE_FUZZY_PLAN') === 'true' && str_ends_with($scenario, '-typo');
 $isFuzzy = static fn (array $query): bool => str_contains(strtolower($query['query']), 'strict_word_similarity(');
 $fuzzyCount = count(array_filter($selects, $isFuzzy));
-usort($selects, static fn (array $a, array $b): int => ($requireFuzzyPlan ? (int) $isFuzzy($b) <=> (int) $isFuzzy($a) : 0) ?: ($b['time'] <=> $a['time']));
+$requireSchedulePlan = getenv('DISCOVERY_REQUIRE_SCHEDULE_PLAN') === 'true';
+$isScheduleSelection = static fn (array $query): bool => isDiscoveryScheduleSelection($query['query']);
+$scheduleCount = count(array_filter($selects, $isScheduleSelection));
+usort($selects, static fn (array $a, array $b): int => ($requireSchedulePlan ? (int) $isScheduleSelection($b) <=> (int) $isScheduleSelection($a) : 0) ?: ($requireFuzzyPlan ? (int) $isFuzzy($b) <=> (int) $isFuzzy($a) : 0) ?: ($b['time'] <=> $a['time']));
 
 $querySummary = summarizeDiscoveryQueryShapes($queries, $attempted);
 $queryShapes = $querySummary['shapes'];
@@ -96,11 +99,13 @@ $report = [
     'peak_php_bytes' => memory_get_peak_usage(true),
     'fuzzy_query_count' => $fuzzyCount,
     'fuzzy_plan_required' => $requireFuzzyPlan,
-    'selection_policy' => $requireFuzzyPlan ? 'prioritize actual fuzzy ranking SELECT statements, then slowest distinct domain SELECT statements' : 'three slowest distinct domain SELECT statements observed during the actual guest request',
+    'schedule_selection_count' => $scheduleCount,
+    'schedule_plan_required' => $requireSchedulePlan,
+    'selection_policy' => $requireSchedulePlan ? 'prioritize actual schedule selection SELECT statements, then slowest distinct domain SELECT statements' : ($requireFuzzyPlan ? 'prioritize actual fuzzy ranking SELECT statements, then slowest distinct domain SELECT statements' : 'three slowest distinct domain SELECT statements observed during the actual guest request'),
     'plans' => [],
 ];
 $seen = [];
-$failed = $response->getStatusCode() !== 200 || $selects === [] || ($requireFuzzyPlan && $fuzzyCount === 0);
+$failed = $response->getStatusCode() !== 200 || $selects === [] || ($requireFuzzyPlan && $fuzzyCount === 0) || ($requireSchedulePlan && $scheduleCount === 0);
 $report['uncompleted_queries'] = [];
 
 foreach ($querySummary['uncompleted'] as $sql => $completed) {

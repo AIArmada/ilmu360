@@ -14,9 +14,10 @@ final class PublicEventQuery
      * @template T of Builder<Event>
      *
      * @param  T  $query
+     * @param  list<string>|null  $occurrenceIds
      * @return T
      */
-    public static function constrain(Builder $query, bool $requireOccurrence = true): Builder
+    public static function constrain(Builder $query, bool $requireOccurrence = true, ?array $occurrenceIds = null): Builder
     {
         $table = $query->getModel()->getTable();
 
@@ -26,10 +27,14 @@ final class PublicEventQuery
             ->whereNotNull("{$table}.published_at");
 
         if ($requireOccurrence) {
-            $query->whereHas('occurrences', function (Builder $occurrences): void {
+            $query->whereHas('occurrences', function (Builder $occurrences) use ($occurrenceIds): void {
                 $occurrences
                     ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
                     ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+
+                if ($occurrenceIds !== null) {
+                    $occurrences->whereKey($occurrenceIds);
+                }
             });
         }
 
