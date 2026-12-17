@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\GuestProfiles;
 
-use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionHistory;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
@@ -15,6 +14,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\GuestProfilePruner;
 use App\Features\ShareTracking\Queries\AffiliateFinancialObligationReader;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -24,7 +24,6 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
     public function __construct(
         private AffiliateFinancialObligationReader $financialObligations,
         private AffiliateRemoval $removal,
-        private CustomerAssignmentAdministration $customerAssignments,
     ) {}
 
     /**
@@ -66,7 +65,8 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
                     || ! ShareTrackingProfile::isMarkedGuest($affiliate)
                     || $affiliate->created_at === null
                     || $affiliate->created_at->greaterThan($cutoff)
-                    || ! $this->isAbandonedGuestProfile($affiliate)) {
+                    || ! $this->isAbandonedGuestProfile($affiliate)
+                    || $this->hasLiveCustomerAssignment((string) $affiliate->getKey())) {
                     return null;
                 }
 
@@ -111,17 +111,17 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
 
     private function deleteAbandonedGuestProfile(Affiliate $affiliate): void
     {
-        $assignmentIds = AffiliateCustomerAssignment::query()
-            ->where('affiliate_id', $affiliate->getKey())
-            ->where('status', 'active')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        foreach ($assignmentIds as $assignmentId) {
-            $this->customerAssignments->terminate($assignmentId, 'Guest share profile pruned');
-        }
-
         $this->removal->delete((string) $affiliate->getKey(), preservePublicLinks: true);
+    }
+
+    private function hasLiveCustomerAssignment(string $affiliateId): bool
+    {
+        $now = CarbonImmutable::now();
+
+        return AffiliateCustomerAssignment::query()
+            ->where('affiliate_id', $affiliateId)
+            ->where('status', 'active')
+            ->get()
+            ->contains(static fn (AffiliateCustomerAssignment $assignment): bool => $assignment->isUsableAt($now));
     }
 }

@@ -285,7 +285,7 @@ it('prunes all attribution rows across keyset deletion batches', function (): vo
         ->and(AffiliateAttribution::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
 });
 
-it('terminates customer assignments when a stale guest profile is pruned', function (): void {
+it('keeps a stale guest profile while a live customer assignment exists', function (): void {
     ['affiliate' => $affiliate] = pgspGuestShare();
     $customer = User::factory()->create();
 
@@ -304,11 +304,13 @@ it('terminates customer assignments when a stale guest profile is pruned', funct
 
     pgspBackdate($affiliate);
 
-    expect(app(GuestProfilePruner::class)->prune(retentionDays: 90)['pruned'])->toBe(1)
-        ->and(Affiliate::query()->withoutGlobalScope(OwnerScope::class)->whereKey($affiliate->id)->exists())->toBeFalse()
-        ->and($assignment->fresh()->status)->toBe('terminated')
-        ->and($assignment->fresh()->terminated_at)->not->toBeNull()
-        ->and($assignment->fresh()->termination_reason)->toBe('Guest share profile pruned');
+    $result = app(GuestProfilePruner::class)->prune(retentionDays: 90);
+
+    expect($result['pruned'])->toBe(0)
+        ->and($result['skipped'])->toBe(1)
+        ->and(Affiliate::query()->withoutGlobalScope(OwnerScope::class)->whereKey($affiliate->id)->exists())->toBeTrue()
+        ->and($assignment->fresh()->status)->toBe('active')
+        ->and($assignment->fresh()->terminated_at)->toBeNull();
 });
 
 it('rejects nonpositive pruning limits rather than deleting one guest profile', function (int $limit): void {

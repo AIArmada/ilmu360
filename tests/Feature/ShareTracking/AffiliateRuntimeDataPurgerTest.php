@@ -162,7 +162,7 @@ it('never deletes an unmarked commercial profile through tracking cleanup', func
         ->and(AffiliateConversion::query()->where('affiliate_id', $commercial->id)->exists())->toBeTrue();
 });
 
-it('terminates customer assignments when the marked share profile is removed', function (): void {
+it('preserves the marked share profile while a live customer assignment exists', function (): void {
     $user = User::factory()->create();
     $otherUser = User::factory()->create();
     $customer = User::factory()->create();
@@ -184,17 +184,36 @@ it('terminates customer assignments when the marked share profile is removed', f
     ]);
 
     $otherAffiliate = wp1MarkedShareAffiliate($otherUser, 'scoped-share-004');
-    $otherAssignment = AffiliateCustomerAssignment::query()->forceCreate([
-        'affiliate_id' => $otherAffiliate->id,
-        'owner_type' => $otherUser->getMorphClass(),
-        'owner_id' => $otherUser->getKey(),
+
+    $service = app(AffiliatesShareTrackingService::class);
+    $service->deleteUserTracking($user);
+    $service->deleteUserTracking($otherUser);
+
+    expect(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeTrue()
+        ->and($assignment->fresh()->status)->toBe('active')
+        ->and($assignment->fresh()->terminated_at)->toBeNull()
+        ->and(Affiliate::query()->whereKey($otherAffiliate->id)->exists())->toBeFalse();
+});
+
+it('deletes the marked share profile with only terminated assignment evidence', function (): void {
+    $user = User::factory()->create();
+    $customer = User::factory()->create();
+
+    $affiliate = wp1MarkedShareAffiliate($user, 'scoped-share-005');
+    $terminatedAt = now()->subDay();
+    $assignment = AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => $affiliate->id,
+        'owner_type' => $user->getMorphClass(),
+        'owner_id' => $user->getKey(),
         'customer_type' => User::class,
         'customer_id' => (string) $customer->getKey(),
-        'status' => 'active',
-        'assigned_at' => now()->subDay(),
+        'status' => 'terminated',
+        'assigned_at' => now()->subDays(2),
+        'terminated_at' => $terminatedAt,
+        'termination_reason' => 'merchant ended assignment',
         'conversions_used' => 0,
         'consent' => [
-            'given_at' => now()->subDay()->toIso8601String(),
+            'given_at' => now()->subDays(2)->toIso8601String(),
             'source' => 'host-checkout',
         ],
     ]);
@@ -203,10 +222,8 @@ it('terminates customer assignments when the marked share profile is removed', f
 
     expect(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeFalse()
         ->and($assignment->fresh()->status)->toBe('terminated')
-        ->and($assignment->fresh()->terminated_at)->not->toBeNull()
-        ->and($assignment->fresh()->termination_reason)->toBe('Share profile removed')
-        ->and(Affiliate::query()->whereKey($otherAffiliate->id)->exists())->toBeTrue()
-        ->and($otherAssignment->fresh()->status)->toBe('active');
+        ->and($assignment->fresh()->terminated_at?->equalTo($terminatedAt))->toBeTrue()
+        ->and($assignment->fresh()->termination_reason)->toBe('merchant ended assignment');
 });
 
 it('exposes no global affiliate runtime purge path', function (): void {

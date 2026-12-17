@@ -11,7 +11,6 @@ use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Actions\DeleteAttributions;
 use AIArmada\Affiliates\Features\Attribution\Actions\DisarmAffiliateTracking;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
-use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
@@ -85,6 +84,7 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use App\Shared\ShareTracking\ShareRequestContext;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Eloquent\Builder;
@@ -131,7 +131,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private RemoveNonfinancialConversions $removeNonfinancialConversions,
         private DeleteAttributions $deleteAttributions,
         private AffiliateRemoval $affiliateRemoval,
-        private CustomerAssignmentAdministration $customerAssignments,
     ) {}
 
     /**
@@ -1217,7 +1216,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             $preservedConversionIds = $this->monetaryConversionIds($affiliate);
             $referencedLinkIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_link_id');
             $referencedAttributionIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_attribution_id');
-            $hasFinancialRecords = $preservedConversionIds !== [] || $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey());
+            $hasFinancialRecords = $preservedConversionIds !== [] || $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey())
+                || $this->hasLiveCustomerAssignment((string) $affiliate->getKey());
 
             $this->revokeActivityCredentials->handle($affiliate->lifecycleReference());
 
@@ -1249,8 +1249,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
                 return;
             }
-
-            $this->terminateCustomerAssignmentsForAffiliate((string) $affiliate->getKey());
 
             $this->affiliateRemoval->delete((string) $affiliate->getKey(), preservePublicLinks: true);
         }));
@@ -1426,18 +1424,15 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             });
     }
 
-    private function terminateCustomerAssignmentsForAffiliate(string $affiliateId): void
+    private function hasLiveCustomerAssignment(string $affiliateId): bool
     {
-        $assignmentIds = AffiliateCustomerAssignment::query()
+        $now = CarbonImmutable::now();
+
+        return AffiliateCustomerAssignment::query()
             ->where('affiliate_id', $affiliateId)
             ->where('status', 'active')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        foreach ($assignmentIds as $assignmentId) {
-            $this->customerAssignments->terminate($assignmentId, 'Share profile removed');
-        }
+            ->get()
+            ->contains(static fn (AffiliateCustomerAssignment $assignment): bool => $assignment->isUsableAt($now));
     }
 
     /**
