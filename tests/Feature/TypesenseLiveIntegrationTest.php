@@ -22,7 +22,7 @@ it('keeps Typesense disabled by default and imports into a live collection when 
         ->and($provider->aliasFor(DiscoverySurface::Venues))->toBe('venues_v1');
 
     if (! $liveEnabled) {
-        expect((bool) config('discovery.typesense.outbox_enabled', false))->toBeFalse();
+        expect(config('discovery.typesense.outbox_enabled', false))->toBeFalsy();
 
         return;
     }

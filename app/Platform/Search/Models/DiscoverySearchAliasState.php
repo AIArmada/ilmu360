@@ -17,11 +17,13 @@ final class DiscoverySearchAliasState extends Model
 {
     use HasUuids;
 
+    #[\Override]
     protected $table = 'discovery_search_alias_states';
 
     /**
      * @var list<string>
      */
+    #[\Override]
     protected $fillable = [
         'surface',
         'current_collection',

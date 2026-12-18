@@ -13,7 +13,7 @@ use Laravel\Scout\EngineManager;
 use Laravel\Scout\Engines\TypesenseEngine;
 
 beforeEach(function (): void {
-    config(['discovery.typesense.outbox_enabled' => true]);
+    config(['discovery.typesense.outbox_enabled' => true, 'discovery.typesense.enabled' => true]);
 });
 
 function eventValidatedCreateEvent(string $title): Event
@@ -116,7 +116,7 @@ test('validated event search drops stale revisions and totals only validated ids
     expect($firstPage->total)->toBe(2)
         ->and(collect($firstPage->items)->pluck('id')->all())->toBe([(string) $freshA->getKey(), (string) $freshB->getKey()])
         ->and($secondPage->total)->toBe(2)
-        ->and($secondPage->items)->toBe([]);
+        ->and($secondPage->items)->toBeEmpty();
 });
 
 test('validated event hit ids paginate validated candidates without leaking raw found', function (): void {
@@ -159,8 +159,8 @@ test('validated event search accepts a legitimate empty remote result', function
     $ids = $discovery->searchIds($factory->fromSearch('Validated Empty', [], 20, 'relevance', page: 1));
 
     expect($page->total)->toBe(0)
-        ->and($page->items)->toBe([])
-        ->and($ids->eventIds)->toBe([])
+        ->and($page->items)->toBeEmpty()
+        ->and($ids->eventIds)->toBeEmpty()
         ->and($ids->total)->toBe(0)
         ->and($ids->candidateTotal)->toBe(0);
 });

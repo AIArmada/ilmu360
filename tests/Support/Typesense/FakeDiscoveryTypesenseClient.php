@@ -6,7 +6,7 @@ namespace Tests\Support\Typesense;
 
 use App\Platform\Search\Typesense\DiscoveryTypesenseClient;
 
-final class FakeDiscoveryTypesenseClient implements DiscoveryTypesenseClient
+class FakeDiscoveryTypesenseClient implements DiscoveryTypesenseClient
 {
     public bool $healthy = true;
 
@@ -45,7 +45,9 @@ final class FakeDiscoveryTypesenseClient implements DiscoveryTypesenseClient
 
     public function retrieveCollection(string $name): ?array
     {
-        return $this->collections[$name] ?? null;
+        return isset($this->collections[$name])
+            ? [...$this->collections[$name], 'num_documents' => count($this->documents[$name])]
+            : null;
     }
 
     public function deleteCollection(string $name): void

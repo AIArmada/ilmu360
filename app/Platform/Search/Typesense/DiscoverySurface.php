@@ -19,7 +19,7 @@ enum DiscoverySurface: string
     {
         $alias = config('discovery.typesense.aliases.'.$this->value);
 
-        return (string) config('scout.prefix', '').(is_string($alias) && trim($alias) !== '' ? trim($alias) : $this->value.'_v1');
+        return config('scout.prefix', '').(is_string($alias) && trim($alias) !== '' ? trim($alias) : $this->value.'_v1');
     }
 
     /** @return class-string<Model> */

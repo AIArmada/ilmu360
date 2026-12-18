@@ -12,27 +12,24 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
-final class DiscoverySearchOutboxProcessor
+final readonly class DiscoverySearchOutboxProcessor
 {
     public function __construct(
-        private readonly DiscoveryTypesenseClient $client,
-        private readonly DiscoveryDocumentProvider $provider,
-        private readonly DiscoverySearchEnqueuer $enqueuer,
+        private DiscoveryTypesenseClient $client,
+        private DiscoveryDocumentProvider $provider,
     ) {}
 
     /**
-     * @param  array{created_at: string, id: string}|null  $boundary
-     * @return array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int, affected: list<array{surface: string, record_id: string, outcome: string}>}
+     * @return array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int}
      */
-    public function process(int $limit = 100, ?DiscoverySurface $surface = null, ?string $targetCollection = null, ?array $boundary = null): array
+    public function process(int $limit = 100, ?DiscoverySurface $surface = null, ?string $targetCollection = null): array
     {
-        $this->enqueuer->enabled();
 
-        $stats = ['claimed' => 0, 'completed' => 0, 'deleted' => 0, 'superseded' => 0, 'failed' => 0, 'retried' => 0, 'deferred' => 0, 'affected' => []];
+        $stats = ['claimed' => 0, 'completed' => 0, 'deleted' => 0, 'superseded' => 0, 'failed' => 0, 'retried' => 0, 'deferred' => 0];
         $remaining = max(1, $limit);
 
         while ($remaining > 0) {
-            $batch = $this->processBatch(min($remaining, 100), $surface, $targetCollection, $boundary);
+            $batch = $this->processBatch(min($remaining, 100), $surface, $targetCollection);
 
             $stats['claimed'] += $batch['claimed'];
             $stats['completed'] += $batch['completed'];
@@ -41,9 +38,8 @@ final class DiscoverySearchOutboxProcessor
             $stats['failed'] += $batch['failed'];
             $stats['retried'] += $batch['retried'];
             $stats['deferred'] += $batch['deferred'];
-            $stats['affected'] = [...$stats['affected'], ...$batch['affected']];
 
-            if ($batch['claimed'] === 0) {
+            if ($batch['claimed'] < min($remaining, 100)) {
                 break;
             }
 
@@ -55,9 +51,6 @@ final class DiscoverySearchOutboxProcessor
 
     public function tryAcquireSurfaceLock(DiscoverySurface $surface): bool
     {
-        if (! $this->isPostgres()) {
-            return true;
-        }
 
         [$key1, $key2] = $this->surfaceLockKeys($surface);
 
@@ -68,9 +61,6 @@ final class DiscoverySearchOutboxProcessor
 
     public function releaseSurfaceLock(DiscoverySurface $surface): void
     {
-        if (! $this->isPostgres()) {
-            return;
-        }
 
         [$key1, $key2] = $this->surfaceLockKeys($surface);
 
@@ -90,7 +80,7 @@ final class DiscoverySearchOutboxProcessor
                 'available_at' => now(),
                 'lease_token' => null,
                 'lease_expires_at' => null,
-                'last_error' => null,
+                'last_error' => 'Replay requested',
             ]);
     }
 
@@ -105,25 +95,22 @@ final class DiscoverySearchOutboxProcessor
     }
 
     /**
-     * @param  array{created_at: string, id: string}|null  $boundary
-     * @return array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int, affected: list<array{surface: string, record_id: string, outcome: string}>}
+     * @return array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int}
      */
-    private function processBatch(int $limit, ?DiscoverySurface $surface, ?string $targetCollection, ?array $boundary): array
+    private function processBatch(int $limit, ?DiscoverySurface $surface, ?string $targetCollection): array
     {
-        $stats = ['claimed' => 0, 'completed' => 0, 'deleted' => 0, 'superseded' => 0, 'failed' => 0, 'retried' => 0, 'deferred' => 0, 'affected' => []];
+        $stats = ['claimed' => 0, 'completed' => 0, 'deleted' => 0, 'superseded' => 0, 'failed' => 0, 'retried' => 0, 'deferred' => 0];
 
-        $result = DB::transaction(function () use ($limit, $surface, $targetCollection, $boundary, &$stats): array {
-            if ($this->isPostgres()) {
-                foreach ($surface !== null ? [$surface] : DiscoverySurface::all() as $lockedSurface) {
-                    if (! $this->tryXactSurfaceLock($lockedSurface)) {
-                        $stats['deferred']++;
+        return DB::transaction(function () use ($limit, $surface, $targetCollection, &$stats): array {
+            foreach ($surface instanceof DiscoverySurface ? [$surface] : DiscoverySurface::all() as $lockedSurface) {
+                if (! $this->tryXactSurfaceLock($lockedSurface)) {
+                    $stats['deferred']++;
 
-                        return $stats;
-                    }
+                    return $stats;
                 }
             }
 
-            $claimed = $this->claim($limit, $surface, $boundary, $stats);
+            $claimed = $this->claim($limit, $surface, $stats);
 
             if ($claimed === []) {
                 return $stats;
@@ -179,16 +166,13 @@ final class DiscoverySearchOutboxProcessor
 
             return $stats;
         });
-
-        return $result;
     }
 
     /**
-     * @param  array{created_at: string, id: string}|null  $boundary
-     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int, affected: list<array{surface: string, record_id: string, outcome: string}>}  $stats
+     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int}  $stats
      * @return list<DiscoverySearchOutbox>
      */
-    private function claim(int $limit, ?DiscoverySurface $surface, ?array $boundary, array &$stats): array
+    private function claim(int $limit, ?DiscoverySurface $surface, array &$stats): array
     {
         $surfaceValue = $surface?->value;
         $leaseSeconds = max(1, (int) config('discovery.typesense.lease_seconds', 120));
@@ -207,10 +191,6 @@ final class DiscoverySearchOutboxProcessor
                 });
             })
             ->when($surfaceValue !== null, fn ($query) => $query->where('surface', $surfaceValue))
-            ->when($boundary !== null, fn ($query) => $query->where(
-                fn ($after) => $after->where('created_at', '>', $boundary['created_at'])
-                    ->orWhere(fn ($tie) => $tie->where('created_at', $boundary['created_at'])->where('id', '>', $boundary['id'])),
-            ))
             ->orderBy('created_at')
             ->orderBy('id')
             ->limit(max($limit * 4, $limit))
@@ -235,7 +215,7 @@ final class DiscoverySearchOutboxProcessor
                 continue;
             }
 
-            if ($this->isPostgres() && ! $this->tryXactDocumentLock($candidate->surface, $candidate->record_id)) {
+            if (! $this->tryXactDocumentLock($candidate->surface, $candidate->record_id)) {
                 $stats['deferred']++;
 
                 continue;
@@ -283,7 +263,7 @@ final class DiscoverySearchOutboxProcessor
 
     /**
      * @param  list<array{row: DiscoverySearchOutbox, document: array<string, mixed>}>  $items
-     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int, affected: list<array{surface: string, record_id: string, outcome: string}>}  $stats
+     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int}  $stats
      */
     private function importBatch(DiscoverySurface $surface, array $items, ?string $targetCollection, array &$stats): void
     {
@@ -335,7 +315,6 @@ final class DiscoverySearchOutboxProcessor
 
                     if ($this->complete($item['row'], $token, $revision)) {
                         $stats['completed']++;
-                        $stats['affected'][] = ['surface' => $surface->value, 'record_id' => $item['row']->record_id, 'outcome' => 'upserted'];
                     } else {
                         $stats['superseded']++;
                     }
@@ -354,7 +333,7 @@ final class DiscoverySearchOutboxProcessor
     }
 
     /**
-     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int, affected: list<array{surface: string, record_id: string, outcome: string}>}  $stats
+     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int}  $stats
      */
     private function deleteDocument(DiscoverySearchOutbox $row, ?string $targetCollection, array &$stats): void
     {
@@ -376,17 +355,10 @@ final class DiscoverySearchOutboxProcessor
             return;
         }
 
-        if (! $this->leaseStillOwned($row->id, $token)) {
-            $stats['superseded']++;
-            $this->requeueAfterLeaseLoss($row, $token);
-
-            return;
-        }
-
         if ($this->complete($row, $token, $row->document_revision)) {
             $stats['deleted']++;
-            $stats['affected'][] = ['surface' => $surface->value, 'record_id' => $row->record_id, 'outcome' => 'deleted'];
         } else {
+            $this->requeueAfterLeaseLoss($row, $token);
             $stats['superseded']++;
         }
     }
@@ -411,7 +383,7 @@ final class DiscoverySearchOutboxProcessor
     }
 
     /**
-     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int, affected: list<array{surface: string, record_id: string, outcome: string}>}  $stats
+     * @param  array{claimed: int, completed: int, deleted: int, superseded: int, failed: int, retried: int, deferred: int}  $stats
      */
     private function failRow(DiscoverySearchOutbox $row, string $token, Throwable $exception, array &$stats): void
     {
@@ -422,7 +394,7 @@ final class DiscoverySearchOutboxProcessor
         }
 
         $maxAttempts = max(1, (int) config('discovery.typesense.max_attempts', 5));
-        $message = $exception::class.': '.mb_substr($exception->getMessage(), 0, 400);
+        $message = $exception::class;
 
         if ($row->attempts >= $maxAttempts) {
             $affected = DiscoverySearchOutbox::query()
@@ -496,11 +468,6 @@ final class DiscoverySearchOutboxProcessor
             ->exists();
     }
 
-    private function isPostgres(): bool
-    {
-        return DB::connection()->getDriverName() === 'pgsql';
-    }
-
     private function tryXactSurfaceLock(DiscoverySurface $surface): bool
     {
         [$key1, $key2] = $this->surfaceLockKeys($surface);
@@ -530,6 +497,6 @@ final class DiscoverySearchOutboxProcessor
 
     private function lockResult(mixed $value): bool
     {
-        return $value === true || $value === 1 || $value === '1' || $value === 't' || $value === 'true';
+        return in_array($value, [true, 1, '1', 't', 'true'], true);
     }
 }

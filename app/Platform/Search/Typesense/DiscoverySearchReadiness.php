@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
-final class DiscoverySearchReadiness
+final readonly class DiscoverySearchReadiness
 {
     private const string KEY_PREFIX = 'discovery:typesense:readiness:';
 
     public function __construct(
-        private readonly DiscoveryTypesenseClient $client,
-        private readonly DiscoveryDocumentProvider $provider,
+        private DiscoveryTypesenseClient $client,
+        private DiscoveryDocumentProvider $provider,
     ) {}
 
     public function isReady(DiscoverySurface $surface): bool
@@ -176,13 +176,7 @@ final class DiscoverySearchReadiness
             }
         }
 
-        foreach ($this->provider->fieldTypes($surface) as $name => $type) {
-            if ($name !== 'id' && ($actual[$name] ?? null) !== $type) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($this->provider->fieldTypes($surface), fn ($type, $name) => $name === 'id' || ($actual[$name] ?? null) === $type);
     }
 
     private function store(): Repository

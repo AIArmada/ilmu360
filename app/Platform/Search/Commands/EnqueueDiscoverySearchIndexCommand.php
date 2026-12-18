@@ -34,22 +34,26 @@ final class EnqueueDiscoverySearchIndexCommand extends Command
             return self::FAILURE;
         }
 
-        $chunk = max(1, min(1000, (int) $this->option('chunk')));
+        $chunk = clamp((int) $this->option('chunk'), 1, 1000);
         $idsOption = (string) $this->option('ids');
         $count = 0;
 
         OwnerContext::withOwner(null, function () use ($provider, $enqueuer, $surface, $chunk, $idsOption, &$count): void {
             if (trim($idsOption) !== '') {
-                $ids = array_values(array_filter(array_map('trim', explode(',', $idsOption))));
+                $ids = array_values(array_filter(array_map(trim(...), explode(',', $idsOption))));
 
                 foreach (array_chunk($ids, $chunk) as $idChunk) {
                     foreach ($idChunk as $id) {
                         $model = $provider->loadModel($surface, $id);
 
-                        if ($model !== null) {
-                            $enqueuer->enqueueModel($model) !== null && $count++;
+                        if ($model instanceof \Illuminate\Database\Eloquent\Model) {
+                            if ($enqueuer->enqueueModel($model) instanceof \App\Platform\Search\Models\DiscoverySearchOutbox) {
+                                $count++;
+                            }
                         } else {
-                            $enqueuer->enqueue($surface, $id) !== null && $count++;
+                            if ($enqueuer->enqueue($surface, $id) instanceof \App\Platform\Search\Models\DiscoverySearchOutbox) {
+                                $count++;
+                            }
                         }
                     }
                 }

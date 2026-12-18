@@ -37,11 +37,13 @@ final class DiscoverySearchOutbox extends Model
 
     public const string OPERATION_DELETE = 'delete';
 
+    #[\Override]
     protected $table = 'discovery_search_outbox';
 
     /**
      * @var list<string>
      */
+    #[\Override]
     protected $fillable = [
         'surface',
         'record_id',

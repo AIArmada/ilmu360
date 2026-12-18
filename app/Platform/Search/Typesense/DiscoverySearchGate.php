@@ -12,13 +12,13 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
-final class DiscoverySearchGate
+final readonly class DiscoverySearchGate
 {
     public function __construct(
-        private readonly DiscoveryDocumentProvider $provider,
-        private readonly DiscoverySearchReadiness $readiness,
-        private readonly ScoutSearchEngineResolver $resolver,
-        private readonly TypesenseErrorClassifier $classifier,
+        private DiscoveryDocumentProvider $provider,
+        private DiscoverySearchReadiness $readiness,
+        private ScoutSearchEngineResolver $resolver,
+        private TypesenseErrorClassifier $classifier,
     ) {}
 
     public function applies(): bool
@@ -90,7 +90,7 @@ final class DiscoverySearchGate
                 }
 
                 $fetched += count($newIds);
-                $pageValid = $this->validatePage($surface, $publicQuery, $newIds);
+                $pageValid = $this->validatePage($publicQuery, $newIds);
                 $dropped += count($newIds) - count($pageValid);
 
                 foreach ($pageValid as $id) {
@@ -99,7 +99,7 @@ final class DiscoverySearchGate
                     }
                 }
 
-                if ((int) $found <= count($consumed)) {
+                if ($found <= count($consumed)) {
                     break;
                 }
 
@@ -182,7 +182,7 @@ final class DiscoverySearchGate
      * @param  array<string, ?string>  $hitRevisions
      * @return list<string>
      */
-    private function validatePage(DiscoverySurface $surface, Builder $publicQuery, array $hitRevisions): array
+    private function validatePage(Builder $publicQuery, array $hitRevisions): array
     {
         if ($hitRevisions === []) {
             return [];

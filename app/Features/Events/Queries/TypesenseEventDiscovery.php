@@ -40,10 +40,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     {
         if ($this->validatedSearchApplies()) {
             return $this->validatedHitIds(
-                fn (int $fetchSize, int $fetchPage): mixed => $this->buildTextSearch($criteria->text, $criteria->filters, $criteria->sort)
-                    ->options(['per_page' => $fetchSize, 'page' => $fetchPage])
-                    ->paginateRaw($fetchSize, 'page', $fetchPage)
-                    ->items(),
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildTextSearch($criteria->text, $criteria->filters, $criteria->sort), $fetchSize, $fetchPage),
                 $criteria->perPage,
                 $criteria->page,
             );
@@ -65,10 +62,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     {
         if ($this->validatedSearchApplies()) {
             return $this->validatedHitIds(
-                fn (int $fetchSize, int $fetchPage): mixed => $this->buildNearbySearch($criteria)
-                    ->options(['per_page' => $fetchSize, 'page' => $fetchPage])
-                    ->paginateRaw($fetchSize, 'page', $fetchPage)
-                    ->items(),
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbySearch($criteria), $fetchSize, $fetchPage),
                 $criteria->perPage,
                 $criteria->page,
             );
@@ -98,16 +92,13 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     {
         if ($this->validatedSearchApplies()) {
             return $this->validatedHitIds(
-                fn (int $fetchSize, int $fetchPage): mixed => $this->buildNearbyQuerySearch(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbyQuerySearch(
                     $criteria->text ?? '',
                     $criteria->latitude ?? 0.0,
                     $criteria->longitude ?? 0.0,
                     (int) ($criteria->radiusKm ?? 0.0),
                     $criteria->filters,
-                )
-                    ->options(['per_page' => $fetchSize, 'page' => $fetchPage])
-                    ->paginateRaw($fetchSize, 'page', $fetchPage)
-                    ->items(),
+                ), $fetchSize, $fetchPage),
                 $criteria->perPage,
                 $criteria->page,
             );
@@ -139,16 +130,19 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     ): LengthAwarePaginator {
         if ($this->validatedSearchApplies()) {
             return $this->validatedPaginator(
-                fn (int $fetchSize, int $fetchPage): mixed => $this->buildTextSearch($query, $filters, $sort)
-                    ->options(['per_page' => $fetchSize, 'page' => $fetchPage])
-                    ->paginateRaw($fetchSize, 'page', $fetchPage)
-                    ->items(),
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildTextSearch($query, $filters, $sort), $fetchSize, $fetchPage),
                 $perPage,
                 $page,
             );
         }
 
         return $this->buildTextSearch($query, $filters, $sort)->paginate($perPage, 'page', $page);
+    }
+
+    /** @param ScoutBuilder<Event> $search */
+    private function candidatePage(ScoutBuilder $search, int $size, int $page): mixed
+    {
+        return $search->model->searchableUsing()->paginate($search, $size, $page);
     }
 
     private function validatedSearchApplies(): bool
@@ -289,7 +283,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             throw new RuntimeException('Typesense search results changed during pagination.');
         }
 
-        if ($dropped > 0 && $valid === [] && (int) $found > 0) {
+        if ($dropped > 0 && $valid === [] && $found > 0) {
             throw new RuntimeException('Typesense search results changed during pagination.');
         }
 
@@ -310,7 +304,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             return [];
         }
 
-        $events = $this->constrainCurrentPublicState(Event::query()->whereKey(array_keys($hitRevisions)))->get();
+        $events = $this->constrainCurrentPublicState(Event::query()->useWritePdo()->whereKey(array_keys($hitRevisions)))->get();
         $currentRevisions = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->revisionsFor($events);
 
         $valid = [];
@@ -356,10 +350,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     {
         if ($this->validatedSearchApplies()) {
             return $this->validatedPaginator(
-                fn (int $fetchSize, int $fetchPage): mixed => $this->buildNearbySearch($criteria)
-                    ->options(['per_page' => $fetchSize, 'page' => $fetchPage])
-                    ->paginateRaw($fetchSize, 'page', $fetchPage)
-                    ->items(),
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbySearch($criteria), $fetchSize, $fetchPage),
                 $criteria->perPage,
                 $criteria->page,
             );
@@ -405,10 +396,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     ): LengthAwarePaginator {
         if ($this->validatedSearchApplies()) {
             return $this->validatedPaginator(
-                fn (int $fetchSize, int $fetchPage): mixed => $this->buildNearbyQuerySearch($query, $lat, $lng, $radiusKm, $filters)
-                    ->options(['per_page' => $fetchSize, 'page' => $fetchPage])
-                    ->paginateRaw($fetchSize, 'page', $fetchPage)
-                    ->items(),
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbyQuerySearch($query, $lat, $lng, $radiusKm, $filters), $fetchSize, $fetchPage),
                 $perPage,
                 $page,
             );

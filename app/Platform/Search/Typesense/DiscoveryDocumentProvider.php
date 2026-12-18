@@ -36,7 +36,7 @@ final class DiscoveryDocumentProvider
             return $surface?->alias() ?? $subject;
         }
 
-        return DiscoverySurface::forModel($subject)?->alias() ?? (string) config('scout.prefix', '').$subject->getTable();
+        return DiscoverySurface::forModel($subject)?->alias() ?? config('scout.prefix', '').$subject->getTable();
     }
 
     /**
@@ -46,7 +46,7 @@ final class DiscoveryDocumentProvider
     {
         $surface = DiscoverySurface::forModel($model);
 
-        if ($surface === null) {
+        if (! $surface instanceof DiscoverySurface) {
             return null;
         }
 
@@ -80,7 +80,9 @@ final class DiscoveryDocumentProvider
     }
 
     /**
-     * @param  Collection<int, Model>  $models
+     * @template TModel of Model
+     *
+     * @param  Collection<int, TModel>  $models
      * @return array<string, string>
      */
     public function revisionsFor(Collection $models): array
@@ -114,7 +116,7 @@ final class DiscoveryDocumentProvider
 
         $canonical = $this->canonicalize($document);
 
-        return hash('sha256', (string) json_encode($canonical, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode($canonical, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -213,13 +215,10 @@ final class DiscoveryDocumentProvider
         $class = $surface->modelClass();
 
         if (method_exists($class, 'makeAllSearchableQuery')) {
-            /** @var Builder<Model> $query */
-            $query = $class::makeAllSearchableQuery();
-        } else {
-            $query = (new $class)->newQuery();
+            return $class::makeAllSearchableQuery();
         }
 
-        return $query;
+        return (new $class)->newQuery();
     }
 
     public function loadModel(DiscoverySurface $surface, string $id, ?string $connection = null): ?Model

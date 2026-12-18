@@ -29,7 +29,7 @@ final class RebuildDiscoverySearchIndexCommand extends Command
         DiscoveryDocumentProvider $provider,
         DiscoverySearchOutboxProcessor $processor,
     ): int {
-        $chunk = max(1, min(1000, (int) $this->option('chunk')));
+        $chunk = clamp((int) $this->option('chunk'), 1, 1000);
         $failures = 0;
 
         foreach ($this->surfaces() as $surface) {
@@ -73,26 +73,19 @@ final class RebuildDiscoverySearchIndexCommand extends Command
         $physical = $alias.'_'.now()->format('YmdHis').'_'.Str::lower((string) Str::ulid());
         $imported = 0;
         $rowErrors = 0;
-        /** @var array<string, true> $seenIds */
-        $seenIds = [];
-
-        $boundary = $this->outboxBoundary($surface);
-
         $client->createCollection($provider->schemaFor($surface, $physical));
 
         try {
-            OwnerContext::withOwner(null, function () use ($surface, $chunk, $provider, $client, $physical, &$imported, &$rowErrors, &$seenIds): void {
-                $provider->publicQuery($surface)->chunkById($chunk, function ($models) use ($provider, $client, $physical, &$imported, &$rowErrors, &$seenIds): void {
+            OwnerContext::withOwner(null, function () use ($surface, $chunk, $provider, $client, $physical, &$imported, &$rowErrors): void {
+                $provider->publicQuery($surface)->chunkById($chunk, function ($models) use ($provider, $client, $physical, &$imported, &$rowErrors): void {
                     $documents = [];
 
                     foreach ($models as $model) {
-                        $seenIds[(string) $model->getKey()] = true;
                         $document = $provider->documentFor($model);
 
                         if ($document !== null) {
                             $documents[] = $document;
-                        } else {
-                            unset($seenIds[(string) $model->getKey()]);
+
                         }
                     }
 
@@ -101,6 +94,10 @@ final class RebuildDiscoverySearchIndexCommand extends Command
                     }
 
                     $results = $client->importDocuments($physical, $documents);
+
+                    if (count($results) !== count($documents)) {
+                        throw new RuntimeException('Incomplete Typesense import response.');
+                    }
 
                     foreach ($results as $result) {
                         if ($result['success'] === true) {
@@ -116,26 +113,35 @@ final class RebuildDiscoverySearchIndexCommand extends Command
                 throw new RuntimeException('Rebuild row errors for '.$surface->value.': '.$rowErrors.'.');
             }
 
-            $this->replayBoundary($surface, $physical, $boundary, $provider, $processor, $seenIds);
-        } catch (Throwable $exception) {
-            $this->deleteCollectionIfNotAliased($client, $alias, $physical);
+            $previous = $this->previousCollection($client, $surface, $alias);
+            DB::transaction(function () use ($surface, $physical, $previous, $processor, $client, $alias, $provider): void {
+                OwnerContext::withOwner(null, function () use ($surface, $physical, $processor, $client, $provider): void {
+                    for ($iteration = 0; $iteration < 10; $iteration++) {
+                        $stats = $processor->process(500, $surface, $physical);
+                        if ($stats['claimed'] < 500 || $stats['failed'] > 0 || $stats['retried'] > 0) {
+                            break;
+                        }
+                    }
 
-            throw $exception;
-        }
+                    if (DiscoverySearchOutbox::query()->where('surface', $surface->value)
+                        ->whereIn('status', [DiscoverySearchOutbox::STATUS_PENDING, DiscoverySearchOutbox::STATUS_PROCESSING, DiscoverySearchOutbox::STATUS_FAILED])
+                        ->exists()) {
+                        throw new RuntimeException('Rebuild has outstanding mutations.');
+                    }
 
-        $previous = $this->previousCollection($client, $surface, $alias);
+                    $expected = $provider->publicQuery($surface)->count();
+                    if (($client->retrieveCollection($physical)['num_documents'] ?? null) !== $expected) {
+                        throw new RuntimeException('Rebuilt collection count differs from PostgreSQL.');
+                    }
+                });
 
-        try {
-            $client->upsertAlias($alias, $physical);
-        } catch (Throwable $exception) {
-            $this->deleteCollectionIfNotAliased($client, $alias, $physical);
-
-            throw $exception;
-        }
-
-        try {
-            DB::transaction(function () use ($surface, $physical, $previous): void {
                 $state = DiscoverySearchAliasState::query()->where('surface', $surface->value)->lockForUpdate()->first();
+
+                if ($state !== null && $previous !== null && $state->current_collection !== $previous) {
+                    throw new RuntimeException('Alias state changed during rebuild.');
+                }
+
+                $client->upsertAlias($alias, $physical);
 
                 if ($state === null) {
                     DiscoverySearchAliasState::create([
@@ -147,122 +153,21 @@ final class RebuildDiscoverySearchIndexCommand extends Command
                     return;
                 }
 
-                $expectedCurrent = $previous;
-                $actualCurrent = (string) $state->current_collection;
-
-                if ($expectedCurrent !== null && $actualCurrent !== $expectedCurrent && $actualCurrent !== $physical) {
-                    throw new RuntimeException('Alias state for '.$surface->value.' changed during rebuild.');
-                }
-
                 $state->update([
-                    'previous_collection' => $actualCurrent !== $physical ? $actualCurrent : $previous,
+                    'previous_collection' => $previous,
                     'current_collection' => $physical,
                 ]);
             });
         } catch (Throwable $exception) {
-            if (! empty($previous)) {
-                try {
-                    $client->upsertAlias($alias, $previous);
-                } catch (Throwable) {
-                    $this->error('Alias for '.$surface->value.' may diverge from recorded state after a failed rebuild swap; recorded state was not updated.');
-                }
+            if (isset($previous) && ($client->retrieveAlias($alias)['collection_name'] ?? null) === $physical) {
+                $client->upsertAlias($alias, $previous);
             }
+            $this->deleteCollectionIfNotAliased($client, $alias, $physical);
 
             throw $exception;
         }
 
-        $drained = ['completed' => 0, 'deleted' => 0];
-
-        try {
-            $drained = OwnerContext::withOwner(null, fn (): array => $processor->process(500, $surface));
-        } catch (Throwable $exception) {
-            $this->error('Post-swap drain for '.$surface->value.' failed; outbox rows remain for retry: '.$exception->getMessage());
-        }
-
-        $this->components->twoColumnDetail($surface->value, $physical.' imported='.$imported.' drained='.(int) ($drained['completed'] ?? 0));
-    }
-
-    /**
-     * @return array{created_at: string, id: string}|null
-     */
-    private function outboxBoundary(DiscoverySurface $surface): ?array
-    {
-        $latest = DiscoverySearchOutbox::query()
-            ->where('surface', $surface->value)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->first(['created_at', 'id']);
-
-        if ($latest === null) {
-            return null;
-        }
-
-        $createdAt = $latest->created_at;
-
-        return [
-            'created_at' => $createdAt instanceof \DateTimeInterface ? $createdAt->format('Y-m-d H:i:s.u') : (string) $createdAt,
-            'id' => (string) $latest->id,
-        ];
-    }
-
-    /**
-     * @param  array{created_at: string, id: string}|null  $boundary
-     * @param  array<string, true>  $seenIds
-     */
-    private function replayBoundary(
-        DiscoverySurface $surface,
-        string $physical,
-        ?array $boundary,
-        DiscoveryDocumentProvider $provider,
-        DiscoverySearchOutboxProcessor $processor,
-        array &$seenIds,
-    ): void {
-        if ($boundary === null) {
-            $boundary = ['created_at' => '1970-01-01 00:00:00.000000', 'id' => '00000000-0000-0000-0000-000000000000'];
-        }
-
-        for ($iteration = 0; $iteration < 10; $iteration++) {
-            $stats = OwnerContext::withOwner(null, fn (): array => $processor->process(500, $surface, $physical, $boundary));
-
-            foreach ($stats['affected'] as $affected) {
-                if ($affected['outcome'] === 'deleted') {
-                    unset($seenIds[$affected['record_id']]);
-                } else {
-                    $seenIds[$affected['record_id']] = true;
-                }
-            }
-
-            if ((int) $stats['failed'] > 0 || (int) $stats['retried'] > 0) {
-                break;
-            }
-
-            if ($this->boundaryRowsRemain($surface, $boundary)) {
-                continue;
-            }
-
-            $expected = OwnerContext::withOwner(null, fn (): int => $provider->publicQuery($surface)->count());
-
-            if ($expected === count($seenIds)) {
-                return;
-            }
-        }
-
-        throw new RuntimeException('Rebuild for '.$surface->value.' aborted before swap: outbox mutations after the rebuild boundary did not drain cleanly.');
-    }
-
-    /**
-     * @param  array{created_at: string, id: string}  $boundary
-     */
-    private function boundaryRowsRemain(DiscoverySurface $surface, array $boundary): bool
-    {
-        return DiscoverySearchOutbox::query()
-            ->where('surface', $surface->value)
-            ->whereIn('status', [DiscoverySearchOutbox::STATUS_PENDING, DiscoverySearchOutbox::STATUS_PROCESSING, DiscoverySearchOutbox::STATUS_FAILED])
-            ->where(
-                fn ($query) => $query->where('created_at', '>', $boundary['created_at'])
-                    ->orWhere(fn ($tie) => $tie->where('created_at', $boundary['created_at'])->where('id', '>', $boundary['id'])),
-            )
-            ->exists();
+        $this->components->twoColumnDetail($surface->value, $physical.' imported='.$imported);
     }
 
     private function previousCollection(DiscoveryTypesenseClient $client, DiscoverySurface $surface, string $alias): ?string

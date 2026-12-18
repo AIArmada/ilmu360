@@ -121,6 +121,7 @@ it('enqueues transactional outbox rows on save and delete and rolls back with th
             ->whereNotNull('document_revision')
             ->exists())->toBeTrue();
 
+    app(DiscoverySearchOutboxProcessor::class)->process(50, DiscoverySurface::Institutions);
     $institution->delete();
 
     $tombstone = DiscoverySearchOutbox::query()
@@ -133,17 +134,12 @@ it('enqueues transactional outbox rows on save and delete and rolls back with th
     expect($tombstone)->not->toBeNull();
 
     $count = DiscoverySearchOutbox::query()->where('surface', 'institutions')->count();
+    expect(fn () => DB::transaction(function (): void {
+        Institution::factory()->create(['name' => 'Rolled Back Institution']);
 
-    try {
-        DB::transaction(function (): void {
-            Institution::factory()->create(['name' => 'Rolled Back Institution']);
-
-            throw new RuntimeException('rollback');
-        });
-    } catch (RuntimeException) {
-    }
-
-    expect(DiscoverySearchOutbox::query()->where('surface', 'institutions')->count())->toBe($count);
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class)
+        ->and(DiscoverySearchOutbox::query()->where('surface', 'institutions')->count())->toBe($count);
 });
 
 it('enqueues indirect institution and venue changes', function (): void {
@@ -252,31 +248,20 @@ it('fences stale workers so an older revision cannot overwrite a newer one', fun
 
     expect(($this->fakeTypesense->documents['institutions_v1'][(string) $institution->getKey()]['name'] ?? null))->toBe('Fence Version Two');
 
-    $staleRow = DiscoverySearchOutbox::query()
-        ->where('surface', 'institutions')
-        ->where('record_id', (string) $institution->getKey())
-        ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
-        ->oldest('created_at')
-        ->first();
-
-    if ($staleRow !== null) {
-        DiscoverySearchOutbox::query()->where('id', $staleRow->id)->update([
-            'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
-            'lease_token' => (string) Illuminate\Support\Str::uuid(),
-            'lease_expires_at' => now()->addSeconds(120),
-        ]);
-    }
+    $staleRow = app(DiscoverySearchEnqueuer::class)->enqueueModel($institution);
+    expect($staleRow)->not->toBeNull();
+    $staleRow->update([
+        'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
+        'lease_token' => (string) Illuminate\Support\Str::uuid(),
+        'lease_expires_at' => now()->addSeconds(120),
+    ]);
 
     $institution->update(['name' => 'Fence Version Three']);
     $processor->process(50, DiscoverySurface::Institutions);
 
     expect(($this->fakeTypesense->documents['institutions_v1'][(string) $institution->getKey()]['name'] ?? null))->toBe('Fence Version Two');
 
-    if ($staleRow !== null) {
-        DiscoverySearchOutbox::query()->where('id', $staleRow->id)->update([
-            'lease_expires_at' => now()->subMinute(),
-        ]);
-    }
+    $staleRow->update(['lease_expires_at' => now()->subMinute()]);
 
     $processor->process(50, DiscoverySurface::Institutions);
 
@@ -327,7 +312,7 @@ it('rebuilds a versioned collection, swaps the alias atomically, and rolls back'
 
     expect($alias)->not->toBeNull()
         ->and($alias)->not->toBe('institutions_v1_seed')
-        ->and(count($fake->documents[$alias] ?? []))->toBe($expected);
+        ->and($fake->documents[$alias] ?? [])->toHaveCount($expected);
 
     $state = DiscoverySearchAliasState::query()->where('surface', 'institutions')->first();
 
