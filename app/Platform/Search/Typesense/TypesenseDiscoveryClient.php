@@ -15,7 +15,7 @@ final class TypesenseDiscoveryClient implements DiscoveryTypesenseClient
 
     public function __construct(private readonly string $purpose = 'indexing') {}
 
-    private function client(): Client
+    public function client(): Client
     {
         return $this->client ??= $this->buildClient($this->purpose);
     }
@@ -112,7 +112,7 @@ final class TypesenseDiscoveryClient implements DiscoveryTypesenseClient
         $deadline = (float) config('discovery.typesense.request_deadline_seconds', 2);
         $connectTimeout = (float) config('discovery.typesense.connect_timeout_seconds', 1);
 
-        $settings['api_key'] = $this->scopedKey($purpose, $settings);
+        $settings['api_key'] = $this->scopedKey($purpose);
         $settings['num_retries'] = 0;
         $settings['connection_timeout_seconds'] = $connectTimeout;
         $settings['client'] = new GuzzleClient([
@@ -123,21 +123,14 @@ final class TypesenseDiscoveryClient implements DiscoveryTypesenseClient
         return new Client($settings);
     }
 
-    /**
-     * @param  array<string, mixed>  $settings
-     */
-    private function scopedKey(string $purpose, array $settings): string
+    private function scopedKey(string $purpose): string
     {
-        $candidates = $purpose === 'search'
-            ? [config('discovery.typesense.search_key'), $settings['api_key'] ?? null]
-            : [config('discovery.typesense.indexing_key'), $settings['api_key'] ?? null];
+        $key = config('discovery.typesense.'.$purpose.'_key');
 
-        foreach ($candidates as $candidate) {
-            if (is_string($candidate) && trim($candidate) !== '') {
-                return trim($candidate);
-            }
+        if (! is_string($key) || trim($key) === '') {
+            throw new \RuntimeException('Missing Typesense '.$purpose.' key.');
         }
 
-        return 'xyz';
+        return trim($key);
     }
 }

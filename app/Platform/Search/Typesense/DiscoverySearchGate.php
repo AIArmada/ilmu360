@@ -70,11 +70,14 @@ final class DiscoverySearchGate
 
                 $found ??= $payload['found'];
 
-                if ($payload['found'] !== $found) {
+                if ($found < 0 || $payload['found'] !== $found || count($payload['hits']) !== min($perPage, $found - $fetched)) {
                     throw new RuntimeException('Typesense search results changed during pagination.');
                 }
 
                 $pageHits = $this->extractHits($payload);
+                if (count($pageHits) !== count($payload['hits'])) {
+                    throw new RuntimeException('Typesense search results changed during pagination.');
+                }
                 $newIds = [];
 
                 foreach ($pageHits as $id => $revision) {
@@ -123,7 +126,7 @@ final class DiscoverySearchGate
                 return null;
             }
 
-            if ($dropped > 0 && $valid === [] && (int) $found > 0) {
+            if ($found > $fetched || $valid === [] || count($valid) < $fetched - $dropped) {
                 $this->resolver->recordRemoteInvalidQuery($admission);
 
                 return null;
@@ -190,13 +193,9 @@ final class DiscoverySearchGate
         $ids = array_keys($hitRevisions);
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, Model> $models */
-        $models = (clone $publicQuery)->withoutEagerLoads()->whereIn($column, $ids)->get();
+        $models = (clone $publicQuery)->useWritePdo()->whereIn($column, $ids)->get();
 
-        $currentRevisions = [];
-
-        foreach ($models as $candidate) {
-            $currentRevisions[(string) $candidate->getKey()] = $this->provider->revisionFor($candidate);
-        }
+        $currentRevisions = $this->provider->revisionsFor($models);
 
         $valid = [];
 

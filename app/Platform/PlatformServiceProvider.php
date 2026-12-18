@@ -173,6 +173,14 @@ final class PlatformServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (config('discovery.typesense.outbox_enabled')) {
+            $this->app->make(\Laravel\Scout\EngineManager::class)->extend('typesense', static fn (): \Laravel\Scout\Engines\TypesenseEngine => new \Laravel\Scout\Engines\TypesenseEngine(
+                TypesenseDiscoveryClient::forPurpose('search')->client(),
+                config('scout.typesense.max_total_results', 1000),
+                config('scout.typesense'),
+            ));
+        }
+
         if (! $this->app->environment('testing')) {
             ManagedDiscoveryCache::assertValidGenerationConfiguration();
         }

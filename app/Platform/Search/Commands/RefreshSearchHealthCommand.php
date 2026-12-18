@@ -19,6 +19,10 @@ final class RefreshSearchHealthCommand extends Command
         $available = $health->refresh();
         $this->components->twoColumnDetail('Typesense health', $available ? 'healthy' : 'unavailable');
 
+        if (! config('discovery.typesense.outbox_enabled') || blank(config('scout.typesense.client-settings.nodes.0.host'))) {
+            return self::SUCCESS;
+        }
+
         foreach ($readiness->refreshAll() as $surface => $ready) {
             $this->components->twoColumnDetail('Typesense '.$surface, $ready ? 'ready' : 'not ready');
         }

@@ -53,7 +53,7 @@ final class DiscoverySearchReadiness
                 continue;
             }
 
-            $results[$surface->value] = $this->refreshSurface($surface);
+            $results[$surface->value] = $this->refreshSurface($surface, true);
         }
 
         return $results;
@@ -75,9 +75,9 @@ final class DiscoverySearchReadiness
         return false;
     }
 
-    public function refreshSurface(DiscoverySurface $surface): bool
+    public function refreshSurface(DiscoverySurface $surface, bool $healthy = false): bool
     {
-        $ready = $this->evaluate($surface);
+        $ready = $this->evaluate($surface, $healthy);
         $ttl = max(1, (int) config('discovery.typesense.readiness_ttl_seconds', 90));
 
         try {
@@ -92,10 +92,10 @@ final class DiscoverySearchReadiness
         return $ready;
     }
 
-    public function evaluate(DiscoverySurface $surface): bool
+    public function evaluate(DiscoverySurface $surface, bool $healthy = false): bool
     {
         try {
-            if (! $this->client->isHealthy()) {
+            if (! $healthy && ! $this->client->isHealthy()) {
                 return false;
             }
 
@@ -177,7 +177,7 @@ final class DiscoverySearchReadiness
         }
 
         foreach ($this->provider->fieldTypes($surface) as $name => $type) {
-            if (! isset($actual[$name]) || $actual[$name] !== $type) {
+            if ($name !== 'id' && ($actual[$name] ?? null) !== $type) {
                 return false;
             }
         }

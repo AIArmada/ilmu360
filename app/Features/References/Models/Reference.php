@@ -29,6 +29,7 @@ use App\Features\References\Support\ReferenceInputValues;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\MorphModelResolver;
+use App\Platform\Search\Typesense\IndexesPublicDiscovery;
 use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonImmutable;
 use Database\Factories\ReferenceFactory;
@@ -44,7 +45,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
@@ -78,12 +78,7 @@ use Throwable;
 #[RouteKey('slug')]
 class Reference extends PackageReference implements AuditableContract, Followable, PublicSearchIndexable
 {
-    use AuditsModelChanges, HasSocialProfiles, KeepsDeletedModels, Searchable {
-        searchable as searchableViaScout;
-        unsearchable as unsearchableViaScout;
-        searchableSync as searchableSyncViaScout;
-        unsearchableSync as unsearchableSyncViaScout;
-    }
+    use AuditsModelChanges, HasSocialProfiles, IndexesPublicDiscovery, KeepsDeletedModels;
 
     /** @var list<string> */
     public const array PUBLIC_STATUSES = ['verified', 'pending'];
@@ -337,67 +332,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ? OR concat_ws(' ', CASE \"references\".\"reference_parts\"->0->>'type' {$cases} END, \"references\".\"reference_parts\"->0->>'value') ILIKE ?",
             [$pattern, ...$bindings, $pattern],
         );
-    }
-
-    public function searchableAs(): string
-    {
-        return (string) config('scout.prefix', '').app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->aliasFor($this);
-    }
-
-    /** @return void */
-    public function searchable()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
-
-            return;
-        }
-
-        $this->searchableViaScout();
-    }
-
-    /** @return void */
-    public function unsearchable()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
-
-            if ($surface !== null) {
-                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
-            }
-
-            return;
-        }
-
-        $this->unsearchableViaScout();
-    }
-
-    /** @return void */
-    public function searchableSync()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
-
-            return;
-        }
-
-        $this->searchableSyncViaScout();
-    }
-
-    /** @return void */
-    public function unsearchableSync()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
-
-            if ($surface !== null) {
-                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
-            }
-
-            return;
-        }
-
-        $this->unsearchableSyncViaScout();
     }
 
     public function shouldBeSearchable(): bool

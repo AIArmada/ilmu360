@@ -9,12 +9,8 @@ use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Models\Venue;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
-use App\Platform\Search\DiscoveryPerformance;
-use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /** @implements DirectorySearchAdapter<Venue> */
 class VenueSearchService implements DirectorySearchAdapter, VenueSearch
@@ -23,7 +19,6 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
         private readonly VenueSearchCache $cache,
         private readonly DatabaseFuzzyMatcher $fuzzyMatcher,
         private readonly SearchEngineResolver $engineResolver,
-        private readonly ScoutRawHitExtractor $hitExtractor,
     ) {}
 
     public function normalizedSearch(string $search): ?string
@@ -168,43 +163,7 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
                 : ['ids' => $ids, 'reason' => 'remote_selected'];
         }
 
-        if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
-            return ['ids' => null, 'reason' => 'local_selected'];
-        }
-
-        $started = hrtime(true);
-
-        try {
-            $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
-            $options = $engine === 'typesense'
-                ? [
-                    'query_by' => 'name,search_text,institution_names,facility_names,slug',
-                    'filter_by' => 'status:=verified',
-                    ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
-                    'per_page' => $this->engineResolver->resultLimit(),
-                ]
-                : ['per_page' => $this->engineResolver->resultLimit()];
-
-            $ids = $engine === 'typesense'
-                ? $this->hitExtractor->collectTypesenseIds(
-                    $this->engineResolver->resultLimit(),
-                    static fn (int $perPage, int $page): array => Venue::search($normalizedSearch)
-                        ->options([...$options, 'per_page' => $perPage, 'page' => $page])
-                        ->paginateRaw($perPage, 'page', $page)
-                        ->items(),
-                )
-                : $this->hitExtractor->extractIds(Venue::search($normalizedSearch)->options($options)->raw());
-
-            $this->engineResolver->recordRemoteSuccess($admission);
-            DiscoveryPerformance::directoryCandidates('tempat', $fuzzy ? 'fuzzy' : 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($ids));
-
-            return ['ids' => $ids, 'reason' => 'remote_selected'];
-        } catch (Throwable $exception) {
-            $this->recordRemoteOutcome($admission, $exception);
-            Log::warning('Venue Scout search failed, falling back to database search', ['exception_type' => $exception::class]);
-
-            return ['ids' => null, 'reason' => 'remote_error'];
-        }
+        return ['ids' => null, 'reason' => 'local_selected'];
     }
 
     public function bustPublicSearchCache(): void
@@ -259,16 +218,5 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
                     ->orWhereLike('state', "%{$term}%")
                     ->orWhereLike('country', "%{$term}%");
             });
-    }
-
-    private function recordRemoteOutcome(string $admission, Throwable $exception): void
-    {
-        if (app(\App\Platform\Search\Typesense\TypesenseErrorClassifier::class)->isInvalidQuery($exception)) {
-            app(\App\Platform\Search\ScoutSearchEngineResolver::class)->recordRemoteInvalidQuery($admission);
-
-            return;
-        }
-
-        $this->engineResolver->recordRemoteFailure($admission);
     }
 }

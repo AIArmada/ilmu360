@@ -31,6 +31,7 @@ use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\Typesense\IndexesPublicDiscovery;
 use App\Shared\Contracts\HasAddressRelatedEvents;
 use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonInterface;
@@ -44,7 +45,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
@@ -69,12 +69,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      * @use HasFactory<InstitutionFactory>
      * @use HasMembers<User>
      */
-    use AuditsModelChanges, HasAddresses, HasContactMethods, HasDonationChannels, HasFactory, HasLanguages, HasMembers, HasSocialProfiles, HasUuids, InteractsWithMedia, KeepsDeletedModels, ParsesPostgresTimestamps, Searchable {
-        searchable as searchableViaScout;
-        unsearchable as unsearchableViaScout;
-        searchableSync as searchableSyncViaScout;
-        unsearchableSync as unsearchableSyncViaScout;
-    }
+    use AuditsModelChanges, HasAddresses, HasContactMethods, HasDonationChannels, HasFactory, HasLanguages, HasMembers, HasSocialProfiles, HasUuids, IndexesPublicDiscovery, InteractsWithMedia, KeepsDeletedModels, ParsesPostgresTimestamps;
 
     #[\Override]
     public $incrementing = false;
@@ -150,67 +145,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     public function delete(): ?bool
     {
         return $this->getConnection()->transaction(fn (): ?bool => parent::delete());
-    }
-
-    public function searchableAs(): string
-    {
-        return (string) config('scout.prefix', '').app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->aliasFor($this);
-    }
-
-    /** @return void */
-    public function searchable()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
-
-            return;
-        }
-
-        $this->searchableViaScout();
-    }
-
-    /** @return void */
-    public function unsearchable()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
-
-            if ($surface !== null) {
-                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
-            }
-
-            return;
-        }
-
-        $this->unsearchableViaScout();
-    }
-
-    /** @return void */
-    public function searchableSync()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
-
-            return;
-        }
-
-        $this->searchableSyncViaScout();
-    }
-
-    /** @return void */
-    public function unsearchableSync()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
-
-            if ($surface !== null) {
-                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
-            }
-
-            return;
-        }
-
-        $this->unsearchableSyncViaScout();
     }
 
     public function shouldBeSearchable(): bool

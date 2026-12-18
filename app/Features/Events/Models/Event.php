@@ -69,6 +69,7 @@ use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Language\Models\Language;
 use App\Platform\Models\MorphModelResolver;
+use App\Platform\Search\Typesense\IndexesPublicDiscovery;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Contracts\PublicSearchIndexable;
 use BackedEnum;
@@ -89,7 +90,6 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
@@ -170,12 +170,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      * @use HasFactory<EventFactory>
      * @use HasMembers<User>
      */
-    use AuditsModelChanges, HasAddresses, HasDonationChannels, HasFactory, HasMembers, HasResponses, HasStates, KeepsDeletedModels, Searchable {
-        searchable as searchableViaScout;
-        unsearchable as unsearchableViaScout;
-        searchableSync as searchableSyncViaScout;
-        unsearchableSync as unsearchableSyncViaScout;
-    }
+    use AuditsModelChanges, HasAddresses, HasDonationChannels, HasFactory, HasMembers, HasResponses, HasStates, IndexesPublicDiscovery, KeepsDeletedModels;
 
     /**
      * Statuses reachable on public detail, listing and search surfaces.
@@ -1062,67 +1057,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function getReferenceStudySubtitleAttribute(): ?string
     {
         return $this->bookReference()?->title;
-    }
-
-    public function searchableAs(): string
-    {
-        return (string) config('scout.prefix', '').app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->aliasFor($this);
-    }
-
-    /** @return void */
-    public function searchable()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
-
-            return;
-        }
-
-        $this->searchableViaScout();
-    }
-
-    /** @return void */
-    public function unsearchable()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
-
-            if ($surface !== null) {
-                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
-            }
-
-            return;
-        }
-
-        $this->unsearchableViaScout();
-    }
-
-    /** @return void */
-    public function searchableSync()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
-
-            return;
-        }
-
-        $this->searchableSyncViaScout();
-    }
-
-    /** @return void */
-    public function unsearchableSync()
-    {
-        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
-            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
-
-            if ($surface !== null) {
-                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
-            }
-
-            return;
-        }
-
-        $this->unsearchableSyncViaScout();
     }
 
     /**

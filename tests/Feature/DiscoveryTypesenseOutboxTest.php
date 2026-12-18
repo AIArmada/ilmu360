@@ -491,7 +491,11 @@ it('enqueues bulk records through the operations command', function (): void {
 it('keeps scout searchableAs names on the versioned aliases', function (): void {
     $institution = Institution::factory()->create();
 
-    expect($institution->searchableAs())->toBe('institutions_v1')
-        ->and(app(DiscoveryDocumentProvider::class)->aliasFor(DiscoverySurface::Venues))->toBe('venues_v1')
+    config()->set('scout.driver', 'meilisearch');
+    expect($institution->searchableAs())->toBe('institutions');
+    config()->set('scout.driver', 'typesense');
+    config()->set('scout.prefix', 'preview_');
+    expect($institution->searchableAs())->toBe('preview_institutions_v1')
+        ->and(app(DiscoveryDocumentProvider::class)->aliasFor(DiscoverySurface::Venues))->toBe('preview_venues_v1')
         ->and(app(DiscoverySearchEnqueuer::class)->enabled())->toBeTrue();
 });

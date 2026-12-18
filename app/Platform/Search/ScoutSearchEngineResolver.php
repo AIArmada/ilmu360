@@ -49,6 +49,10 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         }
 
         if ($driver === 'typesense') {
+            if (config('discovery.typesense.outbox_enabled') && ! config('discovery.typesense.enabled')) {
+                return false;
+            }
+
             return $this->healthCheck->isAvailable();
         }
 

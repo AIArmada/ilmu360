@@ -76,7 +76,33 @@ final class DiscoveryDocumentProvider
     {
         $document = $this->documentFor($model);
 
-        return $document === null ? null : $this->revisionOf($document);
+        return $document['document_revision'] ?? null;
+    }
+
+    /**
+     * @param  Collection<int, Model>  $models
+     * @return array<string, string>
+     */
+    public function revisionsFor(Collection $models): array
+    {
+        $first = $models->first();
+        if ($first === null) {
+            return [];
+        }
+
+        if (method_exists($first, 'makeSearchableUsing')) {
+            $first->makeSearchableUsing($models);
+        }
+
+        $revisions = [];
+        foreach ($models as $model) {
+            $revision = $this->revisionFor($model);
+            if ($revision !== null) {
+                $revisions[(string) $model->getKey()] = $revision;
+            }
+        }
+
+        return $revisions;
     }
 
     /**
