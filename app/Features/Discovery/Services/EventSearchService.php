@@ -18,6 +18,7 @@ use App\Features\Events\Api\EventCards;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventDiscoveryReaders;
 use App\Platform\Search\DiscoveryPerformance;
+use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Shared\Contracts\SearchEngineResolver;
 use Closure;
 use Illuminate\Support\Facades\Log;
@@ -253,7 +254,10 @@ class EventSearchService implements EventSearchReader
                     $reason = 'remote_error';
 
                     if (app(\App\Platform\Search\Typesense\TypesenseErrorClassifier::class)->isInvalidQuery($e)) {
-                        app(\App\Platform\Search\ScoutSearchEngineResolver::class)->recordRemoteInvalidQuery($admission);
+                        $invalidRecorder = $this->engineResolver instanceof ScoutSearchEngineResolver
+                            ? $this->engineResolver
+                            : app(ScoutSearchEngineResolver::class);
+                        $invalidRecorder->recordRemoteInvalidQuery($admission);
                     } else {
                         $this->engineResolver->recordRemoteFailure($admission);
                     }
