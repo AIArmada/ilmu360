@@ -41,7 +41,7 @@ return new class extends Migration
                     available_at, lease_token, lease_expires_at, last_error, completed_at, created_at, updated_at
                 ) VALUES (
                     uuidv7(), p_surface, p_record_id, COALESCE(NULLIF(p_operation, ''), 'upsert'), NULL, 'pending', 0,
-                    clock_timestamp(), NULL, NULL, NULL, NULL, clock_timestamp(), clock_timestamp()
+                    NULL, NULL, NULL, NULL, NULL, clock_timestamp(), clock_timestamp()
                 )
                 ON CONFLICT DO NOTHING;
             END;
@@ -447,7 +447,23 @@ return new class extends Migration
             $fn$
             SQL, $quotedAddressablesTable, $quotedAddressablesTable));
 
+        DB::statement(<<<'SQL'
+            CREATE OR REPLACE FUNCTION discovery_search_capture_facility_type()
+            RETURNS trigger
+            LANGUAGE plpgsql
+            AS $fn$
+            BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) = 'on' AND TG_OP <> 'INSERT' THEN
+                    PERFORM discovery_search_capture_enqueue('venues', venue_id::text, 'upsert')
+                    FROM venue_facilities WHERE facility_type_id = OLD.id;
+                END IF;
+                RETURN COALESCE(NEW, OLD);
+            END;
+            $fn$
+            SQL);
+
         $triggerMap = [
+            'facility_types' => 'discovery_search_capture_facility_type',
             'events' => 'discovery_search_capture_root',
             'institutions' => 'discovery_search_capture_root',
             'persons' => 'discovery_search_capture_root',

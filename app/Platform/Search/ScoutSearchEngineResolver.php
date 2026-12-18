@@ -49,7 +49,7 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         }
 
         if ($driver === 'typesense') {
-            if (config('discovery.typesense.outbox_enabled') && ! config('discovery.typesense.enabled')) {
+            if (! config('discovery.typesense.outbox_enabled') || ! config('discovery.typesense.enabled')) {
                 return false;
             }
 

@@ -6,6 +6,7 @@ namespace App\Platform\Search\Typesense;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
+use App\Platform\Search\Models\DiscoverySearchStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -72,15 +73,16 @@ final readonly class DiscoverySearchOutboxProcessor
         $surfaceValue = $surface?->value;
 
         return (int) DiscoverySearchOutbox::query()
-            ->where('status', DiscoverySearchOutbox::STATUS_FAILED)
+            ->where('status', DiscoverySearchStatus::Failed)
             ->when($surfaceValue !== null, fn ($query) => $query->where('surface', $surfaceValue))
             ->update([
-                'status' => DiscoverySearchOutbox::STATUS_PENDING,
+                'status' => DiscoverySearchStatus::Retrying,
                 'attempts' => 0,
                 'available_at' => now(),
                 'lease_token' => null,
                 'lease_expires_at' => null,
-                'last_error' => 'Replay requested',
+                'failed_at' => null,
+                'last_error' => null,
             ]);
     }
 
@@ -89,7 +91,7 @@ final readonly class DiscoverySearchOutboxProcessor
         $cutoff = now()->subDays(max(1, (int) config('discovery.typesense.completed_retention_days', 30)));
 
         return (int) DiscoverySearchOutbox::query()
-            ->where('status', DiscoverySearchOutbox::STATUS_COMPLETED)
+            ->where('status', DiscoverySearchStatus::Completed)
             ->where('completed_at', '<', $cutoff)
             ->delete();
     }
@@ -101,19 +103,19 @@ final readonly class DiscoverySearchOutboxProcessor
     {
         $stats = ['claimed' => 0, 'completed' => 0, 'deleted' => 0, 'superseded' => 0, 'failed' => 0, 'retried' => 0, 'deferred' => 0];
 
-        return DB::transaction(function () use ($limit, $surface, $targetCollection, &$stats): array {
+        DB::transaction(function () use ($limit, $surface, $targetCollection, &$stats): void {
             foreach ($surface instanceof DiscoverySurface ? [$surface] : DiscoverySurface::all() as $lockedSurface) {
                 if (! $this->tryXactSurfaceLock($lockedSurface)) {
                     $stats['deferred']++;
 
-                    return $stats;
+                    return;
                 }
             }
 
             $claimed = $this->claim($limit, $surface, $stats);
 
             if ($claimed === []) {
-                return $stats;
+                return;
             }
 
             $stats['claimed'] = count($claimed);
@@ -163,9 +165,9 @@ final readonly class DiscoverySearchOutboxProcessor
             foreach ($upsertsBySurface as $surfaceValue => $items) {
                 $this->importBatch(DiscoverySurface::from($surfaceValue), $items, $targetCollection, $stats);
             }
-
-            return $stats;
         });
+
+        return $stats;
     }
 
     /**
@@ -180,13 +182,13 @@ final readonly class DiscoverySearchOutboxProcessor
         $now = CarbonImmutable::now();
 
         $candidates = DiscoverySearchOutbox::query()
-            ->where('attempts', '<', $maxAttempts)
-            ->where(function ($query) use ($now): void {
-                $query->where(function ($pending) use ($now): void {
-                    $pending->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+            ->where(function ($query) use ($now, $maxAttempts): void {
+                $query->where(function ($pending) use ($now, $maxAttempts): void {
+                    $pending->whereIn('status', [DiscoverySearchStatus::Pending, DiscoverySearchStatus::Retrying])
+                        ->where('attempts', '<', $maxAttempts)
                         ->where(fn ($available) => $available->whereNull('available_at')->orWhere('available_at', '<=', $now));
                 })->orWhere(function ($expired) use ($now): void {
-                    $expired->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+                    $expired->where('status', DiscoverySearchStatus::Processing)
                         ->where('lease_expires_at', '<=', $now);
                 });
             })
@@ -199,7 +201,7 @@ final readonly class DiscoverySearchOutboxProcessor
 
         /** @var array<string, true> $activeLeases */
         $activeLeases = DiscoverySearchOutbox::query()
-            ->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+            ->where('status', DiscoverySearchStatus::Processing)
             ->where('lease_expires_at', '>', $now)
             ->get(['surface', 'record_id'])
             ->mapWithKeys(static fn (DiscoverySearchOutbox $row): array => [$row->surface.'|'.$row->record_id => true])
@@ -236,7 +238,7 @@ final readonly class DiscoverySearchOutboxProcessor
             }
 
             $affected = $query->update([
-                'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
+                'status' => DiscoverySearchStatus::Processing,
                 'lease_token' => $token,
                 'lease_expires_at' => $now->addSeconds($leaseSeconds),
                 'attempts' => $candidate->attempts + 1,
@@ -245,7 +247,7 @@ final readonly class DiscoverySearchOutboxProcessor
 
             if ($affected === 1) {
                 $candidate->forceFill([
-                    'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
+                    'status' => DiscoverySearchStatus::Processing,
                     'lease_token' => $token,
                     'lease_expires_at' => $now->addSeconds($leaseSeconds),
                     'attempts' => $candidate->attempts + 1,
@@ -276,6 +278,7 @@ final readonly class DiscoverySearchOutboxProcessor
                 }
 
                 $stats['superseded']++;
+                $this->requeueAfterLeaseLoss($item['row'], (string) $item['row']->lease_token);
 
                 return false;
             }));
@@ -343,6 +346,7 @@ final readonly class DiscoverySearchOutboxProcessor
 
         if (! $this->leaseStillOwned($row->id, $token)) {
             $stats['superseded']++;
+            $this->requeueAfterLeaseLoss($row, $token);
 
             return;
         }
@@ -367,11 +371,11 @@ final readonly class DiscoverySearchOutboxProcessor
     {
         $affected = DiscoverySearchOutbox::query()
             ->where('id', $row->id)
-            ->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+            ->where('status', DiscoverySearchStatus::Processing)
             ->where('lease_token', $token)
             ->where('lease_expires_at', '>', CarbonImmutable::now())
             ->update([
-                'status' => DiscoverySearchOutbox::STATUS_COMPLETED,
+                'status' => DiscoverySearchStatus::Completed,
                 'document_revision' => $revision,
                 'completed_at' => now(),
                 'lease_token' => null,
@@ -389,6 +393,7 @@ final readonly class DiscoverySearchOutboxProcessor
     {
         if (! $this->leaseStillOwned($row->id, $token)) {
             $stats['superseded']++;
+            $this->requeueAfterLeaseLoss($row, $token);
 
             return;
         }
@@ -399,11 +404,12 @@ final readonly class DiscoverySearchOutboxProcessor
         if ($row->attempts >= $maxAttempts) {
             $affected = DiscoverySearchOutbox::query()
                 ->where('id', $row->id)
-                ->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+                ->where('status', DiscoverySearchStatus::Processing)
                 ->where('lease_token', $token)
                 ->where('lease_expires_at', '>', CarbonImmutable::now())
                 ->update([
-                    'status' => DiscoverySearchOutbox::STATUS_FAILED,
+                    'status' => DiscoverySearchStatus::Failed,
+                    'failed_at' => now(),
                     'lease_token' => null,
                     'lease_expires_at' => null,
                     'last_error' => $message,
@@ -424,11 +430,11 @@ final readonly class DiscoverySearchOutboxProcessor
 
         $affected = DiscoverySearchOutbox::query()
             ->where('id', $row->id)
-            ->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+            ->where('status', DiscoverySearchStatus::Processing)
             ->where('lease_token', $token)
             ->where('lease_expires_at', '>', CarbonImmutable::now())
             ->update([
-                'status' => DiscoverySearchOutbox::STATUS_PENDING,
+                'status' => DiscoverySearchStatus::Retrying,
                 'available_at' => now()->addSeconds($delay),
                 'lease_token' => null,
                 'lease_expires_at' => null,
@@ -446,10 +452,10 @@ final readonly class DiscoverySearchOutboxProcessor
     {
         DiscoverySearchOutbox::query()
             ->where('id', $row->id)
-            ->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+            ->where('status', DiscoverySearchStatus::Processing)
             ->where('lease_token', $token)
             ->update([
-                'status' => DiscoverySearchOutbox::STATUS_PENDING,
+                'status' => DiscoverySearchStatus::Retrying,
                 'attempts' => max(0, (int) $row->attempts - 1),
                 'available_at' => now(),
                 'lease_token' => null,
@@ -462,7 +468,7 @@ final readonly class DiscoverySearchOutboxProcessor
     {
         return DiscoverySearchOutbox::query()
             ->where('id', $id)
-            ->where('status', DiscoverySearchOutbox::STATUS_PROCESSING)
+            ->where('status', DiscoverySearchStatus::Processing)
             ->where('lease_token', $token)
             ->where('lease_expires_at', '>', CarbonImmutable::now())
             ->exists();

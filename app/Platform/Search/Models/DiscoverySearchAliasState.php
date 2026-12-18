@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $surface
  * @property string $current_collection
  * @property string|null $previous_collection
+ * @property \Carbon\CarbonImmutable|null $rolled_back_at
  */
 final class DiscoverySearchAliasState extends Model
 {
@@ -28,5 +29,11 @@ final class DiscoverySearchAliasState extends Model
         'surface',
         'current_collection',
         'previous_collection',
+        'rolled_back_at',
     ];
+
+    protected function casts(): array
+    {
+        return ['rolled_back_at' => 'immutable_datetime'];
+    }
 }

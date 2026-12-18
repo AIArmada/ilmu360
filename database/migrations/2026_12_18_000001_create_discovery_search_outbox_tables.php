@@ -23,6 +23,7 @@ return new class extends Migration
                 $table->uuid('lease_token')->nullable();
                 $table->timestampTz('lease_expires_at')->nullable();
                 $table->text('last_error')->nullable();
+                $table->timestampTz('failed_at')->nullable();
                 $table->timestampTz('completed_at')->nullable();
                 $table->timestamps();
 
@@ -37,6 +38,7 @@ return new class extends Migration
                 $table->uuid('id')->primary();
                 $table->string('surface', 32)->unique();
                 $table->string('current_collection');
+                $table->timestampTz('rolled_back_at')->nullable();
                 $table->string('previous_collection')->nullable();
                 $table->timestamps();
             });

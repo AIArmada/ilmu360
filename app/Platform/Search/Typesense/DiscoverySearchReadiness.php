@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Platform\Search\Typesense;
 
+use App\Platform\Search\Models\DiscoverySearchAliasState;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
+use App\Platform\Search\Models\DiscoverySearchStatus;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -59,6 +61,11 @@ final readonly class DiscoverySearchReadiness
         return $results;
     }
 
+    public function invalidate(DiscoverySurface $surface): void
+    {
+        $this->store()->forget(self::KEY_PREFIX.$surface->value);
+    }
+
     private function storeNotReady(DiscoverySurface $surface): bool
     {
         $ttl = max(1, (int) config('discovery.typesense.readiness_ttl_seconds', 90));
@@ -106,6 +113,11 @@ final readonly class DiscoverySearchReadiness
             }
 
             $collectionName = is_string($alias['collection_name'] ?? null) ? $alias['collection_name'] : $surface->alias();
+            $state = DiscoverySearchAliasState::query()->where('surface', $surface->value)->first();
+            if ($state !== null && ($state->rolled_back_at !== null || $state->current_collection !== $collectionName)) {
+                return false;
+            }
+
             $collection = $this->client->retrieveCollection($collectionName);
 
             if ($collection === null || ! $this->schemaMatches($surface, $collection)) {
@@ -126,7 +138,7 @@ final readonly class DiscoverySearchReadiness
 
         $oldest = DiscoverySearchOutbox::query()
             ->where('surface', $surface->value)
-            ->whereIn('status', [DiscoverySearchOutbox::STATUS_PENDING, DiscoverySearchOutbox::STATUS_PROCESSING])
+            ->whereIn('status', [DiscoverySearchStatus::Pending, DiscoverySearchStatus::Retrying, DiscoverySearchStatus::Processing])
             ->oldest('created_at')
             ->first();
 
@@ -145,7 +157,7 @@ final readonly class DiscoverySearchReadiness
 
         $failed = DiscoverySearchOutbox::query()
             ->where('surface', $surface->value)
-            ->where('status', DiscoverySearchOutbox::STATUS_FAILED)
+            ->where('status', DiscoverySearchStatus::Failed)
             ->exists();
 
         if ($failed) {

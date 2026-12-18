@@ -65,10 +65,16 @@ final class RollbackDiscoverySearchIndexCommand extends Command
             throw new RuntimeException('Previous collection '.$previous.' for '.$surface->value.' does not exist remotely; alias left unchanged.');
         }
 
+        if (($client->retrieveAlias($alias)['collection_name'] ?? null) !== $expectedCurrent) {
+            throw new RuntimeException('Remote alias differs from recorded state.');
+        }
+
+        app(\App\Platform\Search\Typesense\DiscoverySearchReadiness::class)->invalidate($surface);
+
         try {
             $client->upsertAlias($alias, $previous);
         } catch (Throwable $exception) {
-            if ((string) ($client->retrieveAlias($alias)['collection_name'] ?? '') !== $previous) {
+            if (($client->retrieveAlias($alias)['collection_name'] ?? '') !== $previous) {
                 throw $exception;
             }
         }
@@ -84,6 +90,7 @@ final class RollbackDiscoverySearchIndexCommand extends Command
                 $lockedState->update([
                     'current_collection' => $previous,
                     'previous_collection' => $expectedCurrent,
+                    'rolled_back_at' => now(),
                 ]);
             });
         } catch (Throwable $exception) {

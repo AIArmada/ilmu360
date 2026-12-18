@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $record_id
  * @property string $operation
  * @property string|null $document_revision
- * @property string $status
+ * @property DiscoverySearchStatus $status
  * @property int $attempts
  * @property mixed $available_at
  * @property string|null $lease_token
@@ -24,14 +24,6 @@ use Illuminate\Database\Eloquent\Model;
 final class DiscoverySearchOutbox extends Model
 {
     use HasUuids;
-
-    public const string STATUS_PENDING = 'pending';
-
-    public const string STATUS_PROCESSING = 'processing';
-
-    public const string STATUS_COMPLETED = 'completed';
-
-    public const string STATUS_FAILED = 'failed';
 
     public const string OPERATION_UPSERT = 'upsert';
 
@@ -56,6 +48,7 @@ final class DiscoverySearchOutbox extends Model
         'lease_expires_at',
         'last_error',
         'completed_at',
+        'failed_at',
     ];
 
     /**
@@ -64,6 +57,8 @@ final class DiscoverySearchOutbox extends Model
     protected function casts(): array
     {
         return [
+            'status' => DiscoverySearchStatus::class,
+            'failed_at' => 'immutable_datetime',
             'attempts' => 'integer',
             'available_at' => 'immutable_datetime',
             'lease_expires_at' => 'immutable_datetime',

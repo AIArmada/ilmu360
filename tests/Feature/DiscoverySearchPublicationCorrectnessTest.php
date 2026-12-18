@@ -6,6 +6,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Search\Models\DiscoverySearchAliasState;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
+use App\Platform\Search\Models\DiscoverySearchStatus;
 use App\Platform\Search\Typesense\DiscoveryDocumentProvider;
 use App\Platform\Search\Typesense\DiscoverySearchOutboxProcessor;
 use App\Platform\Search\Typesense\DiscoverySurface;
@@ -28,7 +29,7 @@ final class PublicationFakeTypesenseClient extends FakeDiscoveryTypesenseClient
 
     public function importDocuments(string $collection, array $documents): array
     {
-        if ($this->onImport !== null && ! $this->importHookFired) {
+        if ($this->onImport instanceof Closure && ! $this->importHookFired) {
             $this->importHookFired = true;
             ($this->onImport)($collection, $documents);
         }
@@ -72,7 +73,7 @@ function publicationPendingCount(string $surface, string $recordId): int
     return DiscoverySearchOutbox::query()
         ->where('surface', $surface)
         ->where('record_id', $recordId)
-        ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+        ->where('status', DiscoverySearchStatus::Pending)
         ->count();
 }
 
@@ -87,21 +88,16 @@ it('captures direct bulk root updates transactionally and rolls the capture back
         ->and(DiscoverySearchOutbox::query()
             ->where('surface', 'institutions')
             ->where('record_id', (string) $institution->getKey())
-            ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+            ->where('status', DiscoverySearchStatus::Pending)
             ->exists())->toBeTrue();
 
     DiscoverySearchOutbox::query()->where('record_id', (string) $institution->getKey())->delete();
+    expect(fn () => DB::transaction(function () use ($institution): void {
+        Institution::query()->whereKey($institution->getKey())->update(['name' => 'Rolled Back Bulk Name']);
 
-    try {
-        DB::transaction(function () use ($institution): void {
-            Institution::query()->whereKey($institution->getKey())->update(['name' => 'Rolled Back Bulk Name']);
-
-            throw new RuntimeException('rollback bulk');
-        });
-    } catch (RuntimeException) {
-    }
-
-    expect(publicationPendingCount('institutions', (string) $institution->getKey()))->toBe(0);
+        throw new RuntimeException('rollback bulk');
+    }))->toThrow(RuntimeException::class)
+        ->and(publicationPendingCount('institutions', (string) $institution->getKey()))->toBe(0);
 });
 
 it('captures bulk indirect updates for both old and new parents', function (): void {
@@ -160,7 +156,7 @@ it('captures bulk deletes and removes the document on processing', function (): 
         ->where('surface', 'institutions')
         ->where('record_id', $id)
         ->where('operation', DiscoverySearchOutbox::OPERATION_DELETE)
-        ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+        ->where('status', DiscoverySearchStatus::Pending)
         ->exists())->toBeTrue();
 
     app(DiscoverySearchOutboxProcessor::class)->process(50, DiscoverySurface::Institutions);
@@ -203,14 +199,14 @@ it('blocks newer pending rows while an older row holds an active lease and recla
     $heldRow = DiscoverySearchOutbox::query()
         ->where('surface', 'institutions')
         ->where('record_id', $id)
-        ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+        ->where('status', DiscoverySearchStatus::Pending)
         ->oldest('created_at')
         ->first();
 
     expect($heldRow)->not->toBeNull();
 
     DiscoverySearchOutbox::query()->where('id', $heldRow->id)->update([
-        'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
+        'status' => DiscoverySearchStatus::Processing,
         'lease_token' => (string) Str::uuid(),
         'lease_expires_at' => now()->addSeconds(120),
     ]);

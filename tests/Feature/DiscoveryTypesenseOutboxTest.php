@@ -12,6 +12,7 @@ use App\Features\Places\Queries\VenueDirectoryQuery;
 use App\Features\References\Models\Reference;
 use App\Platform\Search\Models\DiscoverySearchAliasState;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
+use App\Platform\Search\Models\DiscoverySearchStatus;
 use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Platform\Search\Typesense\DiscoveryDocumentProvider;
 use App\Platform\Search\Typesense\DiscoverySearchEnqueuer;
@@ -26,6 +27,7 @@ use Tests\Support\Typesense\FakeDiscoveryTypesenseClient;
 use Typesense\Exceptions\RequestMalformed;
 
 beforeEach(function (): void {
+    DB::statement("SET LOCAL ilmu360.discovery_capture = 'on'");
     config()->set('discovery.typesense.outbox_enabled', true);
     config()->set('discovery.typesense.enabled', true);
     config()->set('discovery.cache.store');
@@ -114,14 +116,10 @@ it('enqueues transactional outbox rows on save and delete and rolls back with th
         ->first();
 
     expect($row)->not->toBeNull()
-        ->and($row->status)->toBe(DiscoverySearchOutbox::STATUS_PENDING)
-        ->and(DiscoverySearchOutbox::query()
-            ->where('surface', 'institutions')
-            ->where('record_id', (string) $institution->getKey())
-            ->whereNotNull('document_revision')
-            ->exists())->toBeTrue();
+        ->and($row->status)->toBe(DiscoverySearchStatus::Pending);
 
     app(DiscoverySearchOutboxProcessor::class)->process(50, DiscoverySurface::Institutions);
+    expect($row->refresh()->document_revision)->not->toBeNull();
     $institution->delete();
 
     $tombstone = DiscoverySearchOutbox::query()
@@ -165,6 +163,7 @@ it('enqueues indirect institution and venue changes', function (): void {
 });
 
 it('does not enqueue when the outbox is disabled', function (): void {
+    DB::statement("SET LOCAL ilmu360.discovery_capture = 'off'");
     config()->set('discovery.typesense.outbox_enabled', false);
 
     $institution = Institution::factory()->create(['name' => 'Disabled Outbox Institution']);
@@ -213,7 +212,7 @@ it('retries failed rows with backoff, fails after max attempts, and replays', fu
         ->orderBy('id')
         ->first();
 
-    expect($row->status)->toBe(DiscoverySearchOutbox::STATUS_PENDING)
+    expect($row->status)->toBe(DiscoverySearchStatus::Retrying)
         ->and($row->attempts)->toBe(1)
         ->and($row->available_at->greaterThan(now()))->toBeTrue();
 
@@ -222,14 +221,14 @@ it('retries failed rows with backoff, fails after max attempts, and replays', fu
 
     $row->refresh();
 
-    expect($row->status)->toBe(DiscoverySearchOutbox::STATUS_FAILED);
+    expect($row->status)->toBe(DiscoverySearchStatus::Failed);
 
     $this->fakeTypesense->importErrorForId = null;
     $this->artisan('discovery:replay-search-outbox', ['--surface' => 'institutions'])->assertSuccessful();
 
     $row->refresh();
 
-    expect($row->status)->toBe(DiscoverySearchOutbox::STATUS_PENDING)
+    expect($row->status)->toBe(DiscoverySearchStatus::Retrying)
         ->and($row->attempts)->toBe(0);
 
     $processor->process(50, DiscoverySurface::Institutions);
@@ -251,7 +250,7 @@ it('fences stale workers so an older revision cannot overwrite a newer one', fun
     $staleRow = app(DiscoverySearchEnqueuer::class)->enqueueModel($institution);
     expect($staleRow)->not->toBeNull();
     $staleRow->update([
-        'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
+        'status' => DiscoverySearchStatus::Processing,
         'lease_token' => (string) Illuminate\Support\Str::uuid(),
         'lease_expires_at' => now()->addSeconds(120),
     ]);
@@ -277,7 +276,7 @@ it('does not claim rows under an active lease but reclaims expired leases', func
         ->first();
 
     DiscoverySearchOutbox::query()->where('id', $row->id)->update([
-        'status' => DiscoverySearchOutbox::STATUS_PROCESSING,
+        'status' => DiscoverySearchStatus::Processing,
         'lease_token' => (string) Illuminate\Support\Str::uuid(),
         'lease_expires_at' => now()->addSeconds(120),
     ]);

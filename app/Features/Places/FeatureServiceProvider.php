@@ -43,9 +43,7 @@ use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\FeatureModule;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
-use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
 use App\Shared\Submission\SpaceSelectionEligibility;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class FeatureServiceProvider extends FeatureModule
@@ -81,12 +79,6 @@ class FeatureServiceProvider extends FeatureModule
 
         Space::observe(SpaceInstitutionLinkCleanupObserver::class);
         Venue::observe(VenueObserver::class);
-        $discoverySearchObserver = $this->app->make(DiscoverySearchOutboxObserver::class);
-        Venue::saved(static fn (Model $model) => $discoverySearchObserver->saved($model));
-        Venue::deleted(static fn (Model $model) => $discoverySearchObserver->deleted($model));
-        \AIArmada\Events\Features\Venues\Models\VenueFacility::saved(static fn (Model $model) => $discoverySearchObserver->handleVenueChild($model));
-        \AIArmada\Events\Features\Venues\Models\VenueFacility::deleted(static fn (Model $model) => $discoverySearchObserver->handleVenueChild($model));
-
         if ((bool) config('discovery.typesense.outbox_enabled', false)) {
             Venue::disableSearchSyncing();
         }

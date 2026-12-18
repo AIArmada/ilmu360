@@ -94,7 +94,6 @@ use App\Platform\Search\Commands\ReplayDiscoverySearchOutboxCommand;
 use App\Platform\Search\Commands\RollbackDiscoverySearchIndexCommand;
 use App\Platform\Search\Commands\VerifyDiscoveryDatabaseCommand;
 use App\Platform\Search\ScoutSearchEngineResolver;
-use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
 use App\Platform\Search\Typesense\DiscoveryTypesenseClient;
 use App\Platform\Search\Typesense\TypesenseDiscoveryClient;
 use App\Shared\Cache\DiscoveryCache;
@@ -242,12 +241,6 @@ final class PlatformServiceProvider extends ServiceProvider
         State::observe(AddressCatalogObserver::class);
         Language::observe(LanguageObserver::class);
         CommerceLanguage::observe(LanguageObserver::class);
-
-        $discoverySearchObserver = app(DiscoverySearchOutboxObserver::class);
-        Address::saved(static fn (Model $model) => $discoverySearchObserver->handleAddress($model));
-        Address::deleted(static fn (Model $model) => $discoverySearchObserver->handleAddress($model));
-        Addressable::saved(static fn (Model $model) => $discoverySearchObserver->handleAddressable($model));
-        Addressable::deleted(static fn (Model $model) => $discoverySearchObserver->handleAddressable($model));
 
         $isProduction = $this->app->isProduction();
 

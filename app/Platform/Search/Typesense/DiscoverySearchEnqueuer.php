@@ -5,36 +5,21 @@ declare(strict_types=1);
 namespace App\Platform\Search\Typesense;
 
 use App\Platform\Search\Models\DiscoverySearchOutbox;
+use App\Platform\Search\Models\DiscoverySearchStatus;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
-final class DiscoverySearchEnqueuer
+final readonly class DiscoverySearchEnqueuer
 {
     public function __construct(
-        private readonly DiscoveryDocumentProvider $provider,
+        private DiscoveryDocumentProvider $provider,
     ) {}
 
     public function enabled(): bool
     {
         return (bool) config('discovery.typesense.outbox_enabled', false);
-    }
-
-    public function triggerCaptureEnabled(?string $connection = null): bool
-    {
-        if (! $this->enabled()) {
-            return false;
-        }
-
-        try {
-            $row = DB::connection($connection)->selectOne("SELECT current_setting('ilmu360.discovery_capture', true) AS capture");
-
-            return is_object($row) && ($row->capture ?? null) === 'on';
-        } catch (Throwable) {
-            return false;
-        }
     }
 
     public function enqueueModel(Model $model): ?DiscoverySearchOutbox
@@ -45,7 +30,7 @@ final class DiscoverySearchEnqueuer
 
         $surface = $this->provider->surfaceForModel($model);
 
-        if ($surface === null) {
+        if (! $surface instanceof DiscoverySurface) {
             return null;
         }
 
@@ -98,7 +83,7 @@ final class DiscoverySearchEnqueuer
             'record_id' => $recordId,
             'operation' => $operation,
             'document_revision' => $revision,
-            'status' => DiscoverySearchOutbox::STATUS_PENDING,
+            'status' => DiscoverySearchStatus::Pending,
             'attempts' => 0,
             'available_at' => now(),
         ]);
@@ -113,7 +98,7 @@ final class DiscoverySearchEnqueuer
             'record_id' => $recordId,
             'operation' => $operation,
             'document_revision' => $revision,
-            'status' => DiscoverySearchOutbox::STATUS_PENDING,
+            'status' => DiscoverySearchStatus::Pending,
             'attempts' => 0,
             'available_at' => now(),
             'created_at' => now(),
@@ -124,7 +109,7 @@ final class DiscoverySearchEnqueuer
             return $row->newQuery()
                 ->where('surface', $surface->value)
                 ->where('record_id', $recordId)
-                ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+                ->where('status', DiscoverySearchStatus::Pending)
                 ->latest('created_at')
                 ->latest('id')
                 ->first() ?? $row;
@@ -133,7 +118,7 @@ final class DiscoverySearchEnqueuer
         $existing = $row->newQuery()
             ->where('surface', $surface->value)
             ->where('record_id', $recordId)
-            ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+            ->where('status', DiscoverySearchStatus::Pending)
             ->oldest('created_at')
             ->oldest('id')
             ->first();
@@ -141,7 +126,7 @@ final class DiscoverySearchEnqueuer
         if ($existing !== null && $revision !== null && $existing->document_revision !== $revision) {
             $existing->newQuery()
                 ->where('id', $existing->id)
-                ->where('status', DiscoverySearchOutbox::STATUS_PENDING)
+                ->where('status', DiscoverySearchStatus::Pending)
                 ->update(['document_revision' => $revision]);
 
             $existing->document_revision = $revision;
@@ -162,7 +147,7 @@ final class DiscoverySearchEnqueuer
         $count = 0;
 
         foreach ($models as $model) {
-            if ($this->enqueueModel($model) !== null) {
+            if ($this->enqueueModel($model) instanceof DiscoverySearchOutbox) {
                 $count++;
             }
         }

@@ -7,6 +7,7 @@ namespace App\Platform\Search\Commands;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Platform\Search\Models\DiscoverySearchAliasState;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
+use App\Platform\Search\Models\DiscoverySearchStatus;
 use App\Platform\Search\Typesense\DiscoveryDocumentProvider;
 use App\Platform\Search\Typesense\DiscoverySearchOutboxProcessor;
 use App\Platform\Search\Typesense\DiscoverySurface;
@@ -124,7 +125,7 @@ final class RebuildDiscoverySearchIndexCommand extends Command
                     }
 
                     if (DiscoverySearchOutbox::query()->where('surface', $surface->value)
-                        ->whereIn('status', [DiscoverySearchOutbox::STATUS_PENDING, DiscoverySearchOutbox::STATUS_PROCESSING, DiscoverySearchOutbox::STATUS_FAILED])
+                        ->whereIn('status', [DiscoverySearchStatus::Pending, DiscoverySearchStatus::Retrying, DiscoverySearchStatus::Processing, DiscoverySearchStatus::Failed])
                         ->exists()) {
                         throw new RuntimeException('Rebuild has outstanding mutations.');
                     }
@@ -148,6 +149,7 @@ final class RebuildDiscoverySearchIndexCommand extends Command
                         'surface' => $surface->value,
                         'current_collection' => $physical,
                         'previous_collection' => $previous,
+                        'rolled_back_at' => null,
                     ]);
 
                     return;
@@ -155,6 +157,7 @@ final class RebuildDiscoverySearchIndexCommand extends Command
 
                 $state->update([
                     'previous_collection' => $previous,
+                    'rolled_back_at' => null,
                     'current_collection' => $physical,
                 ]);
             });

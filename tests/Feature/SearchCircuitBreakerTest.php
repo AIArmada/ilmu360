@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
+    config(['discovery.typesense.enabled' => true, 'discovery.typesense.outbox_enabled' => true]);
     config()->set('discovery.cache.enabled', true);
     config()->set('discovery.cache.store');
     config()->set('cache.default', 'array');
