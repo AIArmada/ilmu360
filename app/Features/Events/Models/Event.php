@@ -1070,7 +1070,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->published_at !== null
             && in_array((string) $this->status, self::PUBLIC_STATUSES, true)
             && $this->visibility === EventVisibility::Public
-            && $this->hasOccurrences();
+            && $this->hasPublicScheduleOccurrence();
     }
 
     public function isPubliclyReachable(): bool
@@ -1092,6 +1092,66 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         }
 
         return $this->occurrences()->exists();
+    }
+
+    private function hasPublicScheduleOccurrence(): bool
+    {
+        if ($this->relationLoaded('occurrences')) {
+            /** @var Collection<int, EventOccurrence> $occurrences */
+            $occurrences = $this->getRelation('occurrences');
+
+            return $occurrences->contains(
+                fn (EventOccurrence $occurrence): bool => $this->isPublicScheduleOccurrence($occurrence),
+            );
+        }
+
+        if ($this->relationLoaded('goingWindowOccurrences')) {
+            /** @var Collection<int, EventOccurrence> $occurrences */
+            $occurrences = $this->getRelation('goingWindowOccurrences');
+
+            return $occurrences->contains(
+                fn (EventOccurrence $occurrence): bool => $this->isPublicScheduleOccurrence($occurrence),
+            );
+        }
+
+        $occurrenceTable = (new EventOccurrence)->getTable();
+
+        return $this->occurrences()
+            ->whereIn("{$occurrenceTable}.status", self::PUBLIC_SCHEDULE_STATUSES)
+            ->whereIn("{$occurrenceTable}.visibility", self::PUBLIC_SCHEDULE_VISIBILITIES)
+            ->exists();
+    }
+
+    private function isPublicScheduleOccurrence(EventOccurrence $occurrence): bool
+    {
+        return in_array((string) $occurrence->status, self::PUBLIC_SCHEDULE_STATUSES, true)
+            && in_array((string) $occurrence->visibility, self::PUBLIC_SCHEDULE_VISIBILITIES, true);
+    }
+
+    /**
+     * @return Collection<int, EventOccurrence>
+     */
+    private function publicScheduleOccurrences(): Collection
+    {
+        if ($this->relationLoaded('occurrences')) {
+            /** @var Collection<int, EventOccurrence> $occurrences */
+            $occurrences = $this->getRelation('occurrences');
+        } elseif ($this->relationLoaded('goingWindowOccurrences')) {
+            /** @var Collection<int, EventOccurrence> $occurrences */
+            $occurrences = $this->getRelation('goingWindowOccurrences');
+        } else {
+            $occurrenceTable = (new EventOccurrence)->getTable();
+
+            /** @var Collection<int, EventOccurrence> $occurrences */
+            $occurrences = $this->occurrences()
+                ->whereIn("{$occurrenceTable}.status", self::PUBLIC_SCHEDULE_STATUSES)
+                ->whereIn("{$occurrenceTable}.visibility", self::PUBLIC_SCHEDULE_VISIBILITIES)
+                ->get();
+        }
+
+        return $occurrences
+            ->filter(fn (EventOccurrence $occurrence): bool => $this->isPublicScheduleOccurrence($occurrence))
+            ->values();
     }
 
     public function replacementLinkTarget(): ?self
@@ -1234,36 +1294,67 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         );
     }
 
+    private function searchableOccurrence(): ?EventOccurrence
+    {
+        $occurrence = $this->publicScheduleOccurrences()
+            ->sortBy(fn (EventOccurrence $occurrence): string => (string) $occurrence->starts_at)
+            ->first();
+
+        return $occurrence instanceof EventOccurrence ? $occurrence : null;
+    }
+
+    private function searchableStartsAt(): ?CarbonInterface
+    {
+        $publicOccurrences = $this->publicScheduleOccurrences();
+
+        if ($publicOccurrences->isEmpty()) {
+            return null;
+        }
+
+        $upcomingOccurrence = $publicOccurrences
+            ->filter(fn (EventOccurrence $occurrence): bool => in_array((string) $occurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
+                && ($occurrence->starts_at?->greaterThanOrEqualTo(now()) ?? false))
+            ->sortBy(fn (EventOccurrence $occurrence): string => (string) $occurrence->starts_at)
+            ->first();
+
+        if ($upcomingOccurrence instanceof EventOccurrence) {
+            return $upcomingOccurrence->starts_at;
+        }
+
+        if ($this->isGroupedSubmission()) {
+            return null;
+        }
+
+        $earliestOccurrence = $publicOccurrences
+            ->sortBy(fn (EventOccurrence $occurrence): string => (string) $occurrence->starts_at)
+            ->first();
+
+        return $earliestOccurrence instanceof EventOccurrence ? $earliestOccurrence->starts_at : null;
+    }
+
     /**
      * End instant indexed for Typesense end-instant filters.
      *
      * Grouped public submissions project their dates from occurrences, so the
      * index must carry the latest effective end across every public occurrence
      * rather than only the next occurrence that starts after now. Managed
-     * events keep the existing primary-occurrence projection.
+     * events keep the existing primary-occurrence projection, restricted to
+     * the earliest public schedule occurrence so private schedules never leak.
      */
-    private function searchableEndInstant(): ?CarbonInterface
+    private function searchableEndInstant(?EventOccurrence $searchableOccurrence): ?CarbonInterface
     {
         if ($this->isGroupedSubmission()) {
             $maxEffectiveEnd = collect($this->eligibleOccurrenceEnds())
                 ->reduce(fn (?CarbonInterface $max, CarbonInterface $effectiveEnd): CarbonInterface => ! $max instanceof CarbonInterface || $effectiveEnd->greaterThan($max) ? $effectiveEnd : $max);
 
-            if ($maxEffectiveEnd instanceof CarbonInterface) {
-                return $maxEffectiveEnd;
-            }
-
-            $eventEndInstant = $this->ends_at ?? $this->starts_at;
-
-            return $eventEndInstant instanceof CarbonInterface ? $eventEndInstant : null;
+            return $maxEffectiveEnd instanceof CarbonInterface ? $maxEffectiveEnd : null;
         }
 
-        $primaryOccurrence = $this->relationLoaded('primaryOccurrence')
-            ? $this->primaryOccurrence
-            : $this->primaryOccurrence()->first();
+        if (! $searchableOccurrence instanceof EventOccurrence) {
+            return null;
+        }
 
-        $endInstant = $primaryOccurrence instanceof EventOccurrence
-            ? ($primaryOccurrence->ends_at ?? $primaryOccurrence->starts_at)
-            : ($this->ends_at ?? $this->starts_at);
+        $endInstant = $searchableOccurrence->ends_at ?? $searchableOccurrence->starts_at;
 
         return $endInstant instanceof CarbonInterface ? $endInstant : null;
     }
@@ -1296,12 +1387,18 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
+        $occurrenceTable = (new EventOccurrence)->getTable();
+
         return $query
             ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereNotNull('events.published_at')
             ->whereIn('events.status', self::PUBLIC_STATUSES)
             ->where('events.visibility', EventVisibility::Public)
-            ->whereHas('occurrences');
+            ->whereHas('occurrences', function (Builder $occurrences) use ($occurrenceTable): void {
+                $occurrences
+                    ->whereIn("{$occurrenceTable}.status", self::PUBLIC_SCHEDULE_STATUSES)
+                    ->whereIn("{$occurrenceTable}.visibility", self::PUBLIC_SCHEDULE_VISIBILITIES);
+            });
     }
 
     /**
@@ -1340,13 +1437,14 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ? $venueModel
             : null;
         $locationAddress = $this->searchableLocationAddress($venue, $institution);
-        $endInstant = $this->searchableEndInstant();
+        $searchableOccurrence = $this->searchableOccurrence();
+        $endInstant = $this->searchableEndInstant($searchableOccurrence);
+        $searchableStartsAt = $this->searchableStartsAt();
         $gender = $this->gender;
         $eventFormat = $this->delivery_mode;
         $visibility = $this->visibility;
-        $primaryOccurrence = $this->primaryOccurrence;
         $prayerExpression = $this->timeExpressions->first(fn (EventTimeExpression $expression): bool => $expression->anchor_type === 'prayer');
-        $occurrenceStatus = $primaryOccurrence?->status;
+        $occurrenceStatus = $searchableOccurrence?->status;
         $timingMode = $prayerExpression instanceof EventTimeExpression
             ? TimingMode::PrayerRelative->value
             : TimingMode::Absolute->value;
@@ -1507,9 +1605,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->values()
             ->all();
 
-        $explicitEndInstant = $primaryOccurrence instanceof EventOccurrence
-            ? $primaryOccurrence->ends_at
-            : $this->ends_at;
+        $explicitEndInstant = $searchableOccurrence?->ends_at;
         $hasEventUrl = filled($this->getLinkUrl('external'));
         $hasLiveUrl = filled($this->getLinkUrl('streaming'));
 
@@ -1570,7 +1666,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'imam_ids' => $imamIds,
             'khatib_ids' => $khatibIds,
             'bilal_ids' => $bilalIds,
-            'starts_at' => $this->starts_at instanceof CarbonInterface ? $this->starts_at->timestamp : 0,
+            'starts_at' => $searchableStartsAt instanceof CarbonInterface ? $searchableStartsAt->timestamp : 0,
             'ends_at' => $endInstant instanceof CarbonInterface ? $endInstant->timestamp : null,
             'saves_count' => $this->saves_count ?? 0,
             'registrations_count' => $this->registrations_count ?? 0,

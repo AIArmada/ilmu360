@@ -20,6 +20,7 @@ use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
 use App\Platform\Search\Typesense\DiscoveryDocumentProvider;
 use App\Platform\Search\Typesense\DiscoverySurface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @param  array<string, mixed>  $payload
@@ -376,5 +377,220 @@ it('drops revoked title assignments from the person searchable payload', functio
         expect($revokedPayload['formatted_name'])->not->toContain('DatukPriv')
             ->and($revokedPayload['search_text'])->not->toContain('DatukPriv')
             ->and(publicSearchPrivacyRevision(DiscoverySurface::Persons, $revokedPayload))->not->toBe($revisionBefore);
+    });
+});
+
+it('never indexes an event whose schedules are all private', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $privateStartsAt = now()->addDays(2)->startOfSecond();
+        $privateEndsAt = $privateStartsAt->copy()->addHours(3);
+
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+            'starts_at' => $privateStartsAt,
+            'ends_at' => $privateEndsAt,
+            'timing_mode' => 'absolute',
+        ]);
+
+        $event->occurrences()->update([
+            'status' => 'postponed',
+            'visibility' => 'private',
+        ]);
+
+        $fresh = $event->fresh();
+
+        expect($fresh->shouldBeSearchable())->toBeFalse()
+            ->and(app(DiscoveryDocumentProvider::class)->documentFor($fresh))->toBeNull()
+            ->and(Event::makeAllSearchableQuery()->whereKey($event->getKey())->exists())->toBeFalse();
+
+        $payload = $fresh->toSearchableArray();
+
+        expect($payload['starts_at'])->toBe(0)
+            ->and($payload['ends_at'])->toBeNull()
+            ->and($payload['occurrence_status'])->toBeNull()
+            ->and($payload['has_end_time'])->toBeFalse()
+            ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $privateStartsAt->timestamp)
+            ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $privateEndsAt->timestamp);
+    });
+});
+
+it('projects only the public schedule when an event mixes public and private occurrences', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $privateStartsAt = now()->addDays(1)->startOfSecond();
+        $privateEndsAt = $privateStartsAt->copy()->addHours(2);
+        $publicStartsAt = now()->addDays(4)->startOfSecond();
+
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+            'starts_at' => $privateStartsAt,
+            'ends_at' => $privateEndsAt,
+            'timing_mode' => 'absolute',
+        ]);
+
+        $event->occurrences()->update([
+            'status' => 'postponed',
+            'visibility' => 'private',
+        ]);
+
+        $event->occurrences()->create([
+            'title' => 'Privacy Public Occurrence',
+            'slug' => 'privacy-public-occurrence',
+            'timezone' => 'Asia/Kuala_Lumpur',
+            'status' => 'scheduled',
+            'visibility' => 'public',
+            'starts_at' => $publicStartsAt,
+            'ends_at' => null,
+        ]);
+
+        $fresh = $event->fresh();
+        $payload = $fresh->toSearchableArray();
+
+        expect($fresh->shouldBeSearchable())->toBeTrue()
+            ->and($payload['starts_at'])->toBe($publicStartsAt->timestamp)
+            ->and($payload['ends_at'])->toBe($publicStartsAt->timestamp)
+            ->and($payload['occurrence_status'])->toBe('scheduled')
+            ->and($payload['has_end_time'])->toBeFalse()
+            ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $privateStartsAt->timestamp)
+            ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $privateEndsAt->timestamp);
+    });
+});
+
+it('removes the event from discovery and changes revision when its public schedule is revoked', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $publicStartsAt = now()->addDays(2)->startOfSecond();
+        $publicEndsAt = $publicStartsAt->copy()->addHours(3);
+
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+            'starts_at' => $publicStartsAt,
+            'ends_at' => $publicEndsAt,
+            'timing_mode' => 'absolute',
+        ]);
+
+        $payload = $event->fresh()->toSearchableArray();
+
+        expect($event->fresh()->shouldBeSearchable())->toBeTrue()
+            ->and($payload['starts_at'])->toBe($publicStartsAt->timestamp)
+            ->and($payload['ends_at'])->toBe($publicEndsAt->timestamp)
+            ->and($payload['occurrence_status'])->toBe('scheduled')
+            ->and($payload['has_end_time'])->toBeTrue()
+            ->and(app(DiscoveryDocumentProvider::class)->documentFor($event->fresh()))->not->toBeNull()
+            ->and(Event::makeAllSearchableQuery()->whereKey($event->getKey())->exists())->toBeTrue();
+
+        $revisionBefore = publicSearchPrivacyRevision(DiscoverySurface::Events, $payload);
+
+        $event->occurrences()->update(['visibility' => 'private']);
+
+        $revokedPayload = $event->fresh()->toSearchableArray();
+
+        expect($event->fresh()->shouldBeSearchable())->toBeFalse()
+            ->and($revokedPayload['starts_at'])->toBe(0)
+            ->and($revokedPayload['ends_at'])->toBeNull()
+            ->and($revokedPayload['occurrence_status'])->toBeNull()
+            ->and($revokedPayload['has_end_time'])->toBeFalse()
+            ->and(app(DiscoveryDocumentProvider::class)->documentFor($event->fresh()))->toBeNull()
+            ->and(Event::makeAllSearchableQuery()->whereKey($event->getKey())->exists())->toBeFalse()
+            ->and(publicSearchPrivacyRevision(DiscoverySurface::Events, $revokedPayload))->not->toBe($revisionBefore);
+    });
+});
+
+it('projects only public grouped occurrences into the event searchable payload', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $publicStartsAt = now()->addDays(1)->startOfSecond();
+        $publicEndsAt = $publicStartsAt->copy()->addHours(2);
+        $privateEndsAt = now()->addDays(5)->startOfSecond()->addHours(9);
+
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => null,
+            'timing_mode' => 'absolute',
+            'metadata' => ['public_submission_group' => ['key' => 'privacy-grouped-mixed']],
+        ]);
+
+        $publicOccurrence = $event->occurrences()->create([
+            'title' => 'Privacy Grouped Public',
+            'slug' => 'privacy-grouped-public',
+            'timezone' => 'Asia/Kuala_Lumpur',
+            'status' => 'scheduled',
+            'visibility' => 'public',
+            'starts_at' => $publicStartsAt,
+            'ends_at' => $publicEndsAt,
+        ]);
+        $event->occurrences()->create([
+            'title' => 'Privacy Grouped Private',
+            'slug' => 'privacy-grouped-private',
+            'timezone' => 'Asia/Kuala_Lumpur',
+            'status' => 'postponed',
+            'visibility' => 'private',
+            'starts_at' => now()->addDays(5)->startOfSecond(),
+            'ends_at' => $privateEndsAt,
+        ]);
+
+        $payload = $event->fresh()->toSearchableArray();
+
+        expect($event->fresh()->shouldBeSearchable())->toBeTrue()
+            ->and($payload['starts_at'])->toBe($publicStartsAt->timestamp)
+            ->and($payload['ends_at'])->toBe($publicEndsAt->timestamp)
+            ->and($payload['occurrence_status'])->toBe('scheduled')
+            ->and($payload['has_end_time'])->toBeTrue()
+            ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $privateEndsAt->timestamp);
+
+        $revisionBefore = publicSearchPrivacyRevision(DiscoverySurface::Events, $payload);
+
+        $event->occurrences()->whereKey($publicOccurrence->getKey())->update(['visibility' => 'private']);
+
+        $revokedPayload = $event->fresh()->toSearchableArray();
+
+        expect($event->fresh()->shouldBeSearchable())->toBeFalse()
+            ->and($revokedPayload['starts_at'])->toBe(0)
+            ->and($revokedPayload['ends_at'])->toBeNull()
+            ->and($revokedPayload['occurrence_status'])->toBeNull()
+            ->and($revokedPayload['has_end_time'])->toBeFalse()
+            ->and(publicSearchPrivacyRevision(DiscoverySurface::Events, $revokedPayload))->not->toBe($revisionBefore);
+    });
+});
+
+it('does not query occurrences per event during batch searchable preparation', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $eventIds = [];
+
+        foreach ([1, 2, 3] as $index) {
+            $startsAt = now()->addDays($index + 1)->startOfSecond();
+
+            $eventIds[] = (string) Event::factory()->create([
+                'status' => 'approved',
+                'visibility' => 'public',
+                'published_at' => now(),
+                'starts_at' => $startsAt,
+                'ends_at' => $startsAt->copy()->addHours(2),
+                'timing_mode' => 'absolute',
+            ])->getKey();
+        }
+
+        $models = Event::query()->whereKey($eventIds)->get();
+        $models->first()->makeSearchableUsing($models);
+
+        DB::enableQueryLog();
+
+        foreach ($models as $model) {
+            $model->shouldBeSearchable();
+            $model->toSearchableArray();
+        }
+
+        $occurrenceQueries = collect(DB::getQueryLog())
+            ->filter(fn (array $query): bool => str_contains($query['query'], 'event_occurrences'))
+            ->count();
+
+        DB::disableQueryLog();
+
+        expect($occurrenceQueries)->toBe(0);
     });
 });
