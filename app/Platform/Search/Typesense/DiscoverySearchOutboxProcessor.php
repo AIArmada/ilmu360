@@ -13,11 +13,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
-final readonly class DiscoverySearchOutboxProcessor
+final class DiscoverySearchOutboxProcessor
 {
+    /** @var array<string, true> */
+    private array $publishing = [];
+
     public function __construct(
-        private DiscoveryTypesenseClient $client,
-        private DiscoveryDocumentProvider $provider,
+        private readonly DiscoveryTypesenseClient $client,
+        private readonly DiscoveryDocumentProvider $provider,
     ) {}
 
     /**
@@ -53,11 +56,21 @@ final readonly class DiscoverySearchOutboxProcessor
     public function tryAcquireSurfaceLock(DiscoverySurface $surface): bool
     {
 
+        if (isset($this->publishing[$surface->value])) {
+            return false;
+        }
+
         [$key1, $key2] = $this->surfaceLockKeys($surface);
 
-        $row = DB::selectOne('SELECT pg_try_advisory_lock(hashtext(?), hashtext(?)) AS locked', [$key1, $key2]);
+        $row = DB::selectOne('SELECT pg_try_advisory_lock(hashtext(?), hashtext(?)) AS locked', [$key1, $key2], false);
 
-        return $this->lockResult($row->locked ?? null);
+        if (! $this->lockResult($row->locked ?? null)) {
+            return false;
+        }
+
+        $this->publishing[$surface->value] = true;
+
+        return true;
     }
 
     public function releaseSurfaceLock(DiscoverySurface $surface): void
@@ -65,7 +78,8 @@ final readonly class DiscoverySearchOutboxProcessor
 
         [$key1, $key2] = $this->surfaceLockKeys($surface);
 
-        DB::selectOne('SELECT pg_advisory_unlock(hashtext(?), hashtext(?)) AS unlocked', [$key1, $key2]);
+        DB::selectOne('SELECT pg_advisory_unlock(hashtext(?), hashtext(?)) AS unlocked', [$key1, $key2], false);
+        unset($this->publishing[$surface->value]);
     }
 
     public function replayFailed(?DiscoverySurface $surface = null): int
@@ -105,7 +119,7 @@ final readonly class DiscoverySearchOutboxProcessor
 
         DB::transaction(function () use ($limit, $surface, $targetCollection, &$stats): void {
             foreach ($surface instanceof DiscoverySurface ? [$surface] : DiscoverySurface::all() as $lockedSurface) {
-                if (! $this->tryXactSurfaceLock($lockedSurface)) {
+                if (($targetCollection === null && isset($this->publishing[$lockedSurface->value])) || ! $this->tryXactSurfaceLock($lockedSurface)) {
                     $stats['deferred']++;
 
                     return;
@@ -120,50 +134,42 @@ final readonly class DiscoverySearchOutboxProcessor
 
             $stats['claimed'] = count($claimed);
 
-            /** @var array<string, list<array{row: DiscoverySearchOutbox, document: array<string, mixed>}>> $upsertsBySurface */
-            $upsertsBySurface = [];
-            /** @var list<DiscoverySearchOutbox> $deletions */
-            $deletions = [];
-            /** @var array<string, Throwable> $computeFailures */
-            $computeFailures = [];
-
+            $groups = [];
             foreach ($claimed as $row) {
-                $surfaceEnum = DiscoverySurface::from($row->surface);
-
-                try {
-                    $fresh = OwnerContext::withOwner(null, fn (): ?Model => $this->provider->loadModel($surfaceEnum, $row->record_id));
-                    $document = $fresh instanceof Model
-                        ? OwnerContext::withOwner(null, fn (): ?array => $this->provider->documentFor($fresh))
-                        : null;
-                } catch (Throwable $exception) {
-                    $computeFailures[$row->id] = $exception;
-
-                    continue;
-                }
-
-                if ($document === null) {
-                    $deletions[] = $row;
-
-                    continue;
-                }
-
-                $upsertsBySurface[$surfaceEnum->value][] = ['row' => $row, 'document' => $document];
+                $groups[$row->surface][] = $row;
             }
 
-            foreach ($computeFailures as $rowId => $exception) {
-                foreach ($claimed as $row) {
-                    if ($row->id === $rowId) {
+            foreach ($groups as $surfaceValue => $rows) {
+                $surfaceEnum = DiscoverySurface::from($surfaceValue);
+                $ids = array_map(static fn (DiscoverySearchOutbox $row): string => $row->record_id, $rows);
+                $models = OwnerContext::withOwner(null, fn () => $this->provider->publicQuery($surfaceEnum)
+                    ->useWritePdo()->whereKey($ids)->get());
+                OwnerContext::withOwner(null, fn () => $this->provider->prepareBatch($models));
+                $models = $models->keyBy('id');
+
+                $upserts = [];
+                foreach ($rows as $row) {
+                    $fresh = $models->get($row->record_id);
+                    try {
+                        $document = $fresh instanceof Model
+                            ? OwnerContext::withOwner(null, fn (): ?array => $this->provider->documentFor($fresh))
+                            : null;
+                    } catch (Throwable $exception) {
                         $this->failRow($row, (string) $row->lease_token, $exception, $stats);
+
+                        continue;
+                    }
+
+                    if ($document === null) {
+                        $this->deleteDocument($row, $targetCollection, $stats);
+                    } else {
+                        $upserts[] = ['row' => $row, 'document' => $document];
                     }
                 }
-            }
 
-            foreach ($deletions as $row) {
-                $this->deleteDocument($row, $targetCollection, $stats);
-            }
-
-            foreach ($upsertsBySurface as $surfaceValue => $items) {
-                $this->importBatch(DiscoverySurface::from($surfaceValue), $items, $targetCollection, $stats);
+                if ($upserts !== []) {
+                    $this->importBatch($surfaceEnum, $upserts, $targetCollection, $stats);
+                }
             }
         });
 
@@ -193,19 +199,19 @@ final readonly class DiscoverySearchOutboxProcessor
                 });
             })
             ->when($surfaceValue !== null, fn ($query) => $query->where('surface', $surfaceValue))
+            ->whereNotExists(function ($leased) use ($now): void {
+                $leased->selectRaw('1')
+                    ->from('discovery_search_outbox as leased')
+                    ->whereColumn('leased.surface', 'discovery_search_outbox.surface')
+                    ->whereColumn('leased.record_id', 'discovery_search_outbox.record_id')
+                    ->where('leased.status', DiscoverySearchStatus::Processing)
+                    ->where('leased.lease_expires_at', '>', $now);
+            })
             ->orderBy('created_at')
             ->orderBy('id')
             ->limit(max($limit * 4, $limit))
             ->lock('for update skip locked')
             ->get();
-
-        /** @var array<string, true> $activeLeases */
-        $activeLeases = DiscoverySearchOutbox::query()
-            ->where('status', DiscoverySearchStatus::Processing)
-            ->where('lease_expires_at', '>', $now)
-            ->get(['surface', 'record_id'])
-            ->mapWithKeys(static fn (DiscoverySearchOutbox $row): array => [$row->surface.'|'.$row->record_id => true])
-            ->all();
 
         $selected = [];
         $seenDocuments = [];
@@ -213,7 +219,7 @@ final readonly class DiscoverySearchOutboxProcessor
         foreach ($candidates as $candidate) {
             $key = $candidate->surface.'|'.$candidate->record_id;
 
-            if (isset($activeLeases[$key]) || isset($seenDocuments[$key])) {
+            if (isset($seenDocuments[$key])) {
                 continue;
             }
 

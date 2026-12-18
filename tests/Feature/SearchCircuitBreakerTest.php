@@ -175,7 +175,7 @@ it('opens through resolver-recorded request failures and closes on recorded succ
     }
 });
 
-it('fails open when the circuit cache backend throws', function (): void {
+it('declines remote admission when the circuit cache backend throws', function (): void {
     $databaseStore = Cache::store('database');
     $throwing = Mockery::mock(Illuminate\Contracts\Cache\Repository::class);
     $throwing->shouldReceive('get')->andThrow(new RuntimeException('cache unavailable'));
@@ -188,10 +188,8 @@ it('fails open when the circuit cache backend throws', function (): void {
 
     $breaker = app(SearchCircuitBreaker::class);
 
-    expect($breaker->isOpen())->toBeFalse();
-
-    $breaker->recordFailure($breaker->admitSearch() ?? throw new RuntimeException('Expected admission'));
-    $breaker->recordSuccess($breaker->admitSearch() ?? '');
+    expect($breaker->isOpen())->toBeFalse()
+        ->and($breaker->admitSearch())->toBeNull();
 
     $probe = Mockery::mock(SearchHealthProbe::class);
     $probe->shouldReceive('isHealthy')->andReturnFalse();
@@ -414,3 +412,20 @@ it('ignores stale closed and expired recovery completions', function (): void {
         $this->travelBack();
     }
 });
+
+it('releases half-open admission when the transport returns an invalid query response', function (string $store): void {
+    config()->set('discovery.cache.store', $store);
+    config()->set('discovery.search.circuit_failure_threshold', 1);
+    $breaker = app(SearchCircuitBreaker::class);
+    $breaker->recordFailure($breaker->admitSearch() ?? throw new RuntimeException('Expected admission'));
+    expect($breaker->admitSearch())->toBeNull();
+    $this->travel(121)->seconds();
+    try {
+        $recovery = $breaker->admitSearch();
+        expect($recovery)->not->toBeNull()->and($breaker->admitSearch())->toBeNull();
+        $breaker->recordInvalidQuery($recovery);
+        expect($breaker->admitSearch())->not->toBeNull();
+    } finally {
+        $this->travelBack();
+    }
+})->with(['array', 'redis']);

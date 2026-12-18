@@ -115,6 +115,7 @@ final class PlatformServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(DiscoveryCache::class, ManagedDiscoveryCache::class);
+        $this->app->scoped(Search\Typesense\DiscoverySearchOutboxProcessor::class);
         $this->app->bind(DiscoveryTypesenseClient::class, static fn (): DiscoveryTypesenseClient => TypesenseDiscoveryClient::forPurpose('indexing'));
         $this->app->bind(SearchHealthCheck::class, CachedSearchHealthCheck::class);
         $this->app->bind(SearchEngineResolver::class, ScoutSearchEngineResolver::class);

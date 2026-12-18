@@ -327,10 +327,6 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                 return ['ids' => null, 'reason' => 'local_selected'];
             }
 
-            if (! $fuzzy && $ids === []) {
-                return ['ids' => null, 'reason' => 'remote_empty'];
-            }
-
             return ['ids' => $ids, 'reason' => 'remote_selected'];
         }
 

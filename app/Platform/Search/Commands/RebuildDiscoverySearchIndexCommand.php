@@ -79,6 +79,7 @@ final class RebuildDiscoverySearchIndexCommand extends Command
         try {
             OwnerContext::withOwner(null, function () use ($surface, $chunk, $provider, $client, $physical, &$imported, &$rowErrors): void {
                 $provider->publicQuery($surface)->chunkById($chunk, function ($models) use ($provider, $client, $physical, &$imported, &$rowErrors): void {
+                    $provider->prepareBatch($models);
                     $documents = [];
 
                     foreach ($models as $model) {

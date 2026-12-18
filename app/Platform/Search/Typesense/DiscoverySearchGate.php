@@ -74,6 +74,12 @@ final readonly class DiscoverySearchGate
                     throw new RuntimeException('Typesense search results changed during pagination.');
                 }
 
+                if ($found > $perPage * $maxFetches || $found > max($limit, (int) config('discovery.search.result_limit', 250))) {
+                    $this->resolver->recordRemoteInvalidQuery($admission);
+
+                    return null;
+                }
+
                 $pageHits = $this->extractHits($payload);
                 if (count($pageHits) !== count($payload['hits'])) {
                     throw new RuntimeException('Typesense search results changed during pagination.');
@@ -126,7 +132,7 @@ final readonly class DiscoverySearchGate
                 return null;
             }
 
-            if ($found > $fetched || $valid === [] || count($valid) < $fetched - $dropped) {
+            if ($found > $fetched || ($found > 0 && $valid === []) || count($valid) < $fetched - $dropped) {
                 $this->resolver->recordRemoteInvalidQuery($admission);
 
                 return null;

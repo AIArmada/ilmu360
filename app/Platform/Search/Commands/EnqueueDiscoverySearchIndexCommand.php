@@ -43,27 +43,15 @@ final class EnqueueDiscoverySearchIndexCommand extends Command
                 $ids = array_values(array_filter(array_map(trim(...), explode(',', $idsOption))));
 
                 foreach (array_chunk($ids, $chunk) as $idChunk) {
-                    foreach ($idChunk as $id) {
-                        $model = $provider->loadModel($surface, $id);
-
-                        if ($model instanceof \Illuminate\Database\Eloquent\Model) {
-                            if ($enqueuer->enqueueModel($model) instanceof \App\Platform\Search\Models\DiscoverySearchOutbox) {
-                                $count++;
-                            }
-                        } else {
-                            if ($enqueuer->enqueue($surface, $id) instanceof \App\Platform\Search\Models\DiscoverySearchOutbox) {
-                                $count++;
-                            }
-                        }
-                    }
+                    $count += $enqueuer->enqueueIds($surface, $idChunk);
                 }
 
                 return;
             }
 
-            $provider->publicQuery($surface)
-                ->chunkById($chunk, function ($models) use ($enqueuer, &$count): void {
-                    $count += $enqueuer->enqueueModels($models);
+            $provider->publicQuery($surface)->withoutEagerLoads()->select('id')
+                ->chunkById($chunk, function ($models) use ($surface, $enqueuer, &$count): void {
+                    $count += $enqueuer->enqueueIds($surface, array_values($models->modelKeys()));
                 });
         });
 

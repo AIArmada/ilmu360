@@ -306,6 +306,7 @@ it('excludes rejected authors and unpublished parents from the reference searcha
         ]);
         $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create([
             'title' => 'Privacy Work',
+            'type' => 'book',
             'status' => 'verified',
             'published_at' => now(),
         ]);
@@ -578,6 +579,7 @@ it('does not query occurrences per event during batch searchable preparation', f
         $models = Event::query()->whereKey($eventIds)->get();
         $models->first()->makeSearchableUsing($models);
 
+        DB::flushQueryLog();
         DB::enableQueryLog();
 
         foreach ($models as $model) {
@@ -585,12 +587,10 @@ it('does not query occurrences per event during batch searchable preparation', f
             $model->toSearchableArray();
         }
 
-        $occurrenceQueries = collect(DB::getQueryLog())
-            ->filter(fn (array $query): bool => str_contains($query['query'], 'event_occurrences'))
-            ->count();
+        $queries = DB::getQueryLog();
 
         DB::disableQueryLog();
 
-        expect($occurrenceQueries)->toBe(0);
+        expect($queries)->toBeEmpty();
     });
 });

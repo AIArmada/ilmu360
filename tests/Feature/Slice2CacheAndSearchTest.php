@@ -17,8 +17,6 @@ use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Persistence\InstitutionSearchCacheStore;
-use App\Features\Persons\Api\PersonSearchCache;
-use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Persistence\PersonSearchCacheStore;
 use App\Features\Persons\Services\PersonSearchService;
@@ -32,12 +30,9 @@ use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Features\SavedSearches\Services\EventSavedSearchExecutor;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
-use App\Platform\Search\DatabaseFuzzyMatcher;
-use App\Platform\Search\ScoutRawHitExtractor;
 use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Platform\Search\SearchCircuitBreaker;
 use App\Shared\Cache\DiscoveryCache;
-use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
@@ -546,35 +541,33 @@ it('paginates timing_mode and prayer_time filters in SQL respecting occurrence-l
     expect($maghribFreeTextIds)->toBe([(string) $inheritedOcc->getKey()]);
 });
 
-it('skips local DB scan in PersonSearchService::publicSearchIds when Typesense returns hits', function (): void {
+it('validates hits without a local text scan in PersonSearchService::publicSearchIds when Typesense returns hits', function (): void {
     $person = Person::factory()->create([
         'name' => 'Ustaz Typesense Hit',
         'status' => 'verified',
+        'speaker_status' => 'active',
     ]);
 
-    config()->set('scout.driver', 'typesense');
+    config([
+        'scout.driver' => 'typesense',
+        'discovery.search.driver' => 'typesense',
+        'discovery.typesense.enabled' => true,
+        'discovery.typesense.outbox_enabled' => true,
+        'discovery.cache.store' => 'array',
+    ]);
+    Cache::store('array')->put('discovery:typesense:readiness:persons', [
+        'ready' => true,
+        'expires_at' => now()->addMinute()->timestamp,
+    ], 60);
     $healthCheck = Mockery::mock(SearchHealthCheck::class);
     $healthCheck->shouldReceive('isAvailable')->andReturn(true);
     app()->instance(SearchHealthCheck::class, $healthCheck);
 
-    $service = new class(app(PersonWorkflow::class), app(PersonSearchCache::class), app(SearchEngineResolver::class), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class), (string) $person->getKey()) extends PersonSearchService
-    {
-        public function __construct(
-            PersonWorkflow $personWorkflow,
-            PersonSearchCache $personSearchCache,
-            SearchEngineResolver $engineResolver,
-            ScoutRawHitExtractor $hitExtractor,
-            DatabaseFuzzyMatcher $fuzzyMatcher,
-            private readonly string $hitId,
-        ) {
-            parent::__construct($personWorkflow, $personSearchCache, $engineResolver, $hitExtractor, $fuzzyMatcher);
-        }
-
-        protected function searchIdsWithScout(string $search, array $options = []): array
-        {
-            return [$this->hitId];
-        }
-    };
+    $engine = Mockery::mock(Laravel\Scout\Engines\TypesenseEngine::class)->makePartial();
+    app(Laravel\Scout\EngineManager::class)->extend('typesense', static fn (): object => $engine);
+    $document = app(App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->documentFor($person->fresh());
+    $engine->shouldReceive('paginate')->once()->andReturn(['found' => 1, 'hits' => [['document' => $document]]]);
+    $service = app(PersonSearchService::class);
 
     $queries = [];
     DB::listen(static function (QueryExecuted $query) use (&$queries): void {
@@ -584,8 +577,8 @@ it('skips local DB scan in PersonSearchService::publicSearchIds when Typesense r
     $ids = $service->publicSearchIds('Ustaz Typesense');
 
     expect($ids)->toBe([(string) $person->getKey()])
-        ->and(collect($queries)->filter(static fn (string $sql): bool => str_contains($sql, 'person_search_terms') || str_contains($sql, '"persons"'))->all())
-        ->toBeEmpty();
+        ->and(collect($queries)->filter(static fn (string $sql): bool => str_contains($sql, 'person_search_terms')))->toBeEmpty()
+        ->and(collect($queries)->filter(static fn (string $sql): bool => str_contains($sql, 'from "persons"')))->toHaveCount(1);
 });
 
 it('normalizes area assignments and scalar filters consistently in discovery criteria', function (): void {

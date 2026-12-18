@@ -54,14 +54,6 @@ final class DiscoveryDocumentProvider
             return null;
         }
 
-        if (method_exists($model, 'makeSearchableUsing')) {
-            $collection = $model->newCollection([$model]);
-
-            /** @var Collection<int, Model> $prepared */
-            $prepared = $model->makeSearchableUsing($collection);
-            $model = $prepared->first() ?? $model;
-        }
-
         if (! method_exists($model, 'toSearchableArray')) {
             return null;
         }
@@ -83,19 +75,29 @@ final class DiscoveryDocumentProvider
      * @template TModel of Model
      *
      * @param  Collection<int, TModel>  $models
-     * @return array<string, string>
      */
-    public function revisionsFor(Collection $models): array
+    public function prepareBatch(Collection $models): void
     {
         $first = $models->first();
         if ($first === null) {
-            return [];
+            return;
         }
 
         if (method_exists($first, 'makeSearchableUsing')) {
             $first->makeSearchableUsing($models);
         }
 
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Collection<int, TModel>  $models
+     * @return array<string, string>
+     */
+    public function revisionsFor(Collection $models): array
+    {
+        $this->prepareBatch($models);
         $revisions = [];
         foreach ($models as $model) {
             $revision = $this->revisionFor($model);
@@ -219,21 +221,6 @@ final class DiscoveryDocumentProvider
         }
 
         return (new $class)->newQuery();
-    }
-
-    public function loadModel(DiscoverySurface $surface, string $id, ?string $connection = null): ?Model
-    {
-        $class = $surface->modelClass();
-        $prototype = new $class;
-
-        if ($connection !== null && $connection !== '') {
-            $prototype->setConnection($connection);
-        }
-
-        /** @var Model|null $model */
-        $model = $prototype->newQueryForRestoration($id)->useWritePdo()->first();
-
-        return $model;
     }
 
     public function physicalCollection(DiscoverySurface $surface): string

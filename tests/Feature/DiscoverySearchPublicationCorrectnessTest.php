@@ -252,6 +252,9 @@ it('replays concurrent mutations into the rebuilt collection before swapping the
         Institution::factory()->create(['name' => 'Rebuild Race Created']);
         $first->update(['name' => 'Rebuild Race One Updated']);
         $second->delete();
+
+        $nested = app(DiscoverySearchOutboxProcessor::class)->process(50, DiscoverySurface::Institutions);
+        expect($nested['claimed'])->toBe(0)->and($nested['deferred'])->toBe(1);
     };
 
     $this->artisan('discovery:rebuild-search-index', ['--surface' => 'institutions'])->assertSuccessful();

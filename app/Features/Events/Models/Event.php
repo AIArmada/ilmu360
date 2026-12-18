@@ -967,7 +967,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                 ->values();
         });
 
-        if ($languageCodes->isEmpty() && $this->exists) {
+        if ($languageCodes->isEmpty() && $this->exists && ! $this->relationLoaded('languages')) {
             $languageCodes = OwnerContext::withOwner(null, fn (): Collection => $this->languageRecords()->withoutOwnerScope()
                 ->pluck('language_code')
                 ->filter(fn (mixed $languageCode): bool => is_string($languageCode) && $languageCode !== '')
@@ -1378,6 +1378,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         'timeExpressions',
         'links',
         'audiences',
+        'audienceProfiles',
         'languages',
     ];
 
@@ -1409,6 +1410,19 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     {
         if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
             $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
+            /** @var Collection<int, self> $events */
+            $events = $models;
+            $unresolved = $events->filter(static fn (self $event): bool => ! $event->resolvedLanguageCache instanceof Collection);
+            $codes = $unresolved->flatMap(static fn (self $event): Collection => $event->getRelation('languages')->pluck('language_code'))->filter()->unique();
+
+            if ($codes->isNotEmpty()) {
+                $languages = Language::query()->whereIn('code', $codes)->get()->keyBy('code');
+                foreach ($unresolved as $event) {
+                    $event->resolvedLanguageCache = $event->getRelation('languages')->pluck('language_code')
+                        ->map(static fn (string $code): ?Language => $languages->get($code))
+                        ->filter()->values();
+                }
+            }
         }
 
         return $models;
