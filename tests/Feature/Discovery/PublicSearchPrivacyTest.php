@@ -13,16 +13,13 @@ use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
+use App\Features\Institutions\Api\InstitutionVenueLinks;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
 use App\Platform\Search\Typesense\DiscoveryDocumentProvider;
 use App\Platform\Search\Typesense\DiscoverySurface;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-pest()->extend(TestCase::class)->use(RefreshDatabase::class);
 
 /**
  * @param  array<string, mixed>  $payload
@@ -275,10 +272,12 @@ it('gates venue facilities and linked institutions in the venue searchable paylo
             'name' => 'Linked Institution',
             'status' => 'verified',
         ]);
-        $venue->institutions()->attach($institution->getKey(), [
-            'role' => InstitutionVenueRole::Operated->value,
-            'is_primary' => true,
-        ]);
+        app(InstitutionVenueLinks::class)->add(
+            (string) $institution->getKey(),
+            (string) $venue->getKey(),
+            InstitutionVenueRole::Operated,
+            true,
+        );
 
         $payload = $venue->fresh()->toSearchableArray();
 

@@ -246,8 +246,7 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
         $visibility = $this->getAttributes()['visibility'] ?? null;
 
         $institutionNames = $this->institutions
-            ->filter(static fn (Institution $institution): bool => $institution->status instanceof InstitutionStatus
-                && in_array($institution->status, InstitutionStatus::publiclyVisible(), true))
+            ->filter(static fn (Institution $institution): bool => in_array($institution->status, InstitutionStatus::publiclyVisible(), true))
             ->map(static fn (Institution $institution): string => $institution->name)
             ->values()
             ->all();

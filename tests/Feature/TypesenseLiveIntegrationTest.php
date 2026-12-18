@@ -41,11 +41,24 @@ it('keeps Typesense disabled by default and imports into a live collection when 
             'status' => 'approved',
             'visibility' => 'public',
             'published_at' => now(),
+            'starts_at' => now()->addDays(2),
         ]),
     ];
     config()->set('scout.prefix', 'test_'.bin2hex(random_bytes(6)).'_');
     config()->set('scout.driver', 'typesense');
     $engine = new TypesenseEngine(TypesenseDiscoveryClient::forPurpose('search')->client(), 1000, config('scout.typesense'));
+
+    config(['discovery.typesense.enabled' => true, 'discovery.search.driver' => 'typesense', 'discovery.cache.store' => 'array']);
+    app(Laravel\Scout\EngineManager::class)->extend('typesense', static fn () => $engine);
+    app()->instance(App\Shared\Contracts\SearchHealthCheck::class, new class implements App\Shared\Contracts\SearchHealthCheck
+    {
+        public function isAvailable(): bool
+        {
+            return true;
+        }
+
+        public function bust(): void {}
+    });
 
     foreach ($models as $model) {
         $surface = $provider->surfaceForModel($model);
@@ -59,7 +72,17 @@ it('keeps Typesense disabled by default and imports into a live collection when 
             expect($results[0]['success'] ?? false)->toBeTrue($results[0]['error'] ?? '');
             $client->upsertAlias($alias, $collection);
             try {
-                expect(app(DiscoverySearchReadiness::class)->evaluate($surface))->toBeTrue($alias);
+                expect(app(DiscoverySearchReadiness::class)->refreshSurface($surface))->toBeTrue($alias);
+                $ids = match ($surface) {
+                    DiscoverySurface::Institutions => app(App\Features\Institutions\Services\InstitutionSearchService::class)->remotePublicSearchIds('Wavefive')['ids'],
+                    DiscoverySurface::Persons => app(App\Features\Persons\Services\PersonSearchService::class)->remotePublicSearchIds('Wavefive')['ids'],
+                    DiscoverySurface::References => app(App\Features\References\Services\ReferenceSearchService::class)->remotePublicSearchIds('Wavefive')['ids'],
+                    DiscoverySurface::Venues => app(App\Features\Places\Services\VenueSearchService::class)->remotePublicSearchIds('Wavefive')['ids'],
+                    DiscoverySurface::Events => app(App\Features\Events\Queries\TypesenseEventDiscovery::class)->searchIds(
+                        app(App\Features\Discovery\Services\EventDiscoveryCriteriaFactory::class)->fromSearch('Wavefive', [], 10, 'relevance'),
+                    )->eventIds,
+                };
+                expect($ids)->toBe([(string) $model->getKey()], $alias);
                 $result = $engine->paginate($model::search('Wavefive'), 10, 1);
                 expect($result['hits'][0]['document']['document_revision'] ?? null)->toBe($document['document_revision']);
             } finally {

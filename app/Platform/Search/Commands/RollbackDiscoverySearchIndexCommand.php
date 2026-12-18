@@ -74,7 +74,7 @@ final class RollbackDiscoverySearchIndexCommand extends Command
         try {
             $client->upsertAlias($alias, $previous);
         } catch (Throwable $exception) {
-            if (($client->retrieveAlias($alias)['collection_name'] ?? '') !== $previous) {
+            if (($client->retrieveAlias($alias)['collection_name']) !== $previous) {
                 throw $exception;
             }
         }

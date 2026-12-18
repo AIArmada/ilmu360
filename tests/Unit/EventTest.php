@@ -258,6 +258,8 @@ it('deduplicates key person roles in the searchable payload', function () {
         ]);
 
         $event->keyPeople()->create([
+            'status' => 'active',
+            'visibility' => 'public',
             'involveable_type' => 'person',
             'involveable_id' => $moderator->getKey(),
             'role_code' => EventKeyPersonRole::Moderator->value,
@@ -265,6 +267,8 @@ it('deduplicates key person roles in the searchable payload', function () {
         ]);
 
         $event->keyPeople()->create([
+            'status' => 'active',
+            'visibility' => 'public',
             'involveable_type' => 'person',
             'involveable_id' => $moderator->getKey(),
             'role_code' => EventKeyPersonRole::Moderator->value,
@@ -272,6 +276,8 @@ it('deduplicates key person roles in the searchable payload', function () {
         ]);
 
         $event->keyPeople()->create([
+            'status' => 'active',
+            'visibility' => 'public',
             'involveable_type' => 'person',
             'involveable_id' => $imam->getKey(),
             'role_code' => EventKeyPersonRole::Imam->value,
@@ -279,6 +285,8 @@ it('deduplicates key person roles in the searchable payload', function () {
         ]);
 
         $event->keyPeople()->create([
+            'status' => 'active',
+            'visibility' => 'public',
             'involveable_type' => 'person',
             'involveable_id' => $personInCharge->getKey(),
             'role_code' => EventKeyPersonRole::PersonInCharge->value,
@@ -286,6 +294,8 @@ it('deduplicates key person roles in the searchable payload', function () {
         ]);
 
         $event->keyPeople()->create([
+            'status' => 'active',
+            'visibility' => 'public',
             'role_code' => EventKeyPersonRole::PersonInCharge->value,
             'display_name' => 'Encik Free Text PIC',
         ]);
