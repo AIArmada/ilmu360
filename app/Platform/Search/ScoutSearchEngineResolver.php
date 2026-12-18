@@ -74,6 +74,23 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         $this->breaker->recordFailure($admission);
     }
 
+    public function recordRemoteInvalidQuery(string $admission): void
+    {
+        $this->breaker->recordInvalidQuery($admission);
+    }
+
+    public function isSurfaceReady(string $surface): bool
+    {
+        if (! $this->usesTypesense() || OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
+            return false;
+        }
+
+        $surfaceEnum = Typesense\DiscoverySurface::tryFrom($surface);
+
+        return $surfaceEnum !== null
+            && app(Typesense\DiscoverySearchReadiness::class)->isReady($surfaceEnum);
+    }
+
     public function resultLimit(): int
     {
         $configured = config('discovery.search.result_limit');

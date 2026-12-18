@@ -48,7 +48,9 @@ use App\Platform\FeatureModule;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ResourceSearchAdapter;
+use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
 use App\Platform\Telemetry\ProductSignalsClientContext;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class FeatureServiceProvider extends FeatureModule
@@ -88,6 +90,16 @@ class FeatureServiceProvider extends FeatureModule
         ]);
 
         Reference::observe(ReferenceObserver::class);
+        $discoverySearchObserver = $this->app->make(DiscoverySearchOutboxObserver::class);
+        Reference::saved(static fn (Model $model) => $discoverySearchObserver->saved($model));
+        Reference::deleted(static fn (Model $model) => $discoverySearchObserver->deleted($model));
+        ReferenceContributor::saved(static fn (Model $model) => $discoverySearchObserver->handleReferenceChild($model));
+        ReferenceContributor::deleted(static fn (Model $model) => $discoverySearchObserver->handleReferenceChild($model));
+
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Reference::disableSearchSyncing();
+        }
+
         ReferenceContributor::observe(ReferenceContributorObserver::class);
 
         $memberRegistry = $this->app->make(ResourceDefinitionRegistry::class);

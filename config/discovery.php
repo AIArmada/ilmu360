@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Features\Events\Models\Event;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
+use App\Features\Places\Models\Venue;
+use App\Features\References\Models\Reference;
+
 return [
     'performance_logging' => (bool) env('DISCOVERY_PERFORMANCE_LOGGING', false),
 
@@ -59,5 +65,37 @@ return [
         'circuit_failure_threshold' => (int) env('DISCOVERY_SEARCH_CIRCUIT_FAILURE_THRESHOLD', 3),
         'circuit_cooldown_seconds' => (int) env('DISCOVERY_SEARCH_CIRCUIT_COOLDOWN_SECONDS', 120),
         'circuit_window_seconds' => (int) env('DISCOVERY_SEARCH_CIRCUIT_WINDOW_SECONDS', 300),
+    ],
+
+    'typesense' => [
+        'enabled' => (bool) env('DISCOVERY_TYPESENSE_ENABLED', false),
+        'outbox_enabled' => (bool) env('DISCOVERY_TYPESENSE_OUTBOX_ENABLED', false),
+        'aliases' => [
+            'events' => env('DISCOVERY_TYPESENSE_EVENTS_ALIAS', 'events_v1'),
+            'institutions' => env('DISCOVERY_TYPESENSE_INSTITUTIONS_ALIAS', 'institutions_v1'),
+            'persons' => env('DISCOVERY_TYPESENSE_PERSONS_ALIAS', 'persons_v1'),
+            'references' => env('DISCOVERY_TYPESENSE_REFERENCES_ALIAS', 'references_v1'),
+            'venues' => env('DISCOVERY_TYPESENSE_VENUES_ALIAS', 'venues_v1'),
+        ],
+        'lag_threshold_seconds' => (int) env('DISCOVERY_TYPESENSE_LAG_THRESHOLD_SECONDS', 300),
+        'readiness_ttl_seconds' => (int) env('DISCOVERY_TYPESENSE_READINESS_TTL_SECONDS', 90),
+        'lease_seconds' => (int) env('DISCOVERY_TYPESENSE_LEASE_SECONDS', 120),
+        'max_attempts' => (int) env('DISCOVERY_TYPESENSE_MAX_ATTEMPTS', 5),
+        'backoff_base_seconds' => (int) env('DISCOVERY_TYPESENSE_BACKOFF_BASE_SECONDS', 30),
+        'backoff_cap_seconds' => (int) env('DISCOVERY_TYPESENSE_BACKOFF_CAP_SECONDS', 1800),
+        'completed_retention_days' => (int) env('DISCOVERY_TYPESENSE_RETENTION_DAYS', 30),
+        'request_deadline_seconds' => (float) env('DISCOVERY_TYPESENSE_REQUEST_DEADLINE_SECONDS', 2),
+        'connect_timeout_seconds' => (float) env('DISCOVERY_TYPESENSE_CONNECT_TIMEOUT_SECONDS', 1),
+        'search_key' => env('TYPESENSE_SEARCH_API_KEY'),
+        'indexing_key' => env('TYPESENSE_INDEXING_API_KEY'),
+        'surface_models' => [
+            'events' => Event::class,
+            'institutions' => Institution::class,
+            'persons' => Person::class,
+            'references' => Reference::class,
+            'venues' => Venue::class,
+        ],
+        'max_stale_ratio' => (float) env('DISCOVERY_TYPESENSE_MAX_STALE_RATIO', 0.2),
+        'max_refill_fetches' => (int) env('DISCOVERY_TYPESENSE_MAX_REFILL_FETCHES', 2),
     ],
 ];

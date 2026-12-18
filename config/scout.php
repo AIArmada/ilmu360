@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
 
 return [
@@ -143,6 +144,7 @@ return [
                         ['name' => 'saves_count', 'type' => 'int64', 'optional' => true],
                         ['name' => 'registrations_count', 'type' => 'int64', 'optional' => true],
                         ['name' => 'location', 'type' => 'geopoint', 'optional' => true],
+                        ['name' => 'document_revision', 'type' => 'string', 'optional' => true],
                     ],
                     'default_sorting_field' => 'starts_at',
                 ],
@@ -155,6 +157,8 @@ return [
                     'fields' => [
                         ['name' => 'id', 'type' => 'string'],
                         ['name' => 'name', 'type' => 'string'],
+                        ['name' => 'middle_name', 'type' => 'string', 'optional' => true],
+                        ['name' => 'family_name', 'type' => 'string', 'optional' => true],
                         ['name' => 'formatted_name', 'type' => 'string'],
                         ['name' => 'person_names', 'type' => 'string', 'optional' => true],
                         ['name' => 'search_text', 'type' => 'string'],
@@ -162,7 +166,12 @@ return [
                         ['name' => 'slug', 'type' => 'string'],
                         ['name' => 'status', 'type' => 'string', 'facet' => true],
                         ['name' => 'gender', 'type' => 'string', 'optional' => true, 'facet' => true],
+                        ['name' => 'country_code', 'type' => 'string', 'optional' => true],
+                        ['name' => 'city', 'type' => 'string', 'optional' => true],
+                        ['name' => 'state', 'type' => 'string', 'optional' => true],
+                        ['name' => 'postcode', 'type' => 'string', 'optional' => true],
                         ['name' => 'updated_at', 'type' => 'int64'],
+                        ['name' => 'document_revision', 'type' => 'string', 'optional' => true],
                     ],
                     'default_sorting_field' => 'updated_at',
                 ],
@@ -183,7 +192,12 @@ return [
                         ['name' => 'slug', 'type' => 'string'],
                         ['name' => 'status', 'type' => 'string', 'facet' => true],
                         ['name' => 'published_at', 'type' => 'int64', 'optional' => true, 'facet' => true],
+                        ['name' => 'country_code', 'type' => 'string', 'optional' => true],
+                        ['name' => 'city', 'type' => 'string', 'optional' => true],
+                        ['name' => 'state', 'type' => 'string', 'optional' => true],
+                        ['name' => 'postcode', 'type' => 'string', 'optional' => true],
                         ['name' => 'updated_at', 'type' => 'int64'],
+                        ['name' => 'document_revision', 'type' => 'string', 'optional' => true],
                     ],
                     'default_sorting_field' => 'updated_at',
                 ],
@@ -217,11 +231,38 @@ return [
                         ['name' => 'status', 'type' => 'string', 'facet' => true],
                         ['name' => 'published_at', 'type' => 'int64', 'optional' => true],
                         ['name' => 'updated_at', 'type' => 'int64'],
+                        ['name' => 'document_revision', 'type' => 'string', 'optional' => true],
                     ],
                     'default_sorting_field' => 'updated_at',
                 ],
                 'search-parameters' => [
                     'query_by' => 'display_title,title,authors,publisher,edition_label,isbn,language,description,search_text',
+                ],
+            ],
+            Venue::class => [
+                'collection-schema' => [
+                    'fields' => [
+                        ['name' => 'id', 'type' => 'string'],
+                        ['name' => 'name', 'type' => 'string'],
+                        ['name' => 'slug', 'type' => 'string'],
+                        ['name' => 'description', 'type' => 'string', 'optional' => true],
+                        ['name' => 'venue_type', 'type' => 'string', 'optional' => true, 'facet' => true],
+                        ['name' => 'status', 'type' => 'string', 'facet' => true],
+                        ['name' => 'visibility', 'type' => 'string', 'facet' => true],
+                        ['name' => 'search_text', 'type' => 'string'],
+                        ['name' => 'institution_names', 'type' => 'string[]', 'optional' => true],
+                        ['name' => 'facility_names', 'type' => 'string[]', 'optional' => true],
+                        ['name' => 'country_code', 'type' => 'string', 'optional' => true],
+                        ['name' => 'city', 'type' => 'string', 'optional' => true],
+                        ['name' => 'state', 'type' => 'string', 'optional' => true],
+                        ['name' => 'postcode', 'type' => 'string', 'optional' => true],
+                        ['name' => 'updated_at', 'type' => 'int64'],
+                        ['name' => 'document_revision', 'type' => 'string', 'optional' => true],
+                    ],
+                    'default_sorting_field' => 'updated_at',
+                ],
+                'search-parameters' => [
+                    'query_by' => 'name,search_text,institution_names,facility_names,slug',
                 ],
             ],
         ],

@@ -9,6 +9,7 @@ use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
@@ -231,7 +232,9 @@ use App\Platform\FeatureModule;
 use App\Platform\Mcp\McpSurfaceRegistry;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
+use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
 use App\Platform\Telemetry\ProductSignalsClientContext;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
@@ -458,6 +461,19 @@ class FeatureServiceProvider extends FeatureModule
         EventOccurrence::observe(EventOccurrenceObserver::class);
         EventOccurrence::observe(EventOccurrenceFeaturedObserver::class);
         EventTimeExpression::observe(EventTimeExpressionObserver::class);
+        $discoverySearchObserver = $this->app->make(DiscoverySearchOutboxObserver::class);
+        Event::saved(static fn (Model $model) => $discoverySearchObserver->saved($model));
+        Event::deleted(static fn (Model $model) => $discoverySearchObserver->deleted($model));
+
+        foreach ([EventOccurrence::class, EventSession::class, EventLocation::class, EventClassification::class, EventKeyPerson::class, EventKeyPersonPivot::class, EventInvolvement::class, EventTimeExpression::class] as $eventChildModel) {
+            $eventChildModel::saved(static fn (Model $model) => $discoverySearchObserver->handleEventChild($model));
+            $eventChildModel::deleted(static fn (Model $model) => $discoverySearchObserver->handleEventChild($model));
+        }
+
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Event::disableSearchSyncing();
+        }
+
         EventTaxonomy::observe(EventTaxonomyObserver::class);
 
         $registry = $this->app->make(ResourceDefinitionRegistry::class);

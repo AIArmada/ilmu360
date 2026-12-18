@@ -237,7 +237,12 @@ class EventSearchService implements EventSearchReader
         } elseif ($this->engineResolver->usesTypesense()) {
             $reason = 'remote_unavailable';
 
-            if (($admission = $this->engineResolver->admitRemoteSearch()) !== null) {
+            $typesenseMode = app(\App\Platform\Search\Typesense\DiscoverySearchGate::class)->applies();
+            $surfaceReady = ! $typesenseMode
+                || app(\App\Platform\Search\Typesense\DiscoverySearchReadiness::class)
+                    ->isReady(\App\Platform\Search\Typesense\DiscoverySurface::Events);
+
+            if ($surfaceReady && ($admission = $this->engineResolver->admitRemoteSearch()) !== null) {
                 try {
                     $result = $callback($this->readers->typesense());
                     $this->engineResolver->recordRemoteSuccess($admission);
@@ -246,7 +251,13 @@ class EventSearchService implements EventSearchReader
                     return $result;
                 } catch (\Throwable $e) {
                     $reason = 'remote_error';
-                    $this->engineResolver->recordRemoteFailure($admission);
+
+                    if (app(\App\Platform\Search\Typesense\TypesenseErrorClassifier::class)->isInvalidQuery($e)) {
+                        app(\App\Platform\Search\ScoutSearchEngineResolver::class)->recordRemoteInvalidQuery($admission);
+                    } else {
+                        $this->engineResolver->recordRemoteFailure($admission);
+                    }
+
                     Log::warning($failureMessage, ['exception_type' => $e::class]);
                 }
             }

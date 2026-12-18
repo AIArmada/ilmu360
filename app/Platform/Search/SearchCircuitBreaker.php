@@ -110,6 +110,11 @@ final readonly class SearchCircuitBreaker
         $this->complete($admission, false);
     }
 
+    public function recordInvalidQuery(string $admission): void
+    {
+        unset($admission);
+    }
+
     public function recordSuccess(string $admission): void
     {
         $this->complete($admission, true);

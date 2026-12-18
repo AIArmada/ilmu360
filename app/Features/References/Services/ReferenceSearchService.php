@@ -59,7 +59,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
                 return $result;
             } catch (Throwable $exception) {
-                $this->engineResolver->recordRemoteFailure($admission);
+                $this->recordRemoteOutcome($admission, $exception);
                 $this->logScoutFallback('Reference Scout search failed, falling back to database search', $exception);
             }
         }
@@ -351,6 +351,30 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
     {
+        $gate = app(\App\Platform\Search\Typesense\DiscoverySearchGate::class);
+
+        if ($gate->applies()) {
+            $limit = $this->engineResolver->resultLimit();
+            $options = [
+                'query_by' => 'title,authors,search_text',
+                'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
+                ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+            ];
+            $ids = $gate->validatedIds(
+                \App\Platform\Search\Typesense\DiscoverySurface::References,
+                static fn (int $perPage, int $page): array => Reference::search($normalizedSearch)
+                    ->options([...$options, 'per_page' => $perPage, 'page' => $page])
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+                Reference::makeAllSearchableQuery(),
+                $limit,
+            );
+
+            return $ids === null
+                ? ['ids' => null, 'reason' => 'local_selected']
+                : ['ids' => $ids, 'reason' => 'remote_selected'];
+        }
+
         if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
             return ['ids' => null, 'reason' => 'local_selected'];
         }
@@ -373,7 +397,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
             return ['ids' => $ids, 'reason' => 'remote_selected'];
         } catch (Throwable $exception) {
-            $this->engineResolver->recordRemoteFailure($admission);
+            $this->recordRemoteOutcome($admission, $exception);
             $this->logScoutFallback(
                 $fuzzy ? 'Reference Scout fuzzy search failed, falling back to database fuzzy search' : 'Reference Scout public search failed, falling back to database search',
                 $exception,
@@ -449,5 +473,16 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
     public function normalizedSearch(string $search): ?string
     {
         return $this->fuzzyMatcher->normalize($search);
+    }
+
+    private function recordRemoteOutcome(string $admission, Throwable $exception): void
+    {
+        if (app(\App\Platform\Search\Typesense\TypesenseErrorClassifier::class)->isInvalidQuery($exception)) {
+            app(\App\Platform\Search\ScoutSearchEngineResolver::class)->recordRemoteInvalidQuery($admission);
+
+            return;
+        }
+
+        $this->engineResolver->recordRemoteFailure($admission);
     }
 }

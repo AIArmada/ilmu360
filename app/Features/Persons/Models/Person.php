@@ -88,7 +88,12 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         HasSocialProfiles,
         InteractsWithMedia,
         KeepsDeletedModels,
-        Searchable;
+        Searchable {
+            searchable as searchableViaScout;
+            unsearchable as unsearchableViaScout;
+            searchableSync as searchableSyncViaScout;
+            unsearchableSync as unsearchableSyncViaScout;
+        }
 
     /**
      * @var list<string>
@@ -313,6 +318,67 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         }
 
         return (string) $status;
+    }
+
+    public function searchableAs(): string
+    {
+        return (string) config('scout.prefix', '').app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->aliasFor($this);
+    }
+
+    /** @return void */
+    public function searchable()
+    {
+        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
+            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
+
+            return;
+        }
+
+        $this->searchableViaScout();
+    }
+
+    /** @return void */
+    public function unsearchable()
+    {
+        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
+            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
+
+            if ($surface !== null) {
+                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
+            }
+
+            return;
+        }
+
+        $this->unsearchableViaScout();
+    }
+
+    /** @return void */
+    public function searchableSync()
+    {
+        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
+            app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueModel($this);
+
+            return;
+        }
+
+        $this->searchableSyncViaScout();
+    }
+
+    /** @return void */
+    public function unsearchableSync()
+    {
+        if (app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enabled()) {
+            $surface = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->surfaceForModel($this);
+
+            if ($surface !== null) {
+                app(\App\Platform\Search\Typesense\DiscoverySearchEnqueuer::class)->enqueueDeletion($surface, (string) $this->getKey(), $this->getConnectionName());
+            }
+
+            return;
+        }
+
+        $this->unsearchableSyncViaScout();
     }
 
     public function shouldBeSearchable(): bool

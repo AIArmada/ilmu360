@@ -86,9 +86,17 @@ use App\Platform\Language\Observers\LanguageObserver;
 use App\Platform\Media\AuditedMediaObserver;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Search\CachedSearchHealthCheck;
+use App\Platform\Search\Commands\EnqueueDiscoverySearchIndexCommand;
+use App\Platform\Search\Commands\ProcessDiscoverySearchOutboxCommand;
+use App\Platform\Search\Commands\RebuildDiscoverySearchIndexCommand;
 use App\Platform\Search\Commands\RefreshSearchHealthCommand;
+use App\Platform\Search\Commands\ReplayDiscoverySearchOutboxCommand;
+use App\Platform\Search\Commands\RollbackDiscoverySearchIndexCommand;
 use App\Platform\Search\Commands\VerifyDiscoveryDatabaseCommand;
 use App\Platform\Search\ScoutSearchEngineResolver;
+use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
+use App\Platform\Search\Typesense\DiscoveryTypesenseClient;
+use App\Platform\Search\Typesense\TypesenseDiscoveryClient;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
@@ -108,6 +116,7 @@ final class PlatformServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(DiscoveryCache::class, ManagedDiscoveryCache::class);
+        $this->app->bind(DiscoveryTypesenseClient::class, static fn (): DiscoveryTypesenseClient => TypesenseDiscoveryClient::forPurpose('indexing'));
         $this->app->bind(SearchHealthCheck::class, CachedSearchHealthCheck::class);
         $this->app->bind(SearchEngineResolver::class, ScoutSearchEngineResolver::class);
         $this->app->singleton(PublicSlugRegistry::class, static fn (): PublicSlugRegistry => new PublicSlugRegistry([]));
@@ -222,6 +231,12 @@ final class PlatformServiceProvider extends ServiceProvider
         Language::observe(LanguageObserver::class);
         CommerceLanguage::observe(LanguageObserver::class);
 
+        $discoverySearchObserver = app(DiscoverySearchOutboxObserver::class);
+        Address::saved(static fn (Model $model) => $discoverySearchObserver->handleAddress($model));
+        Address::deleted(static fn (Model $model) => $discoverySearchObserver->handleAddress($model));
+        Addressable::saved(static fn (Model $model) => $discoverySearchObserver->handleAddressable($model));
+        Addressable::deleted(static fn (Model $model) => $discoverySearchObserver->handleAddressable($model));
+
         $isProduction = $this->app->isProduction();
 
         Model::shouldBeStrict(! $isProduction);
@@ -232,7 +247,12 @@ final class PlatformServiceProvider extends ServiceProvider
             $this->commands([
                 BustDiscoveryCacheCommand::class,
                 DiscoveryCacheStatusCommand::class,
+                EnqueueDiscoverySearchIndexCommand::class,
+                ProcessDiscoverySearchOutboxCommand::class,
+                RebuildDiscoverySearchIndexCommand::class,
                 RefreshSearchHealthCommand::class,
+                ReplayDiscoverySearchOutboxCommand::class,
+                RollbackDiscoverySearchIndexCommand::class,
                 VerifyDiscoveryDatabaseCommand::class,
             ]);
         }

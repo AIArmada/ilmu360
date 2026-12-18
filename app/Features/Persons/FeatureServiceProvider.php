@@ -68,7 +68,9 @@ use App\Platform\Media\MediaChangeListener;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ResourceSearchAdapter;
+use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
 use App\Platform\Telemetry\ProductSignalsClientContext;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class FeatureServiceProvider extends FeatureModule
@@ -123,6 +125,18 @@ class FeatureServiceProvider extends FeatureModule
         PersonName::observe(PersonNameObserver::class);
         Title::observe(PersonTitleObserver::class);
         TitleAssignment::observe(PersonTitleObserver::class);
+        $discoverySearchObserver = $this->app->make(DiscoverySearchOutboxObserver::class);
+        Person::saved(static fn (Model $model) => $discoverySearchObserver->saved($model));
+        Person::deleted(static fn (Model $model) => $discoverySearchObserver->deleted($model));
+        PersonName::saved(static fn (Model $model) => $discoverySearchObserver->handlePersonChild($model));
+        PersonName::deleted(static fn (Model $model) => $discoverySearchObserver->handlePersonChild($model));
+        TitleAssignment::saved(static fn (Model $model) => $discoverySearchObserver->handlePersonChild($model));
+        TitleAssignment::deleted(static fn (Model $model) => $discoverySearchObserver->handlePersonChild($model));
+
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Person::disableSearchSyncing();
+        }
+
         TitleCategory::observe(TitleCategoryObserver::class);
 
         $memberRegistry = $this->app->make(ResourceDefinitionRegistry::class);

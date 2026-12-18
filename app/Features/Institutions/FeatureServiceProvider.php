@@ -68,9 +68,11 @@ use App\Platform\Media\MediaChangeListener;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ResourceSearchAdapter;
+use App\Platform\Search\Typesense\DiscoverySearchOutboxObserver;
 use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Contracts\AddressableChangeEffects;
 use App\Shared\Contracts\AddressChangeEffects;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class FeatureServiceProvider extends FeatureModule
@@ -120,6 +122,18 @@ class FeatureServiceProvider extends FeatureModule
 
         Institution::observe(InstitutionObserver::class);
         Institution::observe(InstitutionImportExclusionObserver::class);
+        $discoverySearchObserver = $this->app->make(DiscoverySearchOutboxObserver::class);
+        Institution::saved(static fn (Model $model) => $discoverySearchObserver->saved($model));
+        Institution::deleted(static fn (Model $model) => $discoverySearchObserver->deleted($model));
+        InstitutionName::saved(static fn (Model $model) => $discoverySearchObserver->handleInstitutionChild($model));
+        InstitutionName::deleted(static fn (Model $model) => $discoverySearchObserver->handleInstitutionChild($model));
+        Models\InstitutionVenue::saved(static fn (Model $model) => $discoverySearchObserver->handleInstitutionVenue($model));
+        Models\InstitutionVenue::deleted(static fn (Model $model) => $discoverySearchObserver->handleInstitutionVenue($model));
+
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Institution::disableSearchSyncing();
+        }
+
         InstitutionName::observe(InstitutionNameObserver::class);
 
         $memberRegistry = $this->app->make(ResourceDefinitionRegistry::class);

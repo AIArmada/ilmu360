@@ -16,6 +16,7 @@ use App\Features\References\Api\ReferenceQueries;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator as BaseLengthAwarePaginator;
 use Illuminate\Support\Str;
 use Laravel\Scout\Builder as ScoutBuilder;
 
@@ -94,7 +95,115 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         string $sort,
         int $page,
     ): LengthAwarePaginator {
+        if (app(\App\Platform\Search\Typesense\DiscoverySearchGate::class)->applies()) {
+            return $this->validatedSearchWithTypesense($query, $filters, $perPage, $sort, $page);
+        }
+
         return $this->buildTextSearch($query, $filters, $sort)->paginate($perPage, 'page', $page);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return LengthAwarePaginator<int, Event>
+     */
+    private function validatedSearchWithTypesense(
+        ?string $query,
+        array $filters,
+        int $perPage,
+        string $sort,
+        int $page,
+    ): LengthAwarePaginator {
+        $limit = max(50, (int) config('discovery.search.result_limit', 250));
+        $fetchSize = min(250, $limit);
+        $revisions = [];
+        $found = null;
+
+        for ($fetchPage = 1; $fetchPage <= 4; $fetchPage++) {
+            $payload = $this->buildTextSearch($query, $filters, $sort)
+                ->paginateRaw($fetchSize, 'page', $fetchPage)
+                ->items();
+
+            if (! is_int($payload['found'] ?? null) || ! is_array($payload['hits'] ?? null)) {
+                throw new \RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            $found ??= $payload['found'];
+
+            if ($payload['found'] !== $found) {
+                throw new \RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            foreach ($payload['hits'] as $hit) {
+                if (! is_array($hit)) {
+                    continue;
+                }
+
+                $document = is_array($hit['document'] ?? null) ? $hit['document'] : [];
+                $id = $document['id'] ?? null;
+
+                if (! is_string($id) || ! Str::isUuid($id) || isset($revisions[$id])) {
+                    continue;
+                }
+
+                $revision = $document['document_revision'] ?? null;
+                $revisions[$id] = is_string($revision) && $revision !== '' ? $revision : null;
+            }
+
+            if (count($revisions) >= (int) $found || count($revisions) >= $limit) {
+                break;
+            }
+        }
+
+        $validIds = $this->validatedEventIds($revisions);
+        $total = count($validIds);
+        $pageIds = array_slice($validIds, ($page - 1) * $perPage, $perPage);
+        $positions = array_flip($pageIds);
+
+        $items = $pageIds === []
+            ? new \Illuminate\Database\Eloquent\Collection
+            : $this->constrainCurrentPublicState(Event::query()->whereKey($pageIds))->get()
+                ->sortBy(static fn (Event $event): int => $positions[(string) $event->getKey()] ?? PHP_INT_MAX)
+                ->values();
+
+        return new BaseLengthAwarePaginator($items, $total, $perPage, $page);
+    }
+
+    /**
+     * @param  array<string, ?string>  $revisions
+     * @return list<string>
+     */
+    private function validatedEventIds(array $revisions): array
+    {
+        if ($revisions === []) {
+            return [];
+        }
+
+        $provider = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class);
+        $events = $this->constrainCurrentPublicState(Event::query()->whereKey(array_keys($revisions)))->get();
+
+        $current = [];
+
+        foreach ($events as $event) {
+            $current[(string) $event->getKey()] = $provider->revisionFor($event);
+        }
+
+        $valid = [];
+
+        foreach ($revisions as $id => $revision) {
+            if ($revision !== null && ($current[$id] ?? null) === $revision) {
+                $valid[] = $id;
+            }
+        }
+
+        $fetched = count($revisions);
+        $dropped = $fetched - count($valid);
+        $maxStaleRatio = (float) config('discovery.typesense.max_stale_ratio', 0.2);
+
+        if ($fetched >= 10 && ($dropped / $fetched) > $maxStaleRatio) {
+            throw new \RuntimeException('Typesense search results changed during pagination.');
+        }
+
+        return $valid;
     }
 
     /**
@@ -212,6 +321,8 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             $candidateIds = [];
             /** @var array<string, float> $candidateDistances */
             $candidateDistances = [];
+            /** @var array<string, ?string> $candidateRevisions */
+            $candidateRevisions = [];
 
             foreach ($rawItems['hits'] as $hit) {
                 if (! is_array($hit)) {
@@ -225,6 +336,8 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
                 }
 
                 $candidateIds[] = $documentId;
+                $revision = $hit['document']['document_revision'] ?? null;
+                $candidateRevisions[$documentId] = is_string($revision) && $revision !== '' ? $revision : null;
                 $meters = $hit['geo_distance_meters']['location'] ?? null;
 
                 if (is_numeric($meters)) {
@@ -236,12 +349,14 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
                 return new EventSearchHitIds(eventIds: [], distances: [], total: $rawPaginator->total(), candidateTotal: $rawPaginator->total());
             }
 
-            $validIdSet = array_flip(
-                $this->constrainCurrentPublicState(Event::query()->whereKey($candidateIds))
-                    ->pluck('events.id')
-                    ->map(static fn (mixed $id): string => (string) $id)
-                    ->all()
-            );
+            $validIdSet = app(\App\Platform\Search\Typesense\DiscoverySearchGate::class)->applies()
+                ? array_flip($this->validatedEventIds($candidateRevisions))
+                : array_flip(
+                    $this->constrainCurrentPublicState(Event::query()->whereKey($candidateIds))
+                        ->pluck('events.id')
+                        ->map(static fn (mixed $id): string => (string) $id)
+                        ->all()
+                );
 
             $eventIds = array_values(array_filter(
                 $candidateIds,
