@@ -17,6 +17,7 @@ final class DiscoverySearchOutboxProcessor
     public function __construct(
         private readonly DiscoveryTypesenseClient $client,
         private readonly DiscoveryDocumentProvider $provider,
+        private readonly DiscoverySearchEnqueuer $enqueuer,
     ) {}
 
     /**
@@ -25,6 +26,8 @@ final class DiscoverySearchOutboxProcessor
      */
     public function process(int $limit = 100, ?DiscoverySurface $surface = null, ?string $targetCollection = null, ?array $boundary = null): array
     {
+        $this->enqueuer->enabled();
+
         $stats = ['claimed' => 0, 'completed' => 0, 'deleted' => 0, 'superseded' => 0, 'failed' => 0, 'retried' => 0, 'deferred' => 0, 'affected' => []];
         $remaining = max(1, $limit);
 
