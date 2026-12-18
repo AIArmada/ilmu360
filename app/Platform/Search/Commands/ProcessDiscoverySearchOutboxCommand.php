@@ -26,6 +26,7 @@ final class ProcessDiscoverySearchOutboxCommand extends Command
         $this->components->twoColumnDetail('Deleted', (string) $stats['deleted']);
         $this->components->twoColumnDetail('Superseded', (string) $stats['superseded']);
         $this->components->twoColumnDetail('Retried', (string) $stats['retried']);
+        $this->components->twoColumnDetail('Deferred', (string) $stats['deferred']);
         $this->components->twoColumnDetail('Failed', (string) $stats['failed']);
 
         if ((bool) $this->option('prune')) {
