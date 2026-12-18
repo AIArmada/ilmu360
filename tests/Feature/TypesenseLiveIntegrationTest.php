@@ -66,8 +66,11 @@ it('keeps Typesense disabled by default and imports into a live collection when 
         $collection = $alias.'_live';
         $client->createCollection($provider->schemaFor($surface, $collection));
         try {
-            $document = $provider->documentFor($model);
-            expect($document)->not->toBeNull();
+            $batch = $provider->publicQuery($surface)->whereKey($model->getKey())->get();
+            $provider->prepareBatch($batch);
+            $document = $provider->documentFor($batch->sole());
+            expect($document)->not->toBeNull()
+                ->and($document['document_revision'])->toBe($provider->revisionFor($model->fresh()));
             $results = $client->importDocuments($collection, [$document]);
             expect($results[0]['success'] ?? false)->toBeTrue($results[0]['error'] ?? '');
             $client->upsertAlias($alias, $collection);
