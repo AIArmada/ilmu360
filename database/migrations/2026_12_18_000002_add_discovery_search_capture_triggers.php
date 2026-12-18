@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -11,44 +10,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $connection = Schema::getConnection();
-
-        if ($connection->getDriverName() !== 'pgsql') {
-            return;
-        }
-
-        if (! Schema::hasTable('discovery_search_capture_states')) {
-            Schema::create('discovery_search_capture_states', function (Blueprint $table): void {
-                $table->integer('id')->primary();
-                $table->boolean('enabled')->default(false);
-                $table->timestampTz('updated_at')->nullable();
-            });
-
-            DB::table('discovery_search_capture_states')->insertOrIgnore([
-                'id' => 1,
-                'enabled' => false,
-                'updated_at' => now(),
-            ]);
-        }
+        $addressTable = $this->configuredTable('addressing.database.tables.addresses', 'addresses');
+        $addressablesTable = $this->configuredTable('addressing.database.tables.addressables', 'addressables');
+        $quotedAddressablesTable = $this->quoteIdentifier($addressablesTable);
 
         if (Schema::hasTable('discovery_search_outbox')) {
-            DB::statement(<<<'SQL'
-                DELETE FROM discovery_search_outbox
-                WHERE status = 'pending'
-                  AND id IN (
-                      SELECT id FROM (
-                          SELECT id,
-                                 ROW_NUMBER() OVER (
-                                     PARTITION BY surface, record_id
-                                     ORDER BY created_at, id
-                                 ) AS rn
-                          FROM discovery_search_outbox
-                          WHERE status = 'pending'
-                      ) ranked
-                      WHERE rn > 1
-                  )
-                SQL);
-
             DB::statement(<<<'SQL'
                 CREATE UNIQUE INDEX IF NOT EXISTS discovery_search_outbox_pending_document_unique
                 ON discovery_search_outbox (surface, record_id)
@@ -62,7 +28,7 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
-                IF NOT EXISTS (SELECT 1 FROM discovery_search_capture_states WHERE id = 1 AND enabled) THEN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
                     RETURN;
                 END IF;
 
@@ -89,11 +55,15 @@ return new class extends Migration
             AS $fn$
             DECLARE
                 v_surface text;
-                v_old_id text;
-                v_new_id text;
-                v_ids text[];
-                v_related text;
+                v_old_id uuid;
+                v_new_id uuid;
+                v_ids uuid[];
+                v_related uuid;
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 v_surface := CASE TG_TABLE_NAME
                     WHEN 'events' THEN 'events'
                     WHEN 'institutions' THEN 'institutions'
@@ -108,73 +78,73 @@ return new class extends Migration
                 END IF;
 
                 IF TG_OP = 'INSERT' THEN
-                    v_new_id := NEW.id::text;
+                    v_new_id := NEW.id;
                 ELSIF TG_OP = 'DELETE' THEN
-                    v_old_id := OLD.id::text;
+                    v_old_id := OLD.id;
                 ELSE
-                    v_old_id := OLD.id::text;
-                    v_new_id := NEW.id::text;
+                    v_old_id := OLD.id;
+                    v_new_id := NEW.id;
                 END IF;
 
                 v_ids := ARRAY[v_old_id, v_new_id];
 
                 IF TG_OP = 'DELETE' THEN
-                    PERFORM discovery_search_capture_enqueue(v_surface, v_old_id, 'delete');
+                    PERFORM discovery_search_capture_enqueue(v_surface, v_old_id::text, 'delete');
                 ELSE
-                    PERFORM discovery_search_capture_enqueue(v_surface, v_new_id, 'upsert');
+                    PERFORM discovery_search_capture_enqueue(v_surface, v_new_id::text, 'upsert');
                 END IF;
 
                 IF TG_OP = 'UPDATE' AND v_old_id IS DISTINCT FROM v_new_id THEN
-                    PERFORM discovery_search_capture_enqueue(v_surface, v_old_id, 'delete');
+                    PERFORM discovery_search_capture_enqueue(v_surface, v_old_id::text, 'delete');
                 END IF;
 
                 IF TG_TABLE_NAME = 'institutions' THEN
                     FOR v_related IN
-                        SELECT DISTINCT iv.venue_id::text FROM institution_venue iv WHERE iv.institution_id::text = ANY (v_ids)
+                        SELECT DISTINCT iv.venue_id FROM institution_venue iv WHERE iv.institution_id = ANY (v_ids)
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('venues', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('venues', v_related::text, 'upsert');
                     END LOOP;
 
                     FOR v_related IN
-                        SELECT DISTINCT e.id::text FROM events e WHERE e.institution_id::text = ANY (v_ids)
+                        SELECT DISTINCT e.id FROM events e WHERE e.institution_id = ANY (v_ids)
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 ELSIF TG_TABLE_NAME = 'persons' THEN
                     FOR v_related IN
-                        SELECT DISTINCT ei.event_id::text FROM event_involvements ei
-                        WHERE ei.involveable_id::text = ANY (v_ids)
+                        SELECT DISTINCT ei.event_id FROM event_involvements ei
+                        WHERE ei.involveable_id = ANY (v_ids)
                           AND ei.involveable_type IN ('person', 'App\Features\Persons\Models\Person')
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
 
                     FOR v_related IN
-                        SELECT DISTINCT rc.reference_id::text FROM reference_contributors rc
-                        WHERE rc.contributor_id::text = ANY (v_ids)
+                        SELECT DISTINCT rc.reference_id FROM reference_contributors rc
+                        WHERE rc.contributor_id = ANY (v_ids)
                           AND rc.contributor_type IN ('person', 'App\Features\Persons\Models\Person')
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('references', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('references', v_related::text, 'upsert');
                     END LOOP;
                 ELSIF TG_TABLE_NAME = 'venues' THEN
                     FOR v_related IN
-                        SELECT DISTINCT e.id::text FROM events e WHERE e.default_venue_id::text = ANY (v_ids)
+                        SELECT DISTINCT e.id FROM events e WHERE e.default_venue_id = ANY (v_ids)
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 ELSIF TG_TABLE_NAME = 'references' THEN
                     FOR v_related IN
-                        SELECT DISTINCT er.event_id::text FROM event_references er
-                        WHERE er.referenceable_id::text = ANY (v_ids)
+                        SELECT DISTINCT er.event_id FROM event_references er
+                        WHERE er.referenceable_id = ANY (v_ids)
                           AND er.referenceable_type IN ('reference', 'App\Features\References\Models\Reference')
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
 
                     FOR v_related IN
-                        SELECT DISTINCT r.id::text FROM "references" r WHERE r.parent_id::text = ANY (v_ids)
+                        SELECT DISTINCT r.id FROM "references" r WHERE r.parent_id = ANY (v_ids)
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('references', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('references', v_related::text, 'upsert');
                     END LOOP;
                 END IF;
 
@@ -189,6 +159,10 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP = 'DELETE' THEN
                     PERFORM discovery_search_capture_enqueue('events', OLD.event_id::text, 'upsert');
                 ELSE
@@ -210,6 +184,10 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') THEN
                     PERFORM discovery_search_capture_enqueue('institutions', NEW.institution_id::text, 'upsert');
                 END IF;
@@ -229,6 +207,10 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') THEN
                     PERFORM discovery_search_capture_enqueue('persons', NEW.person_id::text, 'upsert');
                 END IF;
@@ -248,6 +230,10 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') THEN
                     PERFORM discovery_search_capture_enqueue('references', NEW.reference_id::text, 'upsert');
                 END IF;
@@ -267,14 +253,18 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             DECLARE
-                v_related text;
+                v_related uuid;
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') THEN
                     PERFORM discovery_search_capture_enqueue('institutions', NEW.institution_id::text, 'upsert');
                     PERFORM discovery_search_capture_enqueue('venues', NEW.venue_id::text, 'upsert');
 
-                    FOR v_related IN SELECT id::text FROM events WHERE institution_id = NEW.institution_id OR default_venue_id = NEW.venue_id LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                    FOR v_related IN SELECT id FROM events WHERE institution_id = NEW.institution_id OR default_venue_id = NEW.venue_id LOOP
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 END IF;
 
@@ -282,8 +272,8 @@ return new class extends Migration
                     PERFORM discovery_search_capture_enqueue('institutions', OLD.institution_id::text, 'upsert');
                     PERFORM discovery_search_capture_enqueue('venues', OLD.venue_id::text, 'upsert');
 
-                    FOR v_related IN SELECT id::text FROM events WHERE institution_id = OLD.institution_id OR default_venue_id = OLD.venue_id LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                    FOR v_related IN SELECT id FROM events WHERE institution_id = OLD.institution_id OR default_venue_id = OLD.venue_id LOOP
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 END IF;
 
@@ -298,21 +288,25 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             DECLARE
-                v_related text;
+                v_related uuid;
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') THEN
                     PERFORM discovery_search_capture_enqueue('venues', NEW.venue_id::text, 'upsert');
 
-                    FOR v_related IN SELECT id::text FROM events WHERE default_venue_id = NEW.venue_id LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                    FOR v_related IN SELECT id FROM events WHERE default_venue_id = NEW.venue_id LOOP
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 END IF;
 
                 IF TG_OP IN ('UPDATE', 'DELETE') THEN
                     PERFORM discovery_search_capture_enqueue('venues', OLD.venue_id::text, 'upsert');
 
-                    FOR v_related IN SELECT id::text FROM events WHERE default_venue_id = OLD.venue_id LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                    FOR v_related IN SELECT id FROM events WHERE default_venue_id = OLD.venue_id LOOP
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 END IF;
 
@@ -327,6 +321,10 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') AND NEW.titleable_type IN ('person', 'App\Features\Persons\Models\Person') THEN
                     PERFORM discovery_search_capture_enqueue('persons', NEW.titleable_id::text, 'upsert');
                 END IF;
@@ -341,14 +339,18 @@ return new class extends Migration
             SQL);
 
         DB::statement(<<<'SQL'
-            CREATE OR REPLACE FUNCTION discovery_search_capture_mapped(p_type text, p_id text)
+            CREATE OR REPLACE FUNCTION discovery_search_capture_mapped(p_type text, p_id uuid)
             RETURNS void
             LANGUAGE plpgsql
             AS $fn$
             DECLARE
                 v_surface text;
-                v_related text;
+                v_related uuid;
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN;
+                END IF;
+
                 v_surface := CASE
                     WHEN p_type IN ('event', 'App\Features\Events\Models\Event') THEN 'events'
                     WHEN p_type IN ('institution', 'App\Features\Institutions\Models\Institution') THEN 'institutions'
@@ -362,23 +364,23 @@ return new class extends Migration
                     RETURN;
                 END IF;
 
-                PERFORM discovery_search_capture_enqueue(v_surface, p_id, 'upsert');
+                PERFORM discovery_search_capture_enqueue(v_surface, p_id::text, 'upsert');
 
                 IF v_surface = 'institutions' THEN
-                    FOR v_related IN SELECT id::text FROM events WHERE institution_id::text = p_id LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                    FOR v_related IN SELECT id FROM events WHERE institution_id = p_id LOOP
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 ELSIF v_surface = 'venues' THEN
-                    FOR v_related IN SELECT id::text FROM events WHERE default_venue_id::text = p_id LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                    FOR v_related IN SELECT id FROM events WHERE default_venue_id = p_id LOOP
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 ELSIF v_surface = 'persons' THEN
                     FOR v_related IN
-                        SELECT DISTINCT event_id::text FROM event_involvements
-                        WHERE involveable_id::text = p_id
+                        SELECT DISTINCT event_id FROM event_involvements
+                        WHERE involveable_id = p_id
                           AND involveable_type IN ('person', 'App\Features\Persons\Models\Person')
                     LOOP
-                        PERFORM discovery_search_capture_enqueue('events', v_related, 'upsert');
+                        PERFORM discovery_search_capture_enqueue('events', v_related::text, 'upsert');
                     END LOOP;
                 END IF;
             END;
@@ -391,12 +393,16 @@ return new class extends Migration
             LANGUAGE plpgsql
             AS $fn$
             BEGIN
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
                 IF TG_OP IN ('INSERT', 'UPDATE') THEN
-                    PERFORM discovery_search_capture_mapped(NEW.addressable_type, NEW.addressable_id::text);
+                    PERFORM discovery_search_capture_mapped(NEW.addressable_type, NEW.addressable_id);
                 END IF;
 
                 IF TG_OP IN ('UPDATE', 'DELETE') THEN
-                    PERFORM discovery_search_capture_mapped(OLD.addressable_type, OLD.addressable_id::text);
+                    PERFORM discovery_search_capture_mapped(OLD.addressable_type, OLD.addressable_id);
                 END IF;
 
                 RETURN COALESCE(NEW, OLD);
@@ -404,37 +410,42 @@ return new class extends Migration
             $fn$
             SQL);
 
-        DB::statement(<<<'SQL'
+        DB::statement(sprintf(<<<'SQL'
             CREATE OR REPLACE FUNCTION discovery_search_capture_address()
             RETURNS trigger
             LANGUAGE plpgsql
             AS $fn$
             DECLARE
-                v_address_id text;
                 v_addressable record;
             BEGIN
-                FOR v_address_id IN
-                    SELECT DISTINCT x FROM unnest(ARRAY[
-                        CASE WHEN TG_OP = 'INSERT' THEN NULL::text ELSE OLD.id::text END,
-                        CASE WHEN TG_OP = 'DELETE' THEN NULL::text ELSE NEW.id::text END
-                    ]) AS x WHERE x IS NOT NULL
-                LOOP
+                IF current_setting('ilmu360.discovery_capture', true) IS DISTINCT FROM 'on' THEN
+                    RETURN COALESCE(NEW, OLD);
+                END IF;
+
+                IF TG_OP IN ('INSERT', 'UPDATE') THEN
                     FOR v_addressable IN
-                        SELECT a.addressable_type, a.addressable_id::text AS addressable_id
-                        FROM addressables a
-                        WHERE a.address_id::text = v_address_id
+                        SELECT a.addressable_type, a.addressable_id
+                        FROM %s a
+                        WHERE a.address_id = NEW.id
                     LOOP
                         PERFORM discovery_search_capture_mapped(v_addressable.addressable_type, v_addressable.addressable_id);
                     END LOOP;
-                END LOOP;
+                END IF;
+
+                IF TG_OP IN ('UPDATE', 'DELETE') THEN
+                    FOR v_addressable IN
+                        SELECT a.addressable_type, a.addressable_id
+                        FROM %s a
+                        WHERE a.address_id = OLD.id
+                    LOOP
+                        PERFORM discovery_search_capture_mapped(v_addressable.addressable_type, v_addressable.addressable_id);
+                    END LOOP;
+                END IF;
 
                 RETURN COALESCE(NEW, OLD);
             END;
             $fn$
-            SQL);
-
-        $addressTable = $this->configuredTable('addressing.database.tables.addresses', 'addresses');
-        $addressablesTable = $this->configuredTable('addressing.database.tables.addressables', 'addressables');
+            SQL, $quotedAddressablesTable, $quotedAddressablesTable));
 
         $triggerMap = [
             'events' => 'discovery_search_capture_root',

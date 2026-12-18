@@ -17,6 +17,10 @@ final class DiscoverySearchOutboxObserver
 
     public function saved(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         $this->enqueuer->enqueueModel($model);
 
         $surface = $this->provider->surfaceForModel($model);
@@ -31,6 +35,10 @@ final class DiscoverySearchOutboxObserver
 
     public function deleted(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         $surface = $this->provider->surfaceForModel($model);
         $id = $model->getKey();
 
@@ -42,6 +50,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleEventChild(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         foreach ($this->values($model, 'event_id') as $eventId) {
             $this->enqueuer->enqueue(DiscoverySurface::Events, $eventId, connection: $model->getConnectionName());
         }
@@ -49,6 +61,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleInstitutionChild(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         foreach ($this->values($model, 'institution_id') as $institutionId) {
             $this->enqueuer->enqueue(DiscoverySurface::Institutions, $institutionId, connection: $model->getConnectionName());
         }
@@ -56,6 +72,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handlePersonChild(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         $personIds = $this->values($model, 'person_id');
 
         if ($personIds !== []) {
@@ -75,6 +95,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleAddressable(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         foreach ($this->morphValues($model, 'addressable_type', 'addressable_id') as [$type, $id]) {
             $surface = $this->surfaceForMorph($type);
 
@@ -88,6 +112,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleAddress(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         if (! $this->enqueuer->enabled()) {
             return;
         }
@@ -118,6 +146,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleInstitutionVenue(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         foreach ($this->values($model, 'institution_id') as $institutionId) {
             $this->enqueuer->enqueue(DiscoverySurface::Institutions, $institutionId, connection: $model->getConnectionName());
             $this->enqueueRelatedEvents(DiscoverySurface::Institutions, DiscoverySurface::Institutions->modelClass(), $institutionId, $model->getConnectionName());
@@ -130,6 +162,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleReferenceChild(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         foreach ($this->values($model, 'reference_id') as $referenceId) {
             $this->enqueuer->enqueue(DiscoverySurface::References, $referenceId, connection: $model->getConnectionName());
         }
@@ -137,6 +173,10 @@ final class DiscoverySearchOutboxObserver
 
     public function handleVenueChild(Model $model): void
     {
+        if ($this->enqueuer->triggerCaptureEnabled($model->getConnectionName())) {
+            return;
+        }
+
         foreach ($this->values($model, 'venue_id') as $venueId) {
             $this->enqueueVenueSurface($venueId, $model->getConnectionName());
         }

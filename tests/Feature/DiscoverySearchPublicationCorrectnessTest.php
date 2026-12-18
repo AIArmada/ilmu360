@@ -7,7 +7,6 @@ use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Search\Models\DiscoverySearchAliasState;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
 use App\Platform\Search\Typesense\DiscoveryDocumentProvider;
-use App\Platform\Search\Typesense\DiscoverySearchEnqueuer;
 use App\Platform\Search\Typesense\DiscoverySearchOutboxProcessor;
 use App\Platform\Search\Typesense\DiscoverySurface;
 use App\Platform\Search\Typesense\DiscoveryTypesenseClient;
@@ -59,6 +58,7 @@ final class PublicationFakeTypesenseClient extends FakeDiscoveryTypesenseClient
 beforeEach(function (): void {
     config()->set('discovery.typesense.outbox_enabled', true);
     config()->set('discovery.typesense.enabled', true);
+    DB::statement("SELECT set_config('ilmu360.discovery_capture', 'on', true)");
     config()->set('cache.default', 'array');
     app('cache')->setDefaultDriver('array');
     Cache::flush();
@@ -233,7 +233,7 @@ it('does not capture bulk writes while capture is disabled', function (): void {
     DiscoverySearchOutbox::query()->where('record_id', $id)->delete();
 
     config()->set('discovery.typesense.outbox_enabled', false);
-    app(DiscoverySearchEnqueuer::class)->enabled();
+    DB::statement("SELECT set_config('ilmu360.discovery_capture', 'off', true)");
 
     DB::table('institutions')->where('id', $institution->getKey())->update(['name' => 'Disabled Capture Renamed']);
 

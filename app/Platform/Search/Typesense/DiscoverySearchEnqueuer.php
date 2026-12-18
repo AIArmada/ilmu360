@@ -7,7 +7,6 @@ namespace App\Platform\Search\Typesense;
 use App\Platform\Search\Models\DiscoverySearchOutbox;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -20,11 +19,22 @@ final class DiscoverySearchEnqueuer
 
     public function enabled(): bool
     {
-        $enabled = (bool) config('discovery.typesense.outbox_enabled', false);
+        return (bool) config('discovery.typesense.outbox_enabled', false);
+    }
 
-        $this->syncCaptureState($enabled);
+    public function triggerCaptureEnabled(?string $connection = null): bool
+    {
+        if (! $this->enabled()) {
+            return false;
+        }
 
-        return $enabled;
+        try {
+            $row = DB::connection($connection)->selectOne("SELECT current_setting('ilmu360.discovery_capture', true) AS capture");
+
+            return is_object($row) && ($row->capture ?? null) === 'on';
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     public function enqueueModel(Model $model): ?DiscoverySearchOutbox
@@ -163,26 +173,5 @@ final class DiscoverySearchEnqueuer
     public function connection(Model $model): string
     {
         return $model->getConnectionName() ?? (string) config('database.default', 'pgsql');
-    }
-
-    private function syncCaptureState(bool $enabled): void
-    {
-        try {
-            if (DB::connection()->getDriverName() !== 'pgsql') {
-                return;
-            }
-
-            if (! Schema::hasTable('discovery_search_capture_states')) {
-                return;
-            }
-
-            DB::statement(
-                'INSERT INTO discovery_search_capture_states (id, enabled, updated_at) VALUES (1, ?, ?) '
-                .'ON CONFLICT (id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = EXCLUDED.updated_at '
-                .'WHERE discovery_search_capture_states.enabled IS DISTINCT FROM EXCLUDED.enabled',
-                [$enabled, now()],
-            );
-        } catch (Throwable) {
-        }
     }
 }
