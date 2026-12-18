@@ -367,7 +367,27 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
-        return $query->active()->withEffectiveAuthors();
+        return $query->active()->withEffectiveAuthors(true);
+    }
+
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = [
+        'authors.titleAssignments.title.category',
+        'parentReference.authors.titleAssignments.title.category',
+        'parentReference.parentReference.authors.titleAssignments.title.category',
+    ];
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, self>  $models
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
+    {
+        if ($models instanceof EloquentCollection) {
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
+        }
+
+        return $models;
     }
 
     /**
@@ -375,6 +395,8 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function toSearchableArray(): array
     {
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
+
         if ($this->usesScoutDatabaseDriver()) {
             return $this->toScoutDatabaseSearchableArray();
         }
@@ -387,9 +409,9 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         return [
             'id' => (string) $this->getKey(),
             'title' => (string) $this->titleValue(),
-            'authors' => $this->effectiveAuthorNamesList(),
+            'authors' => $this->searchableAuthorNamesList(),
             'type' => $this->typeValue(),
-            'parent_id' => $this->parentIdValue(),
+            'parent_id' => $this->searchableParentId(),
             'record_kind' => $this->recordKindValue(),
             'edition_number' => $this->edition_number,
             'edition_label' => $this->edition_label,
@@ -444,7 +466,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             trim($this->displayTitle()),
             trim((string) $this->partLabelValue()),
             trim((string) $this->partNumberValue()),
-            $this->effectiveAuthorNames(),
+            $this->searchableAuthorNames(),
             trim((string) $this->publisherValue()),
             trim((string) $this->edition_label),
             trim((string) $this->edition_number),
@@ -453,6 +475,61 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             trim((string) $this->year),
             trim(strip_tags((string) $this->descriptionValue())),
         ])));
+    }
+
+    /**
+     * @return EloquentCollection<int, Person>
+     */
+    private function searchableAuthorPersons(): EloquentCollection
+    {
+        $owner = $this->contributorOwner();
+
+        if ($owner !== $this && ! $owner->isPubliclyVisible()) {
+            return new EloquentCollection;
+        }
+
+        return $this->effectiveAuthorPersons()
+            ->filter(static fn (Person $person): bool => in_array($person->statusValue(), ['verified', 'pending'], true))
+            ->values();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function searchableAuthorNamesList(): array
+    {
+        return array_values(array_filter(
+            $this->searchableAuthorPersons()
+                ->map(static function (Person $person): string {
+                    $formatted = trim((string) $person->formatted_name);
+
+                    return $formatted !== '' ? $formatted : trim((string) $person->name);
+                })
+                ->all(),
+            static fn (string $name): bool => $name !== '',
+        ));
+    }
+
+    private function searchableAuthorNames(): string
+    {
+        return implode(', ', $this->searchableAuthorNamesList());
+    }
+
+    private function searchableParentId(): ?string
+    {
+        $parentId = $this->parentIdValue();
+
+        if ($parentId === null || $parentId === '') {
+            return null;
+        }
+
+        $parent = $this->relationLoaded('parentReference')
+            ? $this->getRelation('parentReference')
+            : null;
+
+        return $parent instanceof self && $parent->isPubliclyVisible()
+            ? $parentId
+            : null;
     }
 
     /**

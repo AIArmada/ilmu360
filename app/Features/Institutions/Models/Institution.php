@@ -195,6 +195,8 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function toSearchableArray(): array
     {
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
+
         if ($this->usesScoutDatabaseDriver()) {
             return $this->toScoutDatabaseSearchableArray();
         }

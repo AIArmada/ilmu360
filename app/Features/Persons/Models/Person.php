@@ -335,7 +335,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     }
 
     /** @var list<string> */
-    private const array SEARCH_INDEX_RELATIONS = ['names', 'titleAssignments.title', 'addresses'];
+    private const array SEARCH_INDEX_RELATIONS = ['names', 'titleAssignments.title.category', 'addresses'];
 
     /**
      * @param  Builder<Person>  $query
@@ -367,6 +367,8 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      */
     public function toSearchableArray(): array
     {
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
+
         if ($this->usesScoutDatabaseDriver()) {
             return $this->toScoutDatabaseSearchableArray();
         }

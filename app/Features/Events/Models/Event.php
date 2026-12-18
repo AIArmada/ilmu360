@@ -30,6 +30,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSeriesItemPivot;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Governance\Models\EventEscalation;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
+use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Membership\Traits\HasMembers;
 use AIArmada\Organizations\Models\Organization;
@@ -52,6 +53,7 @@ use App\Features\Events\Queries\PrimaryLocationSql;
 use App\Features\Events\States\EventStatus\EventStatus;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\Support\VenueAddressResolver;
+use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MemberPermissions;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -1278,7 +1280,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         'keyPeople.person',
         'personKeyPeople.person',
         'activeSearchReferences',
-        'classifications',
+        'classifications.term',
         'primaryOccurrence',
         'occurrences',
         'displayOccurrence.media',
@@ -1328,9 +1330,16 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         }
 
         $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
-        $locationAddress = $this->resolvedLocationAddress();
-        $institution = $this->institution;
-        $venue = $this->venue;
+        $institutionModel = $this->institution;
+        $institution = $institutionModel instanceof Institution
+            && in_array($institutionModel->status, InstitutionStatus::publiclyVisible(), true)
+            ? $institutionModel
+            : null;
+        $venueModel = $this->venue;
+        $venue = $venueModel instanceof Venue && $venueModel->shouldBeSearchable()
+            ? $venueModel
+            : null;
+        $locationAddress = $this->searchableLocationAddress($venue, $institution);
         $endInstant = $this->searchableEndInstant();
         $gender = $this->gender;
         $eventFormat = $this->delivery_mode;
@@ -1359,7 +1368,19 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         /** @var \Illuminate\Database\Eloquent\Collection<int, EventClassification> $classifications */
         $classifications = $this->relationLoaded('classifications')
             ? $this->classifications
-            : $this->classifications()->get();
+            : $this->classifications()->with('term')->get();
+
+        $classifications = $classifications
+            ->filter(function (EventClassification $classification): bool {
+                if (! $classification->relationLoaded('term')) {
+                    return true;
+                }
+
+                $term = $classification->getRelation('term');
+
+                return ! $term instanceof EventTerm || $term->is_active;
+            })
+            ->values();
 
         $disciplineTagIds = $classifications
             ->filter(fn (EventClassification $classification): bool => $classification->taxonomy_code === EventTaxonomyCode::Discipline->value)
@@ -1386,7 +1407,14 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->all();
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, EventKeyPerson> $keyPeople */
-        $keyPeople = $this->keyPeople;
+        $keyPeople = $this->keyPeople
+            ->filter(fn (EventKeyPerson $keyPerson): bool => $this->isPubliclyVisibleKeyPerson($keyPerson))
+            ->values();
+
+        /** @var \Illuminate\Database\Eloquent\Collection<int, EventKeyPerson> $speakerKeyPeople */
+        $speakerKeyPeople = $keyPeople
+            ->where('role_code', EventKeyPersonRole::Speaker->value)
+            ->values();
 
         /** @var list<string> $keyPersonRoles */
         $keyPersonRoles = [];
@@ -1490,13 +1518,13 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'title' => $this->title,
             'description' => $this->description_text,
             'slug' => $this->slug,
-            'person_names' => $this->personKeyPeople
+            'person_names' => $speakerKeyPeople
                 ->map(fn (EventKeyPerson $keyPerson): string => $keyPerson->person !== null ? $keyPerson->person->name : (string) ($keyPerson->display_name ?? ''))
                 ->filter(fn (string $name): bool => $name !== '')
                 ->implode(', '),
-            'institution_id' => $this->institution_id,
+            'institution_id' => $institution instanceof Institution ? (string) $institution->getKey() : null,
             'institution_name' => $institution instanceof Institution ? $institution->name : '',
-            'venue_id' => $this->default_venue_id,
+            'venue_id' => $venue instanceof Venue ? $this->default_venue_id : null,
             'venue_name' => $venue instanceof Venue ? $venue->name : '',
             'country_code' => $locationAddress?->country_code,
             'country_id' => $locationAddress?->country_id,
@@ -1529,7 +1557,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'taxonomy_term_ids' => $taxonomyTermIds,
             'taxonomy_codes' => $taxonomyCodes,
             'reference_ids' => $this->activeSearchReferences->pluck('id')->values()->all(),
-            'person_ids' => $this->personKeyPeople
+            'person_ids' => $speakerKeyPeople
                 ->pluck('involveable_id')
                 ->filter(fn (mixed $personId): bool => is_string($personId) && $personId !== '')
                 ->values()
@@ -1553,6 +1581,43 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         }
 
         return $array;
+    }
+
+    private function searchableLocationAddress(?Venue $venue, ?Institution $institution): ?Address
+    {
+        if (filled($this->default_venue_id)) {
+            return $venue?->primaryAddress();
+        }
+
+        if ($this->primaryLocationVenueId() !== null) {
+            $primaryLocationVenue = $this->primaryLocationVenue;
+
+            if ($primaryLocationVenue instanceof Venue && $primaryLocationVenue->shouldBeSearchable()) {
+                return $primaryLocationVenue->primaryAddress();
+            }
+
+            return null;
+        }
+
+        return $institution?->primaryAddress();
+    }
+
+    private function isPubliclyVisibleKeyPerson(EventKeyPerson $keyPerson): bool
+    {
+        if ($keyPerson->visibility !== 'public' || $keyPerson->status !== 'active') {
+            return false;
+        }
+
+        $involveableId = $keyPerson->involveable_id;
+
+        if (! is_string($involveableId) || $involveableId === '') {
+            return true;
+        }
+
+        $person = $keyPerson->person;
+
+        return $person instanceof Person
+            && in_array($person->statusValue(), ['verified', 'pending'], true);
     }
 
     /**

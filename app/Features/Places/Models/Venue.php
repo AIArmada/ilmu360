@@ -6,6 +6,8 @@ use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
+use AIArmada\Events\Data\FacilityAvailability;
+use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue as PackageVenue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use App\Features\Contributions\Models\ContributionRequest;
@@ -244,18 +246,28 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
         $visibility = $this->getAttributes()['visibility'] ?? null;
 
         $institutionNames = $this->institutions
-            ->filter(static fn (Institution $institution): bool => in_array($institution->status->value, InstitutionStatus::publiclyVisibleValues(), true))
+            ->filter(static fn (Institution $institution): bool => $institution->status instanceof InstitutionStatus
+                && in_array($institution->status, InstitutionStatus::publiclyVisible(), true))
             ->map(static fn (Institution $institution): string => $institution->name)
             ->values()
             ->all();
 
         $facilityNames = $this->facilities
+            ->filter(static function (VenueFacility $facility): bool {
+                if ($facility->availability !== FacilityAvailability::Available || $facility->visibility !== 'public') {
+                    return false;
+                }
+
+                $facilityType = $facility->getRelationValue('facilityType');
+
+                return $facilityType instanceof FacilityType && $facilityType->is_active;
+            })
             ->map(static function (VenueFacility $facility): string {
                 $facilityType = $facility->getRelationValue('facilityType');
 
-                return $facilityType instanceof \Illuminate\Database\Eloquent\Model
+                return $facilityType instanceof FacilityType
                     ? (string) ($facilityType->getAttribute('name') ?? '')
-                    : (string) $facility->facility_type_id;
+                    : '';
             })
             ->filter(static fn (string $name): bool => $name !== '')
             ->values()
