@@ -121,10 +121,8 @@ it('allocates one deposit across two programs and refuses overallocation per cur
     expect(RewardBudgetLedger::balances((string) $programA->getKey(), 'MYR'))
         ->toBe(['funded' => 7000, 'reserved' => 0, 'net_spent' => 0, 'available' => 7000])
         ->and(RewardBudgetLedger::balances((string) $programB->getKey(), 'MYR'))
-        ->toBe(['funded' => 3000, 'reserved' => 0, 'net_spent' => 0, 'available' => 3000]);
-
-    expect(RewardFundingSource::query()->where('source_ref', 'TREASURY-fa-split-a')->value('amount_minor'))
-        ->toBe(10000);
+        ->toBe(['funded' => 3000, 'reserved' => 0, 'net_spent' => 0, 'available' => 3000])
+        ->and(RewardFundingSource::query()->where('source_ref', 'TREASURY-fa-split-a')->value('amount_minor'))->toBe(10000);
 
     RecordRewardFundingSourceAction::run(
         'TREASURY-fa-split-usd', 'USD', 5000, 'user', $funder, 'staff',
@@ -201,12 +199,11 @@ it('holds earning harmless for shortfall while the approval gate waits for fundi
     );
 
     expect(fn () => faApprove($award, $reader, $staff, '2026-06-17T00:00:00Z'))
-        ->toThrow(InvalidArgumentException::class, 'insufficient-confirmed-funding');
-
-    expect(fn () => RecordRewardFundingAction::run(
-        (string) $program->getKey(), 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
-        null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
+        ->toThrow(InvalidArgumentException::class, 'insufficient-confirmed-funding')
+        ->and(fn () => RecordRewardFundingAction::run(
+            (string) $program->getKey(), 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
+            null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
 
     RecordRewardFundingSourceAction::run(
         'TREASURY-fa-short-topup', 'MYR', 9600, 'user', $staff, 'staff',
@@ -365,18 +362,15 @@ it('keeps manual payouts reserved until independent confirmation', function () {
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
-        ->toBe(['funded' => 10000, 'reserved' => 500, 'net_spent' => 0, 'available' => 9500]);
-
-    expect(fn () => SubmitRewardPayoutAction::run(
-        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'Only approved or unknown payouts can be submitted.');
-
-    expect(RewardBudgetMovement::query()
-        ->where('program_id', (string) $program->getKey())
-        ->where('currency', 'MYR')
-        ->where('kind', RewardBudgetMovementKind::Reserve->value)
-        ->where('movement_key', 'like', 'reserve:%')
-        ->count())->toBe(1)
+        ->toBe(['funded' => 10000, 'reserved' => 500, 'net_spent' => 0, 'available' => 9500])
+        ->and(fn () => SubmitRewardPayoutAction::run(
+            (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'Only approved or unknown payouts can be submitted.')
+        ->and(RewardBudgetMovement::query()
+            ->where('program_id', (string) $program->getKey())
+            ->where('currency', 'MYR')
+            ->where('kind', RewardBudgetMovementKind::Reserve->value)
+            ->where('movement_key', 'like', 'reserve:%')->count())->toBe(1)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(500);
 
     $request = ReconcileRewardPayoutAction::run(

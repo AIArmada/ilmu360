@@ -280,9 +280,8 @@ it('applies corrections through the operator command with truthful exits', funct
     expect(Artisan::call('rewards:apply-source-corrections', [
         '--as-of' => '2026-06-19T00:00:00Z',
     ]))->toBe(0)
-        ->and($held2->refresh()->status)->toBe(RewardAwardStatus::Reversed);
-
-    expect(Artisan::call('rewards:apply-source-corrections', ['--actor-role' => 'staff']))->toBe(2);
+        ->and($held2->refresh()->status)->toBe(RewardAwardStatus::Reversed)
+        ->and(Artisan::call('rewards:apply-source-corrections', ['--actor-role' => 'staff']))->toBe(2);
 });
 
 it('reverses approved cash from the admin table', function () {

@@ -152,9 +152,8 @@ it('drops memoized zones removed from the snapshot so GPS remaps', function () {
     unset($zones['WLY01']);
     config(['prayer_zones.zones' => $zones]);
 
-    expect($resolver->memoizedZone(3.1390, 101.6869))->toBeNull();
-
-    expect($resolver->resolve(3.1390, 101.6869, '14', [])['source'])->toBe('state-default:14');
+    expect($resolver->memoizedZone(3.1390, 101.6869))->toBeNull()
+        ->and($resolver->resolve(3.1390, 101.6869, '14', [])['source'])->toBe('state-default:14');
 
     $resolver->queueGpsResolution(3.1390, 101.6869);
     Bus::assertDispatched(ResolveGpsZone::class);

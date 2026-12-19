@@ -68,9 +68,8 @@ it('aborts the evaluation when the planner fails outside the refusal contract', 
     expect(fn () => new EvaluateRewardEntitlementAction($reader)->handle(
         (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-15T10:00:00Z'),
-    ))->toThrow(RuntimeException::class, 'digest infrastructure unavailable');
-
-    expect(RewardAward::query()->where('source_business_key', $source)->count())->toBe(0)
+    ))->toThrow(RuntimeException::class, 'digest infrastructure unavailable')
+        ->and(RewardAward::query()->where('source_business_key', $source)->count())->toBe(0)
         ->and(RewardDigestSlot::query()->count())->toBe(0);
 });
 

@@ -137,8 +137,7 @@ it('clears area assignments when direct updates explicitly empty them', function
 it('rolls back staged creates when area sync fails', function () {
     $user = User::factory()->create();
     $geo = createTestPackageGeography();
-
-    try {
+    expect(function () use ($geo, $user) {
         app(StagedContributionCreates::class)->submit(
             ContributionSubjectType::Institution,
             [
@@ -155,12 +154,9 @@ it('rolls back staged creates when area sync fails', function () {
             ],
             (string) $user->getKey(),
         );
-
         $this->fail('Expected the unknown area role to fail area sync.');
-    } catch (ValidationException) {
-    }
-
-    expect(Institution::query()->where('name', 'Masjid Gagal Tulis')->exists())->toBeFalse()
+    })->toThrow(ValidationException::class)
+        ->and(Institution::query()->where('name', 'Masjid Gagal Tulis')->exists())->toBeFalse()
         ->and(ContributionRequest::query()->count())->toBe(0);
 });
 

@@ -130,9 +130,8 @@ it('forwards share, origin, channel, and allowlisted campaign across the hop', f
 
     expect($target)->toContain('share='.$link->custom_slug)
         ->and($target)->toContain('channel=whatsapp')
-        ->and($target)->toContain('utm_campaign=ramadan');
-
-    expect(LinkClick::query()->count())->toBe(0)
+        ->and($target)->toContain('utm_campaign=ramadan')
+        ->and(LinkClick::query()->count())->toBe(0)
         ->and(AffiliateAttribution::query()->count())->toBe(0)
         ->and(AffiliateTouchpoint::query()->count())->toBe(0)
         ->and($response->getCookie((string) config('share-tracking.cookie.name')))->toBeNull();

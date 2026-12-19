@@ -20,10 +20,10 @@ it('orders donation channels with the default one first', function () {
 
     $secondChannel->update(['is_default' => true]);
 
-    expect($institution->donationChannels->first()->id)->toBe($secondChannel->id);
-    expect($institution->donationChannels->first()->is_default)->toBeTrue();
+    expect($institution->donationChannels->first()->id)->toBe($secondChannel->id)
+        ->and($institution->donationChannels->first()->is_default)->toBeTrue();
 
     $institution->unsetRelation('donationChannels');
-    expect($institution->load('donationChannels')->donationChannels->first()->id)->toBe($secondChannel->id);
-    expect($institution->load('donationChannels')->donationChannels->first()->is_default)->toBeTrue();
+    expect($institution->load('donationChannels')->donationChannels->first()->id)->toBe($secondChannel->id)
+        ->and($institution->load('donationChannels')->donationChannels->first()->is_default)->toBeTrue();
 });

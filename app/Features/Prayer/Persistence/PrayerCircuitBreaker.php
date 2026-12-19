@@ -56,8 +56,7 @@ final class PrayerCircuitBreaker
                 $this->cache()->forget($this->failuresKey($providerKey));
                 $this->cache()->forget($this->openKey($providerKey));
             });
-        } catch (LockTimeoutException) {
-        } catch (Throwable) {
+        } catch (LockTimeoutException|Throwable) {
         }
     }
 
@@ -97,8 +96,7 @@ final class PrayerCircuitBreaker
                     ]);
                 }
             });
-        } catch (LockTimeoutException) {
-        } catch (Throwable) {
+        } catch (LockTimeoutException|Throwable) {
         }
     }
 

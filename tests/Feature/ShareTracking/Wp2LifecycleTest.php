@@ -847,10 +847,8 @@ it('inherits the frozen checkout decision for paid order registrations', functio
 
     expect($registrations)->toHaveCount(2)
         ->and(ShareSourceAttributionReceipt::query()->count())->toBe(2)
-        ->and(AffiliateConversion::query()->count())->toBe(2);
-
-    expect($registrations->map(fn (Registration $registration): ?string => $registration->participants()->first()?->name)->sort()->values()->all())
-        ->toBe(['Checkout Buyer', 'Checkout Guest']);
+        ->and(AffiliateConversion::query()->count())->toBe(2)
+        ->and($registrations->map(fn (Registration $registration): ?string => $registration->participants()->first()?->name)->sort()->values()->all())->toBe(['Checkout Buyer', 'Checkout Guest']);
 
     foreach ($registrations as $registration) {
         $receipt = ShareSourceAttributionReceipt::query()
@@ -894,17 +892,8 @@ it('fails checkout inheritance closed on unknown refs and self-credit', function
         $actor,
         [],
         now(),
-    ))->toBeNull();
-
-    expect(app(AffiliatesShareTrackingService::class)->recordCheckoutInheritedOutcome(
-        ShareOutcomeType::EventRegistration,
-        ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid()),
-        null,
-        null,
-        $actor,
-        [],
-        now(),
-    ))->toBeNull();
+    ))->toBeNull()
+        ->and(app(AffiliatesShareTrackingService::class)->recordCheckoutInheritedOutcome(ShareOutcomeType::EventRegistration, ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid()), null, null, $actor, [], now()))->toBeNull();
 
     $pageUrl = route('events.index');
     $link = wp2lcLink($this->sharer, $pageUrl);
@@ -984,9 +973,8 @@ it('reverses participation outcomes on event cancel while preserving contributio
 
     app(ModerationService::class)->cancel($event, $moderator, 'Venue emergency closure.');
 
-    expect((string) $event->fresh()->status)->toBe('cancelled');
-
-    expect(wp2lcConversionStatus(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $registrationKey))->firstOrFail()))->toBe('reversed')
+    expect((string) $event->fresh()->status)->toBe('cancelled')
+        ->and(wp2lcConversionStatus(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $registrationKey))->firstOrFail()))->toBe('reversed')
         ->and(ShareOutcomeCorrection::query()->where('business_key', $registrationKey)->value('reason'))->toBe('event_cancelled')
         ->and(wp2lcConversionStatus(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $checkinKey))->firstOrFail()))->toBe('reversed')
         ->and(ShareOutcomeCorrection::query()->where('business_key', $checkinKey)->value('reason'))->toBe('event_cancelled')

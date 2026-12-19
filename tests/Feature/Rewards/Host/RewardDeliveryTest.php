@@ -91,9 +91,8 @@ it('drains committed-share signals to projections through the operations command
         ->firstOrFail();
 
     expect($projection->outcome)->toBe('committed_share')
-        ->and($projection->stage)->toBe(ShareCohortProjection::STAGE_OBSERVED);
-
-    expect(Artisan::call('signals:drain-committed-shares'))->toBe(0)
+        ->and($projection->stage)->toBe(ShareCohortProjection::STAGE_OBSERVED)
+        ->and(Artisan::call('signals:drain-committed-shares'))->toBe(0)
         ->and(Artisan::output())->toContain('Signals processed: 0; projected 0; failed 0.')
         ->and(ShareCohortProjection::query()->count())->toBe(1);
 });
@@ -124,9 +123,8 @@ it('resumes interrupted drains and skips poison signals through the operations c
     expect(Artisan::call('signals:drain-committed-shares'))->toBe(1)
         ->and(Artisan::output())->toContain('Signals processed: 2; projected 1; failed 1.')
         ->and(ShareCohortProjection::query()->count())->toBe(2)
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3);
-
-    expect(Artisan::call('signals:drain-committed-shares'))->toBe(0)
+        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3)
+        ->and(Artisan::call('signals:drain-committed-shares'))->toBe(0)
         ->and(Artisan::output())->toContain('Signals processed: 0; projected 0; failed 0.');
 });
 

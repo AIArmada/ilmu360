@@ -200,8 +200,8 @@ it('records authoritative share outcomes without writing unread share-fact telem
         'external_reference' => $businessKey,
     ]);
 
-    expect(SignalEvent::query()->where('event_name', 'affiliate.attributed')->exists())->toBeFalse();
-    expect(SignalEvent::query()->where('event_name', 'affiliate.conversion.recorded')->exists())->toBeFalse();
+    expect(SignalEvent::query()->where('event_name', 'affiliate.attributed')->exists())->toBeFalse()
+        ->and(SignalEvent::query()->where('event_name', 'affiliate.conversion.recorded')->exists())->toBeFalse();
 });
 
 it('records authoritative share outcomes when signals delivery is unavailable', function () {

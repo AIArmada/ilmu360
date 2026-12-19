@@ -139,9 +139,8 @@ function wp2OutcomeCase(TestCase $testCase): void
         expect($receipt->isAttributed())->toBeTrue()
             ->and(wp2SameInstant($receipt->occurred_at, $occurredAt))->toBeTrue()
             ->and(AffiliateConversion::query()->count())->toBe(1)
-            ->and(ShareEffectReceipt::query()->count())->toBe(1);
-
-        expect((int) $link->fresh()->conversions)->toBe(0);
+            ->and(ShareEffectReceipt::query()->count())->toBe(1)
+            ->and((int) $link->fresh()->conversions)->toBe(0);
 
         $replayed = $service->recordOutcome(
             ShareOutcomeType::EventSave,
@@ -188,15 +187,8 @@ function wp2UnattributedCase(TestCase $testCase): void
 
         expect($receipt->isAttributed())->toBeFalse()
             ->and(AffiliateConversion::query()->count())->toBe(0)
-            ->and(ShareEffectReceipt::query()->count())->toBe(0);
-
-        expect($service->recordOutcome(
-            ShareOutcomeType::EventSave,
-            $businessKey,
-            null,
-            $actor,
-            ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie)),
-        ))->toBeNull()
+            ->and(ShareEffectReceipt::query()->count())->toBe(0)
+            ->and($service->recordOutcome(ShareOutcomeType::EventSave, $businessKey, null, $actor, ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie))))->toBeNull()
             ->and(AffiliateConversion::query()->count())->toBe(0);
     } finally {
         wp2OutcomeTeardown($database, $previous);
@@ -241,15 +233,8 @@ function wp2FraudRejectionCase(TestCase $testCase): void
             ->and(ShareEffectReceipt::query()->count())->toBe(0)
             ->and((int) $balance->available_minor)->toBe(0)
             ->and((int) $balance->holding_minor)->toBe(0)
-            ->and((int) $balance->lifetime_earnings_minor)->toBe(0);
-
-        expect($service->recordOutcome(
-            ShareOutcomeType::EventSave,
-            $businessKey,
-            null,
-            $actor,
-            ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie)),
-        ))->toBeNull()
+            ->and((int) $balance->lifetime_earnings_minor)->toBe(0)
+            ->and($service->recordOutcome(ShareOutcomeType::EventSave, $businessKey, null, $actor, ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie))))->toBeNull()
             ->and(AffiliateConversion::query()->count())->toBe(1);
     } finally {
         wp2OutcomeTeardown($database, $previous);
@@ -714,9 +699,8 @@ function wp2CorrectionCase(TestCase $testCase): void
         expect($correction)->toBeInstanceOf(OutcomeCorrectionSnapshot::class)
             ->and(ShareOutcomeCorrection::query()->count())->toBe(1)
             ->and(wp2ConversionStatusValue(AffiliateConversion::query()->firstOrFail()))->toBe('reversed')
-            ->and(ShareEffectReceipt::query()->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled);
-
-        expect(ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->firstOrFail()->isAttributed())->toBeTrue();
+            ->and(ShareEffectReceipt::query()->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled)
+            ->and(ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->firstOrFail()->isAttributed())->toBeTrue();
 
         $retry = $reverser->reverse($businessKey, 'save_removed_retry', (string) $actor->getKey());
 

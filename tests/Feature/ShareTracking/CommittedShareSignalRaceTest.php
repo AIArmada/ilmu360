@@ -61,10 +61,8 @@ function cssDrainRaceCase(TestCase $testCase): void
             ->firstOrFail();
 
         expect((int) $cursor->processed_total)->toBe(4)
-            ->and($cursor->last_signal_event_id)->not->toBeNull();
-
-        expect(app(CommittedShareSignals::class)->drain(25))
-            ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
+            ->and($cursor->last_signal_event_id)->not->toBeNull()
+            ->and(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
     } finally {
         ShareMetricRaceHarness::teardown($database, $previous);
     }

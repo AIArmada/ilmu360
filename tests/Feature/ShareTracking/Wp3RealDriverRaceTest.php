@@ -234,9 +234,8 @@ function wp3SlugForcedRaceCase(TestCase $testCase): void
         }
 
         expect((string) $worker['link_id'])->toBe((string) $commit['link_id'])
-            ->and((string) $worker['token'])->toMatch('/^[a-z0-9]{16}$/');
-
-        expect($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
+            ->and((string) $worker['token'])->toMatch('/^[a-z0-9]{16}$/')
+            ->and($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
             ->and($worker['returned_at'])->toBeGreaterThan($commit['commit_started_at'])
             ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0);
 
@@ -468,13 +467,11 @@ function wp3DeleteBeforeClaimRaceCase(TestCase $testCase): void
 
         expect($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
             ->and($worker['returned_at'])->toBeGreaterThan($commit['commit_started_at'])
-            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0);
-
-        expect((string) $worker['result'])->toBe(ShareGuestClaimResult::ExpiredOrInvalid->value)
+            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0)
+            ->and((string) $worker['result'])->toBe(ShareGuestClaimResult::ExpiredOrInvalid->value)
             ->and(User::query()->whereKey($claimant->getKey())->exists())->toBeFalse()
             ->and(AffiliateClaim::query()->where('affiliate_id', $guestAffiliateId)->exists())->toBeFalse()
-            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->value('status'))
-            ->toBe('active');
+            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('active');
 
         $source = Affiliate::query()->whereKey($guestAffiliateId)->firstOrFail();
 
@@ -538,13 +535,11 @@ function wp3ClaimBeforeDeleteRaceCase(TestCase $testCase): void
             throw $exception;
         }
 
-        expect($commit['result'])->toBe(ShareGuestClaimResult::Claimed->value);
-
-        expect($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
+        expect($commit['result'])->toBe(ShareGuestClaimResult::Claimed->value)
+            ->and($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
             ->and($worker['returned_at'])->toBeGreaterThan($commit['commit_started_at'])
-            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0);
-
-        expect($worker['deleted'])->toBeTrue()
+            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0)
+            ->and($worker['deleted'])->toBeTrue()
             ->and(User::query()->whereKey($claimant->getKey())->exists())->toBeFalse();
 
         $claim = AffiliateClaim::query()->where('affiliate_id', $guestAffiliateId)->firstOrFail();
@@ -706,13 +701,11 @@ function wp3ClaimSealsRacingCreationCase(TestCase $testCase): void
             throw $exception;
         }
 
-        expect($commit['result'])->toBe(ShareGuestClaimResult::Claimed->value);
-
-        expect($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
+        expect($commit['result'])->toBe(ShareGuestClaimResult::Claimed->value)
+            ->and($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
             ->and($worker['returned_at'])->toBeGreaterThan($commit['commit_started_at'])
-            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0);
-
-        expect($worker['reissued_credential'])->toMatch('/^[0-9a-f]{64}$/')
+            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0)
+            ->and($worker['reissued_credential'])->toMatch('/^[0-9a-f]{64}$/')
             ->and($worker['reissued_capability'])->toMatch('/^[0-9a-f]{64}$/')
             ->and((string) $worker['reissued_credential'])->not->toBe($credential)
             ->and((string) $worker['reissued_capability'])->not->toBe($capability)
@@ -724,19 +717,13 @@ function wp3ClaimSealsRacingCreationCase(TestCase $testCase): void
 
         expect($workerAffiliateId)->not->toBe($guestAffiliateId)
             ->and(AffiliateLink::query()->where('affiliate_id', $guestAffiliateId)->count())->toBe(1)
-            ->and(AffiliateLink::query()->where('affiliate_id', $workerAffiliateId)->count())->toBe(1);
-
-        expect(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->count())->toBe(1)
-            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->value('status'))
-            ->toBe('consumed')
-            ->and(AffiliateCredential::query()->where('affiliate_id', $guestAffiliateId)->value('status'))
-            ->toBe('revoked')
-            ->and(AffiliateClaim::query()->where('affiliate_id', $guestAffiliateId)->value('status'))
-            ->toBe('active');
-
-        expect(AffiliateOwnershipCapability::query()->where('affiliate_id', $workerAffiliateId)->count())->toBe(1)
-            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $workerAffiliateId)->value('status'))
-            ->toBe('active')
+            ->and(AffiliateLink::query()->where('affiliate_id', $workerAffiliateId)->count())->toBe(1)
+            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->count())->toBe(1)
+            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('consumed')
+            ->and(AffiliateCredential::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('revoked')
+            ->and(AffiliateClaim::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('active')
+            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $workerAffiliateId)->count())->toBe(1)
+            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $workerAffiliateId)->value('status'))->toBe('active')
             ->and(AffiliateClaim::query()->where('affiliate_id', $workerAffiliateId)->exists())->toBeFalse();
 
         $cookie = app(AffiliatesShareTrackingService::class)->captureRequest(
@@ -821,19 +808,14 @@ function wp3CreationBeforeClaimRaceCase(TestCase $testCase): void
 
         expect($worker['attempted_at'])->toBeLessThan($commit['committed_at'])
             ->and($worker['returned_at'])->toBeGreaterThan($commit['commit_started_at'])
-            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0);
-
-        expect($commit['reissued'])->toBeFalse()
-            ->and($commit['token'])->toMatch('/^[a-z0-9]{16}$/');
-
-        expect((string) $worker['result'])->toBe(ShareGuestClaimResult::Claimed->value)
+            ->and($worker['returned_at'] - $worker['attempted_at'])->toBeGreaterThan(1.0)
+            ->and($commit['reissued'])->toBeFalse()
+            ->and($commit['token'])->toMatch('/^[a-z0-9]{16}$/')
+            ->and((string) $worker['result'])->toBe(ShareGuestClaimResult::Claimed->value)
             ->and(AffiliateLink::query()->where('affiliate_id', $guestAffiliateId)->count())->toBe(2)
-            ->and((string) AffiliateLink::query()->where('custom_slug', $commit['token'])->value('affiliate_id'))
-            ->toBe($guestAffiliateId)
-            ->and(AffiliateCredential::query()->where('affiliate_id', $guestAffiliateId)->value('status'))
-            ->toBe('revoked')
-            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->value('status'))
-            ->toBe('consumed');
+            ->and((string) AffiliateLink::query()->where('custom_slug', $commit['token'])->value('affiliate_id'))->toBe($guestAffiliateId)
+            ->and(AffiliateCredential::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('revoked')
+            ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('consumed');
 
         $claim = AffiliateClaim::query()->where('affiliate_id', $guestAffiliateId)->firstOrFail();
 

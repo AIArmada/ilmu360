@@ -216,10 +216,8 @@ function cslaLateArrivalCase(TestCase $testCase): void
             ->where('reader_name', CommittedShareSignal::READER_NAME)
             ->firstOrFail();
 
-        expect((int) $cursor->processed_total)->toBe(2);
-
-        expect(app(CommittedShareSignals::class)->drain(25))
-            ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
+        expect((int) $cursor->processed_total)->toBe(2)
+            ->and(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
         $duplicate = cslaRecoverInWorkerProcess($database, (string) $old->getKey());
 

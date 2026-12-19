@@ -228,9 +228,8 @@ it('emits no facilities signal when the save rolls back', function (): void {
         );
 
         throw new RuntimeException('Simulated enclosing failure.');
-    }))->toThrow(RuntimeException::class, 'Simulated enclosing failure.');
-
-    expect($institution->fresh()->facilities)->toBe(['parking' => true])
+    }))->toThrow(RuntimeException::class, 'Simulated enclosing failure.')
+        ->and($institution->fresh()->facilities)->toBe(['parking' => true])
         ->and(SignalEvent::query()->where('event_name', 'admin.institution_facilities.updated')->count())->toBe(0);
 });
 
@@ -522,9 +521,8 @@ it('keeps space facilities intact when an event-referenced app space deletion is
         'status' => 'active',
     ]);
 
-    expect(fn () => $space->delete())->toThrow(ValidationException::class);
-
-    expect(Space::query()->whereKey($space->getKey())->exists())->toBeTrue()
+    expect(fn () => $space->delete())->toThrow(ValidationException::class)
+        ->and(Space::query()->whereKey($space->getKey())->exists())->toBeTrue()
         ->and(VenueFacility::query()->whereKey($facility->getKey())->exists())->toBeTrue();
 });
 

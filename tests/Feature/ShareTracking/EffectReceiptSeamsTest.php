@@ -166,9 +166,8 @@ it('leases pending effects for five minutes and fences other workers', function 
     expect($row->status)->toBe(ShareEffectStatus::Leased)
         ->and((int) $row->attempts)->toBe(1)
         ->and($row->lease_expires_at?->greaterThan(now()->addMinutes(4)))->toBeTrue()
-        ->and($row->lease_expires_at?->lessThan(now()->addMinutes(6)))->toBeTrue();
-
-    expect($receipts->claim($projection->id, ['projection'], 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->toBeNull()
+        ->and($row->lease_expires_at?->lessThan(now()->addMinutes(6)))->toBeTrue()
+        ->and($receipts->claim($projection->id, ['projection'], 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->toBeNull()
         ->and($receipts->claimableBatch(['projection'], 10))->toBeEmpty()
         ->and($receipts->lockLease($projection->id, 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->toBeNull();
 

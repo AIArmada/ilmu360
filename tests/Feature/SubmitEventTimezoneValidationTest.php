@@ -248,9 +248,8 @@ it('collapses equivalent linked zones to the mapped representative', function (
     $countryId = (string) ensureTestAddressCountry($iso2, $name, $iso3, $linked)->getKey();
     $policy = app(SubmissionTimingPolicy::class);
 
-    expect(min($linked) === $expected)->toBe(! $beatsAlphabetical);
-
-    expect($policy->countryTimezones($countryId))->toBe([$expected])
+    expect(min($linked) === $expected)->toBe(! $beatsAlphabetical)
+        ->and($policy->countryTimezones($countryId))->toBe([$expected])
         ->and($policy->submissionTimezoneRequired($countryId))->toBeFalse()
         ->and($policy->defaultSubmissionTimezone($countryId))->toBe($expected)
         ->and($policy->previewSubmissionTimezone($countryId))->toBe($expected)
@@ -285,12 +284,9 @@ it('falls back to canonical order when the mapped representative is not linked',
     expect($policy->countryTimezones($countryId))->toBe([$expected])
         ->and($policy->defaultSubmissionTimezone($countryId))->toBe($expected)
         ->and($policy->previewSubmissionTimezone($countryId))->toBe($expected)
-        ->and($policy->resolveSubmissionTimezone($countryId))->toBe($expected);
-
-    expect($policy->countryTimezones($countryId))->not->toContain($unlinkedPreferred);
-
-    expect(fn () => $policy->resolveSubmissionTimezone($countryId, $unlinkedPreferred))
-        ->toThrow(ValidationException::class);
+        ->and($policy->resolveSubmissionTimezone($countryId))->toBe($expected)
+        ->and($policy->countryTimezones($countryId))->not->toContain($unlinkedPreferred)
+        ->and(fn () => $policy->resolveSubmissionTimezone($countryId, $unlinkedPreferred))->toThrow(ValidationException::class);
 })->with([
     'Argentina without Buenos Aires' => ['AR', 'Argentina', 'ARG', ['America/Argentina/Cordoba', 'America/Argentina/Mendoza'], 'America/Argentina/Cordoba', 'America/Argentina/Buenos_Aires'],
     'Kazakhstan without Almaty' => ['KZ', 'Kazakhstan', 'KAZ', ['Asia/Aqtau', 'Asia/Oral'], 'Asia/Aqtau', 'Asia/Almaty'],

@@ -84,13 +84,11 @@ it('projects a late older signal after a newer event drained, without reset', fu
 
     expect(CarbonImmutable::parse($recovered->occurred_at)->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
         ->and($recovered->idempotency_key)->toBe('committed-share:'.$old->getKey())
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(2);
-
-    expect($reader->drain(25))->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
+        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(2)
+        ->and($reader->drain(25))->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
         ->and(ShareCohortProjection::query()->count())->toBe(2)
-        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$old->getKey())->count())->toBe(1);
-
-    expect($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
+        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$old->getKey())->count())->toBe(1)
+        ->and($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
     SignalsConsentFixture::process();
     $duplicate = SignalEvent::query()->where('idempotency_key', $receipt->idempotency_key)->sole();

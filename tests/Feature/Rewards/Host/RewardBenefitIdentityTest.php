@@ -102,9 +102,8 @@ it('refuses a cross-recipient same-key redemption without leaking the bound gran
     expect(fn () => RedeemRewardBenefitAction::run(
         'user', $second, $program->family_key, $item, 1, 'shared-key-1', 'manual',
         'user', $second, 'member', null, CarbonImmutable::parse('2026-06-15T01:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'already bound to different terms');
-
-    expect(RewardBenefitGrant::query()->where('grant_key', 'redeem:shared-key-1')->count())->toBe(1)
+    ))->toThrow(InvalidArgumentException::class, 'already bound to different terms')
+        ->and(RewardBenefitGrant::query()->where('grant_key', 'redeem:shared-key-1')->count())->toBe(1)
         ->and(RewardBenefitGrant::query()->where('recipient_id', $second)->count())->toBe(0)
         ->and(RewardPointLedger::balancesFor('user', $second, $program->family_key, 'pts', CarbonImmutable::parse('2026-07-01T00:00:00Z'))->available)->toBe(500)
         ->and(RewardBenefitStockLedger::balances($item->refresh())['available'])->toBe(4)
@@ -245,12 +244,11 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
     expect(fn () => RecordVoucherUsage::run(
         $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
         ['idempotency_key' => 'foreign-use-1'], new AIArmada\CommerceSupport\Data\RecordReference($stranger->getMorphClass(), (string) $stranger->getKey()),
-    ))->toThrow(InvalidVoucherException::class, 'another account');
-
-    expect(fn () => RecordVoucherUsage::run(
-        $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
-        ['idempotency_key' => 'ghost-use-1'],
     ))->toThrow(InvalidVoucherException::class, 'another account')
+        ->and(fn () => RecordVoucherUsage::run(
+            $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
+            ['idempotency_key' => 'ghost-use-1'],
+        ))->toThrow(InvalidVoucherException::class, 'another account')
         ->and(VoucherUsage::query()->whereHas('voucher', fn ($query) => $query->where('code', $code))->count())->toBe(0);
 
     $usage = RecordVoucherUsage::run(

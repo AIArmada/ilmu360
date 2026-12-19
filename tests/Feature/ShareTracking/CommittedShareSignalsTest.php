@@ -206,9 +206,8 @@ it('projects signals into cohort stages and resumes after partial drains', funct
 
     $cursor = ShareSignalReaderCursor::query()->where('reader_name', CommittedShareSignal::READER_NAME)->firstOrFail();
 
-    expect((int) $cursor->processed_total)->toBe(2);
-
-    expect($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
+    expect((int) $cursor->processed_total)->toBe(2)
+        ->and($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
     $reader->resetCursor();
 
@@ -242,9 +241,8 @@ it('skips poison signals loudly without stalling the pipeline', function (): voi
     $result = app(CommittedShareSignals::class)->drain(25);
 
     expect($result)->toBe(['processed' => 3, 'projected' => 1, 'failed' => 2])
-        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$touchpoint->getKey())->count())->toBe(1);
-
-    expect(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])
+        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$touchpoint->getKey())->count())->toBe(1)
+        ->and(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3);
 });
 

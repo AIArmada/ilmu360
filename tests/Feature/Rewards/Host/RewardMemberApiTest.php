@@ -184,10 +184,9 @@ it('shows redacted award history without counterpart identity', function (): voi
         ->and($raw)->not->toContain('sharer_id')
         ->and($raw)->not->toContain('source_business_key')
         ->and($raw)->not->toContain('attribution_id')
-        ->and($raw)->not->toContain('metadata');
-
-    expect($payload['reasons'])->not->toBeEmpty();
-    expect($payload['reasons'][0])->toHaveKey('decided_by')->not->toHaveKey('actor_id');
+        ->and($raw)->not->toContain('metadata')
+        ->and($payload['reasons'])->not->toBeEmpty()
+        ->and($payload['reasons'][0])->toHaveKey('decided_by')->not->toHaveKey('actor_id');
 
     $referralAward = RewardAward::query()->create([
         'program_id' => $program->getKey(),

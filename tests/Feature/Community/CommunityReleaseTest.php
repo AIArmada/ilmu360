@@ -133,11 +133,10 @@ it('publishes a fixed month behind dual thresholds with per-cell dual gating', f
 
     expect((string) $again->getKey())->toBe((string) $release->getKey())
         ->and(CommunityRelease::query()->where('release_key', 'community:2026-05')->count())->toBe(1)
-        ->and(fn () => $release->forceFill(['sharer_count' => 99])->save())->toThrow(LogicException::class, 'immutable');
-
-    expect(fn () => PublishCommunityReleaseAction::run(
-        '2026-04', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-10T00:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'Insufficient data');
+        ->and(fn () => $release->forceFill(['sharer_count' => 99])->save())->toThrow(LogicException::class, 'immutable')
+        ->and(fn () => PublishCommunityReleaseAction::run(
+            '2026-04', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'Insufficient data');
 });
 
 it('keeps the delayed release gate on the Community-owned publisher', function () {
@@ -485,21 +484,18 @@ it('publishes months through the operator command with truthful exits', function
     ]);
 
     expect(Artisan::output())->toContain('Published community release for 2026-05-01..2026-05-31')
-        ->and(CommunityRelease::query()->where('release_key', 'community:2026-05')->count())->toBe(1);
-
-    expect(Artisan::call('rewards:publish-community-release', [
-        'month' => '2026-05',
-        '--actor' => (string) $staff->getKey(),
-        '--as-of' => '2026-06-10T00:00:00Z',
-    ]))->toBe(0);
-
-    expect(Artisan::call('rewards:publish-community-release', [
-        'month' => '2026-04',
-        '--actor' => (string) $staff->getKey(),
-        '--as-of' => '2026-06-10T00:00:00Z',
-    ]))->toBe(1);
-
-    expect(Artisan::call('rewards:publish-community-release', ['month' => '2026-05']))->toBe(2)
+        ->and(CommunityRelease::query()->where('release_key', 'community:2026-05')->count())->toBe(1)
+        ->and(Artisan::call('rewards:publish-community-release', [
+            'month' => '2026-05',
+            '--actor' => (string) $staff->getKey(),
+            '--as-of' => '2026-06-10T00:00:00Z',
+        ]))->toBe(0)
+        ->and(Artisan::call('rewards:publish-community-release', [
+            'month' => '2026-04',
+            '--actor' => (string) $staff->getKey(),
+            '--as-of' => '2026-06-10T00:00:00Z',
+        ]))->toBe(1)
+        ->and(Artisan::call('rewards:publish-community-release', ['month' => '2026-05']))->toBe(2)
         ->and(Artisan::call('rewards:publish-community-release', [
             'month' => 'May 2026',
             '--actor' => (string) $staff->getKey(),

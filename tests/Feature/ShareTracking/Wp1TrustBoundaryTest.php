@@ -731,9 +731,8 @@ it('restores only canonical owned share records and skips foreign snapshots', fu
         $restoredProfile,
         $restored->getMorphClass(),
         (string) $restored->getKey(),
-    ))->toBeTrue();
-
-    expect($restoredProfile->deactivated_at)->not->toBeNull()
+    ))->toBeTrue()
+        ->and($restoredProfile->deactivated_at)->not->toBeNull()
         ->and($restoredLink->deactivated_at)->not->toBeNull()
         ->and($restoredLink->custom_slug)->toBe($link->custom_slug)
         ->and(ShareTrackingProfile::isEligibleForNewCredit($restoredProfile))->toBeFalse();
@@ -770,9 +769,8 @@ it('withholds uncertified measurements until reporting is configured', function 
 
     expect($links)->toHaveCount(1)
         ->and($links->first()->destinationUrl)->toBeString()
-        ->and($links->first()->visitsCount)->toBe(0);
-
-    expect(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer))->toBeEmpty()
+        ->and($links->first()->visitsCount)->toBe(0)
+        ->and(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer))->toBeEmpty()
         ->and(app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin)['summary']['visits'])->toBe(0);
 
     Sanctum::actingAs($this->sharer);
@@ -1247,9 +1245,8 @@ it('preserves paid monetary conversions with payout and balance across deletion 
         ->and(AffiliateBalance::query()->whereKey($balance->id)->exists())->toBeTrue()
         ->and(AffiliatePayout::query()->whereKey($payout->id)->exists())->toBeTrue()
         ->and(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeTrue()
-        ->and(AffiliateConversion::query()->whereKey($noise->id)->exists())->toBeFalse();
-
-    expect($link->fresh()->deactivated_at)->not->toBeNull()
+        ->and(AffiliateConversion::query()->whereKey($noise->id)->exists())->toBeFalse()
+        ->and($link->fresh()->deactivated_at)->not->toBeNull()
         ->and($attribution->fresh()->expires_at->lessThanOrEqualTo(now()))->toBeTrue()
         ->and(Affiliate::query()->whereKey($commercial->id)->exists())->toBeTrue()
         ->and(AffiliateLink::query()->whereKey($commercialLink->id)->exists())->toBeTrue();
@@ -1419,8 +1416,7 @@ it('rejects forged child snapshot ids that point at foreign rows', function (): 
     expect($restored->exists)->toBeTrue()
         ->and($foreignLink->fresh()->affiliate_id)->toBe($foreignAffiliate->id)
         ->and($foreignConversion->fresh()->affiliate_id)->toBe($foreignAffiliate->id)
-        ->and($foreignConversion->fresh()->commission_minor)->toBe(0);
-
-    expect(AffiliateLink::query()->whereKey($victimLink->id)->exists())->toBeFalse()
+        ->and($foreignConversion->fresh()->commission_minor)->toBe(0)
+        ->and(AffiliateLink::query()->whereKey($victimLink->id)->exists())->toBeFalse()
         ->and(AffiliateLink::query()->where('affiliate_id', $affiliate->id)->exists())->toBeFalse();
 });

@@ -515,10 +515,8 @@ it('preserves non-default prayer offsets on title-only admin saves', function (P
         ->and($expression->relation)->toBe($offset->minutes() < 0 ? 'before' : 'after')
         ->and($expression->offset_minutes)->toBe(abs($offset->minutes()))
         ->and($expression->display_label)->toBe($offset->displayText(PrayerReference::Maghrib))
-        ->and($event->starts_at->toIso8601String())->toBe($expectedStart->utc()->toIso8601String());
-
-    expect(app(PrayerTimeExpressionResolver::class)->resolve($expression->fresh()->toData())?->toIso8601String())
-        ->toBe($expectedStart->utc()->toIso8601String());
+        ->and($event->starts_at->toIso8601String())->toBe($expectedStart->utc()->toIso8601String())
+        ->and(app(PrayerTimeExpressionResolver::class)->resolve($expression->fresh()->toData())?->toIso8601String())->toBe($expectedStart->utc()->toIso8601String());
 })->with([
     'before 30' => [PrayerOffset::Before30],
     'after 30' => [PrayerOffset::After30],

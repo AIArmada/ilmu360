@@ -61,8 +61,8 @@ it('issues a one-time handoff instead of logging in on the callback host', funct
         'name' => 'Bridge User',
     ]);
 
-    expect(Cache::has('oauth-handoff:'.$token))->toBeFalse();
-    expect(Cache::has('oauth-handoff:'.hash('sha256', $token)))->toBeTrue();
+    expect(Cache::has('oauth-handoff:'.$token))->toBeFalse()
+        ->and(Cache::has('oauth-handoff:'.hash('sha256', $token)))->toBeTrue();
 });
 
 it('keeps user data out of the handoff URL', function () {

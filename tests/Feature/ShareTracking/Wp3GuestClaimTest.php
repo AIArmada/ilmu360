@@ -135,9 +135,8 @@ it('claims a guest history explicitly after signup', function (): void {
             $recipient,
             $this->claimant->getMorphClass(),
             (string) $this->claimant->getKey(),
-        ))->toBeTrue();
-
-    expect(AffiliateConversion::query()->count())->toBe(0)
+        ))->toBeTrue()
+        ->and(AffiliateConversion::query()->count())->toBe(0)
         ->and(ShareSourceAttributionReceipt::query()->count())->toBe(0);
 
     Notification::assertNothingSent();
@@ -161,11 +160,9 @@ it('replays success idempotently to the original claimant without effects', func
 
     $second = $call();
     $second->assertOk();
-    expect($second->json('result'))->toBe(ShareGuestClaimResult::AlreadyClaimedByYou->value);
-
-    expect(AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->count())->toBe(1)
-        ->and((string) AffiliateOwnershipCapability::query()->where('affiliate_id', $guest['affiliate_id'])->value('consumed_at'))
-        ->toBe((string) $consumedAt)
+    expect($second->json('result'))->toBe(ShareGuestClaimResult::AlreadyClaimedByYou->value)
+        ->and(AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->count())->toBe(1)
+        ->and((string) AffiliateOwnershipCapability::query()->where('affiliate_id', $guest['affiliate_id'])->value('consumed_at'))->toBe((string) $consumedAt)
         ->and(AffiliateConversion::query()->count())->toBe(0)
         ->and(ShareSourceAttributionReceipt::query()->count())->toBe(0);
 });
@@ -190,15 +187,12 @@ it('refuses competing claimants generically without leaking history', function (
         ->postJson(route('share.claim.store'), ['confirm' => true]);
 
     $expired->assertStatus(422);
-    expect($expired->json('result'))->toBe('unverified');
-
-    expect($rival->json('result'))->toBe($expired->json('result'))
+    expect($expired->json('result'))->toBe('unverified')
+        ->and($rival->json('result'))->toBe($expired->json('result'))
         ->and($rival->json('message'))->toBe($expired->json('message'))
-        ->and($rival->getStatusCode())->toBe($expired->getStatusCode());
-
-    expect(AffiliateClaim::query()->count())->toBe(1)
-        ->and((string) AffiliateClaim::query()->value('claimant_id'))
-        ->toBe((string) $this->claimant->getKey());
+        ->and($rival->getStatusCode())->toBe($expired->getStatusCode())
+        ->and(AffiliateClaim::query()->count())->toBe(1)
+        ->and((string) AffiliateClaim::query()->value('claimant_id'))->toBe((string) $this->claimant->getKey());
 });
 
 it('never accepts public tokens, query secrets, or empty proof', function (): void {

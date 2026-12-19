@@ -150,14 +150,11 @@ it('leaves the parent untouched while linking the session canonically', function
         ->and($submission->event_session_id)->toBe((string) $session->getKey())
         ->and((string) $submission->event_occurrence_id)->toBe($parentOccurrenceId)
         ->and($submission->target_type)->toBeNull()
-        ->and($submission->target_id)->toBeNull();
-
-    expect(EventInvolvement::query()->where('event_id', $event->getKey())->whereNull('event_session_id')->pluck('id')->all())
-        ->toEqualCanonicalizing($parentInvolvementIds)
+        ->and($submission->target_id)->toBeNull()
+        ->and(EventInvolvement::query()->where('event_id', $event->getKey())->whereNull('event_session_id')->pluck('id')->all())->toEqualCanonicalizing($parentInvolvementIds)
         ->and((string) $event->fresh()->status)->toBe('approved')
-        ->and($event->fresh()->media()->count())->toBe(0);
-
-    expect(EventInvolvement::query()->where('event_session_id', $session->getKey())->count())->toBeGreaterThan(0)
+        ->and($event->fresh()->media()->count())->toBe(0)
+        ->and(EventInvolvement::query()->where('event_session_id', $session->getKey())->count())->toBeGreaterThan(0)
         ->and($session->languages()->count())->toBeGreaterThan(0)
         ->and($session->classifications()->count())->toBeGreaterThan(0);
 

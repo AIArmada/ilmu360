@@ -492,9 +492,8 @@ it('resolves federal territory roots through provider aliases', function () {
             ->and($payload['state_id'])->toBe((string) $packageState->id)
             ->and(data_get($payload, 'area_assignments.administrative_district'))->toBeNull()
             ->and(data_get($payload, 'area_assignments.administrative_subdivision'))->toBe((string) $subdistrict->id)
-            ->and($payload['postcode'])->toBe('54200');
-
-        expect(ResolutionGap::query()->count())->toBe(0);
+            ->and($payload['postcode'])->toBe('54200')
+            ->and(ResolutionGap::query()->count())->toBe(0);
     });
 });
 

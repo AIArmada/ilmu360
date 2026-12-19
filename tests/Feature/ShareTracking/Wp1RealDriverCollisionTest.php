@@ -73,12 +73,10 @@ function wp1RealCollisionCase(TestCase $testCase): void
         });
 
         expect($failure)->toBe('The requested affiliate identity collides with an unrelated profile.')
-            ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($victim))->toBeNull();
-
-        expect(Affiliate::query()
-            ->where('owner_type', $victim->getMorphClass())
-            ->where('owner_id', $victim->getKey())
-            ->count())->toBe(0);
+            ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($victim))->toBeNull()
+            ->and(Affiliate::query()
+                ->where('owner_type', $victim->getMorphClass())
+                ->where('owner_id', $victim->getKey())->count())->toBe(0);
 
         $squatter->refresh();
 

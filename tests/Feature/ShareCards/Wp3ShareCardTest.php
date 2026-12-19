@@ -260,10 +260,8 @@ it('prints the published display timezone and isolates cache keys by zone', func
     $event->update(['timezone' => 'UTC']);
     $utcUrl = $this->cards->cardUrl($event->fresh());
 
-    expect($aucklandUrl)->not->toBe($utcUrl);
-
-    expect($this->cards->resolveDisplayTimezone(wp3scEvent(['timezone' => null])))
-        ->toBe((string) config('app.default_user_timezone'));
+    expect($aucklandUrl)->not->toBe($utcUrl)
+        ->and($this->cards->resolveDisplayTimezone(wp3scEvent(['timezone' => null])))->toBe((string) config('app.default_user_timezone'));
 });
 
 it('shows cancellation and rescheduling honestly on reachable cards', function (): void {

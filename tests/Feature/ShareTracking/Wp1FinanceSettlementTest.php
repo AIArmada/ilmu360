@@ -60,8 +60,7 @@ function wp1FinanceLinkAndAttribution(TestCase $testCase): array
 }
 
 it('reads only canonical paid storage values with no class-name alias', function (): void {
-    expect(ShareTrackingFinance::settledStatusValues())->toBe(['paid']);
-    expect(ShareTrackingFinance::settledStatusValues())->each->not->toContain('\\')
+    expect(ShareTrackingFinance::settledStatusValues())->toBe(['paid'])->and(ShareTrackingFinance::settledStatusValues())->each->not->toContain('\\')
         ->and(ShareTrackingFinance::isSettledStatus('paid'))->toBeTrue()
         ->and(ShareTrackingFinance::isSettledStatus('reversed'))->toBeFalse()
         ->and(ShareTrackingFinance::isSettledStatus(PaidConversion::class))->toBeFalse()

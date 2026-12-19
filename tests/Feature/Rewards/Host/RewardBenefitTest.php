@@ -280,11 +280,10 @@ it('issues coupons on fulfillment and consumes only on canonical usage', functio
     );
 
     expect($issued->status)->toBe(RewardBenefitGrantStatus::Issued)
-        ->and($issued->external_ref)->toStartWith('RB-');
-
-    expect(fn () => ConsumeRewardBenefitAction::run(
-        (string) $issued->getKey(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'No canonical usage exists');
+        ->and($issued->external_ref)->toStartWith('RB-')
+        ->and(fn () => ConsumeRewardBenefitAction::run(
+            (string) $issued->getKey(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'No canonical usage exists');
 
     $usage = RecordVoucherUsage::run(
         (string) $issued->external_ref,
@@ -444,11 +443,10 @@ it('reverses a confirmed cash payout through recovery and settles the budget', f
     $recovery = RewardRecovery::query()->whereKey($outcome['recovery_ids'][0])->firstOrFail();
 
     expect($recovery->status)->toBe(RewardRecoveryStatus::Open)
-        ->and($recovery->amount_minor)->toBe(500);
-
-    expect(fn () => SettleRewardRecoveryAction::run(
-        (string) $recovery->getKey(), [], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'recovery_proof');
+        ->and($recovery->amount_minor)->toBe(500)
+        ->and(fn () => SettleRewardRecoveryAction::run(
+            (string) $recovery->getKey(), [], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'recovery_proof');
 
     $settled = SettleRewardRecoveryAction::run(
         (string) $recovery->getKey(), ['recovery_proof' => 'BANK-RETURN-1'], 'user', $staff, 'staff',

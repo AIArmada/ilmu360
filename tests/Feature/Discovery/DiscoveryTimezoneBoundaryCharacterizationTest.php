@@ -41,10 +41,8 @@ it('converts viewer-local date filters to UTC boundaries around midnight', funct
     $request = Request::create('/', 'GET', [], ['user_timezone' => 'Asia/Kuala_Lumpur']);
 
     expect(now()->toDateString())->toBe('2026-04-16')
-        ->and(UserDateTimeFormatter::userNow($request)->toDateString())->toBe('2026-04-17');
-
-    expect(UserDateTimeFormatter::parseUserDateToUtc('2026-04-17', request: $request)?->format('Y-m-d H:i'))
-        ->toBe('2026-04-16 16:00');
+        ->and(UserDateTimeFormatter::userNow($request)->toDateString())->toBe('2026-04-17')
+        ->and(UserDateTimeFormatter::parseUserDateToUtc('2026-04-17', request: $request)?->format('Y-m-d H:i'))->toBe('2026-04-16 16:00');
 
     d0TimezoneEvent('D0 Tz Local Previous Day', '2026-04-16 15:30:00', endsAtUtc: '2026-04-16 15:45:00');
     d0TimezoneEvent('D0 Tz Local Selected Day', '2026-04-16 17:00:00');
