@@ -18,8 +18,6 @@ class MediaLinkFactory extends Factory
     protected $model = MediaLink::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

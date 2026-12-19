@@ -12,8 +12,6 @@ class SeriesFactory extends EventSeriesFactory
     protected $model = Series::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     #[\Override]

@@ -7,13 +7,11 @@
             <p class="mt-1 text-sm text-slate-500">{{ __('No problem. Enter your email and we\'ll send a reset link.') }}</p>
         </div>
 
-        <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
         <form method="POST" action="{{ route('password.email') }}" class="flex flex-col gap-5">
             @csrf
 
-            <!-- Email Address -->
             <flux:input name="email" :label="__('Email address')" type="email" required autofocus
                 autocomplete="email" placeholder="email@example.com" />
 

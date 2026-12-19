@@ -1,5 +1,4 @@
 <x-filament-panels::page>
-    {{-- Tabs --}}
     <div class="mb-6">
         <nav class="flex gap-2 flex-wrap" aria-label="Tabs">
             @foreach($this->getTabs() as $key => $tab)
@@ -24,6 +23,5 @@
         </nav>
     </div>
 
-    {{-- Table --}}
     {{ $this->table }}
 </x-filament-panels::page>

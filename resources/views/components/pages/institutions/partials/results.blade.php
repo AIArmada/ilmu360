@@ -52,8 +52,6 @@
         </div>
     </div>
 
-    {{-- Old results stay visible and dimmed while the new query resolves;
-        only the latest query morphs thanks to the stale-response guard. --}}
     <div
         class="transition-opacity"
         wire:loading.class="opacity-60"
@@ -84,7 +82,6 @@
                 @endphp
                 <article wire:key="institution-{{ $institution->id }}" class="living-majlis-card group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-emerald-200 transition-[border-color,background-color,box-shadow,transform] duration-300 hover:-translate-y-1.5 hover:border-amber-200 hover:bg-amber-100 hover:shadow-[0_22px_50px_-28px_rgba(217,165,20,0.40)]">
                     <a href="{{ route('institutions.show', $institution) }}" wire:navigate class="flex flex-1 flex-col after:absolute after:inset-0">
-                    <!-- Banner Area (16:9, cover-first) -->
                     <div class="institution-card-media aspect-video bg-slate-50 relative overflow-hidden">
                         @if($cardInstitutionImageUrl)
                             <img src="{{ $cardInstitutionImageUrl }}" alt="{{ $institution->name }}" class="h-full w-full object-cover" loading="lazy">

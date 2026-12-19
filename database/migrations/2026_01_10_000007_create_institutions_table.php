@@ -38,13 +38,10 @@ return new class extends Migration
 
             $table->timestamps();
 
-            // Main listing: WHERE status IN ('verified','pending') ORDER BY name
             $table->index(['status', 'name'], 'institutions_status_name');
 
-            // Combined filters: WHERE type='X' AND status='Y' ORDER BY name
             $table->index(['type', 'status', 'name'], 'institutions_type_status_name');
 
-            // Sitemap generation: ORDER BY updated_at DESC
             $table->index('updated_at', 'institutions_sitemap');
         });
 

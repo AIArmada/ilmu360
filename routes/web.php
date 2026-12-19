@@ -58,8 +58,6 @@ Route::get('/kongsi/{provider}', [ShareController::class, 'redirect'])
     ->whereIn('provider', ['whatsapp', 'telegram', 'threads', 'facebook', 'x', 'instagram', 'tiktok', 'email'])
     ->name('share.redirect');
 
-// Explicit authenticated guest-share claim: surfacing never auto-claims,
-// and the POST needs confirmation plus the private claim capability.
 Route::get('/kongsi/claim', [ShareClaimController::class, 'show'])
     ->middleware('auth')
     ->name('share.claim.show');
@@ -67,19 +65,13 @@ Route::post('/kongsi/claim', [ShareClaimController::class, 'store'])
     ->middleware(['auth', 'throttle:share-claim'])
     ->name('share.claim.store');
 
-// Public generated share card with occurrence/locale/revision selection.
-// Immutable when pinned; stale pins redirect to the canonical current URL.
 Route::get('/kongsi/kad/{event:slug}', [ShareCardController::class, 'show'])
     ->middleware('throttle:share-tracking')
     ->name('share.card');
 
-// Honest destination for short links whose target is no longer public. Not
-// a trackable route: landing here records nothing.
 Route::view('/kongsi/tidak-tersedia', 'share.unavailable')
     ->name('share.unavailable');
 
-// App share short-link adapter over the single links-managed tracked row.
-// Pure redirect: the destination page records exactly once downstream.
 Route::get('/k/{slug}', [ShareRedirectController::class, 'show'])
     ->middleware('throttle:share-tracking')
     ->where('slug', '[A-Za-z0-9_-]+')

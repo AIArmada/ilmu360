@@ -138,7 +138,6 @@ class PersonFactory extends Factory
 
                 $person->refresh();
 
-                // Create a display name record
                 PersonName::create([
                     'person_id' => $person->id,
                     'name_type' => PersonNameType::Display,
@@ -147,7 +146,6 @@ class PersonFactory extends Factory
                     'is_primary' => true,
                 ]);
 
-                // Assign random titles
                 $titles = Title::inRandomOrder()->limit(random_int(0, 3))->get();
                 foreach ($titles as $title) {
                     TitleAssignment::create([
@@ -159,7 +157,6 @@ class PersonFactory extends Factory
                     ]);
                 }
 
-                // Attach to institutions via affiliations
                 $isFreelance = fake()->boolean(20);
                 if (! $isFreelance) {
                     $institutions = Institution::inRandomOrder()->limit(random_int(1, 2))->get();

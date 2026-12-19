@@ -295,9 +295,7 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
 @section('og_image_height', '1024')
 
 <div data-art-direction="living-majlis" class="living-majlis-field relative min-h-screen overflow-x-clip text-slate-800">
-    <!-- Hero Section -->
     <div class="relative isolate overflow-hidden border-b border-emerald-900/[0.06]">
-        <!-- Reference-matched architectural background with a clear text field on the left. -->
         <div data-material="hero-field" class="absolute inset-0 overflow-hidden bg-[#f7f3e8]">
             <picture class="absolute inset-0">
                 <source media="(max-width: 639px)" srcset="{{ asset('images/speakers/penceramah-hero-background-mobile-v1.webp') }}" type="image/webp">
@@ -336,7 +334,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                         {{ __('Find ustaz, ustazah, and preachers across Malaysia. Learn about their work, see upcoming majlis, and continue your learning journey.') }}
                     </p>
 
-                    <!-- Search box -->
                     @island(name: 'person-results', always: true)
                     <div class="mt-9 max-w-xl">
                         <x-ui.search-bar
@@ -358,7 +355,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
 
     </div>
 
-    <!-- Main Content -->
     <div class="mx-auto max-w-7xl px-5 pt-10 pb-16 sm:px-6 lg:px-8 lg:pt-12 lg:pb-20">
         @island(name: 'person-results', always: true)
             @php
@@ -380,8 +376,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                 data-search-query="{{ is_string($search) ? trim($search) : '' }}"
                 data-search-total="{{ $personTotal }}"
             >
-                {{-- Searching indicator lives outside the dimmed content
-                    region so the status itself is never dimmed. --}}
                 <div
                     wire:loading.delay.short
                     wire:target="search"
@@ -403,7 +397,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                     wire:loading.attr="aria-busy"
                     wire:target="{{ $personLoadingTarget }}"
                 >
-            <!-- Empty State -->
             @if($persons->isEmpty())
                 <div class="flex min-h-[26rem] items-center justify-center">
                     <div class="flex max-w-md flex-col items-center text-center">
@@ -476,7 +469,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                     </div>
                 </div>
             @else
-                <!-- Results Header -->
                 <div class="mb-8 flex flex-col items-stretch gap-5 border-b border-slate-200/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <h2 class="font-heading text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">
@@ -552,7 +544,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                     @endunless
                 </div>
 
-                <!-- Person Grid -->
                 <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     @foreach($persons as $person)
                         @php
@@ -568,9 +559,7 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                                 wire:navigate
                                 class="flex min-h-[10rem] w-full flex-1 gap-0 after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-600/15 focus-visible:ring-offset-2 sm:block sm:min-h-0"
                             >
-                                <!-- Image area -->
                                 <div class="relative w-28 shrink-0 overflow-hidden bg-gradient-to-br from-[#faf5e8] via-[#eff5f1] to-[#dce9e2] sm:w-full sm:aspect-[3/4]">
-                                    <!-- Directory texture keeps the placeholder art grounded. -->
                                 <div class="absolute inset-0 opacity-[0.15]" style="background-image: radial-gradient(circle at 1.5px 1.5px, rgba(7,91,72,.14) 1px, transparent 0); background-size: 16px 16px;"></div>
                                 @php
                                     $gender = Gender::tryFrom((string) $person->getRawOriginal('gender'));
@@ -618,12 +607,10 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                                     @endif
                                 @endif
 
-                                <!-- Gradient fade at bottom -->
                                 <div class="absolute inset-x-0 bottom-0 hidden h-28 bg-gradient-to-t from-emerald-950/80 via-emerald-950/30 to-transparent sm:block"></div>
 
                             </div>
 
-                            <!-- Content area -->
                             <div class="flex min-w-0 flex-1 flex-col p-4 pb-0 sm:p-5 sm:pb-0">
                                 <h3 class="font-heading text-lg font-bold leading-tight tracking-[-0.02em] text-emerald-950 transition-colors duration-200 group-hover:text-emerald-700">
                                     {{ $person->formatted_name }}
@@ -672,7 +659,6 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                     @endforeach
                 </div>
 
-                <!-- Pagination -->
                 @if($persons->hasPages())
                     <div id="person-pagination" class="mt-8 px-1 sm:mt-10">
                         {{ $persons->links('vendor.livewire.directory-pagination', data: ['scrollTo' => '#person-results']) }}
@@ -680,10 +666,8 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                 @endif
             @endif
 
-            <!-- Community Contribution CTA -->
             <section class="relative mt-16 sm:mt-20">
                 <div data-material="opaque-cta" class="living-majlis-cta relative overflow-hidden rounded-[1.5rem] border border-emerald-800/15 px-6 py-10 text-white sm:px-8 md:px-10 md:py-11">
-                    <!-- One quiet field texture keeps the dark CTA grounded. -->
                     <div class="absolute inset-0 opacity-[0.08]" style="background-image: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.70) 1px, transparent 0); background-size: 22px 22px;"></div>
                     <div class="absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-emerald-700/[0.15] blur-3xl"></div>
 
