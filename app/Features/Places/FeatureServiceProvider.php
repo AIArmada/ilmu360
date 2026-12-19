@@ -79,6 +79,10 @@ class FeatureServiceProvider extends FeatureModule
 
         Space::observe(SpaceInstitutionLinkCleanupObserver::class);
         Venue::observe(VenueObserver::class);
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Venue::disableSearchSyncing();
+        }
+
         Venue::observe(VenueInstitutionLinkCleanupObserver::class);
 
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(SpaceResourceDefinition::class));

@@ -86,9 +86,16 @@ use App\Platform\Language\Observers\LanguageObserver;
 use App\Platform\Media\AuditedMediaObserver;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Search\CachedSearchHealthCheck;
+use App\Platform\Search\Commands\EnqueueDiscoverySearchIndexCommand;
+use App\Platform\Search\Commands\ProcessDiscoverySearchOutboxCommand;
+use App\Platform\Search\Commands\RebuildDiscoverySearchIndexCommand;
 use App\Platform\Search\Commands\RefreshSearchHealthCommand;
+use App\Platform\Search\Commands\ReplayDiscoverySearchOutboxCommand;
+use App\Platform\Search\Commands\RollbackDiscoverySearchIndexCommand;
 use App\Platform\Search\Commands\VerifyDiscoveryDatabaseCommand;
 use App\Platform\Search\ScoutSearchEngineResolver;
+use App\Platform\Search\Typesense\DiscoveryTypesenseClient;
+use App\Platform\Search\Typesense\TypesenseDiscoveryClient;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
@@ -108,6 +115,8 @@ final class PlatformServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(DiscoveryCache::class, ManagedDiscoveryCache::class);
+        $this->app->scoped(Search\Typesense\DiscoverySearchOutboxProcessor::class);
+        $this->app->bind(DiscoveryTypesenseClient::class, static fn (): DiscoveryTypesenseClient => TypesenseDiscoveryClient::forPurpose('indexing'));
         $this->app->bind(SearchHealthCheck::class, CachedSearchHealthCheck::class);
         $this->app->bind(SearchEngineResolver::class, ScoutSearchEngineResolver::class);
         $this->app->singleton(PublicSlugRegistry::class, static fn (): PublicSlugRegistry => new PublicSlugRegistry([]));
@@ -164,6 +173,18 @@ final class PlatformServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (config('discovery.typesense.outbox_enabled')) {
+            Event::listen(\Illuminate\Database\Events\ConnectionEstablished::class, static function (\Illuminate\Database\Events\ConnectionEstablished $event): void {
+                $event->connection->statement("SET ilmu360.discovery_capture = 'on'");
+            });
+
+            $this->app->make(\Laravel\Scout\EngineManager::class)->extend('typesense', fn (): \Laravel\Scout\Engines\TypesenseEngine => new \Laravel\Scout\Engines\TypesenseEngine(
+                TypesenseDiscoveryClient::forPurpose('search')->client(),
+                config('scout.typesense.max_total_results', 1000),
+                config('scout.typesense'),
+            ));
+        }
+
         if (! $this->app->environment('testing')) {
             ManagedDiscoveryCache::assertValidGenerationConfiguration();
         }
@@ -232,7 +253,12 @@ final class PlatformServiceProvider extends ServiceProvider
             $this->commands([
                 BustDiscoveryCacheCommand::class,
                 DiscoveryCacheStatusCommand::class,
+                EnqueueDiscoverySearchIndexCommand::class,
+                ProcessDiscoverySearchOutboxCommand::class,
+                RebuildDiscoverySearchIndexCommand::class,
                 RefreshSearchHealthCommand::class,
+                ReplayDiscoverySearchOutboxCommand::class,
+                RollbackDiscoverySearchIndexCommand::class,
                 VerifyDiscoveryDatabaseCommand::class,
             ]);
         }

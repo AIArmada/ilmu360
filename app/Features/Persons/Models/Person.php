@@ -31,6 +31,7 @@ use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\Typesense\IndexesPublicDiscovery;
 use App\Shared\Auditing\RecordsCustomAuditDifferences;
 use App\Shared\Auditing\RecordsCustomAuditEvents;
 use App\Shared\Cache\DiscoveryCache;
@@ -51,7 +52,6 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
-use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use RuntimeException;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
@@ -86,9 +86,9 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         HasLanguages,
         HasMembers,
         HasSocialProfiles,
+        IndexesPublicDiscovery,
         InteractsWithMedia,
-        KeepsDeletedModels,
-        Searchable;
+        KeepsDeletedModels;
 
     /**
      * @var list<string>
@@ -335,7 +335,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     }
 
     /** @var list<string> */
-    private const array SEARCH_INDEX_RELATIONS = ['names', 'titleAssignments.title', 'addresses'];
+    private const array SEARCH_INDEX_RELATIONS = ['names', 'titleAssignments.title.category', 'addresses'];
 
     /**
      * @param  Builder<Person>  $query
@@ -367,6 +367,8 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      */
     public function toSearchableArray(): array
     {
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
+
         if ($this->usesScoutDatabaseDriver()) {
             return $this->toScoutDatabaseSearchableArray();
         }

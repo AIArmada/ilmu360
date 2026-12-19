@@ -61,7 +61,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
 
                 return $result;
             } catch (Throwable $exception) {
-                $this->engineResolver->recordRemoteFailure($admission);
+                $this->recordRemoteOutcome($admission, $exception);
                 $this->logScoutFallback('Person Scout search failed, falling back to local search', $exception);
             }
         }
@@ -304,6 +304,32 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
      */
     public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
     {
+        $gate = app(\App\Platform\Search\Typesense\DiscoverySearchGate::class);
+
+        if ($gate->applies()) {
+            $limit = $this->engineResolver->resultLimit();
+            $options = [
+                'query_by' => 'formatted_name,search_text,name',
+                'filter_by' => 'status:=[verified,pending]',
+                ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+            ];
+            $ids = $gate->validatedIds(
+                \App\Platform\Search\Typesense\DiscoverySurface::Persons,
+                static fn (int $perPage, int $page): array => Person::search($normalizedSearch)
+                    ->options([...$options, 'per_page' => $perPage, 'page' => $page])
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+                Person::makeAllSearchableQuery(),
+                $limit,
+            );
+
+            if ($ids === null) {
+                return ['ids' => null, 'reason' => 'local_selected'];
+            }
+
+            return ['ids' => $ids, 'reason' => 'remote_selected'];
+        }
+
         if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
             return ['ids' => null, 'reason' => 'local_selected'];
         }
@@ -331,7 +357,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
 
             return ['ids' => $ids, 'reason' => 'remote_selected'];
         } catch (Throwable $exception) {
-            $this->engineResolver->recordRemoteFailure($admission);
+            $this->recordRemoteOutcome($admission, $exception);
             $this->logScoutFallback(
                 $fuzzy ? 'Person Scout fuzzy search failed, falling back to local fuzzy search' : 'Person Scout public search failed, falling back to local search',
                 $exception,
@@ -452,5 +478,16 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                     });
             }
         });
+    }
+
+    private function recordRemoteOutcome(string $admission, Throwable $exception): void
+    {
+        if (app(\App\Platform\Search\Typesense\TypesenseErrorClassifier::class)->isInvalidQuery($exception)) {
+            app(\App\Platform\Search\ScoutSearchEngineResolver::class)->recordRemoteInvalidQuery($admission);
+
+            return;
+        }
+
+        $this->engineResolver->recordRemoteFailure($admission);
     }
 }

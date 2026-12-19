@@ -120,6 +120,10 @@ class FeatureServiceProvider extends FeatureModule
 
         Institution::observe(InstitutionObserver::class);
         Institution::observe(InstitutionImportExclusionObserver::class);
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Institution::disableSearchSyncing();
+        }
+
         InstitutionName::observe(InstitutionNameObserver::class);
 
         $memberRegistry = $this->app->make(ResourceDefinitionRegistry::class);

@@ -31,6 +31,7 @@ use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\Typesense\IndexesPublicDiscovery;
 use App\Shared\Contracts\HasAddressRelatedEvents;
 use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonInterface;
@@ -44,7 +45,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
@@ -69,7 +69,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      * @use HasFactory<InstitutionFactory>
      * @use HasMembers<User>
      */
-    use AuditsModelChanges, HasAddresses, HasContactMethods, HasDonationChannels, HasFactory, HasLanguages, HasMembers, HasSocialProfiles, HasUuids, InteractsWithMedia, KeepsDeletedModels, ParsesPostgresTimestamps, Searchable;
+    use AuditsModelChanges, HasAddresses, HasContactMethods, HasDonationChannels, HasFactory, HasLanguages, HasMembers, HasSocialProfiles, HasUuids, IndexesPublicDiscovery, InteractsWithMedia, KeepsDeletedModels, ParsesPostgresTimestamps;
 
     #[\Override]
     public $incrementing = false;
@@ -195,6 +195,8 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function toSearchableArray(): array
     {
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
+
         if ($this->usesScoutDatabaseDriver()) {
             return $this->toScoutDatabaseSearchableArray();
         }

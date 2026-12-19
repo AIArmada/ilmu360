@@ -9,6 +9,7 @@ use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Models\Venue;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 
 /** @implements DirectorySearchAdapter<Venue> */
@@ -17,6 +18,7 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
     public function __construct(
         private readonly VenueSearchCache $cache,
         private readonly DatabaseFuzzyMatcher $fuzzyMatcher,
+        private readonly SearchEngineResolver $engineResolver,
     ) {}
 
     public function normalizedSearch(string $search): ?string
@@ -130,6 +132,38 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
             ->orderByRaw('case when lower(venues.name) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderBy('venues.name')
             ->orderBy('venues.id');
+    }
+
+    /**
+     * @return array{ids: ?list<string>, reason: 'local_selected'|'remote_selected'|'remote_error'|'remote_empty'}
+     */
+    public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
+    {
+        $gate = app(\App\Platform\Search\Typesense\DiscoverySearchGate::class);
+
+        if ($gate->applies()) {
+            $limit = $this->engineResolver->resultLimit();
+            $options = [
+                'query_by' => 'name,search_text,institution_names,facility_names,slug',
+                'filter_by' => 'status:=verified',
+                ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+            ];
+            $ids = $gate->validatedIds(
+                \App\Platform\Search\Typesense\DiscoverySurface::Venues,
+                static fn (int $perPage, int $page): array => Venue::search($normalizedSearch)
+                    ->options([...$options, 'per_page' => $perPage, 'page' => $page])
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+                Venue::makeAllSearchableQuery(),
+                $limit,
+            );
+
+            return $ids === null
+                ? ['ids' => null, 'reason' => 'local_selected']
+                : ['ids' => $ids, 'reason' => 'remote_selected'];
+        }
+
+        return ['ids' => null, 'reason' => 'local_selected'];
     }
 
     public function bustPublicSearchCache(): void

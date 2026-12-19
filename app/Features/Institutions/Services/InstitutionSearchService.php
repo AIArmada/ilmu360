@@ -46,7 +46,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
                 return $result;
             } catch (Throwable $exception) {
-                $this->engineResolver->recordRemoteFailure($admission);
+                $this->recordRemoteOutcome($admission, $exception);
                 $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception);
             }
         }
@@ -300,6 +300,30 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     public function remotePublicSearchIds(string $normalizedSearch, bool $fuzzy = false): array
     {
+        $gate = app(\App\Platform\Search\Typesense\DiscoverySearchGate::class);
+
+        if ($gate->applies()) {
+            $limit = $this->engineResolver->resultLimit();
+            $options = [
+                'query_by' => 'display_name,name,nicknames,search_text',
+                'filter_by' => 'status:=[verified,pending]',
+                ...($fuzzy ? ['prioritize_exact_match' => true] : ['num_typos' => 0]),
+            ];
+            $ids = $gate->validatedIds(
+                \App\Platform\Search\Typesense\DiscoverySurface::Institutions,
+                static fn (int $perPage, int $page): array => Institution::search($normalizedSearch)
+                    ->options([...$options, 'per_page' => $perPage, 'page' => $page])
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+                Institution::makeAllSearchableQuery(),
+                $limit,
+            );
+
+            return $ids === null
+                ? ['ids' => null, 'reason' => 'local_selected']
+                : ['ids' => $ids, 'reason' => 'remote_selected'];
+        }
+
         if (($admission = $this->engineResolver->admitRemoteSearch()) === null) {
             return ['ids' => null, 'reason' => 'local_selected'];
         }
@@ -323,7 +347,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
             return ['ids' => $ids, 'reason' => 'remote_selected'];
         } catch (Throwable $exception) {
-            $this->engineResolver->recordRemoteFailure($admission);
+            $this->recordRemoteOutcome($admission, $exception);
             $this->logScoutFallback(
                 $fuzzy ? 'Institution Scout fuzzy search failed, falling back to database fuzzy search' : 'Institution Scout public search failed, falling back to database search',
                 $exception,
@@ -381,5 +405,16 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
     public function normalizedSearch(string $search): ?string
     {
         return $this->fuzzyMatcher->normalize($search);
+    }
+
+    private function recordRemoteOutcome(string $admission, Throwable $exception): void
+    {
+        if (app(\App\Platform\Search\Typesense\TypesenseErrorClassifier::class)->isInvalidQuery($exception)) {
+            app(\App\Platform\Search\ScoutSearchEngineResolver::class)->recordRemoteInvalidQuery($admission);
+
+            return;
+        }
+
+        $this->engineResolver->recordRemoteFailure($admission);
     }
 }

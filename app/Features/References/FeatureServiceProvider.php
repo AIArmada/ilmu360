@@ -88,6 +88,10 @@ class FeatureServiceProvider extends FeatureModule
         ]);
 
         Reference::observe(ReferenceObserver::class);
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Reference::disableSearchSyncing();
+        }
+
         ReferenceContributor::observe(ReferenceContributorObserver::class);
 
         $memberRegistry = $this->app->make(ResourceDefinitionRegistry::class);

@@ -49,6 +49,10 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         }
 
         if ($driver === 'typesense') {
+            if (! config('discovery.typesense.outbox_enabled') || ! config('discovery.typesense.enabled')) {
+                return false;
+            }
+
             return $this->healthCheck->isAvailable();
         }
 
@@ -72,6 +76,23 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
     public function recordRemoteFailure(string $admission): void
     {
         $this->breaker->recordFailure($admission);
+    }
+
+    public function recordRemoteInvalidQuery(string $admission): void
+    {
+        $this->breaker->recordInvalidQuery($admission);
+    }
+
+    public function isSurfaceReady(string $surface): bool
+    {
+        if (! $this->usesTypesense() || OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
+            return false;
+        }
+
+        $surfaceEnum = Typesense\DiscoverySurface::tryFrom($surface);
+
+        return $surfaceEnum !== null
+            && app(Typesense\DiscoverySearchReadiness::class)->isReady($surfaceEnum);
     }
 
     public function resultLimit(): int

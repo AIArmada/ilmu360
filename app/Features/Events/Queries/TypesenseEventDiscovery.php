@@ -14,10 +14,14 @@ use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Models\Event;
 use App\Features\References\Api\ReferenceQueries;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Pagination\LengthAwarePaginator as BaseLengthAwarePaginator;
 use Illuminate\Support\Str;
 use Laravel\Scout\Builder as ScoutBuilder;
+use RuntimeException;
 
 class TypesenseEventDiscovery implements EventDiscoveryReader
 {
@@ -34,6 +38,14 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
     {
+        if ($this->validatedSearchApplies()) {
+            return $this->validatedHitIds(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildTextSearch($criteria->text, $criteria->filters, $criteria->sort), $fetchSize, $fetchPage),
+                $criteria->perPage,
+                $criteria->page,
+            );
+        }
+
         return $this->toHitIdsFromScoutPaginator(
             $this->buildTextSearch($criteria->text, $criteria->filters, $criteria->sort),
             $criteria->perPage,
@@ -48,6 +60,14 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
 
     public function nearbyIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
     {
+        if ($this->validatedSearchApplies()) {
+            return $this->validatedHitIds(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbySearch($criteria), $fetchSize, $fetchPage),
+                $criteria->perPage,
+                $criteria->page,
+            );
+        }
+
         return $this->toHitIdsFromScoutPaginator(
             $this->buildNearbySearch($criteria),
             $criteria->perPage,
@@ -70,6 +90,20 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
 
     public function nearbyWithQueryIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
     {
+        if ($this->validatedSearchApplies()) {
+            return $this->validatedHitIds(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbyQuerySearch(
+                    $criteria->text ?? '',
+                    $criteria->latitude ?? 0.0,
+                    $criteria->longitude ?? 0.0,
+                    (int) ($criteria->radiusKm ?? 0.0),
+                    $criteria->filters,
+                ), $fetchSize, $fetchPage),
+                $criteria->perPage,
+                $criteria->page,
+            );
+        }
+
         return $this->toHitIdsFromScoutPaginator(
             $this->buildNearbyQuerySearch(
                 $criteria->text ?? '',
@@ -94,7 +128,194 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         string $sort,
         int $page,
     ): LengthAwarePaginator {
+        if ($this->validatedSearchApplies()) {
+            return $this->validatedPaginator(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildTextSearch($query, $filters, $sort), $fetchSize, $fetchPage),
+                $perPage,
+                $page,
+            );
+        }
+
         return $this->buildTextSearch($query, $filters, $sort)->paginate($perPage, 'page', $page);
+    }
+
+    /** @param ScoutBuilder<Event> $search */
+    private function candidatePage(ScoutBuilder $search, int $size, int $page): mixed
+    {
+        return $search->model->searchableUsing()->paginate($search, $size, $page);
+    }
+
+    private function validatedSearchApplies(): bool
+    {
+        return app(\App\Platform\Search\Typesense\DiscoverySearchGate::class)->applies();
+    }
+
+    /**
+     * @param  Closure(int, int): mixed  $fetchPage
+     * @return LengthAwarePaginator<int, Event>
+     */
+    private function validatedPaginator(Closure $fetchPage, int $perPage, int $page): LengthAwarePaginator
+    {
+        $candidates = $this->validatedCandidates($fetchPage);
+        $pageIds = array_slice($candidates['ids'], ($page - 1) * $perPage, $perPage);
+        $positions = array_flip($pageIds);
+
+        $items = $pageIds === []
+            ? new EloquentCollection
+            : $this->constrainCurrentPublicState(Event::query()->whereKey($pageIds))->get()
+                ->sortBy(static fn (Event $event): int => $positions[(string) $event->getKey()] ?? PHP_INT_MAX)
+                ->values();
+
+        foreach ($items as $event) {
+            $eventId = (string) $event->getKey();
+
+            if (isset($candidates['distances'][$eventId])) {
+                $event->setAttribute('distance_km', $candidates['distances'][$eventId]);
+            }
+        }
+
+        return new BaseLengthAwarePaginator($items, $candidates['total'], $perPage, $page);
+    }
+
+    /**
+     * @param  Closure(int, int): mixed  $fetchPage
+     */
+    private function validatedHitIds(Closure $fetchPage, int $perPage, int $page): EventSearchHitIds
+    {
+        $candidates = $this->validatedCandidates($fetchPage);
+        $pageIds = array_slice($candidates['ids'], ($page - 1) * $perPage, $perPage);
+
+        return new EventSearchHitIds(
+            eventIds: $pageIds,
+            distances: array_intersect_key($candidates['distances'], array_flip($pageIds)),
+            total: $candidates['total'],
+            candidateTotal: $candidates['total'],
+        );
+    }
+
+    /**
+     * @param  Closure(int, int): mixed  $fetchPage
+     * @return array{ids: list<string>, distances: array<string, float>, total: int}
+     */
+    private function validatedCandidates(Closure $fetchPage): array
+    {
+        $limit = max(50, (int) config('discovery.search.result_limit', 250));
+        $fetchSize = min(250, $limit);
+        $maxFetches = intdiv($limit + $fetchSize - 1, $fetchSize);
+        $maxStaleRatio = (float) config('discovery.typesense.max_stale_ratio', 0.2);
+        $consumed = [];
+        $valid = [];
+        $distances = [];
+        $found = null;
+        $fetched = 0;
+        $dropped = 0;
+
+        for ($fetchNumber = 1; ; $fetchNumber++) {
+            if ($fetchNumber > $maxFetches) {
+                throw new RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            $payload = $fetchPage($fetchSize, $fetchNumber);
+
+            if (! is_array($payload) || ! is_int($payload['found'] ?? null) || ! is_array($payload['hits'] ?? null) || $payload['found'] < 0) {
+                throw new RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            $found ??= $payload['found'];
+
+            if ($payload['found'] !== $found || $found > $limit) {
+                throw new RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            $remaining = $found - count($consumed);
+
+            if ($remaining < 0 || count($payload['hits']) !== min($fetchSize, $remaining)) {
+                throw new RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            $pageRevisions = [];
+            $pageDistances = [];
+
+            foreach ($payload['hits'] as $hit) {
+                if (! is_array($hit)) {
+                    throw new RuntimeException('Typesense search results changed during pagination.');
+                }
+
+                $document = is_array($hit['document'] ?? null) ? $hit['document'] : [];
+                $id = $document['id'] ?? null;
+
+                if (! is_string($id) || ! Str::isUuid($id) || isset($consumed[$id]) || isset($pageRevisions[$id])) {
+                    throw new RuntimeException('Typesense search results changed during pagination.');
+                }
+
+                $revision = $document['document_revision'] ?? null;
+                $pageRevisions[$id] = is_string($revision) && $revision !== '' ? $revision : null;
+                $meters = $hit['geo_distance_meters']['location'] ?? null;
+
+                if (is_numeric($meters)) {
+                    $pageDistances[$id] = round(((float) $meters) / 1000.0, 3);
+                }
+            }
+
+            $pageValid = $this->validatedPageIds($pageRevisions);
+
+            foreach (array_keys($pageRevisions) as $id) {
+                $consumed[$id] = true;
+            }
+
+            $fetched += count($pageRevisions);
+            $dropped += count($pageRevisions) - count($pageValid);
+
+            foreach ($pageValid as $id) {
+                $valid[] = $id;
+
+                if (isset($pageDistances[$id])) {
+                    $distances[$id] = $pageDistances[$id];
+                }
+            }
+
+            if (count($consumed) >= $found) {
+                break;
+            }
+        }
+
+        if ($fetched >= 10 && $maxStaleRatio >= 0.0 && ($dropped / $fetched) > $maxStaleRatio) {
+            throw new RuntimeException('Typesense search results changed during pagination.');
+        }
+
+        if ($dropped > 0 && $valid === [] && $found > 0) {
+            throw new RuntimeException('Typesense search results changed during pagination.');
+        }
+
+        return [
+            'ids' => $valid,
+            'distances' => array_intersect_key($distances, array_flip($valid)),
+            'total' => count($valid),
+        ];
+    }
+
+    /**
+     * @param  array<string, ?string>  $hitRevisions
+     * @return list<string>
+     */
+    private function validatedPageIds(array $hitRevisions): array
+    {
+        if ($hitRevisions === []) {
+            return [];
+        }
+
+        $events = $this->constrainCurrentPublicState(Event::query()->useWritePdo()->whereKey(array_keys($hitRevisions)))->get();
+        $currentRevisions = app(\App\Platform\Search\Typesense\DiscoveryDocumentProvider::class)->revisionsFor($events);
+
+        $valid = [];
+
+        foreach ($hitRevisions as $id => $revision) {
+            if ($revision !== null && isset($currentRevisions[$id]) && $currentRevisions[$id] === $revision) {
+                $valid[] = $id;
+            }
+        }
+
+        return $valid;
     }
 
     /**
@@ -127,6 +348,14 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
      */
     protected function searchNearbyWithTypesense(EventDiscoveryCriteria $criteria): LengthAwarePaginator
     {
+        if ($this->validatedSearchApplies()) {
+            return $this->validatedPaginator(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbySearch($criteria), $fetchSize, $fetchPage),
+                $criteria->perPage,
+                $criteria->page,
+            );
+        }
+
         return $this->buildNearbySearch($criteria)->paginate($criteria->perPage, 'page', $criteria->page);
     }
 
@@ -165,6 +394,14 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         int $perPage,
         int $page,
     ): LengthAwarePaginator {
+        if ($this->validatedSearchApplies()) {
+            return $this->validatedPaginator(
+                fn (int $fetchSize, int $fetchPage): mixed => $this->candidatePage($this->buildNearbyQuerySearch($query, $lat, $lng, $radiusKm, $filters), $fetchSize, $fetchPage),
+                $perPage,
+                $page,
+            );
+        }
+
         return $this->buildNearbyQuerySearch($query, $lat, $lng, $radiusKm, $filters)->paginate($perPage, 'page', $page);
     }
 
@@ -233,7 +470,11 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             }
 
             if ($candidateIds === []) {
-                return new EventSearchHitIds(eventIds: [], distances: [], total: $rawPaginator->total(), candidateTotal: $rawPaginator->total());
+                if ($rawPaginator->total() === 0 && $rawItems['hits'] === []) {
+                    return new EventSearchHitIds(eventIds: [], distances: [], total: 0, candidateTotal: 0);
+                }
+
+                throw new RuntimeException('Typesense search results changed during pagination.');
             }
 
             $validIdSet = array_flip(
@@ -250,11 +491,13 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             $distances = array_intersect_key($candidateDistances, $validIdSet);
             $droppedCount = count($candidateIds) - count($eventIds);
 
+            $legacyTotal = max(0, $rawPaginator->total() - $droppedCount);
+
             return new EventSearchHitIds(
                 eventIds: $eventIds,
                 distances: $distances,
-                total: max(0, $rawPaginator->total() - $droppedCount),
-                candidateTotal: $rawPaginator->total(),
+                total: $legacyTotal,
+                candidateTotal: $legacyTotal,
             );
         }
 

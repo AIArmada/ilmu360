@@ -123,6 +123,10 @@ class FeatureServiceProvider extends FeatureModule
         PersonName::observe(PersonNameObserver::class);
         Title::observe(PersonTitleObserver::class);
         TitleAssignment::observe(PersonTitleObserver::class);
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Person::disableSearchSyncing();
+        }
+
         TitleCategory::observe(TitleCategoryObserver::class);
 
         $memberRegistry = $this->app->make(ResourceDefinitionRegistry::class);

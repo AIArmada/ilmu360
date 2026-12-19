@@ -126,6 +126,15 @@ final readonly class VenueDirectoryQuery
         ?string $polygon = null,
     ): LengthAwarePaginator {
         $base = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
+
+        if ($this->isTextOnly($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon)) {
+            $remoteIds = $this->searchService->remotePublicSearchIds($search)['ids'];
+
+            if ($remoteIds !== null) {
+                return $this->orderedRemotePaginator($remoteIds, $base, $page, $perPage, $paginationMeta);
+            }
+        }
+
         $query = $this->searchService->applyPublicSearch(clone $base, $search)
             ->orderBy('venues.name')->orderBy('venues.id');
 
@@ -155,6 +164,15 @@ final readonly class VenueDirectoryQuery
         ?string $polygon = null,
     ): LengthAwarePaginator {
         $base = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
+
+        if ($this->isTextOnly($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon)) {
+            $remoteIds = $this->searchService->remotePublicSearchIds($search, fuzzy: true)['ids'];
+
+            if ($remoteIds !== null) {
+                return $this->orderedRemotePaginator($remoteIds, $base, $page, $perPage, $paginationMeta, preserveRemoteOrder: true);
+            }
+        }
+
         $query = $this->searchService->applyPublicFuzzySearch(clone $base, $search);
 
         return DirectoryPageQuery::paginateSearch($query, $base, $page, $perPage, $paginationMeta, 'tempat', $search, $latitude === null && $longitude === null && $bounds === null && $polygon === null)
@@ -352,6 +370,61 @@ final readonly class VenueDirectoryQuery
         int $perPage,
     ): LengthAwarePaginator {
         return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'tempat')
+            ->appends($paginationMeta['query']);
+    }
+
+    /**
+     * @param  array<string, string>  $areas
+     * @param  array{west: float, south: float, east: float, north: float}|null  $bounds
+     */
+    private function isTextOnly(
+        ?string $countryId,
+        ?string $stateId,
+        array $areas,
+        ?string $venueType,
+        ?float $latitude,
+        ?float $longitude,
+        ?int $radiusKm,
+        ?array $bounds,
+        ?string $polygon,
+    ): bool {
+        return $countryId === null && $stateId === null && $areas === []
+            && ($venueType === null || $venueType === '')
+            && $latitude === null && $longitude === null && $radiusKm === null
+            && $bounds === null && ($polygon === null || $polygon === '');
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  Builder<Venue>  $base
+     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
+     * @return LengthAwarePaginator<int, Venue>
+     */
+    private function orderedRemotePaginator(
+        array $ids,
+        Builder $base,
+        int $page,
+        int $perPage,
+        array $paginationMeta,
+        bool $preserveRemoteOrder = false,
+    ): LengthAwarePaginator {
+        $eligibleQuery = (clone $base)->withoutEagerLoads()->select('venues.id')->whereIn('venues.id', $ids);
+
+        $orderedIds = $preserveRemoteOrder
+            ? array_values(array_intersect($ids, $eligibleQuery->pluck('venues.id')->map(static fn (mixed $id): string => (string) $id)->all()))
+            : $eligibleQuery->orderBy('venues.name')->orderBy('venues.id')->pluck('venues.id')
+                ->map(static fn (mixed $id): string => (string) $id)->values()->all();
+
+        $total = count($orderedIds);
+        $pageIds = array_slice($orderedIds, ($page - 1) * $perPage, $perPage);
+        $positions = array_flip($pageIds);
+
+        $items = $pageIds === []
+            ? new \Illuminate\Database\Eloquent\Collection
+            : (clone $base)->whereIn('venues.id', $pageIds)->get()
+                ->sortBy(static fn (Venue $venue): int => $positions[(string) $venue->getKey()] ?? PHP_INT_MAX)->values();
+
+        return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta)
             ->appends($paginationMeta['query']);
     }
 

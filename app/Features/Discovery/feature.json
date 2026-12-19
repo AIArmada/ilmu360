@@ -1,7 +1,10 @@
 {
     "schema": 1,
     "name": "Discovery",
-    "owns": [],
+    "owns": [
+        "table:discovery_search_outbox",
+        "table:discovery_search_alias_states"
+    ],
     "exports": [
         "EntryPoints/Http/AdminCatalogController.php",
         "EntryPoints/Http/CatalogController.php",

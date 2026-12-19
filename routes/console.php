@@ -16,6 +16,14 @@ Schedule::command('discovery:refresh-search-health')
     ->onOneServer()
     ->withoutOverlapping();
 
+Schedule::command('discovery:process-search-outbox --limit=250 --prune')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('discovery-search-outbox')
+    ->when(static fn (): bool => (bool) config('discovery.typesense.outbox_enabled', false))
+    ->onOneServer()
+    ->withoutOverlapping();
+
 Schedule::command('signals:process-inbox --limit=1000')
     ->everyMinute()
     ->timezone('UTC')

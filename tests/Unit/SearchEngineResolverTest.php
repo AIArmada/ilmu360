@@ -35,6 +35,10 @@ it('reports scout and remote availability across supported drivers', function ()
 
     config()->set('discovery.search.driver');
     config()->set('scout.driver', 'typesense');
+    expect($resolver->isRemoteEngineAvailable())->toBeFalse();
+    config(['discovery.typesense.enabled' => true]);
+    expect($resolver->isRemoteEngineAvailable())->toBeFalse();
+    config(['discovery.typesense.outbox_enabled' => true]);
     expect($resolver->usesScout())->toBeTrue()
         ->and($resolver->usesTypesense())->toBeTrue()
         ->and($resolver->isRemoteEngineAvailable())->toBeTrue();

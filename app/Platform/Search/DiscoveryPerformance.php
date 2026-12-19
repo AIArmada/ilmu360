@@ -85,7 +85,7 @@ final class DiscoveryPerformance
     }
 
     /**
-     * @param  'institusi'|'penceramah'|'rujukan'  $surface
+     * @param  'institusi'|'penceramah'|'rujukan'|'tempat'  $surface
      * @param  'direct'|'fuzzy'  $mode
      * @param  'postgresql'|'typesense'|'other_scout'  $engine
      * @param  'local_selected'|'remote_selected'|'remote_error'|'remote_empty'  $reason

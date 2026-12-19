@@ -70,7 +70,7 @@ final readonly class SearchCircuitBreaker
             }
 
             if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
-                return '';
+                return null;
             }
 
             $lock = $store->getStore()->lock(self::LOCK_KEY, 5);
@@ -101,7 +101,7 @@ final readonly class SearchCircuitBreaker
         } catch (Throwable $exception) {
             Log::warning('Search circuit admission unavailable', ['exception_type' => $exception::class]);
 
-            return '';
+            return null;
         }
     }
 
@@ -110,12 +110,17 @@ final readonly class SearchCircuitBreaker
         $this->complete($admission, false);
     }
 
+    public function recordInvalidQuery(string $admission): void
+    {
+        $this->complete($admission, true, true);
+    }
+
     public function recordSuccess(string $admission): void
     {
         $this->complete($admission, true);
     }
 
-    private function complete(string $admission, bool $success): void
+    private function complete(string $admission, bool $success, bool $invalidQuery = false): void
     {
         if ($admission === '') {
             return;
@@ -130,6 +135,7 @@ final readonly class SearchCircuitBreaker
                 if redis.call('GET', KEYS[3]) ~= ARGV[1] then return 0 end
                 local opened = redis.call('GET', KEYS[2])
                 if opened and tonumber(ARGV[2]) >= tonumber(opened) + tonumber(ARGV[3]) then return 0 end
+                if ARGV[8] == '1' and not opened then return 0 end
                 if ARGV[4] == '1' then
                   redis.call('DEL', KEYS[1], KEYS[2])
                   if opened then redis.call('SET', KEYS[3], ARGV[7]) end
@@ -155,6 +161,7 @@ final readonly class SearchCircuitBreaker
                     $this->windowSeconds(),
                     $this->failureThreshold(),
                     $candidate,
+                    $invalidQuery ? '1' : '0',
                 ]);
 
                 return;
@@ -164,7 +171,7 @@ final readonly class SearchCircuitBreaker
                 return;
             }
 
-            $store->getStore()->lock(self::LOCK_KEY, 5)->block(1, function () use ($store, $admission, $success, $candidate): void {
+            $store->getStore()->lock(self::LOCK_KEY, 5)->block(1, function () use ($store, $admission, $success, $candidate, $invalidQuery): void {
                 if ($store->get(self::GENERATION_KEY) !== $admission) {
                     return;
                 }
@@ -172,6 +179,10 @@ final readonly class SearchCircuitBreaker
                 $openedAt = $store->get(self::OPENED_AT_KEY);
                 $opened = is_numeric($openedAt);
                 if ($opened && now()->timestamp >= (int) $openedAt + $this->cooldownSeconds()) {
+                    return;
+                }
+
+                if ($invalidQuery && ! $opened) {
                     return;
                 }
 

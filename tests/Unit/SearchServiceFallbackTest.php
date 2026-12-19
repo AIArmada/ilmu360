@@ -627,35 +627,40 @@ it('uses authoritative database search for a scoped public institution query eve
 });
 
 it('passes the public status filter to typesense institution search', function () {
-    config()->set('scout.driver', 'typesense');
-
+    config([
+        'scout.driver' => 'typesense',
+        'discovery.search.driver' => 'typesense',
+        'discovery.typesense.enabled' => true,
+        'discovery.typesense.outbox_enabled' => true,
+        'discovery.cache.store' => 'array',
+    ]);
+    Illuminate\Support\Facades\Cache::store('array')->put('discovery:typesense:readiness:institutions', [
+        'ready' => true,
+        'expires_at' => now()->addMinute()->timestamp,
+    ], 60);
     $healthCheck = Mockery::mock(SearchHealthCheck::class);
     $healthCheck->shouldReceive('isAvailable')->andReturn(true);
     app()->instance(SearchHealthCheck::class, $healthCheck);
 
-    $service = new class(app(InstitutionSearchCache::class), app(SearchEngineResolver::class), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends InstitutionSearchService
-    {
-        public array $capturedOptions = [];
+    $engine = Mockery::mock(Laravel\Scout\Engines\TypesenseEngine::class)->makePartial();
+    app(Laravel\Scout\EngineManager::class)->extend('typesense', static fn (): object => $engine);
+    $capturedOptions = [];
+    $engine->shouldReceive('paginate')->once()->andReturnUsing(static function (Laravel\Scout\Builder $builder) use (&$capturedOptions): array {
+        $capturedOptions = $builder->options;
 
-        protected function searchIdsWithScout(string $search, array $options = []): array
-        {
-            $this->capturedOptions = $options;
+        return ['found' => 0, 'hits' => []];
+    });
 
-            return [];
-        }
-    };
-
+    $service = app(InstitutionSearchService::class);
     $service->applyPublicSearch(Institution::query(), 'Masjid Biru');
-
-    expect($service->capturedOptions)->toBeEmpty();
+    expect($capturedOptions)->toBeEmpty();
 
     $service->bustPublicSearchCache();
-    $service->publicSearchIds('Masjid Biru');
-
-    expect($service->capturedOptions)->toMatchArray([
-        'num_typos' => 0,
-        'filter_by' => 'status:=[verified,pending]',
-    ]);
+    expect($service->remotePublicSearchIds('Masjid Biru'))->toBe(['ids' => [], 'reason' => 'remote_selected'])
+        ->and($capturedOptions)->toMatchArray([
+            'num_typos' => 0,
+            'filter_by' => 'status:=[verified,pending]',
+        ]);
 });
 
 it('logs only exception types and aggregate routing diagnostics when remote directory searches fail', function () {

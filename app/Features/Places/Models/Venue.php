@@ -6,10 +6,13 @@ use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
+use AIArmada\Events\Data\FacilityAvailability;
+use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue as PackageVenue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Models\Event;
+use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionVenue;
@@ -17,7 +20,9 @@ use App\Features\Places\Actions\Venues\StampVenueStatusTransitionAction;
 use App\Features\Places\Api\Enums\VenueType;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
+use App\Platform\Search\Typesense\IndexesPublicDiscovery;
 use App\Shared\Contracts\HasAddressRelatedEvents;
+use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonImmutable;
 use Database\Factories\VenueFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -50,10 +55,12 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * @extends PackageVenue<Space>
  */
-class Venue extends PackageVenue implements AuditableContract, Followable, HasAddressRelatedEvents
+class Venue extends PackageVenue implements AuditableContract, Followable, HasAddressRelatedEvents, PublicSearchIndexable
 {
     /** @use HasFactory<VenueFactory> */
     use AuditsModelChanges, HasAddresses, HasContactMethods, HasFactory, HasSocialProfiles, KeepsDeletedModels;
+
+    use IndexesPublicDiscovery;
 
     #[\Override]
     protected $table = 'venues';
@@ -172,6 +179,126 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
     protected function publiclyVisible(Builder $query): void
     {
         $query->active()->where('venues.visibility', 'public');
+    }
+
+    public function shouldBeSearchable(): bool
+    {
+        $visibility = $this->getAttributes()['visibility'] ?? null;
+
+        return in_array((string) $this->status, ['verified', 'pending'], true) && is_string($visibility) && $visibility === 'public';
+    }
+
+    public function searchIndexShouldBeUpdated(): bool
+    {
+        return $this->wasRecentlyCreated || $this->wasChanged([
+            'name',
+            'slug',
+            'description',
+            'venue_type',
+            'status',
+            'visibility',
+        ]);
+    }
+
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = ['addresses.areaAssignments.area', 'facilities.facilityType', 'institutions'];
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    protected function makeAllSearchableUsing(Builder $query): Builder
+    {
+        return $query
+            ->with(self::SEARCH_INDEX_RELATIONS)
+            ->whereIn('venues.status', ['verified', 'pending'])
+            ->where('venues.visibility', 'public');
+    }
+
+    /**
+     * @param  Collection<int, self>  $models
+     * @return Collection<int, self>
+     */
+    public function makeSearchableUsing(Collection $models): Collection
+    {
+        $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
+
+        return $models;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toSearchableArray(): array
+    {
+        if ((string) config('scout.driver') === 'database') {
+            return array_filter([
+                'name' => (string) $this->name,
+                'description' => filled($this->description) ? (string) $this->description : null,
+                'slug' => (string) $this->slug,
+            ], static fn (mixed $value): bool => is_string($value) && $value !== '');
+        }
+
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
+        $address = $this->primaryAddress();
+        $updatedAt = $this->updated_at ?? now();
+        $venueType = $this->getAttributes()['venue_type'] ?? null;
+        $visibility = $this->getAttributes()['visibility'] ?? null;
+
+        $institutionNames = $this->institutions
+            ->filter(static fn (Institution $institution): bool => in_array($institution->status, InstitutionStatus::publiclyVisible(), true))
+            ->map(static fn (Institution $institution): string => $institution->name)
+            ->values()
+            ->all();
+
+        $facilityNames = $this->facilities
+            ->filter(static function (VenueFacility $facility): bool {
+                if ($facility->availability !== FacilityAvailability::Available || $facility->visibility !== 'public') {
+                    return false;
+                }
+
+                $facilityType = $facility->getRelationValue('facilityType');
+
+                return $facilityType instanceof FacilityType && $facilityType->is_active;
+            })
+            ->map(static function (VenueFacility $facility): string {
+                $facilityType = $facility->getRelationValue('facilityType');
+
+                return $facilityType instanceof FacilityType
+                    ? (string) ($facilityType->getAttribute('name') ?? '')
+                    : '';
+            })
+            ->filter(static fn (string $name): bool => $name !== '')
+            ->values()
+            ->all();
+
+        $description = filled($this->description) ? trim(strip_tags((string) $this->description)) : null;
+        $searchText = trim(implode(' ', array_filter([
+            (string) $this->name,
+            $description ?? '',
+            (string) (data_get($address, 'city') ?? ''),
+            (string) (data_get($address, 'state') ?? ''),
+            implode(' ', $institutionNames),
+            implode(' ', $facilityNames),
+        ])));
+
+        return [
+            'id' => (string) $this->getKey(),
+            'name' => (string) $this->name,
+            'slug' => (string) $this->slug,
+            'description' => $description !== '' ? $description : null,
+            'venue_type' => is_string($venueType) && $venueType !== '' ? $venueType : null,
+            'status' => (string) $this->status,
+            'visibility' => is_string($visibility) ? $visibility : '',
+            'search_text' => $searchText,
+            'institution_names' => $institutionNames,
+            'facility_names' => $facilityNames,
+            'country_code' => data_get($address, 'country_code'),
+            'city' => data_get($address, 'city'),
+            'state' => data_get($address, 'state'),
+            'postcode' => data_get($address, 'postcode'),
+            'updated_at' => $updatedAt->timestamp,
+        ];
     }
 
     public function followableName(): string

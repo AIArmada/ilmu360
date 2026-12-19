@@ -232,6 +232,7 @@ use App\Platform\Mcp\McpSurfaceRegistry;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Telemetry\ProductSignalsClientContext;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
@@ -458,6 +459,10 @@ class FeatureServiceProvider extends FeatureModule
         EventOccurrence::observe(EventOccurrenceObserver::class);
         EventOccurrence::observe(EventOccurrenceFeaturedObserver::class);
         EventTimeExpression::observe(EventTimeExpressionObserver::class);
+        if ((bool) config('discovery.typesense.outbox_enabled', false)) {
+            Event::disableSearchSyncing();
+        }
+
         EventTaxonomy::observe(EventTaxonomyObserver::class);
 
         $registry = $this->app->make(ResourceDefinitionRegistry::class);
