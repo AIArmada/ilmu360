@@ -103,6 +103,9 @@ class EventController extends Controller
         'persons',
     ];
 
+    /**
+     * List events with filtering, sorting, and includes.
+     */
     #[QueryParameter('fields', 'Optional comma-separated top-level list fields to return. Supported fields include event_categories.', required: false, type: 'string', infer: false, example: 'id,title,starts_at,starts_at_local,location,card_image_url')]
     public function index(Request $request): JsonResponse
     {
