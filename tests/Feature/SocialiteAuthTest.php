@@ -230,9 +230,6 @@ it('verifies an existing user when signing in through an existing google social 
 });
 
 it('loads the livewire runtime on the login page so toasts and alpine widgets render', function () {
-    // The auth layout once shipped only @livewireScriptConfig (config JSON,
-    // no runtime), which left every Alpine-driven widget on /login dead —
-    // including the error toasts OAuth failures flash.
     $this->get(route('login'))
         ->assertOk()
         ->assertSee('livewire.js', false);

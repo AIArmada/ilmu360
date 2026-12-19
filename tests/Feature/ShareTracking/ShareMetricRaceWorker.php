@@ -3,10 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-// Permanent race worker for ShareMetricRaceTest. Executed only as a
-// ...`); returns immediately when merely included, so test runners and
-// autoloaders never execute it.
-
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
@@ -41,9 +37,6 @@ $database = (string) ($options['database'] ?? '');
 $mode = (string) ($options['mode'] ?? '');
 $readyDir = (string) ($options['ready-dir'] ?? '');
 $slot = (int) ($options['slot'] ?? 0);
-
-// Same guards as the WP1/WP2 harnesses: private Unix socket fixtures only,
-// worker-namespaced databases only.
 
 if (preg_match('/^share_rewards_test_[a-z0-9_]{1,43}$/', $database) !== 1) {
     $fail('Refusing a database outside the isolated worker namespace.');
@@ -80,10 +73,7 @@ $workerConfig = RealDriverFixture::connectionConfig($database);
 
 config(['database.connections.smr_race_worker' => $workerConfig]);
 config(['database.default' => 'smr_race_worker']);
-// Same URL base as the parent test process so canonical destinations match.
 config(['app.url' => (string) ($options['app-url'] ?? config('app.url'))]);
-// The worker is a bare console process outside phpunit.xml: pin the same
-// non-persistent testing stores so no stray table is ever required.
 config([
     'cache.default' => 'array',
     'queue.default' => 'sync',
@@ -92,9 +82,6 @@ config([
 ]);
 DB::purge('smr_race_worker');
 
-// The bare worker boots outside phpunit: pin the same global null owner
-// context the test process sets in Pest.php, so owner-scoped reads
-// (reward evaluation listeners included) behave identically.
 OwnerContext::setForRequest(null);
 
 try {
@@ -105,10 +92,6 @@ try {
     $fail('Worker database fixture is not reachable: '.$exception->getMessage());
 }
 
-// Deterministic start barrier: both workers arrive before either calls
-// the service, so the two requests genuinely overlap. Bounded wait with
-// an explicit failure; the race proof itself is the asserted end state,
-// never timing.
 $peer = $slot === 0 ? 1 : 0;
 
 file_put_contents($readyDir.'/ready-'.$slot, (string) getmypid());

@@ -126,7 +126,6 @@ it('persists guest contacts privately with NONE admission and a single UTC occur
 
     $occurrences = EventOccurrence::query()->where('event_id', $event->getKey())->get();
 
-    // 20:00 Asia/Kuala_Lumpur is 12:00 UTC on the same calendar day.
     expect($occurrences)->toHaveCount(1)
         ->and($occurrences->sole()->ends_at)->toBeNull()
         ->and($occurrences->sole()->starts_at->setTimezone('UTC')->format('Y-m-d H:i'))->toBe($eventDate.' 12:00');
@@ -288,8 +287,6 @@ it('does not let an ordinary member auto-approve verify pending related records'
 
     $institution->members()->syncWithoutDetaching([$user->id]);
 
-    // The member can see the pending person through membership of the
-    // submitting institution? No: pending entities stay untouched.
     setSubmitEventFormState(
         Livewire::withQueryParams(['institution' => $institution->id])->actingAs($user)->test(Create::class),
         submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
@@ -393,7 +390,6 @@ it('preserves private visibility and other scopes when syncing event key people'
 
     expect(EventInvolvement::query()->where('event_session_id', $session->getKey())->count())->toBe(1);
 
-    // Re-syncing the event scope must not touch the session scope.
     $replacement = Person::factory()->create(['status' => 'verified']);
 
     app(SyncEventKeyPeopleAction::class)->syncEvent($event, [$replacement->getKey()]);

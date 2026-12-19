@@ -20,9 +20,7 @@ require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        // Set locale to English for tests
         app()->setLocale('en');
-        // Get an actual state for filtering
         $this->state = ensureMalaysiaStateForTests();
     });
 
@@ -499,8 +497,6 @@ describe('Event Search Filters', function () {
 
         Livewire::withCookie('user_timezone', 'Asia/Jakarta')
             ->test(Index::class)
-            // A Jakarta timezone must not drag the scope to Indonesia; the
-            // country comes from the edge geo header or the app fallback only.
             ->assertSet('country_id', (string) $malaysia->getKey())
             ->assertSet('state_id', null);
 

@@ -24,11 +24,6 @@ use AIArmada\Rewards\Support\RewardPresetBuilders;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Own ledger fixture loader: builds versioned active programs, enrollments,
- * and scripted source facts through the real core actions. FIXTURE facts
- * only — never presented as source integration.
- */
 final class RewardLedgerFixtures
 {
     /**
@@ -66,9 +61,6 @@ final class RewardLedgerFixtures
     }
 
     /**
-     * Seeds a draft program plus its first published version (effective ==
-     * published for deterministic fixtures).
-     *
      * @param  array<string, mixed>  $ruleOverrides  Section => [key => value] merges.
      * @return array{0: RewardProgram, 1: RewardProgramVersion}
      */
@@ -111,8 +103,6 @@ final class RewardLedgerFixtures
     }
 
     /**
-     * Seeds a versioned program driven to active, plus an enrolled member.
-     *
      * @return array{0: RewardProgram, 1: RewardProgramVersion, 2: RewardEnrollment, 3: string}
      */
     public static function seedActiveEnrolled(
@@ -140,10 +130,6 @@ final class RewardLedgerFixtures
         return [$program->refresh(), $version, $enrollment, $memberId];
     }
 
-    /**
-     * A clean scripted source fact (FIXTURE): attributed claimed checkin,
-     * staff-verified, sharer-bound to the recipient.
-     */
     public static function fact(
         string $sourceBusinessKey,
         string $recipientId,
@@ -202,11 +188,6 @@ final class RewardLedgerFixtures
     }
 
     /**
-     * Coherent frozen snapshots for a factory-built ordinary award, mirroring
-     * the exact shapes live evaluation freezes. Lets transition tests isolate
-     * one broken dimension (amount, expiry) while the qualification gates see
-     * coherent provenance.
-     *
      * @return array{policy: array<string, mixed>, consent: array<string, mixed>, source: array<string, mixed>}
      */
     public static function frozenAwardSnapshots(
@@ -237,12 +218,6 @@ final class RewardLedgerFixtures
         ];
     }
 
-    /**
-     * Test-only operational setup: marks a money/benefit program active so
-     * held-candidate evaluation paths can be exercised. Production activation
-     * of such programs stays blocked until the WP6 finance scope lands; this
-     * bypasses only the lifecycle gate, never the evaluation gates.
-     */
     public static function forceActive(RewardProgram $program): RewardProgram
     {
         $now = CarbonImmutable::parse('2026-06-05T00:00:00Z');

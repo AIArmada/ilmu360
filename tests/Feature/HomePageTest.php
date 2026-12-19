@@ -103,7 +103,6 @@ it('links every homepage interval to canonical event search parameters with even
 });
 
 it('loads the stats component', function () {
-    // Create some test data
     Event::factory()->count(5)->create(['status' => 'approved']);
     Person::factory()->count(3)->create();
     Institution::factory()->count(2)->create();

@@ -26,9 +26,7 @@ require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        // Set locale to English for tests
         app()->setLocale('en');
-        // Get an actual state for filtering
         $this->state = ensureMalaysiaStateForTests();
     });
 

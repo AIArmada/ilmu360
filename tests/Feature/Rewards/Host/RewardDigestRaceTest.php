@@ -199,15 +199,6 @@ function digestRaceWorkersExited(array $a, array $b): void
 }
 
 /**
- * Seeds an active points program, a REAL user member with explicit daily
- * digest preferences, and an Approved award on the worker connection;
- * approval auto-plans the gratitude slot. The genuine approval-time plan
- * (daily, decided 06-16, due 06-17) is already past when the raced
- * dispatch runs at 06-23, so dispatch/cancel races have live material
- * without touching the frozen plan fields. Explicit prefs also sync
- * the real email destination, so races prove both mail and inbox
- * channels.
- *
  * @return array{0: User, 1: RewardDigestSlot}
  */
 function digestRaceDueSlot(string $prefix, string $source): array
@@ -233,8 +224,6 @@ function digestRaceDueSlot(string $prefix, string $source): array
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact($source, $memberId));
 
-    // Evaluated and approved at the same instant the raced workers plan
-    // from, so the pre-existing awards section shares their ceiling day.
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
         (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
@@ -252,9 +241,6 @@ function digestRaceDueSlot(string $prefix, string $source): array
         ->where('recipient_id', $memberId)
         ->firstOrFail();
 
-    // The raced dispatch/cancel claims need a genuinely due slot. The
-    // approval-time plan is immutable, so assert the real planned due
-    // date instead of rewriting it.
     Assert::assertTrue(
         $slot->due_at->lte(CarbonImmutable::parse('2026-06-23T08:00:00Z')),
         'Approval-time gratitude plan must be genuinely due before raced dispatch now.'
@@ -299,13 +285,6 @@ function digestRaceFileCount(string $path): int
     return is_array($lines) ? count($lines) : 0;
 }
 
-/**
- * Coherence after a raced dispatch/cancel: the approved award still stands,
- * so cancellation can never close the slot — the race settles SENT
- * (dispatch won outright) or PLANNED (cancel won and recalculated with
- * material remaining). Either way nothing sends twice and nothing settled
- * is resurrected; a PLANNED slot redrives to exactly-once SENT.
- */
 function digestRaceAssertDispatchCancelCoherent(string $memberId): void
 {
     $slot = RewardDigestSlot::query()
@@ -337,8 +316,6 @@ function digestRaceAssertDispatchCancelCoherent(string $memberId): void
 
     $inboxCount = NotificationInbox::query()->where('recipient_id', $memberId)->count();
 
-    // A single claim wins, so at most one transport exists; the approved
-    // award keeps cancellation from ever closing the slot.
     expect(count($commIds))->toBeLessThanOrEqual(1)
         ->and($slot->status)->not->toBe(RewardDigestSlot::STATUS_CANCELLED);
 
@@ -353,7 +330,6 @@ function digestRaceAssertDispatchCancelCoherent(string $memberId): void
         ->and($sentCount())->toBe(0)
         ->and($inboxCount)->toBe(0);
 
-    // The pending slot redrives to exactly one delivery per channel.
     DispatchDueRewardDigestsAction::run(50, CarbonImmutable::parse('2026-06-23T09:00:00Z'));
 
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENT)
@@ -379,10 +355,6 @@ it("sends a due digest exactly once under a raced double dispatch on {$digestLab
         $cancelled = (int) ($first['outcome']['cancelled'] ?? 0) + (int) ($second['outcome']['cancelled'] ?? 0);
         $skipped = (int) ($first['outcome']['skipped'] ?? 0) + (int) ($second['outcome']['skipped'] ?? 0);
 
-        // One claim wins; its sync transport sends inline, so exactly
-        // one reconcile settles the slot. The loser always skips the
-        // lost claim; its reconcile scan may or may not observe the
-        // slot mid-send, so skipped is 1 or 2 — never 0, never 3.
         expect($dispatched)->toBe(1)
             ->and($reconciled)->toBe(1)
             ->and($cancelled)->toBe(0)
@@ -409,8 +381,6 @@ it("converges concurrent same-category plans into one slot on {$digestLabel}", f
     try {
         [$user] = digestRaceDueSlot('dg-plan', 'dg-plan-source-1');
 
-        // Both workers re-plan the same won day from scratch: the
-        // insert race must merge, never duplicate.
         RewardDigestSlot::query()->delete();
 
         $decided = '2026-06-16T00:00:00Z';

@@ -43,7 +43,6 @@ it('maps Friday prayers to the Dhuhr anchor', function () {
 
     $anchor = app(ResolvePrayerAnchorAction::class)->handle(anchorQuery(), PrayerReference::FridayPrayer);
 
-    // Dhuhr fixture anchor is 13:02 MYT.
     expect($anchor['clock'])->toBe('13:02');
 });
 
@@ -151,7 +150,6 @@ it('resolves global anchors from warm daily cache in the query timezone', functi
 
     $anchor = app(ResolvePrayerAnchorAction::class)->handle(globalQuery(), PrayerReference::Maghrib);
 
-    // Seeded DTO maghrib is 11:02 UTC → 18:02 Jakarta.
     expect($anchor['clock'])->toBe('18:02')
         ->and($anchor['source'])->toBe('ummah:MuslimWorldLeague/Shafi')
         ->and($anchor['stale'])->toBeFalse();
@@ -200,12 +198,10 @@ it('agrees between live preview and cache-only reads when clock-only isha rolls 
 
     $cache = app(PrayerTimesCache::class);
 
-    // Live preview rejects both malformed rows instead of serving them.
     expect(app(ResolvePrayerAnchorAction::class)->handle(globalQuery(), PrayerReference::Isha, true))->toBeNull();
 
     Bus::assertDispatchedAfterResponse(RefreshPrayerTimes::class);
 
-    // Nothing cacheable was stored: cache-only submission agrees.
     $query = globalQuery();
 
     expect($cache->getDaily('ummah', $cache->dailyCell($query, app(UmmahPrayerProvider::class)), '2026-10-15'))->toBeNull()
@@ -285,7 +281,6 @@ it('falls through to Aladhan daily times when zoned monthly providers fail', fun
         ->and($anchor['source'])->toBe('aladhan:17/Shafi')
         ->and($anchor['stale'])->toBeFalse();
 
-    // Ummah's failed live day re-queues; the served month dispatches nothing.
     Bus::assertDispatchedAfterResponse(
         RefreshPrayerTimes::class,
         fn (RefreshPrayerTimes $job): bool => $job->kind === 'daily'
@@ -296,7 +291,6 @@ it('falls through to Aladhan daily times when zoned monthly providers fail', fun
         fn (RefreshPrayerTimes $job): bool => $job->kind === 'zone-month'
     );
 
-    // The fallthrough warms the daily cell: a cache-only resolve serves it.
     $again = app(ResolvePrayerAnchorAction::class)->handle(anchorQuery(), PrayerReference::Maghrib);
 
     expect($again['clock'])->toBe('19:05')
@@ -313,15 +307,12 @@ it('serves stale data on live failure while respecting negative markers', functi
     $cache = app(PrayerTimesCache::class);
     $cell = 'ID:Asia/Jakarta:aladhan:3:Shafi:-6.20:106.80';
 
-    // Aladhan is marked failed but retains stale coverage: live and refresh
-    // must skip it while stale still serves.
     $cache->putDaily('aladhan', $cell, '2026-10-15', prayerCacheDto('2026-10-15', 'aladhan:3/Shafi'));
     $cache->forget($cache->dailyKey('aladhan', $cell, '2026-10-15'));
     $cache->putNegative($cache->dailyKey('aladhan', $cell, '2026-10-15'));
 
     $anchor = app(ResolvePrayerAnchorAction::class)->handle(globalQuery(), PrayerReference::Maghrib, true);
 
-    // Fixture maghrib 11:02 UTC renders 18:02 in Jakarta.
     expect($anchor['clock'])->toBe('18:02')
         ->and($anchor['source'])->toBe('aladhan:3/Shafi')
         ->and($anchor['stale'])->toBeTrue();
@@ -347,15 +338,12 @@ it('separates daily cells by country and effective calculation settings', functi
 
     $action = app(ResolvePrayerAnchorAction::class);
 
-    // Same identity: hit. Fixture maghrib 11:02 UTC renders 18:02 Jakarta.
     $same = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, 'MuslimWorldLeague', 'Shafi');
     expect($action->handle($same, PrayerReference::Maghrib)['clock'])->toBe('18:02');
 
-    // Different method, same coords: miss, never a cross-read.
     $method = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, 'ISNA', 'Shafi');
     expect($action->handle($method, PrayerReference::Maghrib))->toBeNull();
 
-    // Different country, same coords and settings: miss.
     $country = new PrayerQuery('MY', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, 'MuslimWorldLeague', 'Shafi');
     expect($action->handle($country, PrayerReference::Maghrib))->toBeNull();
 
@@ -370,7 +358,6 @@ it('prefers warm daily data over live fallback on zoned lookups', function () {
         'api.aladhan.com/*' => Http::response(zonedAladhanDayPayload()),
     ]);
 
-    // Warm Ummah daily cell for the zoned query coords + effective settings.
     app(PrayerTimesCache::class)->putDaily(
         'ummah',
         'MY:Asia/Kuala_Lumpur:ummah:malaysia:Shafi:3.14:101.69',
@@ -385,7 +372,6 @@ it('prefers warm daily data over live fallback on zoned lookups', function () {
 
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'api.aladhan.com'));
 
-    // Cache-only submission reads the identical entry: preview/submit parity.
     $cold = app(ResolvePrayerAnchorAction::class)->handle(anchorQuery(), PrayerReference::Maghrib);
 
     expect($cold)->toBe($live);
@@ -404,10 +390,8 @@ it('misses cached Aladhan days when only its configured method changes', functio
 
     $action = app(ResolvePrayerAnchorAction::class);
 
-    // Control: default method 3 hits.
     expect($action->handle(globalQuery(), PrayerReference::Maghrib)['clock'])->toBe('18:02');
 
-    // Only the numeric method changes: the old entry must not serve.
     config(['prayer.methods.default.aladhan' => 4]);
 
     expect($action->handle(globalQuery(), PrayerReference::Maghrib))->toBeNull();
@@ -420,7 +404,6 @@ it('falls back to stale instead of serving a wrong-day fresh row', function () {
     Http::fake();
     $cache = app(PrayerTimesCache::class);
 
-    // Fresh layer holds a pre-validation row: date D, maghrib on D-1.
     $base = prayerCacheDto('2026-10-15');
     $times = $base->timesUtc;
     $times['maghrib'] = CarbonImmutable::parse('2026-10-14 11:02:00', 'UTC');
@@ -433,7 +416,6 @@ it('falls back to stale instead of serving a wrong-day fresh row', function () {
         zoneOrCell: $base->zoneOrCell,
     )], 'MY');
 
-    // Stale layer holds a valid row with a distinguishable anchor.
     $valid = prayerCacheDto('2026-10-15');
     $validTimes = $valid->timesUtc;
     $validTimes['maghrib'] = CarbonImmutable::parse('2026-10-15 11:12:00', 'UTC');
@@ -453,7 +435,6 @@ it('falls back to stale instead of serving a wrong-day fresh row', function () {
 
     $anchor = app(ResolvePrayerAnchorAction::class)->handle(anchorQuery(), PrayerReference::Maghrib);
 
-    // The invalid instant never serves: stale answers, refresh heals.
     expect($anchor['clock'])->toBe('19:12')
         ->and($anchor['stale'])->toBeTrue();
 

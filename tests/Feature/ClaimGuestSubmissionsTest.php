@@ -155,7 +155,6 @@ it('claims when the email address is verified', function () {
     $user = User::factory()->unverified()->create(['email' => 'claimer@example.com']);
     $submission = createGuestEventSubmissionForClaim('claimer@example.com');
 
-    // Bind a session so the listener notice has somewhere to flash.
     $this->get(route('home'))->assertOk();
 
     $user->markEmailAsVerified();

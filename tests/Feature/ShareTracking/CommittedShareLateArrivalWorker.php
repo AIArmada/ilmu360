@@ -2,15 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent ordered-recovery worker for the committed-share late-arrival
-// proof. Executed only as a standalone OS process
-// (`php CommittedShareLateArrivalWorker.php --database=... ...`); returns
-// immediately when merely included, so test runners and autoloaders
-// never execute it. Recovers ONE delayed outbound share through the
-// REAL inbox worker on the isolated worker database, proving the
-// late signal commits from an independent process/connection after
-// the cursor already advanced elsewhere.
-
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -39,9 +30,6 @@ $fail = static function (string $message, int $exit = 1): never {
 
 $database = (string) ($options['database'] ?? '');
 $touchpointId = (string) ($options['touchpoint-id'] ?? '');
-
-// Same guards as the WP1/WP2 harnesses: loopback isolated fixtures only,
-// worker-namespaced databases only.
 
 if (preg_match('/^share_rewards_test_[a-z0-9_]{1,43}$/', $database) !== 1) {
     $fail('Refusing a database outside the isolated worker namespace.');

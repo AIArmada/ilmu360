@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for Wp1RealDriverCollisionTest. Executed only as a
-// standalone OS process (`php Wp1RaceWorker.php --database=... ...`); returns
-// immediately when merely included, so test runners and autoloaders never
-// execute it.
-
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
@@ -63,10 +58,7 @@ $workerConfig = RealDriverFixture::connectionConfig($database);
 
 config(['database.connections.wp1_race_worker' => $workerConfig]);
 config(['database.default' => 'wp1_race_worker']);
-// Same URL base as the parent test process so canonical destinations match.
 config(['app.url' => (string) ($options['app-url'] ?? config('app.url'))]);
-// The worker is a bare console process outside phpunit.xml: pin the same
-// non-persistent testing stores so no stray table is ever required.
 config([
     'cache.default' => 'array',
     'queue.default' => 'sync',
@@ -82,10 +74,6 @@ try {
     $fail('Worker database fixture is not reachable: '.$exception->getMessage());
 }
 
-// Deterministic start barrier: both workers arrive before either calls
-// the service, so the two creator requests genuinely overlap. Bounded
-// wait with an explicit failure; the race proof itself is the asserted
-// end state (one winner, no duplicate), never timing.
 $peer = $slot === 0 ? 1 : 0;
 
 file_put_contents($readyDir.'/ready-'.$slot, (string) getmypid());

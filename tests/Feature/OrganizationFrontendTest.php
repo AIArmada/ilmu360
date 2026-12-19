@@ -253,7 +253,6 @@ it('keeps v1 organization ticketing general-admission-only', function (): void {
         ->set('form.pricing_mode', 'paid')
         ->set('form.tickets.0.price', '25.00')
         ->set('form.tickets.0.quota', '20')
-        // This simulates stale or tampered state. V1 must normalize it away.
         ->set('form.tickets.0.seating_mode', 'assigned')
         ->set('form.seating.mode', 'assigned')
         ->set('form.seating.sections.0.capacity', '20')

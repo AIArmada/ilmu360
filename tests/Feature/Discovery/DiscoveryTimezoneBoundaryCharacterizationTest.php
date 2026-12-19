@@ -14,16 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
-/**
- * D0 characterization: pin the time model used by discovery after the D1a
- * listing rulings.
- *
- * - Date-range filters (`starts_after` / `starts_before`) parse the submitted
- *   calendar date in the viewer timezone and convert it to UTC boundaries.
- * - Past/upcoming splits classify the absolute end instant: an event stays
- *   upcoming while `ends_at` (falling back to `starts_at`) has not passed,
- *   and becomes past once that instant has passed.
- */
 beforeEach(function (): void {
     app(VisitorCountryResolver::class)->forget();
 });
@@ -50,12 +40,9 @@ it('converts viewer-local date filters to UTC boundaries around midnight', funct
 
     $request = Request::create('/', 'GET', [], ['user_timezone' => 'Asia/Kuala_Lumpur']);
 
-    // The viewer is already on 2026-04-17 (00:30 MYT) while the server clock
-    // is still on 2026-04-16 (16:30 UTC).
     expect(now()->toDateString())->toBe('2026-04-16')
         ->and(UserDateTimeFormatter::userNow($request)->toDateString())->toBe('2026-04-17');
 
-    // 2026-04-17 in Asia/Kuala_Lumpur starts at 2026-04-16 16:00 UTC.
     expect(UserDateTimeFormatter::parseUserDateToUtc('2026-04-17', request: $request)?->format('Y-m-d H:i'))
         ->toBe('2026-04-16 16:00');
 
@@ -81,9 +68,6 @@ it('splits past and upcoming by the event end instant after the viewer crosses m
 
     $institution = Institution::factory()->create(['status' => 'verified']);
 
-    // Both starts are on 2026-04-17 in the viewer timezone while the server
-    // clock is 2026-04-16 16:30 UTC. The ongoing event ends at 16:45 UTC and
-    // stays upcoming; the earlier event ended at 16:10 UTC and is past.
     d0TimezoneEvent('D0 Tz Ongoing', '2026-04-16 16:15:00', $institution->getKey(), endsAtUtc: '2026-04-16 16:45:00');
     d0TimezoneEvent('D0 Tz Ended', '2026-04-16 16:05:00', $institution->getKey(), endsAtUtc: '2026-04-16 16:10:00');
 
@@ -102,8 +86,6 @@ it('splits past and upcoming by the event end instant after the viewer crosses m
     expect($upcoming)->toBe(['D0 Tz Ongoing'])
         ->and($past)->toBe(['D0 Tz Ended']);
 
-    // The local-date filter for "today" (2026-04-17) still includes both
-    // events; only the past/upcoming split separates them by end instant.
     $component->set('customStartDate', '2026-04-17')
         ->set('customEndDate', '2026-04-17')
         ->call('applyCustomDateRange');

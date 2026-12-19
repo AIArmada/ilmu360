@@ -37,7 +37,6 @@ test('base prayer time options are visible without date selected', function () {
 });
 
 test('selepas jumaat appears on friday', function () {
-    // Feb 6, 2026 is a Friday
     assertSubmitEventPrayerOptions(
         Livewire::test(Create::class)->set('data.event_date', '2026-02-06'),
         [EventPrayerTime::SebelumJumaat, EventPrayerTime::SelepasJumaat],
@@ -45,7 +44,6 @@ test('selepas jumaat appears on friday', function () {
 });
 
 test('selepas jumaat does not appear on non-friday', function () {
-    // Feb 5, 2026 is a Thursday
     assertSubmitEventPrayerOptions(
         Livewire::test(Create::class)->set('data.event_date', '2026-02-05'),
         [],
@@ -54,7 +52,6 @@ test('selepas jumaat does not appear on non-friday', function () {
 });
 
 test('selepas tarawih appears during ramadhan', function () {
-    // Feb 25, 2026 is during Ramadhan (Feb 18 - Mar 19, 2026)
     assertSubmitEventPrayerOptions(
         Livewire::test(Create::class)->set('data.event_date', '2026-02-25'),
         [EventPrayerTime::SebelumMaghrib, EventPrayerTime::SelepasTarawih],
@@ -62,7 +59,6 @@ test('selepas tarawih appears during ramadhan', function () {
 });
 
 test('selepas tarawih does not appear outside ramadhan', function () {
-    // Apr 1, 2026 is after Ramadhan
     assertSubmitEventPrayerOptions(
         Livewire::test(Create::class)->set('data.event_date', '2026-04-01'),
         [EventPrayerTime::SebelumMaghrib],
@@ -71,7 +67,6 @@ test('selepas tarawih does not appear outside ramadhan', function () {
 });
 
 test('both selepas jumaat and tarawih appear on friday during ramadhan', function () {
-    // Feb 27, 2026 is a Friday during Ramadhan
     assertSubmitEventPrayerOptions(
         Livewire::test(Create::class)->set('data.event_date', '2026-02-27'),
         [EventPrayerTime::SelepasJumaat, EventPrayerTime::SelepasTarawih],

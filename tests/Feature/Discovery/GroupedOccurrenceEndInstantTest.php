@@ -12,11 +12,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
-/**
- * D1c: grouped public submissions project one parent over many occurrences.
- * Their end instant must follow the latest eligible occurrence end so an
- * ongoing grouped majlis stays upcoming instead of falling out of both scopes.
- */
 beforeEach(function (): void {
     $this->travelTo(Carbon::parse('2026-04-16 16:30:00', 'UTC'));
 });

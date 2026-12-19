@@ -49,8 +49,6 @@ beforeEach(function () {
 
     $this->seed(EventRoleSeeder::class);
 
-    // Seed the canonical category catalog before any Event factory warms the
-    // per-request category cache; factories must never see an empty catalog.
     eventCategoryId('kuliah_ceramah');
 
     $this->domainTag = submitEventTerm('domain');
@@ -154,13 +152,11 @@ it('leaves the parent untouched while linking the session canonically', function
         ->and($submission->target_type)->toBeNull()
         ->and($submission->target_id)->toBeNull();
 
-    // Parent graph is byte-identical: organizer, people, status, media.
     expect(EventInvolvement::query()->where('event_id', $event->getKey())->whereNull('event_session_id')->pluck('id')->all())
         ->toEqualCanonicalizing($parentInvolvementIds)
         ->and((string) $event->fresh()->status)->toBe('approved')
         ->and($event->fresh()->media()->count())->toBe(0);
 
-    // The session owns its own key people, languages, and classifications.
     expect(EventInvolvement::query()->where('event_session_id', $session->getKey())->count())->toBeGreaterThan(0)
         ->and($session->languages()->count())->toBeGreaterThan(0)
         ->and($session->classifications()->count())->toBeGreaterThan(0);
@@ -439,8 +435,6 @@ it('keeps no guest contacts for authenticated member session submits', function 
     $venue = Venue::factory()->create(['status' => 'verified']);
     $event = submitSessionContainer($owner, $organizer);
 
-    // A guest cannot pass the container update policy, so the member owner
-    // submits while guest contact fields travel with the payload.
     $result = app(SubmitEventRequestHandler::class)->handle(
         state: submitSessionPayload($this->domainTag, $this->disciplineTag, [
             'primary_organizer_id' => $organizer->getKey(),
@@ -457,8 +451,6 @@ it('keeps no guest contacts for authenticated member session submits', function 
 
     $submission = $result['submission']->fresh();
 
-    // Member submitters keep no guest contacts; the parent never gains
-    // guest fields either way.
     $parentAttributes = array_keys($event->fresh()->getAttributes());
 
     expect($submission->contactMethods()->count())->toBe(0)
@@ -817,7 +809,6 @@ it('retains the original prayer date on midnight-rolled session submissions', fu
     $eventDate = now()->addDays(6)->format('Y-m-d');
     $yearMonth = substr($eventDate, 0, 7);
 
-    // Isha 23:58 KL + 5 rolls the start past midnight.
     $base = prayerCacheDto($eventDate);
     $times = $base->timesUtc;
     $times['isha'] = CarbonImmutable::parse($eventDate.' 15:58:00', 'UTC');

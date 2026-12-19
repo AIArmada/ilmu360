@@ -7,10 +7,6 @@ namespace Tests\Feature\Rewards\Host\Support;
 use PHPUnit\Framework\Assert;
 use Tests\Support\RealDriverFixture;
 
-/**
- * Builds the finance-worker schema from current original migrations. The
- * shared real-driver fixture owns server and connection lifecycle.
- */
 final class RewardFinanceWorkerDb
 {
     public const string WORKER_CONNECTION = 'rewards_finance_worker';
@@ -24,27 +20,10 @@ final class RewardFinanceWorkerDb
         );
     }
 
-    /**
-     * Runs the actual migrations against the worker connection. Fails
-     * loudly unless exactly the thirty-three rewards package files, one users,
-     * and three voucher files run. Users + vouchers back the coupon
-     * issuance/usage races; plain-UUID columns keep every file
-     * standalone with no cross-table constraint. The communications
-     * subset is the nine tables the raced rewards boundary actually
-     * touches (dispatch, guarded channels with the external-mail
-     * attempt boundary, cancel, reconcile, and
-     * preference/destination/suppression resolution); batch/thread/event/
-     * template/attachment/reference/tracking tables are
-     * never read or written on this path.
-     */
     public static function migrateWorkerDatabase(): void
     {
         $rewards = glob(base_path('vendor/aiarmada/rewards/database/migrations/2001_07_01_*_create_reward_*.php'));
         $users = glob(database_path('migrations/0001_01_01_000000_create_users_table.php'));
-        // Award approval plans the real gratitude digest and digest races
-        // send through the real transport, so the touched ORIGINAL
-        // communications package tables and delivery-slot tables ride
-        // along unmodified.
         $comms = [];
 
         foreach (['03', '04', '05', '06', '07', '11', '12', '16', '17'] as $sequence) {

@@ -19,11 +19,6 @@ use Symfony\Component\Process\Process;
 use Tests\Support\RealDriverFixture;
 use Throwable;
 
-/**
- * Shared worker-database harness for the share metric/cohort/signal
- * race tests. Guarded test-only worker databases: loopback isolated
- * ports/databases only. Never the live application database.
- */
 final class ShareMetricRaceHarness
 {
     /**
@@ -34,8 +29,6 @@ final class ShareMetricRaceHarness
         [$database, $previous] = Wp2RealDriverHarness::createMigratedWorkerDatabase($test);
 
         try {
-            // The worker database seeds the same global tracked property the
-            // test bootstrap seeds, so real trusted ingestion resolves.
             Assert::assertTrue(
                 Schema::hasTable((new SignalEvent)->getTable()),
                 'Worker database is missing the signals event log.'

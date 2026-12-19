@@ -16,8 +16,6 @@ it('resolves the two deepest provider area levels per country', function (): voi
     $malaysiaId = (string) ensureTestMalaysiaCountry()->getKey();
     $britainId = (string) ensureTestAddressCountry('GB', 'United Kingdom')->getKey();
 
-    // Malaysia's administrative hierarchy runs division → district →
-    // subdivision; the two slots take the deepest pair.
     expect($resolver->districtRoleForCountry($malaysiaId))->toBe('administrative_district')
         ->and($resolver->subdivisionRoleForCountry($malaysiaId))->toBe('administrative_subdivision')
         ->and($resolver->districtRoleForCountry($britainId))->toBe('county')
@@ -155,8 +153,6 @@ it('enables the first area filter for stateless profiles without a state selecti
     $tag = substr($tagStart === false ? '' : substr($html, $tagStart, $position - $tagStart + 256), 0);
     $tag = substr($tag, 0, (int) strpos($tag, '>') + 1);
 
-    // Standalone disabled attribute only: the class list legitimately
-    // contains `disabled:` variant prefixes.
     expect($tag)->not->toMatch('/\sdisabled(\s|=|>|\/)/');
 });
 

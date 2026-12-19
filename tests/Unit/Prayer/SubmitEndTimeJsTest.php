@@ -8,12 +8,8 @@ pest()->extend(TestCase::class);
 it('clears end_time client-side only for custom times, never for prayer labels', function () {
     expect(Process::run('node --version')->successful())->toBeTrue();
 
-    // Extract the shipped watcher bodies verbatim from the canonical schema
-    // source — the test executes these exact bytes, not a copy.
     $schema = (string) file_get_contents(app_path('Features/Events/Services/EventContributionFormSchemaService.php'));
 
-    // Flexible-heredoc closings sit bare (`JS` + newline) or trail the call
-    // (`JS)`, `JS),`, `JS,`); accept both so matches never span blocks.
     preg_match_all("/<<<'JS'\n(.*?)\n[ \\t]*JS(?=[,);\\s])/s", $schema, $matches);
 
     $scripts = array_values(array_filter(
@@ -21,9 +17,6 @@ it('clears end_time client-side only for custom times, never for prayer labels',
         static fn (string $js): bool => str_contains($js, "\$set('end_time', null)"),
     ));
 
-    // The custom_time watcher ($state is the start clock) and the end_time
-    // watcher ($state is the end clock). Anything else shipping an end-time
-    // clear must join the scenario matrix below deliberately.
     expect($scripts)->toHaveCount(2);
 
     $runner = <<<'NODE'
@@ -77,8 +70,6 @@ it('clears end_time client-side only for custom times, never for prayer labels',
     file_put_contents($file, $runner);
 
     try {
-        // The schema substitutes a quoted validation message at runtime;
-        // any valid string literal exercises the same control flow.
         $payload = json_encode(array_map(
             static fn (string $js): string => str_replace('__END_TIME_VALIDATION_MESSAGE__', '"Masa akhir mestilah selepas masa mula."', $js),
             $scripts,
@@ -96,15 +87,10 @@ it('clears end_time client-side only for custom times, never for prayer labels',
     expect($results)->toHaveCount(2);
 
     foreach ($results as $result) {
-        // Custom times with an end before the start still clear + notify.
         expect($result['invalidCustom']['cleared'])->toBe(['end_time', null])
             ->and($result['invalidCustom']['notified'])->toBeTrue()
-            // Prayer labels never clear client-side: their start clocks
-            // resolve server-side against fresh cache-only data, and the
-            // hidden preview snapshot must not destroy user input.
             ->and($result['invalidPrayer']['cleared'])->toBeNull()
             ->and($result['invalidPrayer']['notified'])->toBeFalse()
-            // Valid custom ranges are untouched.
             ->and($result['validCustom']['cleared'])->toBeNull()
             ->and($result['validCustom']['notified'])->toBeFalse();
     }

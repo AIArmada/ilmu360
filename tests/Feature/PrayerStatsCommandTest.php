@@ -77,8 +77,6 @@ it('aggregates non-default queue backlogs into the reported total and alert', fu
     $exit = Artisan::call('app:prayer:stats', ['--alert-queue-depth' => '2', '--json' => true]);
     $stats = json_decode(Artisan::output(), true);
 
-    // The media backlog counts: the total is no longer the default queue
-    // alone, and the alert trips on the aggregated depth.
     expect($stats['queue_depths']['media'])->toBe(2)
         ->and($stats['queue_depths']['default'])->toBe(1)
         ->and($stats['queue_depth'])->toBe(3)
@@ -90,7 +88,6 @@ it('aggregates non-default queue backlogs into the reported total and alert', fu
 it('reports only the preceding seven days of missing mappings', function () {
     app(PrayerProviderRegistry::class)->orderedFor('XX');
 
-    // A surviving-but-stale counter from eight days ago must not leak in.
     $prefix = (string) config('prayer.cache.prefix', 'prayer:v3');
     $old = Carbon::now('UTC')->subDays(8)->format('Y-m-d');
     Cache::store(config('prayer.cache.store'))->put("{$prefix}:metric:missing-mapping:XX:{$old}", 5, 8 * 86400);

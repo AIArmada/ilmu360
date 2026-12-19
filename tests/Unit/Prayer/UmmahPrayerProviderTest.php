@@ -139,7 +139,6 @@ it('interprets offset-less datetimes in the query timezone', function () {
 
     $dto = app(UmmahPrayerProvider::class)->dailyPrayers(ummahQuery());
 
-    // 19:01 wall clock in Asia/Kuala_Lumpur, not 19:01 UTC.
     expect($dto->timeFor('maghrib')?->format('Y-m-d H:i'))->toBe('2026-10-15 11:01')
         ->and($dto->timeFor('maghrib')?->setTimezone('Asia/Kuala_Lumpur')->format('H:i'))->toBe('19:01');
 });
@@ -213,7 +212,6 @@ it('skips day rows outside the queried month', function () {
 
     $days = app(UmmahPrayerProvider::class)->monthlyPrayers(ummahQuery());
 
-    // Exact keys: the November row must not leak into October coverage.
     expect(array_keys($days))->toBe(['2026-10-14', '2026-10-15'])
         ->and($days)->toHaveCount(2)
         ->and(isset($days['2026-11-01']))->toBeFalse();
@@ -287,8 +285,6 @@ it('falls back to wall clocks when absolute isha names the next evening', functi
 
 it('falls back to wall clocks when same-day absolute isha precedes maghrib', function () {
     $payload = ummahDailyPayload();
-    // Same-day stamp, but the previous night's anchor: 00:30 against a
-    // 19:01 maghrib. The clock table (20:10) supplies tonight's isha.
     $payload['data']['prayer_datetimes']['isha'] = '2026-10-15T00:30:00+08:00';
     Http::fake(['ummahapi.com/*' => Http::response($payload)]);
 

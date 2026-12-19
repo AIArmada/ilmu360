@@ -1,13 +1,5 @@
 <?php
 
-/**
- * Package-native notification delivery coverage.
- *
- * Replaces dual-store PendingNotification/NotificationEngine tests after
- * communications cutover (P9-B). Product orchestration still uses
- * EventNotificationService → NotificationDispatch → InboxChannel → NotificationInbox.
- */
-
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
@@ -52,7 +44,6 @@ it('writes package notification inboxes when a public approved future event is p
         ->get());
 
     expect($inboxes)->toHaveCount(1)
-        // App FollowedPersonEvent maps to package follow_activity via EnumMapper.
         ->and($inboxes->first()->trigger)->toBe(PackageNotificationTrigger::FollowActivity)
         ->and($inboxes->first()->title)->toContain('Majlis Tafsir Malam Jumaat');
 });

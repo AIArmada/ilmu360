@@ -81,8 +81,6 @@ it('renders the inline signal event hooks used by the package tracker', function
         ->assertSee('data-signal-change-event="filter.changed"', false)
         ->assertSee('data-signal-event="search.nearby_requested"', false);
 
-    // The sort control lives inside the filter form, which is mounted lazily
-    // when the panel opens; the tracker binds via document-level delegation.
     $this->get(route('events.index', ['filters_panel' => 'open']))
         ->assertSuccessful()
         ->assertSee('data-signal-change-event="filter.sort_changed"', false);
@@ -122,9 +120,6 @@ it('renders event detail conversion tracking hooks', function () {
     ]);
     $event->syncLocation((string) $venue->getKey());
 
-    // The check-in hook only renders for events with registration, which
-    // the factory draws for 30% of events. Pin it so this test is not a
-    // lottery ticket.
     $event->forceFill(['registration_mode' => RegistrationMode::Required->value])->save();
     $event->accessPolicy()->create([
         'registration_required' => true,
@@ -205,8 +200,6 @@ it('records authoritative share outcomes without writing unread share-fact telem
         'external_reference' => $businessKey,
     ]);
 
-    // Share facts have zero blind Signals producers until the named
-    // producer and its real reader ship together.
     expect(SignalEvent::query()->where('event_name', 'affiliate.attributed')->exists())->toBeFalse();
     expect(SignalEvent::query()->where('event_name', 'affiliate.conversion.recorded')->exists())->toBeFalse();
 });

@@ -2,13 +2,6 @@
 
 declare(strict_types=1);
 
-// R7 proof: gratitude planning fires from committed award/badge/milestone
-// changes, the slot is the shared per-day ceiling across categories and
-// channels, and the slot lifecycle reflects observed delivery — planned
-// → sending → sent only on a real send, with cancel/recalculate,
-// failure requeue, and outage recovery. Concurrency closure lives in
-// RewardFinanceRaceTest (plan-merge, dispatch-claim, cancel races).
-
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
@@ -184,8 +177,6 @@ function digestFailAll(RewardDigestSlot $slot, string $reason = 'provider-down')
         ->orderBy('id')
         ->get();
 
-    // Simulates the provider-failure recording through the real
-    // recorder contract (what failed jobs and provider webhooks write).
     foreach ($deliveries as $delivery) {
         app(RecordDeliveryOutcome::class)->markFailed(
             (string) $slot->communication_id, (string) $delivery->getKey(), $reason,
@@ -301,7 +292,6 @@ it('leaves no slot for non-user and opted-out recipients without failing awards'
 
     $award = RewardAward::query()->where('source_business_key', 'src-r7-optout-1')->firstOrFail();
 
-    // No User row: the award approves, planning yields no slot.
     $approved = new TransitionRewardAwardAction(null, $reader)->handle(
         (string) $award->getKey(), RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
         'verified-ok', null, null, CarbonImmutable::parse('2026-06-15T10:00:00Z'),
@@ -310,7 +300,6 @@ it('leaves no slot for non-user and opted-out recipients without failing awards'
     expect($approved->status)->toBe(RewardAwardStatus::Approved)
         ->and(RewardDigestSlot::query()->count())->toBe(0);
 
-    // Opted-out user: same — award stands, no slot.
     $user = digestUser([], ['share_gratitude_digest' => ['enabled' => false]]);
     [$program2] = digestProgram('r7-optout2', $user);
 
@@ -346,14 +335,12 @@ it('sends once across mail and inbox and reconciles to sent with channel outcome
     expect($deliveries->pluck('channel')->all())->toBe([NotificationTransport::DigestMail->value, NotificationTransport::Inbox->value])
         ->and($deliveries->pluck('status')->all())->toBe([DeliveryStatus::Queued, DeliveryStatus::Queued]);
 
-    // A second dispatch before delivery neither duplicates nor releases.
     $again = DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinutes(2));
 
     expect($again['dispatched'])->toBe(0)
         ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(1)
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
 
-    // The held transport drains through the real job exactly once.
     Queue::swap($realQueue);
     digestDrain($slot);
 
@@ -368,7 +355,6 @@ it('sends once across mail and inbox and reconciles to sent with channel outcome
         ->and($slot->payload['delivery']['channels'][NotificationTransport::DigestMail->value])->toBe(DeliveryStatus::Sent->value)
         ->and($slot->payload['delivery']['channels'][NotificationTransport::Inbox->value])->toBe(DeliveryStatus::Sent->value);
 
-    // Settled slots never resend.
     $settled = DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinutes(4));
 
     expect($settled['dispatched'])->toBe(0)
@@ -395,7 +381,6 @@ it('recovers a queued outage exactly once when the transport drains', function (
 
     Queue::assertPushed(DispatchManagedNotificationJob::class, 1);
 
-    // The queue drains later: one send, one sent mark.
     Queue::swap($realQueue);
     digestDrain($slot);
 
@@ -443,7 +428,6 @@ it('cancels planned slots on reversal when nothing remains, recalculates otherwi
 
     expect($slot->payload['total'])->toBe(2);
 
-    // One of two reverses: the slot recalculates and stays planned.
     new TransitionRewardAwardAction(null, $reader)->handle(
         (string) $first->getKey(), RewardAwardStatus::Reversed, 'user', $staff, 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T12:00:00Z'),
@@ -452,7 +436,6 @@ it('cancels planned slots on reversal when nothing remains, recalculates otherwi
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_PLANNED)
         ->and($slot->payload['total'])->toBe(1);
 
-    // The last one reverses: nothing left, the slot cancels.
     new TransitionRewardAwardAction(null, $reader)->handle(
         (string) $second->getKey(), RewardAwardStatus::Reversed, 'user', $staff, 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T13:00:00Z'),
@@ -482,8 +465,6 @@ it('cancels queued transport on correction and redelivers recalculated material'
 
     $firstComm = (string) $slot->communication_id;
 
-    // Correction while queued: the transport cancels, material
-    // recalculates, the slot requeues for redelivery.
     new TransitionRewardAwardAction(null, $reader)->handle(
         (string) $first->getKey(), RewardAwardStatus::Reversed, 'user', $staff, 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T12:00:00Z'),
@@ -496,7 +477,6 @@ it('cancels queued transport on correction and redelivers recalculated material'
         ->and(Communication::query()->whereKey($firstComm)->firstOrFail()->status)
         ->toBe(CommunicationStatus::Cancelled);
 
-    // Redelivery sends once with the recalculated payload.
     Queue::swap($realQueue);
 
     $redelivered = DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinutes(5));
@@ -527,16 +507,12 @@ it('skips a late job on cancelled transport without recording a phantom send', f
 
     $firstComm = (string) $slot->communication_id;
 
-    // Correction wins while the send job is still held: the transport
-    // cancels and the slot requeues with material remaining.
     CancelRewardDigestAction::run(
         $slot->refresh(), 'award-recheck', 'user', $staff, 'staff', false, CarbonImmutable::parse('2026-06-15T12:00:00Z'),
     );
 
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_PLANNED);
 
-    // The late job finally runs against the cancelled transport: both
-    // channels skip, nothing sends, nothing is recorded as sent.
     Queue::swap($realQueue);
     digestDrain($slot->refresh());
 
@@ -546,7 +522,6 @@ it('skips a late job on cancelled transport without recording a phantom send', f
         ->and(NotificationInbox::query()->where('recipient_id', (string) $user->getKey())->count())->toBe(0)
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_PLANNED);
 
-    // Redelivery still converges to exactly one send per channel.
     $redelivered = DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinutes(5));
 
     expect($redelivered['reconciled'])->toBe(1)
@@ -568,7 +543,6 @@ it('refuses cancellation after delivery and during ambiguous flight', function (
 
     DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinute());
 
-    // Ambiguous in-flight work: cancellation refuses, never releases.
     $slot->refresh();
 
     $deliveries = CommunicationDelivery::query()
@@ -585,7 +559,6 @@ it('refuses cancellation after delivery and during ambiguous flight', function (
     ))->toThrow(InvalidArgumentException::class, 'in flight')
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
 
-    // Late completion resolves the ambiguity: the slot sends.
     app(RecordDeliveryOutcome::class)->markSent(
         (string) $slot->communication_id,
         (string) $deliveries->firstWhere('channel', NotificationTransport::DigestMail->value)->getKey(),
@@ -647,7 +620,6 @@ it('holds sends during quiet hours and releases after', function () {
 
     $slot = digestSlotFor($user);
 
-    // Due inside quiet hours: skipped, still planned.
     $quietDue = CarbonImmutable::parse($slot->due_at->toDateString().'T23:00:00Z');
     $outcome = DispatchDueRewardDigestsAction::run(50, $quietDue);
 
@@ -655,7 +627,6 @@ it('holds sends during quiet hours and releases after', function () {
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_PLANNED)
         ->and($slot->communication_id)->toBeNull();
 
-    // After quiet hours: sending proceeds end to end.
     $releasedAt = CarbonImmutable::parse($slot->due_at->toDateString().'T08:00:00Z')->addDay();
     $this->travelTo($releasedAt);
     $outcome = DispatchDueRewardDigestsAction::run(50, $releasedAt);
@@ -687,7 +658,6 @@ it('cancels instead of sending when the window holds nothing', function () {
 it('buckets the ceiling day in the recipient timezone', function () {
     $user = digestUser(['timezone' => 'Asia/Kuala_Lumpur']);
 
-    // 2026-06-16 00:00 +08:00: tomorrow at 08:00 KL is 2026-06-17.
     $slot = PlanRewardGratitudeDigestAction::run(
         'user', (string) $user->getKey(), ['awards'], CarbonImmutable::parse('2026-06-15T16:00:00Z'),
     );
@@ -695,7 +665,6 @@ it('buckets the ceiling day in the recipient timezone', function () {
     expect($slot->local_day)->toBe('2026-06-17')
         ->and($slot->due_at->toIso8601String())->toBe('2026-06-17T00:00:00+00:00');
 
-    // A UTC recipient planning the same instant lands a different day.
     $utc = digestUser(['timezone' => 'UTC']);
 
     $utcSlot = PlanRewardGratitudeDigestAction::run(
@@ -711,7 +680,6 @@ it('plans weekly cadence for the next weekly day', function () {
         ['share_gratitude_digest' => ['enabled' => true, 'cadence' => 'weekly']],
     );
 
-    // Friday 2026-06-19: next Monday is 2026-06-22.
     $slot = PlanRewardGratitudeDigestAction::run(
         'user', (string) $user->getKey(), ['awards'], CarbonImmutable::parse('2026-06-19T10:00:00Z'),
     );
@@ -733,7 +701,6 @@ it('leaves sent and cancelled days untouched on replan', function () {
 
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENT);
 
-    // Replanning the same local day after send: untouched, no rewrite.
     $replay = PlanRewardGratitudeDigestAction::run(
         'user', (string) $user->getKey(), ['badges'], CarbonImmutable::parse('2026-06-15T10:00:00Z'),
     );

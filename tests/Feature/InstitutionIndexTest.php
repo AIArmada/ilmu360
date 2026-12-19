@@ -632,7 +632,6 @@ it('counts approved and pending public upcoming events on institution cards', fu
         'status' => 'pending',
         'visibility' => 'public',
         'starts_at' => now()->addDays(1),
-        // Public listing counts use published_at.
         'published_at' => now(),
     ]);
 

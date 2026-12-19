@@ -22,8 +22,6 @@ beforeEach(function (): void {
 });
 
 /**
- * Flat field map keyed by absolute state path for one live entrypoint.
- *
  * @return array<string, Field>
  */
 function eventParityFields($component): array
@@ -32,9 +30,6 @@ function eventParityFields($component): array
 }
 
 /**
- * Map the update entrypoint's persisted projection keys onto the canonical
- * create-style names so both forms can be compared field for field.
- *
  * @param  array<string, Field>  $fields
  * @return array<string, Field>
  */
@@ -98,10 +93,6 @@ it('keeps event fields, order and required rules aligned between create and upda
     $createFields = eventParityFields($create);
     $updateFields = eventParityComparableFields(eventParityFields($update));
 
-    // Documented entrypoint-only fields: create owns submission country and
-    // timezone selection, occurrence selection, prayer preview, CAPTCHA and
-    // guest contact; update owns the reviewer note and the persisted
-    // free-form timezone choice (the event's country is already fixed).
     $createOnly = [
         'submission_country_id',
         'submission_timezone',
@@ -135,9 +126,6 @@ it('keeps the timezone difference an explicit, documented entrypoint exception',
     $createFields = eventParityFields(Livewire::actingAs($user)->test(Create::class));
     $updateFields = eventParityFields(eventParityUpdateComponent($user, $event));
 
-    // Create derives a country-linked choice and only requires it for
-    // multi-timezone countries; update edits an already-persisted instant and
-    // always requires the free-form timezone.
     expect($createFields)->toHaveKey('submission_timezone')
         ->and($updateFields)->toHaveKey('timezone')
         ->and($createFields)->not->toHaveKey('timezone')

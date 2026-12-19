@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 use Symfony\Component\Process\Process;
 
-/**
- * Scratch, editor, and pre-merge backup artifacts must never be tracked.
- *
- * The dated-backup patterns cover both `.pre-20260511` and labelled variants
- * such as `.pre-majlisilmu-merge-20260511`.
- */
 it('tracks no scratch or pre-merge artifacts', function (): void {
     $root = dirname(__DIR__, 3);
 

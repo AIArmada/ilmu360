@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for RewardFinanceRaceTest. Executed only as a standalone
-// immediately when merely included, so test runners never execute it.
-
 use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Rewards\Features\Benefits\Actions\CancelRewardBenefitGrantAction;
 use AIArmada\Rewards\Features\Benefits\Actions\FulfillRewardBenefitAction;
@@ -79,7 +76,6 @@ config(['database.connections.rewards_finance_race' => $workerConfig]);
 DB::purge('rewards_finance_race');
 DB::setDefaultConnection('rewards_finance_race');
 
-// File barrier: both slots start the critical section together.
 file_put_contents($readyDir.'/ready-'.$slot, (string) $slot);
 
 $deadline = microtime(true) + 25.0;
@@ -95,15 +91,10 @@ if (! is_file($readyDir.'/ready-0') || ! is_file($readyDir.'/ready-1')) {
 usleep(50000 * $slot);
 
 try {
-    // Per-slot payloads let same-mode pairs race distinct terms (two
-    // members, one capacity); otherwise one payload per mode (or one
-    // shared payload) applies to both slots.
     $slotPayload = isset($payload['slots']) && is_array($payload['slots']) ? ($payload['slots'][$slot] ?? null) : null;
     $p = is_array($slotPayload) ? $slotPayload : (isset($payload[$mode]) && is_array($payload[$mode]) ? $payload[$mode] : $payload);
 
     $result = match ($mode) {
-        // Real reversal driver: container resolution injects the production
-        // lot-locked reservation attestation — no fixture resolver.
         'clawback' => (function () use ($p): array {
             $settlement = ClawBackAwardPointsAction::run(
                 (string) $p['award_id'], 'user', (string) $p['staff_id'], 'staff',
@@ -112,8 +103,6 @@ try {
 
             return ['ok' => true, 'clawed_points' => $settlement['clawed_points'], 'consumed_points' => $settlement['consumed_points'], 'dispute_id' => $settlement['dispute_id']];
         })(),
-        // Real guarded handoff driver: production lot locks + initial-mark
-        // pending attestation inside the action itself.
         'mark' => (function () use ($p): array {
             $row = MarkRewardReservationSubmittedAction::run(
                 (string) $p['reservation_key'],
@@ -124,8 +113,6 @@ try {
 
             return ['ok' => true, 'status' => (string) $row->getAttribute('status')];
         })(),
-        // Real redemption driver: atomic lot + stock reservation with the
-        // handoff mark in the same transaction.
         'redeem' => (function () use ($p): array {
             $grant = RedeemRewardBenefitAction::run(
                 (string) $p['recipient_type'], (string) $p['recipient_id'], (string) $p['family_key'],
@@ -136,7 +123,6 @@ try {
 
             return ['ok' => true, 'grant_id' => (string) $grant->getKey()];
         })(),
-        // Real fulfillment driver: capture + stock consume + issue.
         'fulfill' => (function () use ($p): array {
             $grant = FulfillRewardBenefitAction::run(
                 (string) $p['grant_id'],
@@ -147,7 +133,6 @@ try {
 
             return ['ok' => true, 'status' => $grant->status->value];
         })(),
-        // Real cancellation driver: restore held points + stock once.
         'cancel' => (function () use ($p): array {
             $grant = CancelRewardBenefitGrantAction::run(
                 (string) $p['grant_id'], 'user', (string) $p['staff_id'], 'staff',
@@ -157,7 +142,6 @@ try {
 
             return ['ok' => true, 'status' => $grant->status->value];
         })(),
-        // Real revocation driver: unused restore with linked refund.
         'revoke' => (function () use ($p): array {
             $grant = RevokeRewardBenefitGrantAction::run(
                 (string) $p['grant_id'], 'user', (string) $p['staff_id'], 'staff',
@@ -167,7 +151,6 @@ try {
 
             return ['ok' => true, 'status' => $grant->status->value];
         })(),
-        // Real voucher-use driver: canonical usage recording.
         'record_usage' => (function () use ($p): array {
             $redeemer = User::query()->whereKey((string) $p['redeemed_by_id'])->firstOrFail();
 
@@ -187,8 +170,6 @@ try {
 
     exit(0);
 } catch (Throwable $throwable) {
-    // Business refusals are race outcomes, not infrastructure failures:
-    // report them with a zero exit so the test can assert exactly-one-wins.
     echo json_encode([
         'ok' => false,
         'error' => substr($throwable->getMessage(), 0, 300),

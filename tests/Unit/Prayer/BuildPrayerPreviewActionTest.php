@@ -54,7 +54,6 @@ it('uses explicit Labuan coordinates during fallback instead of Kuala Lumpur', f
         ->and($preview['location_source'])->toBe('explicit-zone')
         ->and($preview['exact'])->toBeTrue();
 
-    // Labuan town coordinates — never the KL country default.
     Http::assertSent(fn ($request) => str_contains($request->url(), 'ummahapi.com')
         && (float) $request['lat'] === 5.28
         && (float) $request['lng'] === 115.24);
@@ -71,8 +70,6 @@ it('warms the exact daily cells submission reads for global countries', function
 
     expect($preview['exact'])->toBeTrue();
 
-    // The submission path rebuilds the query from the same configured
-    // settings; its cache-only read must hit the preview-warmed cell.
     $methods = app(PrayerProviderRegistry::class)->methodsFor('ID');
     $query = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, $methods['ummah'], $methods['madhab']);
 
@@ -94,7 +91,6 @@ it('skips the daily fallback for explicit zones without representative coords', 
         'api.aladhan.com/*' => Http::response([], 500),
     ]);
 
-    // Warm the KL country-default cell the old fallback would have read.
     app(PrayerTimesCache::class)->putDaily(
         'ummah',
         'MY:Asia/Kuala_Lumpur:ummah:malaysia:Shafi:3.14:101.69',
@@ -112,13 +108,10 @@ it('skips the daily fallback for explicit zones without representative coords', 
 it('computes shared zone months from canonical inputs regardless of requester coords', function () {
     Bus::fake();
 
-    // Memoize two distinct in-zone positions so both resolve WLY01 with
-    // their own coordinates.
     $zones = app(JakimZoneResolver::class);
     $zones->rememberZone(3.00, 101.50, 'WLY01');
     $zones->rememberZone(3.20, 101.80, 'WLY01');
 
-    // Mirror down; Ummah answers per requested coords so cross-reads show.
     $monthFor = function (string $maghribClock): array {
         $payload = refreshUmmahMonthPayload();
 
@@ -140,8 +133,6 @@ it('computes shared zone months from canonical inputs regardless of requester co
     $first = $action->handle('MY', '2026-10-15', 'Asia/Kuala_Lumpur', 'WLY01', 3.00, 101.50);
     $second = $action->handle('MY', '2026-10-15', 'Asia/Kuala_Lumpur', 'WLY01', 3.20, 101.80);
 
-    // Both serve the canonical zone month (19:01 + 5), never each
-    // other's coordinate results.
     expect($first['starts']['selepas_maghrib'])->toBe('19:06')
         ->and($second['starts']['selepas_maghrib'])->toBe('19:06');
 

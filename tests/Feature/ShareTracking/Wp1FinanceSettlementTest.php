@@ -60,11 +60,6 @@ function wp1FinanceLinkAndAttribution(TestCase $testCase): array
 }
 
 it('reads only canonical paid storage values with no class-name alias', function (): void {
-    // Paid is the only monetary settlement storage schema. A bare
-    // reversed status is not monetary: zero-value reversed share facts
-    // are nonfinancial history with explicit correction evidence, while
-    // payout-linked or nonzero reversal legs stay monetary via their
-    // money counters.
     expect(ShareTrackingFinance::settledStatusValues())->toBe(['paid']);
     expect(ShareTrackingFinance::settledStatusValues())->each->not->toContain('\\')
         ->and(ShareTrackingFinance::isSettledStatus('paid'))->toBeTrue()
@@ -140,7 +135,6 @@ it('treats typed paid and reversed states as settled at the model boundary', fun
         'occurred_at' => now()->subHour(),
     ]);
 
-    // The class name is constructor input; storage stays canonical.
     expect($paid->getAttributes()['status'])->toBe('paid')
         ->and($reversed->getAttributes()['status'])->toBe('reversed');
 

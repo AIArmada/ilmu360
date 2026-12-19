@@ -10,19 +10,6 @@ use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
-/**
- * D0 characterization: pin the engagement eligibility contracts that D4
- * resolved deliberately rather than accidentally.
- *
- * - Directory cards and the follow API agree: pending and verified public
- *   institutions/persons are followable. The API deliberately does not add
- *   the cards' speaker-status narrowing (D4d ruling).
- * - Event cards and the going API now share the inclusive effective-end
- *   window: an ongoing event (started past, ends future) stays going-eligible
- *   until `ends_at`, and a future event remains eligible.
- * - Save eligibility currently agrees: pending + public + published events
- *   are saveable from cards and the API.
- */
 it('lets directory cards and the follow API follow pending public subjects', function (): void {
     $pendingInstitution = Institution::factory()->create(['status' => 'pending']);
     $pendingPerson = Person::factory()->create(['status' => 'pending']);

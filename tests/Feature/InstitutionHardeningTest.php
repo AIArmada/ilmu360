@@ -230,8 +230,6 @@ it('emits no facilities signal when the save rolls back', function (): void {
         throw new RuntimeException('Simulated enclosing failure.');
     }))->toThrow(RuntimeException::class, 'Simulated enclosing failure.');
 
-    // The signal registers after commit, so the rollback discards it
-    // together with the facilities write.
     expect($institution->fresh()->facilities)->toBe(['parking' => true])
         ->and(SignalEvent::query()->where('event_name', 'admin.institution_facilities.updated')->count())->toBe(0);
 });
@@ -526,8 +524,6 @@ it('keeps space facilities intact when an event-referenced app space deletion is
 
     expect(fn () => $space->delete())->toThrow(ValidationException::class);
 
-    // The app guard runs before the parent facility cleanup, so the
-    // rejected delete leaves both the space and its facilities intact.
     expect(Space::query()->whereKey($space->getKey())->exists())->toBeTrue()
         ->and(VenueFacility::query()->whereKey($facility->getKey())->exists())->toBeTrue();
 });
@@ -557,7 +553,6 @@ it('rejects invalid app space venue references and reparenting while facilities 
         ->and(VenueFacility::query()->whereKey($facility->getKey())->exists())->toBeTrue()
         ->and($space->refresh()->venue_id)->toBe((string) $venue->getKey());
 
-    // Spaces without facilities move freely in either direction.
     $bareSpace = Space::factory()->create(['venue_id' => $venue->getKey()]);
     $bareSpace->venue_id = (string) $otherVenue->getKey();
     $bareSpace->save();
@@ -573,8 +568,6 @@ it('rejects direct primary attach and preserves the existing primary', function 
         ['venue_id' => (string) $venue->getKey(), 'role' => InstitutionVenueRole::Operated, 'is_primary' => true],
     ]);
 
-    // Relation writes are rejected; Directory remains the only writer for
-    // institution venue links.
     expect(fn () => $institution->venues()->attach((string) $venue->getKey(), ['role' => 'operated', 'is_primary' => true]))
         ->toThrow(LogicException::class);
 

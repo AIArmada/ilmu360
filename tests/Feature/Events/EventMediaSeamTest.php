@@ -18,8 +18,6 @@ beforeEach(function (): void {
 });
 
 /**
- * Stage a file on the pending request exactly like the contribution transport.
- *
  * @param  array<string, mixed>  $customProperties
  */
 function stageEventMedia(ContributionRequest $request, string $fileName, array $customProperties): Media

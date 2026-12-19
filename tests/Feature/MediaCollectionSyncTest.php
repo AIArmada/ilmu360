@@ -114,7 +114,6 @@ it('keeps media files when a rolled-back transaction restores the media row', fu
             throw new RuntimeException('Rollback after media delete.');
         });
     } catch (RuntimeException) {
-        // Expected: the transaction rolls back and restores the media row.
     }
 
     expect(Storage::disk($media->disk)->exists($path))->toBeTrue()

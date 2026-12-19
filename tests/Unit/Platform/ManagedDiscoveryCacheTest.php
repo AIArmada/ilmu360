@@ -101,13 +101,11 @@ it('supports store override, rememberInt, forget, and authoritative database gen
     $v1 = $cache->version($versionKey);
     expect($generationStore->get($versionKey))->toBe($v1);
 
-    // Database generations are authoritative: an external clear is visible immediately.
     $generationStore->forget($versionKey);
     $v2 = $cache->version($versionKey);
     expect($v2)->not->toBe($v1)
         ->and($generationStore->get($versionKey))->toBe($v2);
 
-    // rememberInt coerces numeric strings
     $fileStore->put("test:discovery:int:{$v2}", '77', 60);
     expect($cache->rememberInt($versionKey, 'test:discovery:int', 60, static fn (): int => 0))->toBe(77);
 

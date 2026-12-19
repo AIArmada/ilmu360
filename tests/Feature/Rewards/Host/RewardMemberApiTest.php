@@ -124,7 +124,6 @@ it('runs the catalog, enroll, show, reaccept, and leave journey', function (): v
         ->assertJsonPath('data.enrollment.status', 'active')
         ->assertJsonPath('data.enrollment.acceptance.current', true);
 
-    // A material terms change requires prospective reacceptance.
     $terms = RewardLedgerFixtures::terms(RewardProgramMode::Recognition);
     $terms['material']['earn_basis'] = 'Revised earn basis for reacceptance coverage.';
     $now = CarbonImmutable::now('UTC');
@@ -144,7 +143,6 @@ it('runs the catalog, enroll, show, reaccept, and leave journey', function (): v
         ->assertOk()
         ->assertJsonPath('data.status', 'left');
 
-    // Earned history stays readable after leaving.
     test()->getJson('/api/v1/rewards/programs/'.$program->getKey())->assertOk();
 });
 
@@ -188,7 +186,6 @@ it('shows redacted award history without counterpart identity', function (): voi
         ->and($raw)->not->toContain('attribution_id')
         ->and($raw)->not->toContain('metadata');
 
-    // Awards carry decision reasons without staff actor identity.
     expect($payload['reasons'])->not->toBeEmpty();
     expect($payload['reasons'][0])->toHaveKey('decided_by')->not->toHaveKey('actor_id');
 

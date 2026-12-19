@@ -68,16 +68,11 @@ function wp1SharePayload(TestCase $testCase, ?User $user, string $url): array
 
 function wp1SharedUrlWithQuery(string $sharedUrl, array $params): string
 {
-    // The emitted share URL is a branded redirect without its own query
-    // string; recipient-side parameters join with the correct separator.
     return $sharedUrl.(str_contains($sharedUrl, '?') ? '&' : '?').http_build_query($params);
 }
 
 function wp1LandingCookie(TestCase $testCase, string $sharedUrl): string
 {
-    // WP3 cutover: the emitted share URL is a branded short redirect, so
-    // the harness traverses the mandated 302 hop. Every assertion below
-    // still reads the destination landing exactly as before.
     $cookie = $testCase->followingRedirects()->get($sharedUrl)->assertOk()->getCookie((string) config('share-tracking.cookie.name'));
 
     expect($cookie)->not->toBeNull();
@@ -139,8 +134,6 @@ it('marks new member share profiles and never adopts an unmarked commercial prof
 
     expect((string) $link->affiliate_id)->toBe((string) $marked->id);
 
-    // Repeated creation resolves the same marked identity; the commercial
-    // profile is never touched.
     wp1SharePayload($this, $this->sharer, route('events.show', $this->event));
 
     expect(Affiliate::query()
@@ -343,20 +336,15 @@ it('issues server credentials for guests and rejects spoofed tracking', function
         'title' => 'Shared Page',
     ]))->assertOk()->json();
 
-    // No presented credential, no fingerprint merge: each issuance is its
-    // own profile. WP3 claim continuity builds on this foundation.
     expect((string) $first['guest_credential'])->not->toBe((string) $second['guest_credential']);
 
     $header = (string) config('share-tracking.guest_credential.header', 'X-Guest-Credential');
 
-    // Credential-less and forged tracking attempts fail before any
-    // default header is set on this test case.
     $this->postJson(route('share.track'), [
         'provider' => 'copy_link',
         'tracking_token' => (string) $first['tracking_token'],
     ])->assertUnprocessable();
 
-    // A forged public Signals cookie is not ownership proof.
     $this->withCookie((string) config('signals.integrations.browser.identifiers.visitor_cookie_name', 'sig_vid'), 'forged-visitor')
         ->postJson(route('share.track'), [
             'provider' => 'copy_link',
@@ -364,7 +352,6 @@ it('issues server credentials for guests and rejects spoofed tracking', function
         ])
         ->assertUnprocessable();
 
-    // Another guest's credential cannot borrow this link.
     $this->withHeader($header, (string) $second['guest_credential'])
         ->postJson(route('share.track'), [
             'provider' => 'copy_link',
@@ -510,7 +497,6 @@ it('rejects private and secret-bearing share targets while keeping visit classif
 
     expect(AffiliateLink::query()->count())->toBe(0);
 
-    // Recipient navigation to private pages must never throw.
     $payload = wp1SharePayload($this, $this->sharer, route('events.show', $this->event));
     $cookie = wp1LandingCookie($this, (string) $payload['url']);
 
@@ -747,8 +733,6 @@ it('restores only canonical owned share records and skips foreign snapshots', fu
         (string) $restored->getKey(),
     ))->toBeTrue();
 
-    // Restoration never reactivates referral tracking: the profile and its
-    // links stay disabled until an explicit authorized fresh activation.
     expect($restoredProfile->deactivated_at)->not->toBeNull()
         ->and($restoredLink->deactivated_at)->not->toBeNull()
         ->and($restoredLink->custom_slug)->toBe($link->custom_slug)
@@ -784,7 +768,6 @@ it('withholds uncertified measurements until reporting is configured', function 
 
     $links = app(ShareTrackingAnalyticsService::class)->linksForUser($this->sharer);
 
-    // Link identity stays usable for share-again; counts are withheld.
     expect($links)->toHaveCount(1)
         ->and($links->first()->destinationUrl)->toBeString()
         ->and($links->first()->visitsCount)->toBe(0);
@@ -825,8 +808,6 @@ it('ignores guest credentials presented through the GET query string', function 
         'title' => 'Shared Page',
     ]))->assertOk()->json();
 
-    // A valid credential smuggled in the query string must not prove
-    // ownership: issuance starts a fresh profile instead of reusing.
     $querySmuggled = $this->getJson(route('share.payload', [
         'url' => $eventUrl,
         'text' => 'Share this page',
@@ -837,13 +818,11 @@ it('ignores guest credentials presented through the GET query string', function 
     expect((string) $querySmuggled['guest_credential'])->not->toBe((string) $first['guest_credential'])
         ->and((string) $querySmuggled['tracking_token'])->not->toBe((string) $first['tracking_token']);
 
-    // The same applies to the track endpoint: query-only secrets fail.
     $this->postJson(route('share.track', [$input => (string) $first['guest_credential']]), [
         'provider' => 'copy_link',
         'tracking_token' => (string) $first['tracking_token'],
     ])->assertUnprocessable();
 
-    // A stolen public tracking token is not a guest credential either.
     $header = (string) config('share-tracking.guest_credential.header', 'X-Guest-Credential');
 
     $this->withHeader($header, (string) $first['tracking_token'])
@@ -906,7 +885,6 @@ it('preserves extra profile metadata across share payload reuse without purpose 
         'reward_purpose' => 'excluded',
     ])])->save();
 
-    // A public caller cannot smuggle metadata/purpose through payload input.
     $this->actingAs($this->sharer)
         ->getJson(route('share.payload', [
             'url' => route('events.show', $this->event),
@@ -1057,12 +1035,10 @@ it('excludes new credit for marked profiles whose member owner is missing', func
 
     expect(ShareTrackingProfile::isEligibleForNewCredit($orphan))->toBeFalse();
 
-    // The public destination stays readable but earns nothing.
     $this->get(route('events.show', [$this->event, 'share' => 'wp1orphan00000001']))->assertOk();
 
     expect(AffiliateAttribution::query()->count())->toBe(0);
 
-    // Even a pre-orphan cookie selection cannot earn locked credit.
     AffiliateAttribution::query()->create([
         'affiliate_id' => $orphan->id,
         'affiliate_code' => $orphan->code,
@@ -1103,7 +1079,6 @@ it('survives a canonical member code collision inside a caller transaction', fun
     $victim = User::factory()->create(['email' => 'wp1-collision-victim@example.test']);
     $otherUser = User::factory()->create(['email' => 'wp1-collision-squatter@example.test']);
 
-    // Canonical deterministic identity (see AffiliatesShareTrackingService::memberAffiliateCode).
     $code = 'I360'.strtoupper(substr(hash('sha256', 'share-member-v1|'.$victim->getMorphClass().'|'.$victim->getKey()), 0, 12));
 
     $squatter = new Affiliate([
@@ -1129,8 +1104,6 @@ it('survives a canonical member code collision inside a caller transaction', fun
             $failure = $exception->getMessage();
         }
 
-        // The caller's outer transaction stays usable after the rolled-back
-        // nested savepoint: the requery ran and ordinary reads still work.
         $outerSurvived = Affiliate::query()->where('code', $code)->exists()
             && User::query()->whereKey($victim->getKey())->exists();
     });
@@ -1276,15 +1249,11 @@ it('preserves paid monetary conversions with payout and balance across deletion 
         ->and(Affiliate::query()->whereKey($affiliate->id)->exists())->toBeTrue()
         ->and(AffiliateConversion::query()->whereKey($noise->id)->exists())->toBeFalse();
 
-    // Referenced source facts stay as disarmed evidence; the commercial
-    // profile is untouched alongside the financial preservation.
     expect($link->fresh()->deactivated_at)->not->toBeNull()
         ->and($attribution->fresh()->expires_at->lessThanOrEqualTo(now()))->toBeTrue()
         ->and(Affiliate::query()->whereKey($commercial->id)->exists())->toBeTrue()
         ->and(AffiliateLink::query()->whereKey($commercialLink->id)->exists())->toBeTrue();
 
-    // Non-financial history created after the first cleanup is still
-    // snapshotted on account deletion and restored as history.
     $noiseAfterCleanup = AffiliateConversion::query()->forceCreate([
         'owner_type' => $affiliate->owner_type,
         'owner_id' => $affiliate->owner_id,
@@ -1326,8 +1295,6 @@ it('preserves paid monetary conversions with payout and balance across deletion 
         ->and(AffiliatePayout::query()->whereKey($payout->id)->exists())->toBeTrue()
         ->and($link->fresh()->deactivated_at)->not->toBeNull();
 
-    // The retained ledger earns no new credit: the old token renders the
-    // public page without recording a fresh landing.
     $attributionCount = AffiliateAttribution::query()->count();
 
     $this->get(route('events.show', [$this->event, 'share' => $token]))->assertOk();
@@ -1362,8 +1329,6 @@ it('never overwrites retained financial profile state from a stale snapshot', fu
 
     $this->sharer->delete();
 
-    // Newer settlement activity lands on the retained live rows while the
-    // account stays deleted (after the snapshot was captured).
     $affiliate->refresh()->forceFill([
         'name' => 'Settled Ledger Name',
         'metadata' => [
@@ -1429,9 +1394,6 @@ it('rejects forged child snapshot ids that point at foreign rows', function (): 
 
     $this->sharer->delete();
 
-    // Tamper with the captured snapshot: point the victim's child rows at
-    // the foreign affiliate's existing primary ids while the payload
-    // affiliate_id still passes the snapshot filter.
     $deleted = DeletedModel::query()
         ->where('key', $this->sharer->id)
         ->where('model', $this->sharer->getMorphClass())
@@ -1459,7 +1421,6 @@ it('rejects forged child snapshot ids that point at foreign rows', function (): 
         ->and($foreignConversion->fresh()->affiliate_id)->toBe($foreignAffiliate->id)
         ->and($foreignConversion->fresh()->commission_minor)->toBe(0);
 
-    // The victim's own deleted link is not resurrected under a foreign id.
     expect(AffiliateLink::query()->whereKey($victimLink->id)->exists())->toBeFalse()
         ->and(AffiliateLink::query()->where('affiliate_id', $affiliate->id)->exists())->toBeFalse();
 });

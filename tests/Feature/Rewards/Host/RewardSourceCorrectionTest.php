@@ -121,14 +121,12 @@ it('reverses live awards for corrected sources and reports every outcome', funct
     expect($held->status)->toBe(RewardAwardStatus::Held)
         ->and($approved->status)->toBe(RewardAwardStatus::Approved);
 
-    // Already-terminal awards settle as skipped, never reprocessed.
     [$settled] = correctionHeldAward('corr-sweep-3', 'src-corr-term-1', RewardProgramMode::Cash);
     new TransitionRewardAwardAction(null, new FakeRewardSourceFactReader)->handle(
         $settled, RewardAwardStatus::Rejected, 'user', $staffId, 'staff', 'ineligible', null, null,
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    // Hold the queued recheck so the sweep itself does the work.
     Queue::fake();
 
     correctionRow('src-corr-held-1');
@@ -149,7 +147,6 @@ it('reverses live awards for corrected sources and reports every outcome', funct
         ->and($approved->refresh()->status)->toBe(RewardAwardStatus::Reversed)
         ->and($approved->entries()->where('to_status', 'reversed')->firstOrFail()->reason)->toContain('source-correction');
 
-    // Reruns converge: everything already settled, nothing reprocessed.
     $again = ApplyRewardSourceCorrectionsAction::run(
         'user', $staffId, 'staff', CarbonImmutable::parse('2026-06-19T00:00:00Z'),
     );
@@ -167,14 +164,12 @@ it('composes with the queued recheck without double-processing', function () {
     [$held] = correctionHeldAward('corr-job-1', 'src-corr-job-1', RewardProgramMode::Cash);
     [$approved] = correctionHeldAward('corr-job-2', 'src-corr-job-2');
 
-    // Sync queue: the observer's recheck job settles inline on commit.
     correctionRow('src-corr-job-1');
     correctionRow('src-corr-job-2');
 
     expect($held->refresh()->status)->toBe(RewardAwardStatus::Rejected)
         ->and($approved->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 
-    // The sweep then finds everything settled and reports skips.
     $report = ApplyRewardSourceCorrectionsAction::run(
         'user', $staffId, 'staff', CarbonImmutable::parse('2026-06-19T00:00:00Z'),
     );
@@ -247,7 +242,6 @@ it('reverses fulfilled cash through recovery instead of blind transition', funct
         null, null, CarbonImmutable::parse('2026-06-17T04:00:00Z'),
     );
 
-    // Raw reversal of fulfilled cash refuses loudly — no silent skip.
     expect(fn () => new TransitionRewardAwardAction(null, $reader)->handle(
         (string) $award->getKey(), RewardAwardStatus::Reversed, 'user', $staffId, 'staff', 'blind',
         null, null, CarbonImmutable::parse('2026-06-19T00:00:00Z'),
@@ -280,7 +274,6 @@ it('applies corrections through the operator command with truthful exits', funct
         ->and(Artisan::output())->toContain('1 reversed')
         ->and($held->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 
-    // System sweep without actor attribution still runs.
     [$held2] = correctionHeldAward('corr-cmd-2', 'src-corr-cmd-2');
     correctionRow('src-corr-cmd-2');
 
@@ -289,7 +282,6 @@ it('applies corrections through the operator command with truthful exits', funct
     ]))->toBe(0)
         ->and($held2->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 
-    // Staff role without actor attribution is a usage error.
     expect(Artisan::call('rewards:apply-source-corrections', ['--actor-role' => 'staff']))->toBe(2);
 });
 

@@ -108,7 +108,6 @@ it('can submit event with optional end time', function () {
         ->and($event->timezone)->toBe('Asia/Kuala_Lumpur')
         ->and($event->ends_at->timezone('Asia/Kuala_Lumpur')->format('H:i'))->toBe('21:30')
         ->and($event->ends_at->timezone('UTC')->format('H:i'))->toBe('13:30');
-    // Verify ends_at has same date as starts_at
     expect($event->ends_at->toDateString())->toBe($event->starts_at->toDateString());
 });
 
@@ -331,8 +330,6 @@ it('rejects selepas tarawih outside ramadhan', function () {
         ]),
     );
 
-    // Set the invalid value after the normal form hydration so this test
-    // exercises the shared submit-action guard, not the UI option filter.
     $component
         ->set('data.prayer_time', EventPrayerTime::SelepasTarawih->value)
         ->call('submit')

@@ -23,7 +23,6 @@ it('has a translation for every public header menu key in each public menu local
                 continue;
             }
 
-            // English keys that read as English are already correct untranslated.
             if ($locale === 'en' && mb_detect_encoding($key, 'ASCII', true) !== false) {
                 continue;
             }
@@ -32,7 +31,5 @@ it('has a translation for every public header menu key in each public menu local
         }
     }
 
-    // An unresolved key silently falls back to app.fallback_locale, which is what
-    // mixed English/Malay (or English/Javanese) menu labels.
     expect($missing)->toBe([], 'Missing header menu translations: '.implode(', ', $missing));
 });

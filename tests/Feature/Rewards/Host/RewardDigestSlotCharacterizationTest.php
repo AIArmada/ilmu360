@@ -2,20 +2,12 @@
 
 declare(strict_types=1);
 
-// Rw0 characterization: the digest slot's frozen identity, transition
-// matrix and delete refusal; global daily/weekly cadence config with the
-// 20-hour calmness floor and recipient-timezone local_day; the same-day
-// merge across programs/categories with window and delivery bookkeeping
-// preserved; and replay of sending/sent/cancelled slots. These tests
-// record current behavior only — no behavior changes.
-
 use AIArmada\Rewards\Features\Entitlements\Actions\GrantRewardBadgeAction;
 use App\Features\Communications\Api\ManagedCommunicationSnapshot;
 use App\Features\Communications\Api\ManagedNotificationDelivery;
 use App\Features\Rewards\Actions\GratitudeDigests\DispatchDueRewardDigestsAction;
 use App\Features\Rewards\Actions\GratitudeDigests\PlanRewardGratitudeDigestAction;
 use App\Features\Rewards\Models\RewardDigestSlot;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -50,7 +42,6 @@ it('freezes digest identity columns and immutable transition timestamps', functi
             ->toThrow(LogicException::class, "[{$field}] is an immutable transition timestamp");
     }
 
-    // Payload material stays mutable so same-day planning can merge sections.
     $slot = RewardCharacterizationFixtures::slot(RewardDigestSlot::STATUS_PLANNED);
     $slot->categories = ['awards', 'badges'];
     $slot->payload = ['total' => 2, 'text' => 'merged material'];
@@ -113,8 +104,6 @@ it('uses the global daily delivery time instead of a per-user preference', funct
     expect($lateSlot->due_at?->toIso8601String())->toBe('2026-06-16T21:30:00+00:00')
         ->and($lateSlot->local_day)->toBe('2026-06-16');
 
-    // The delivery time is read from global config at planning time; a user
-    // cannot carry a personal digest time that changes the send instant.
     $earlyUser = RewardCharacterizationFixtures::digestUser(['digest_delivery_time' => '06:15']);
     $earlySlot = PlanRewardGratitudeDigestAction::run(
         'user', (string) $earlyUser->getKey(), ['awards'], CarbonImmutable::parse('2026-06-15T10:00:00Z'),
@@ -127,9 +116,6 @@ it('uses the global daily delivery time instead of a per-user preference', funct
 it('applies the twenty-hour calmness floor without crossing the daily local day', function (): void {
     $user = RewardCharacterizationFixtures::digestUser(['timezone' => 'Asia/Kuala_Lumpur']);
 
-    // 2026-06-15T15:30Z is 23:30 on the 15th in Kuala Lumpur. The next
-    // local 08:00 is only 8.5 hours out, so the floor lands at 19:30 on
-    // the same target local day rather than deferring a further day.
     $slot = PlanRewardGratitudeDigestAction::run(
         'user', (string) $user->getKey(), ['awards'], CarbonImmutable::parse('2026-06-15T15:30:00Z'),
     );
@@ -145,8 +131,6 @@ it('applies the calmness floor inside the weekly target day', function (): void 
         ['share_gratitude_digest' => ['enabled' => true, 'cadence' => 'weekly']],
     );
 
-    // Sunday 2026-06-21T20:00Z: Monday 08:00 is only 12 hours out, so the
-    // floor pushes to Monday 16:00 — still the configured weekly day.
     $slot = PlanRewardGratitudeDigestAction::run(
         'user', (string) $user->getKey(), ['awards'], CarbonImmutable::parse('2026-06-21T20:00:00Z'),
     );
@@ -161,8 +145,6 @@ it('buckets weekly local_day in the recipient timezone', function (): void {
         ['share_gratitude_digest' => ['enabled' => true, 'cadence' => 'weekly']],
     );
 
-    // Friday 2026-06-19T10:00Z is Friday evening in Kuala Lumpur; the next
-    // Monday 09:00 local is 2026-06-22T01:00Z.
     $slot = PlanRewardGratitudeDigestAction::run(
         'user', (string) $user->getKey(), ['awards'], CarbonImmutable::parse('2026-06-19T10:00:00Z'),
     );
@@ -187,8 +169,6 @@ it('merges same-day categories across programs and preserves window and delivery
     expect($slot->categories)->toBe(['awards'])
         ->and($slot->payload['total'])->toBe(1);
 
-    // One failed delivery attempt records bookkeeping and returns the slot
-    // to planned, exactly as the hourly reconcile does.
     DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinute());
 
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
@@ -204,9 +184,6 @@ it('merges same-day categories across programs and preserves window and delivery
 
     $channels = $slot->payload['delivery']['channels'];
 
-    // A badge earned under a different program on the same local day merges
-    // into the same ceiling slot; it extends the window, unions categories
-    // and keeps the delivery bookkeeping.
     GrantRewardBadgeAction::run(
         'user', (string) $user->getKey(), $programB->family_key, 'first-share', (string) $programB->getKey(), null,
         'user', RewardLedgerFixtures::staffId(), 'staff', 'earned', null, CarbonImmutable::parse('2026-06-15T11:00:00Z'),

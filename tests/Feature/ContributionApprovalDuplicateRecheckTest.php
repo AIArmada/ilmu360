@@ -146,8 +146,6 @@ it('serializes institution approvals on the shared Maps identity lock', function
     $locality = approvalRecheckLocality();
     $create = approvalRecheckStagedCreate('Locked Mosque', $locality + ['google_place_id' => 'locked_place']);
 
-    // Pin the exact shared key the submit path uses so approvals cannot slip
-    // past a concurrent submit or approval for the same Maps identity.
     $lock = Cache::lock('contribution-create:institution-maps:'.hash('sha256', 'place:locked_place'), 30);
     expect($lock->acquire())->toBeTrue();
 
@@ -287,8 +285,6 @@ it('rejects an already-reviewed approval instead of silently succeeding', functi
     $create = approvalRecheckStagedCreate('Idempotent Mosque', $locality + ['google_place_id' => 'idempotent_place']);
     $firstReviewer = approvalRecheckAdminUser();
 
-    // A second reviewer loads the request while it is still pending, then
-    // approves after the first approval has landed.
     $staleView = ContributionRequest::query()->findOrFail($create->getKey());
 
     app(ApproveContributionRequestAction::class)->handle($create, $firstReviewer, 'First review wins.');

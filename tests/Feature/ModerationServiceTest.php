@@ -40,8 +40,6 @@ describe('Event Submission', function () {
 
         $institution = Institution::factory()->create();
 
-        // Create with initial state string, factory should handle this if cast properly
-        // However, factory sets string. Spatie writes string to DB.
         $event = Event::factory()->create([
             'institution_id' => $institution->id,
             'status' => 'draft',
@@ -85,7 +83,6 @@ describe('Event Approval', function () {
             'status' => 'pending',
         ]);
 
-        // Service returns void now (transitions handle logic), so we check DB for review
         $this->service->approve($event, $moderator, 'Looks good!');
 
         $review = ModerationReview::query()->where('actionable_id', $event->id)->where('actionable_type', (new Event)->getMorphClass())->latest()->first();
@@ -107,7 +104,6 @@ describe('Event Approval', function () {
 
         $this->service->approve($event);
 
-        // Package inbox stores mapped communications triggers (submission_approved → event_published).
         $this->assertDatabaseHas('notification_inboxes', [
             'recipient_id' => $submitter->id,
             'trigger' => 'event_published',
@@ -118,22 +114,18 @@ describe('Event Approval', function () {
         $moderator = User::factory()->create();
         $moderator->assignRole('moderator');
 
-        // Create pending person
         $person = Person::factory()->create([
             'status' => 'pending',
         ]);
 
-        // Create pending institution (organizer)
         $organizerInstitution = Institution::factory()->create([
             'status' => 'pending',
         ]);
 
-        // Create pending institution (location)
         $locationInstitution = Institution::factory()->create([
             'status' => 'pending',
         ]);
 
-        // Create pending venue
         $venue = Venue::factory()->create([
             'status' => 'pending',
         ]);
@@ -147,10 +139,8 @@ describe('Event Approval', function () {
 
         app(SyncEventKeyPeopleAction::class)->syncEvent($event, [(string) $person->id]);
 
-        // Approve event
         OwnerContext::withOwner(null, fn () => $this->service->approve($event, $moderator));
 
-        // Package taxonomy uses EventTerm/Classification (no Spatie Tag dual-verify on approve).
         expect($person->fresh()->status)->toBe('verified')
             ->and($organizerInstitution->fresh()->status)->toBe(InstitutionStatus::Verified)
             ->and($locationInstitution->fresh()->status)->toBe(InstitutionStatus::Verified)
@@ -161,7 +151,6 @@ describe('Event Approval', function () {
         $moderator = User::factory()->create();
         $moderator->assignRole('moderator');
 
-        // Create already verified person
         $person = Person::factory()->create([
             'status' => 'verified',
         ]);
@@ -174,7 +163,6 @@ describe('Event Approval', function () {
 
         $this->service->approve($event, $moderator);
 
-        // Should remain verified
         expect($person->fresh()->status)->toBe('verified');
     });
 });
@@ -204,7 +192,6 @@ describe('Event Needs Changes', function () {
             ->and($review->reason)->toBe('incomplete_info')
             ->and((string) $event->fresh()->status)->toBe('needs_changes');
 
-        // Package inbox maps submission_needs_changes → event_updated.
         $this->assertDatabaseHas('notification_inboxes', [
             'recipient_id' => $submitter->id,
             'trigger' => 'event_updated',
@@ -240,7 +227,6 @@ describe('Event Rejection', function () {
             ->and((string) $event->fresh()->status)->toBe('rejected')
             ->and(SignalEvent::query()->where('event_name', 'moderation.event.rejected')->exists())->toBeTrue();
 
-        // Package inbox maps submission_rejected → event_cancelled.
         $this->assertDatabaseHas('notification_inboxes', [
             'recipient_id' => $submitter->id,
             'trigger' => 'event_cancelled',
@@ -276,7 +262,6 @@ describe('Event Cancellation', function () {
         expect($review)->toBeInstanceOf(ModerationReview::class)
             ->and($review->type)->toBe(ModerationActionType::Cancelled);
 
-        // Package inbox maps submission_cancelled → event_cancelled.
         $this->assertDatabaseHas('notification_inboxes', [
             'recipient_id' => $submitter->id,
             'trigger' => 'event_cancelled',
@@ -336,7 +321,6 @@ describe('Sensitive Change Handling', function () {
             'title' => 'New Title',
         ]);
 
-        // Status should remain approved
         expect((string) $event->fresh()->status)->toBe('approved');
     });
 });

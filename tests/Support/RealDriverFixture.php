@@ -12,9 +12,6 @@ use RuntimeException;
 use Symfony\Component\Process\Process;
 use Throwable;
 
-/**
- * Self-provisioned PostgreSQL 19 fixture for real-database tests.
- */
 final class RealDriverFixture
 {
     public const string BASE_CONNECTION = 'real_driver_fixture_base';

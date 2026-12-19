@@ -176,9 +176,6 @@ function journeyProgram(string $prefix, RewardProgramMode $mode, string $staffId
 }
 
 /**
- * Staff-verified checkin fact for money/benefit journeys: a real checkin
- * row verified by real staff, read through the production reader.
- *
  * @return array{0: RewardAward, 1: string}
  */
 function journeyCheckinAward(RewardProgram $program, mixed $version, User $member, User $staff): array
@@ -250,8 +247,6 @@ function journeyAward(RewardProgram $program, mixed $version, User $member): arr
 
 function journeyApprove(RewardAward $award, string $staffId): RewardAward
 {
-    // Clean facts auto-approve at evaluation; ambiguous ones land Held or
-    // PendingReview for this staff decision. Both are the designed path.
     if ($award->status === RewardAwardStatus::Approved) {
         return $award;
     }
@@ -370,7 +365,6 @@ it('journeys a cash award from funding to paid fulfillment to recovery', functio
     [$program, $version] = journeyProgram('journey-cash', RewardProgramMode::Cash, $staffId);
     [$award, $key] = journeyCheckinAward($program, $version, $member, $staff);
 
-    // Distinct real identities across every seat.
     expect(collect([$memberId, $staffId, $verifierId, (string) $requester->getKey(), (string) $approver->getKey()])->unique())->toHaveCount(5);
 
     $payee = VerifyRewardPayeeAction::run(
@@ -436,7 +430,6 @@ it('journeys a benefit award from catalog setup to issued grant to revocation', 
 
     expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
 
-    // The handed-over benefit comes back first: recall proof, then revoke.
     RecordRewardBenefitRecallAction::run((string) $grant->getKey(), 'RECALL-JOURNEY-1', 'user', $staffId, 'staff');
     RevokeRewardBenefitGrantAction::run((string) $grant->getKey(), 'user', $staffId, 'staff', 'Source withdrawn before use.');
 

@@ -142,7 +142,6 @@ it('re-authorizes refund requests during livewire submit instead of trusting mou
     $component = Livewire::actingAs($owner)
         ->test(Refund::class, ['event' => $event, 'registration' => $registration]);
 
-    // Revoke ownership after mount before submit is called.
     $otherUser = User::factory()->create();
     $registration->update(['registrant_id' => $otherUser->getKey()]);
 

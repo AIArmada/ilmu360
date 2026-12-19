@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// Canonical vendor-schema proof for the W2 deletion-boundary worker set.
-// PostgreSQL runs each original migration and enforces its unique indexes.
-// Guarded worker databases only (share_rewards_test_wp3_*).
-
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -36,8 +32,6 @@ function wp3VendorSchemaWorker(): array
 
             $migration = require $file;
 
-            // Every original must run in full: nothing is tolerated,
-            // swallowed, or hand-built.
             $migration->up();
         }
 
@@ -116,7 +110,6 @@ function wp3VendorSchemaCase(): void
         $follows = (string) config('engagement.database.tables.follows', 'follows');
         $responses = (string) config('engagement.database.tables.responses', 'responses');
 
-        // Persons: one canonical slug unique; NULL slugs never collide.
         $persons = wp3VendorSchemaIndexes('persons');
 
         expect($persons)->toHaveKey('persons_slug_unique')
@@ -141,7 +134,6 @@ function wp3VendorSchemaCase(): void
             'created_at' => CarbonImmutable::now(), 'updated_at' => CarbonImmutable::now(),
         ]);
 
-        // Affiliations: one primary per target; non-primary duplicates fine.
         $affiliations = wp3VendorSchemaIndexes('affiliations');
 
         expect($affiliations)->toHaveKey('affiliations_primary_unique')
@@ -164,7 +156,6 @@ function wp3VendorSchemaCase(): void
             'is_primary' => false, 'created_at' => CarbonImmutable::now(), 'updated_at' => CarbonImmutable::now(),
         ]);
 
-        // References: separate owner-scoped and global slug uniques.
         $references = wp3VendorSchemaIndexes('references');
 
         expect($references)->toHaveKey('references_slug_owner_unique')
@@ -193,7 +184,6 @@ function wp3VendorSchemaCase(): void
             $referenceRow(['owner_type' => null, 'owner_id' => null, 'slug' => 'w3-global'])
         ));
 
-        // Follows: one identity per owner, including the explicit global scope.
         $followIndexes = wp3VendorSchemaIndexes($follows);
 
         expect($followIndexes)->toHaveKey('engagement_follows_actor_subject_unique')
@@ -223,7 +213,6 @@ function wp3VendorSchemaCase(): void
 
         DB::table($follows)->insert(array_merge($followBase, ['id' => (string) Str::uuid(), 'owner_id' => (string) Str::uuid()]));
 
-        // Responses: same actor/subject/owner uniqueness shape.
         $responseIndexes = wp3VendorSchemaIndexes($responses);
 
         expect($responseIndexes)->toHaveKey('engagement_responses_actor_subject_unique')
@@ -256,8 +245,6 @@ function wp3VendorSchemaCase(): void
 
         DB::table($responses)->insert(array_merge($responseBase, ['id' => (string) Str::uuid(), 'owner_id' => (string) Str::uuid()]));
 
-        // Communication preferences: the owner/channel/category assist
-        // index exists with its full membership; rows insert cleanly.
         $preferenceIndexes = wp3VendorSchemaIndexes('communication_preferences');
         expect($preferenceIndexes)
             ->toContain([

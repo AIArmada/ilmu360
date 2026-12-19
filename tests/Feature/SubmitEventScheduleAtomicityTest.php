@@ -24,8 +24,6 @@ it('rolls back the occurrence write when the prayer expression fails', function 
     $beforeStartsAt = $event->fresh()->primaryOccurrence->starts_at->timestamp;
     $beforeCount = EventOccurrence::query()->where('event_id', $event->getKey())->count();
 
-    // The factory already wrote its own expression; the failure lands only
-    // on the standalone sync below, after the occurrence row is written.
     EventTimeExpression::creating(function (): void {
         throw new RuntimeException('Injected expression failure.');
     });
@@ -61,8 +59,6 @@ it('leaves occurrence and session scoped expressions untouched', function () {
         'visibility' => 'public',
     ]);
 
-    // Deterministic scopes: the factory may already own an event-level
-    // expression, so rebuild all three scopes explicitly.
     EventTimeExpression::query()->where('event_id', $event->getKey())->delete();
 
     $eventLevel = EventTimeExpression::query()->create([
@@ -101,7 +97,6 @@ it('leaves occurrence and session scoped expressions untouched', function () {
         'display_label' => 'Selepas Subuh',
     ]);
 
-    // Absolute mode deletes only the event-level prayer expression.
     app(SyncEventScheduleAction::class)->execute(
         event: $event,
         scheduleKind: ScheduleKind::Single,
@@ -114,7 +109,6 @@ it('leaves occurrence and session scoped expressions untouched', function () {
         ->and(EventTimeExpression::query()->whereKey($occurrenceLevel->getKey())->exists())->toBeTrue()
         ->and(EventTimeExpression::query()->whereKey($sessionLevel->getKey())->exists())->toBeTrue();
 
-    // Prayer-relative mode upserts only the event-level expression.
     app(SyncEventScheduleAction::class)->execute(
         event: $event,
         scheduleKind: ScheduleKind::Single,
@@ -151,7 +145,6 @@ it('refreshes the passed event model with the synced schedule', function () {
         timingMode: TimingMode::Absolute,
     );
 
-    // The same instance carries the new schedule; no fresh() needed.
     expect($event->schedule_kind)->toBe(ScheduleKind::Single)
         ->and($event->relationLoaded('primaryOccurrence'))->toBeTrue();
 

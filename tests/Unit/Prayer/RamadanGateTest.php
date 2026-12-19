@@ -37,7 +37,6 @@ it('governs Ramadan 1448 from the announced MY window', function () {
 it('evaluates the day in the given timezone', function () {
     $gate = app(RamadanGate::class);
 
-    // 2026-02-17 23:30 UTC is already 2026-02-18 in Kuala Lumpur.
     expect($gate->isRamadan(Carbon::parse('2026-02-17 23:30:00', 'UTC'), 'Asia/Kuala_Lumpur', 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2026-02-17 23:30:00', 'UTC'), 'UTC', 'MY'))->toBeFalse();
 });
@@ -55,9 +54,6 @@ it('estimates unannounced years with ±1-day tolerance', function () {
     $gate = app(RamadanGate::class);
     $tz = 'Asia/Kuala_Lumpur';
 
-    // Tabular fasting 1446 runs 2025-03-01 .. 2025-03-30 (30 days);
-    // the gate answers Tarawih evenings with ±1-day fasting tolerance,
-    // so it admits 02-27 (F-2) .. 03-30 (E).
     expect($gate->isRamadan(Carbon::parse('2025-03-15', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2025-02-27', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2025-02-26', $tz), $tz, 'MY'))->toBeFalse()
@@ -70,10 +66,6 @@ it('covers December straddlers and years beyond the announced table', function (
     $gate = app(RamadanGate::class);
     $tz = 'Asia/Kuala_Lumpur';
 
-    // Only declared seasons sit in `announced`; Ramadan 1452 (December
-    // 2030) and everything past it fall to the estimate instead of
-    // hard-failing false like the old year-keyed tables. Tabular fasting
-    // runs 12-26 .. 01-24, so tolerated evenings run 12-24 .. 01-24.
     expect($gate->isRamadan(Carbon::parse('2030-12-25', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2030-12-24', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2030-12-23', $tz), $tz, 'MY'))->toBeFalse()
@@ -87,10 +79,6 @@ it('estimates undeclared future seasons with tolerance instead of forecast-exact
     $gate = app(RamadanGate::class);
     $tz = 'Asia/Kuala_Lumpur';
 
-    // 2027 is declared (see above); 2028 has no row, so the tabular
-    // estimate governs with tolerance. Tabular fasting 1449 runs
-    // 2028-01-28 .. 2028-02-26 (30 days); tolerated evenings run
-    // 01-26 (F-2) .. 02-26 (E).
     expect($gate->isRamadan(Carbon::parse('2028-01-28', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2028-02-26', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2028-02-27', $tz), $tz, 'MY'))->toBeFalse()
@@ -108,7 +96,6 @@ it('governs each country by its own declared boundaries', function () {
     $gate = app(RamadanGate::class);
     $tz = 'Asia/Kuala_Lumpur';
 
-    // Each declaration is exact for its own country only.
     expect($gate->isRamadan(Carbon::parse('2026-02-18', $tz), $tz, 'MY'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2026-02-18', $tz), $tz, 'XX'))->toBeFalse()
         ->and($gate->isRamadan(Carbon::parse('2026-03-20', $tz), $tz, 'XX'))->toBeTrue()
@@ -120,10 +107,6 @@ it('estimates for unmapped countries and missing country identity', function () 
     $gate = app(RamadanGate::class);
     $tz = 'Asia/Kuala_Lumpur';
 
-    // Tabular fasting 1447 runs 2026-02-18 .. 2026-03-19; tolerated
-    // evenings run 02-16 (F-2) .. 03-19 (E), so 02-16 reads true here
-    // while MY's exact declaration governs it false. No declaration
-    // is ever borrowed.
     expect($gate->isRamadan(Carbon::parse('2026-02-16', $tz), $tz, 'ZZ'))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2026-02-16', $tz), $tz))->toBeTrue()
         ->and($gate->isRamadan(Carbon::parse('2026-02-16', $tz), $tz, 'MY'))->toBeFalse()

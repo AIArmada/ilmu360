@@ -192,7 +192,6 @@ it('leaves ambiguous geography ids empty instead of guessing', function () {
 
     createTestAddressArea('Petaling', 2, parent: $state['area'], country: $country, type: 'district');
 
-    // ponytail: firstOrCreate deduplicates; raw create for truly distinct duplicate
     $duplicate = AddressArea::query()->create([
         'country_id' => (string) $country->getKey(),
         'parent_id' => $state['area']->getKey(),
@@ -495,8 +494,6 @@ it('resolves federal territory roots through provider aliases', function () {
             ->and(data_get($payload, 'area_assignments.administrative_subdivision'))->toBe((string) $subdistrict->id)
             ->and($payload['postcode'])->toBe('54200');
 
-        // Setiawangsa missed at district level but resolved as a subdivision: a
-        // name that found its home anywhere must never log a gap.
         expect(ResolutionGap::query()->count())->toBe(0);
     });
 });
@@ -547,8 +544,6 @@ it('logs a resolution gap when a google district name matches nothing', function
         expect($payload['state_id'])->toBe((string) $state['package']->id)
             ->and(data_get($payload, 'area_assignments.administrative_district'))->toBeNull();
 
-        // One gap per attempting role: only the admin can tell which granularity
-        // the name denotes, so each candidate role gets a matchable row.
         $gaps = ResolutionGap::query()->orderBy('role')->get();
 
         expect($gaps->pluck('role')->all())->toBe([

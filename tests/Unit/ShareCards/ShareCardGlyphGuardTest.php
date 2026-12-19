@@ -61,9 +61,6 @@ it('refuses scripts the pinned set cannot shape', function (string $title): void
 ]);
 
 it('renders the check mark because the pinned set actually covers it', function (): void {
-    // U+2713 is absent from the Noto Sans base family but present via the
-    // fallback chain (verified by raster inspection, not just cmap): the
-    // truthful outcome is success, not refusal.
     $result = shareCardRenderer()->render(new ShareCardRenderInput(
         title: 'Kuliah Maghrib ✓ Siri 5',
         locale: 'ms',
@@ -99,8 +96,6 @@ it('exempts only non-visible codepoints from coverage', function (): void {
         expect(ShareCardGlyphCoverage::isExemptCodepoint($codepoint))->toBeTrue(sprintf('U+%04X should be exempt', $codepoint));
     }
 
-    // Spaces, letters, visible marks that shape output, symbols, emoji and
-    // non-characters must all require real glyphs; uncovered ones refuse.
     $visible = [0x0020, 0x0041, 0x0627, 0x064E, 0x0BCD, 0xA9C0, 0x2713, 0x1F600, 0x0E24, 0xFDD0, 0x10FFFF];
 
     foreach ($visible as $codepoint) {

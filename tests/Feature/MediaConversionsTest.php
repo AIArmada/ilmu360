@@ -24,10 +24,6 @@ beforeEach(function () {
     config()->set('media-library.disk_name', 'public');
 });
 
-// ---------------------------------------------------------------
-// Event model
-// ---------------------------------------------------------------
-
 it('registers media conversions for Event model', function () {
     $event = Event::factory()->create();
 
@@ -190,10 +186,6 @@ it('falls back to placeholder in Event card_image_url when no media exists', fun
     expect($cardUrl)->toContain('images/placeholders/event-wide-v1.jpg');
 });
 
-// ---------------------------------------------------------------
-// Institution model
-// ---------------------------------------------------------------
-
 it('registers media conversions for Institution model', function () {
     $institution = Institution::factory()->create();
 
@@ -267,10 +259,6 @@ it('bumps the institution public image version when logo media is updated', func
         ->and($updatedUrl)->toContain('?v=')
         ->and($updatedUrl)->not->toBe($initialUrl);
 });
-
-// ---------------------------------------------------------------
-// Person model
-// ---------------------------------------------------------------
 
 it('registers media conversions for Person model', function () {
     $person = Person::factory()->create();
@@ -370,10 +358,6 @@ it('ignores the avatar when resolving the public portrait url', function () {
     expect($person->public_main_url)->toBe(asset('images/placeholders/person-male-portrait.webp'));
 });
 
-// ---------------------------------------------------------------
-// Venue model
-// ---------------------------------------------------------------
-
 it('registers media conversions for Venue model', function () {
     $venue = Venue::factory()->create();
 
@@ -421,10 +405,6 @@ it('returns public_main_url preferring main over cover for Venue', function () {
         ->and($mainUrl)->toContain('main');
 });
 
-// ---------------------------------------------------------------
-// Series model
-// ---------------------------------------------------------------
-
 it('registers media conversions for Series model', function () {
     $series = Series::factory()->create();
 
@@ -436,10 +416,6 @@ it('registers media conversions for Series model', function () {
     expect($media)->not->toBeNull()
         ->and($media->getMediaConversionNames())->toContain('thumb');
 });
-
-// ---------------------------------------------------------------
-// Reference model
-// ---------------------------------------------------------------
 
 it('registers media conversions for Reference model', function () {
     $reference = Reference::factory()->create();
@@ -498,10 +474,6 @@ it('rejects non-image files for Reference media collections', function () {
     }
 });
 
-// ---------------------------------------------------------------
-// Report model
-// ---------------------------------------------------------------
-
 it('registers media conversions for Report model', function () {
     $report = Report::factory()->create();
 
@@ -529,7 +501,6 @@ it('registers media conversions for MembershipApplication model', function () {
 it('accepts PDF files for Report evidence', function () {
     $report = Report::factory()->create();
 
-    // Create a real temporary PDF file so MIME detection works correctly
     $pdfPath = tempnam(sys_get_temp_dir(), 'pdf');
     file_put_contents($pdfPath, '%PDF-1.4 test content');
 
@@ -539,10 +510,6 @@ it('accepts PDF files for Report evidence', function () {
 
     expect($report->hasMedia('evidence'))->toBeTrue();
 });
-
-// ---------------------------------------------------------------
-// DonationChannel model
-// ---------------------------------------------------------------
 
 it('registers media conversions for DonationChannel model', function () {
     $channel = DonationChannel::factory()->create();
@@ -555,10 +522,6 @@ it('registers media conversions for DonationChannel model', function () {
     expect($media)->not->toBeNull()
         ->and($media->getMediaConversionNames())->toContain('thumb');
 });
-
-// ---------------------------------------------------------------
-// Cross-cutting media library config
-// ---------------------------------------------------------------
 
 it('has lazy loading set as default in media library config', function () {
     expect(config('media-library.default_loading_attribute_value'))->toBe('lazy');
@@ -781,26 +744,21 @@ it('uses direct public CDN URLs for public S3 media when AWS_URL is configured a
     };
     $generator->setMedia($media);
 
-    // 1. Public S3 with AWS_URL configured -> direct CDN URL (no temporary URL)
     config()->set('media-library.s3_use_temporary_urls');
     config()->set('filesystems.disks.s3.visibility');
     config()->set('filesystems.disks.s3.url', 'https://cdn.ilmu360.com');
     expect($generator->exposeShouldUseTemporaryUrl())->toBeFalse();
 
-    // 2. Public S3 without AWS_URL -> falls back to temporary presigned URL
     config()->set('filesystems.disks.s3.url');
     expect($generator->exposeShouldUseTemporaryUrl())->toBeTrue();
 
-    // 3. Explicit override via MEDIA_S3_USE_TEMPORARY_URLS=false -> direct URL even without AWS_URL
     config()->set('media-library.s3_use_temporary_urls', false);
     expect($generator->exposeShouldUseTemporaryUrl())->toBeFalse();
 
-    // 4. Explicit override via MEDIA_S3_USE_TEMPORARY_URLS=true -> temporary URL even with AWS_URL
     config()->set('filesystems.disks.s3.url', 'https://cdn.ilmu360.com');
     config()->set('media-library.s3_use_temporary_urls', true);
     expect($generator->exposeShouldUseTemporaryUrl())->toBeTrue();
 
-    // 5. Private S3 disk -> ALWAYS temporary even when override is false and url is set
     config()->set('media-library.s3_use_temporary_urls', false);
     config()->set('filesystems.disks.s3.visibility', 'private');
     expect($generator->exposeShouldUseTemporaryUrl())->toBeTrue();

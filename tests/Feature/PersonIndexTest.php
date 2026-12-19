@@ -28,7 +28,6 @@ use Livewire\Livewire;
 use function Pest\Laravel\get;
 
 it('can search persons case-insensitively', function () {
-    // Create persons with different cases
     $searchService = app(PersonSearchService::class);
 
     $person = Person::factory()->create([
@@ -43,13 +42,11 @@ it('can search persons case-insensitively', function () {
         'status' => 'verified',
     ]);
 
-    // Test with exact name
     get('/penceramah?search=Samad')
         ->assertSuccessful()
         ->assertSee('Samad')
         ->assertDontSee('Ahmad');
 
-    // Test with lowercase name (should find Samad because of ILIKE fix)
     get('/penceramah?search=samad')
         ->assertSuccessful()
         ->assertSee('Samad')

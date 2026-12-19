@@ -2,22 +2,6 @@
 
 declare(strict_types=1);
 
-// Real-driver proof for the canonical member-creation collision path.
-//
-// The ShareTracking member-profile action runs the insert in a nested
-// DB::transaction (savepoint) so a unique violation rolls
-// back to the savepoint only and the caller's outer transaction stays usable
-// for the winner requery. These tests prove that construct through the
-// actual public workflow - AffiliatesShareTrackingService::createOrReuseLink with
-// persisted User fixtures - on worker-namespaced databases built from the
-// PostgreSQL 19 fixture. If the application creation fix were deleted, the
-// collision case would poison the PostgreSQL outer transaction (25P02)
-// and the race case would fail or duplicate: no copied closure can pass
-// these tests.
-//
-// Guarded test-only worker databases: private Unix sockets and isolated databases
-// only. Never the persistent application database.
-
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -45,10 +29,6 @@ function wp1RealCollisionCase(TestCase $testCase): void
         $squatterOwner = User::factory()->create(['email' => 'wp1-race-squatter@example.test']);
         $cleanUser = User::factory()->create(['email' => 'wp1-race-clean@example.test']);
 
-        // Learn the victim's canonical code through the real service, then
-        // remove the temporary rows so a commercial squatter can occupy it.
-        // No hash formula is duplicated: the code is read back from the
-        // persisted canonical row.
         $service->createOrReuseLink($victim, $pageUrl, 'Majlis', 'web');
 
         $temporary = app(AffiliatesShareTrackingService::class)->findAffiliateForUser($victim);
@@ -75,8 +55,6 @@ function wp1RealCollisionCase(TestCase $testCase): void
         $squatter->assignOwner($squatterOwner);
         $squatter->save();
 
-        // DB-raw snapshot: both sides come from the same select so formats
-        // and column order are directly comparable.
         $squatterBefore = $squatter->fresh()->getAttributes();
         $failure = null;
 
@@ -87,10 +65,6 @@ function wp1RealCollisionCase(TestCase $testCase): void
                 $failure = $exception->getMessage();
             }
 
-            // The caller's outer transaction stays usable after the
-            // rolled-back nested savepoint: ordinary reads still work and
-            // a second real creator request (with its own nested
-            // transactions) succeeds inside the same outer transaction.
             expect(Affiliate::query()->where('code', $canonicalCode)->exists())->toBeTrue();
 
             $cleanLink = $service->createOrReuseLink($cleanUser, $pageUrl, 'Majlis', 'web');
@@ -101,19 +75,15 @@ function wp1RealCollisionCase(TestCase $testCase): void
         expect($failure)->toBe('The requested affiliate identity collides with an unrelated profile.')
             ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($victim))->toBeNull();
 
-        // No suffixed duplicate was invented for the victim.
         expect(Affiliate::query()
             ->where('owner_type', $victim->getMorphClass())
             ->where('owner_id', $victim->getKey())
             ->count())->toBe(0);
 
-        // The existing commercial collision is untouched.
         $squatter->refresh();
 
         expect($squatter->getAttributes())->toBe($squatterBefore);
 
-        // The clean user's canonical work committed through the same outer
-        // transaction that survived the collision.
         $cleanProfile = app(AffiliatesShareTrackingService::class)->findAffiliateForUser($cleanUser);
 
         expect($cleanProfile)->not->toBeNull()
@@ -139,10 +109,6 @@ function wp1RealRaceCase(TestCase $testCase): void
         $user = User::factory()->create(['email' => 'wp1-race-contended@example.test']);
         $pageUrl = route('events.index');
 
-        // Two independent OS processes with independent connections run
-        // the true canonical public workflow for the same persisted user
-        // behind a start barrier, so the creator requests genuinely
-        // overlap. The proof is the asserted end state, never timing.
         [$first, $second] = Wp1RealDriverHarness::runLinkCreationRace([
             'database' => $database,
             'user_id' => (string) $user->getKey(),
@@ -158,7 +124,6 @@ function wp1RealRaceCase(TestCase $testCase): void
             ->where('owner_id', $user->getKey())
             ->get();
 
-        // One winner, no random-suffix duplicate.
         expect($profiles)->toHaveCount(1);
 
         $winner = $profiles->first();

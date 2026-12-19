@@ -280,7 +280,6 @@ it('resolves admin event starts through cached provider clocks when the flag is 
 
     $event = Event::query()->findOrFail((string) $createResponse->json('data.record.route_key'));
 
-    // Seeded DTO: maghrib 19:02 MYT + the SelepasMaghrib offset.
     $offset = EventPrayerTime::SelepasMaghrib->getDefaultOffset()?->minutes() ?? 0;
     $expected = Carbon::parse('2026-06-01 19:02:00', 'Asia/Kuala_Lumpur')->addMinutes($offset);
 

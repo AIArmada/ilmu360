@@ -5,16 +5,6 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
-// WP2 lifecycle proof for the source callers that need the full
-// application schema (events, engagement, follows, saved searches).
-//
-// These cases run the actual current flows (HTTP APIs, Livewire actions,
-// staff attendance, moderation, registration lifecycle) against the
-// standard suite database. Concurrency itself is proven on the isolated
-// real drivers by Wp2RealDriverRaceTest; what is proven here is that
-// every caller freezes, inherits, or reverses coherently. If any
-// correction hook or atomic wrapper below were deleted, its test fails.
-
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Checkout\Models\CheckoutSession;
@@ -193,9 +183,6 @@ function wp2lcCheckoutParticipant(string $name, bool $isPurchaser, ?string $emai
 }
 
 /**
- * Prepares the paid checkout through the Registration boundary and returns
- * the re-fetched authoritative session, matching the root transport flow.
- *
  * @param  array<int, array<string, mixed>>  $participants
  * @param  array<string, mixed>  $agreement
  */
@@ -259,8 +246,6 @@ it('records self check-in and its outcome in one transaction', function (): void
     expect($receipt->isAttributed())->toBeTrue()
         ->and(AffiliateConversion::query()->count())->toBe(1);
 
-    // A duplicate check-in replays the committed decision and writes
-    // nothing more.
     $this->withCredentials()
         ->withCookie((string) config('share-tracking.cookie.name'), $cookie)
         ->postJson(route('api.events.check-ins.store', $event))
@@ -338,8 +323,6 @@ it('inherits registration provenance for staff check-in and reverses on attendan
 
     $checkinKey = ShareOutcomeBusinessKey::eventCheckin((string) $result['checkin_id']);
 
-    // Correcting the attendance to did-not-attend reverses the check-in
-    // outcome in the same transaction.
     app(UpdateEventParticipantAttendanceAction::class)->handle(
         (string) $event->getKey(),
         (string) $participant->getKey(),
@@ -351,8 +334,6 @@ it('inherits registration provenance for staff check-in and reverses on attendan
         ->and(ShareOutcomeCorrection::query()->where('business_key', $checkinKey)->count())->toBe(1)
         ->and(ShareEffectReceipt::query()->where('source_id', $checkinKey)->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled);
 
-    // Correcting back to attended records the source truth but never
-    // reopens the reversed fact into late credit.
     app(UpdateEventParticipantAttendanceAction::class)->handle(
         (string) $event->getKey(),
         (string) $participant->getKey(),
@@ -447,9 +428,6 @@ it('reverses registration outcomes on cancel and reject through the lifecycle li
 
     $cancelled = Registration::query()->whereKey($cancelId)->firstOrFail();
 
-    // Only pending admissions can be rejected; the pending row is
-    // fixture setup while the rejection hook is the real flow under
-    // test.
     $rejected = Registration::factory()
         ->for($event)
         ->withPrimaryParticipant('Reject Guest', 'reject-guest@example.test')
@@ -691,8 +669,6 @@ it('freezes staff-issued offline admissions unattributed without leaking the sta
     ]);
     app(SetDefaultInventoryQuantity::class)->execute($ticket, 3);
 
-    // The organizer carries a valid landing cookie of their own; it must
-    // never credit the participant fact they issue at the desk.
     $link = wp2lcLink($this->sharer, route('events.show', $event));
     $cookie = wp2lcLandingCookie($this, route('events.show', $event).'?share='.$link->custom_slug);
 
@@ -727,8 +703,6 @@ it('never late-credits a going reactivation through a new cookie', function (): 
         'pricing_mode' => 'free',
     ]);
 
-    // A historical going transition with no receipt: the real package row
-    // was created and cancelled outside any share flow.
     $actor->respond($event, 'going');
     $actor->cancelResponse($event);
 
@@ -737,9 +711,6 @@ it('never late-credits a going reactivation through a new cookie', function (): 
 
     Sanctum::actingAs($actor);
 
-    // Reactivation reuses the row: the public status reads created, but
-    // response_created is false, so no going decision may freeze even
-    // though the fresh cookie is eligible.
     $this->withCredentials()
         ->withCookie((string) config('share-tracking.cookie.name'), $cookie)
         ->putJson(route('api.events.going.update', $event))
@@ -780,8 +751,6 @@ it('freezes the paid-checkout intent decision once and never on retry', function
         ->and($provenance['attribution_id'] ?? null)->not->toBeNull()
         ->and($provenance['occurred_at'] ?? null)->not->toBeNull();
 
-    // The idempotent retry reuses the durable session untouched: a later
-    // unattributed request can never rewrite the frozen decision.
     $replay = wp2lcPrepareCheckout(
         event: $event,
         ticketType: $ticket,
@@ -834,8 +803,6 @@ it('inherits the frozen checkout decision for paid order registrations', functio
 
     expect($persistedAttributionId)->not->toBeNull();
 
-    // The paid order the create_order step would build after payment
-    // confirmation. The session linkage mirrors that step's order_id write.
     $order = OwnerContext::withOwner(null, fn () => app(OrderServiceInterface::class)->createOrder(
         orderData: [
             'customer_id' => (string) $buyer->getKey(),
@@ -868,9 +835,6 @@ it('inherits the frozen checkout decision for paid order registrations', functio
 
     $session->forceFill(['order_id' => $order->id])->save();
 
-    // The real post-payment pipeline: registrations first, then the share
-    // provenance step inherits the persisted intent decision for each
-    // accepted registration key exactly once.
     $created = OwnerContext::withOwner(null, fn () => app(CreateEventRegistrationsStep::class)->handle($session->fresh()));
 
     expect($created->isSuccessful())->toBeTrue();
@@ -885,8 +849,6 @@ it('inherits the frozen checkout decision for paid order registrations', functio
         ->and(ShareSourceAttributionReceipt::query()->count())->toBe(2)
         ->and(AffiliateConversion::query()->count())->toBe(2);
 
-    // The real step resolves participants from the checkout cart snapshot,
-    // not the generic customer fallback.
     expect($registrations->map(fn (Registration $registration): ?string => $registration->participants()->first()?->name)->sort()->values()->all())
         ->toBe(['Checkout Buyer', 'Checkout Guest']);
 
@@ -901,9 +863,6 @@ it('inherits the frozen checkout decision for paid order registrations', functio
             ->and($receipt->occurred_at->toIso8601String())->toBe($persistedOccurredAt);
     }
 
-    // Participant, purchaser, and guest stay distinct: the linked
-    // participant carries the buyer actor, the guest carries none, and
-    // both record the same server-side purchaser.
     $conversionFor = fn (Registration $registration): AffiliateConversion => AffiliateConversion::query()
         ->where('idempotency_key', hash('sha256', ShareOutcomeBusinessKey::eventRegistration((string) $registration->getKey())))
         ->firstOrFail();
@@ -927,7 +886,6 @@ it('inherits the frozen checkout decision for paid order registrations', functio
 it('fails checkout inheritance closed on unknown refs and self-credit', function (): void {
     $actor = User::factory()->create();
 
-    // An unknown persisted ref can never confer provenance.
     expect(app(AffiliatesShareTrackingService::class)->recordCheckoutInheritedOutcome(
         ShareOutcomeType::EventRegistration,
         ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid()),
@@ -938,7 +896,6 @@ it('fails checkout inheritance closed on unknown refs and self-credit', function
         now(),
     ))->toBeNull();
 
-    // Neither can an explicitly unattributed intent.
     expect(app(AffiliatesShareTrackingService::class)->recordCheckoutInheritedOutcome(
         ShareOutcomeType::EventRegistration,
         ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid()),
@@ -949,7 +906,6 @@ it('fails checkout inheritance closed on unknown refs and self-credit', function
         now(),
     ))->toBeNull();
 
-    // Proven self-credit stays unattributed even with a real ref.
     $pageUrl = route('events.index');
     $link = wp2lcLink($this->sharer, $pageUrl);
     $cookie = wp2lcLandingCookie($this, $pageUrl.'?share='.$link->custom_slug);
@@ -1030,10 +986,6 @@ it('reverses participation outcomes on event cancel while preserving contributio
 
     expect((string) $event->fresh()->status)->toBe('cancelled');
 
-    // Current validity updates with the source transition: the cancelled
-    // event's participation facts reverse with corrections and cancelled
-    // effects, while the submission contribution, the other event, and
-    // all frozen history stand.
     expect(wp2lcConversionStatus(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $registrationKey))->firstOrFail()))->toBe('reversed')
         ->and(ShareOutcomeCorrection::query()->where('business_key', $registrationKey)->value('reason'))->toBe('event_cancelled')
         ->and(wp2lcConversionStatus(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $checkinKey))->firstOrFail()))->toBe('reversed')
@@ -1044,7 +996,6 @@ it('reverses participation outcomes on event cancel while preserving contributio
         ->and(ShareEffectReceipt::query()->where('source_id', $registrationKey)->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled)
         ->and(ShareEffectReceipt::query()->where('source_id', $checkinKey)->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled);
 
-    // Correction retries stay idempotent: no duplicate entries.
     app(ParticipationOutcomeReversals::class)->reverse('event', (string) $event->getKey(), (string) $moderator->getKey(), 'event_cancelled');
 
     expect(ShareOutcomeCorrection::query()->count())->toBe(2);
@@ -1132,8 +1083,6 @@ it('never late-credits an idempotent registration replay through a new cookie', 
 
     $admissions = app(AdmissionRegistration::class);
 
-    // The original transition carries no cookie: explicitly
-    // unattributed and earning nothing.
     $first = $admissions->registerFree(
         eventId: (string) $event->getKey(),
         participants: $participants,
@@ -1146,8 +1095,6 @@ it('never late-credits an idempotent registration replay through a new cookie', 
     expect(ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->firstOrFail()->isAttributed())->toBeFalse()
         ->and(AffiliateConversion::query()->count())->toBe(0);
 
-    // The idempotent retry returns the same registration and must not
-    // freeze a new decision from the fresh landing cookie.
     $attributedRequest = Request::create(route('events.show', $event), 'GET');
     $attributedRequest->cookies->set((string) config('share-tracking.cookie.name'), $cookie);
 

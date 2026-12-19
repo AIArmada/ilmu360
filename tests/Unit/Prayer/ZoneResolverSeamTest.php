@@ -101,8 +101,6 @@ it('routes zoned queries by zone presence rather than country', function () {
 
     expect($result)->toBeNull();
 
-    // No requester timezone in scope: the job derives the canonical
-    // country timezone so deferred warming matches preview/prefetch.
     Bus::assertDispatchedAfterResponse(
         RefreshPrayerTimes::class,
         fn (RefreshPrayerTimes $job): bool => $job->kind === 'zone-month'

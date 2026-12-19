@@ -6,7 +6,6 @@ use App\Features\Prayer\Api\PrayerReference;
 use Carbon\Carbon;
 
 beforeEach(function () {
-    // Set up a fake time for consistent testing
     Carbon::setTestNow(Carbon::parse('2026-01-15 10:00:00', 'Asia/Kuala_Lumpur'));
 });
 

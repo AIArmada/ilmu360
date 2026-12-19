@@ -32,7 +32,7 @@ describe('Saved Search API Endpoints', function () {
         describe('GET /api/v1/saved-searches', function () {
             it('returns user saved searches', function () {
                 SavedSearchFactory::new()->count(3)->create(['user_id' => $this->user->id]);
-                SavedSearchFactory::new()->count(2)->create(); // Other user's searches
+                SavedSearchFactory::new()->count(2)->create();
 
                 $response = $this->getJson('/api/v1/saved-searches');
 

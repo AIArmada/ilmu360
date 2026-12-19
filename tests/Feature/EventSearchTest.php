@@ -35,9 +35,7 @@ require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        // Set locale to English for tests
         app()->setLocale('en');
-        // Get an actual state for filtering
         $this->state = ensureMalaysiaStateForTests();
     });
 
@@ -585,9 +583,7 @@ describe('Event Search Filters', function () {
         Carbon::setTestNow(Carbon::create(2026, 4, 16, 10, 0, 0, 'UTC'));
 
         try {
-            // Viewer-tz "today" — the shortcut resolves via UserDateTimeFormatter::userNow().
             $expectedDate = Carbon::now($userTimezone)->toDateString();
-            // The country is scoped automatically, so it rides along with the shortcut.
             $expectedCountryId = app(VisitorCountryResolver::class)->resolve();
 
             Livewire::withCookie('user_timezone', $userTimezone)
@@ -613,7 +609,6 @@ describe('Event Search Filters', function () {
 
     it('renders secondary filters directly in the events index sidebar', function () {
         Livewire::test(Index::class)
-            // The section key is Malay "Penceramah", translated for the English locale.
             ->assertSee('Speaker')
             ->assertSee('Cari atau pilih penceramah...')
             ->assertSee('Topik & rujukan')
@@ -749,8 +744,6 @@ describe('Event Search Filters', function () {
     it('shows event location with subdistrict, district, and state on cards', function () {
         $geo = createTestPackageGeography('Selangor', 'Gombak', 'Taman Melawati');
 
-        // Taman Melawati is a town: the helper's generic subdistrict type
-        // would (correctly) read rural and partner the daerah instead.
         $geo['subdistrict']->update(['type' => 'bandar']);
 
         $venue = Venue::factory()->create([

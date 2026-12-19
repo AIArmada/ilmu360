@@ -313,7 +313,6 @@ it('does not create redirect rows for unvisited slug changes', function () {
     ]);
 
     // afterCommit observer never fires: RefreshDatabase rolls back
-    // Sync changes slug but does NOT create redirect (no visit recorded for non-Event)
     app(GenerateInstitutionSlugAction::class)->syncInstitutionSlugsForName('Masjid Tidak Dilawat Baru');
 
     expect($oldSlug)->not->toBe($institution->fresh()->slug)

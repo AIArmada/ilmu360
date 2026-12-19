@@ -199,8 +199,6 @@ it('renders scoped occurrence and session pages while preserving the programme h
         'slug' => 'day-one',
     ]);
 
-    // A second date makes the event URL a real programme hub, distinct from
-    // the date page; a single-date event renders the date page at both URLs.
     app(CreateEventOccurrenceAction::class)->handle($event, [
         'title' => 'Programme Day Two',
         'slug' => 'day-two',
@@ -351,8 +349,6 @@ it('renders occurrence and session pages from their own scoped location venues',
         'sort_order' => 0,
     ]);
 
-    // Scoped location names use package venue identity; primary addresses
-    // resolve through the Places scalar catalog, never an ORM transport port.
     $this->get(route('events.occurrence', [
         'event' => $event,
         'occurrenceSlug' => 'scoped-venue-day',
@@ -378,9 +374,6 @@ it('does not expose private child schedules or allow cross-parent slug traversal
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
-        // Pin physical so the event carries an institution address and stays
-        // inside the default country scope; online events have no location
-        // signal and fall outside it.
         'delivery_mode' => EventFormat::InPerson->value,
     ]);
     $occurrence = $event->occurrences()->firstOrFail();

@@ -159,7 +159,6 @@ it('replays the first committed correction unchanged on a duplicate business key
         actorId: (string) $actor->getKey(),
     );
 
-    // A duplicate insert hits the unique business key and replays the row.
     $replayed = $corrections->ensure(
         businessKey: $businessKey,
         conversionId: (string) Str::uuid(),
@@ -195,7 +194,6 @@ it('dispatches the correction observer jobs once when the row is created', funct
     );
     Queue::assertPushed(RecheckRewardAwardsJob::class, 1);
 
-    // Replaying an existing row does not fire the created observer again.
     app(OutcomeCorrections::class)->ensure(
         businessKey: $businessKey,
         conversionId: (string) Str::uuid(),
@@ -238,8 +236,6 @@ it('records the correction row through the reversal while preserving reversal an
         static fn (RecheckRewardAwardsJob $job): bool => $job->businessKey === $businessKey,
     );
 
-    // Replaying the same reversal returns the same correction and never
-    // rewrites its reason or re-fires the created observer.
     $replayed = app(ShareOutcomeReversals::class)->reverse($businessKey, 'different_reason');
 
     expect($replayed?->id)->toBe((string) $row->getKey())

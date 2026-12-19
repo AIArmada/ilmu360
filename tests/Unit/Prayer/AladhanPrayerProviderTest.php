@@ -108,8 +108,6 @@ it('reports unavailable on errors and missing coordinates', function () {
 it('preserves the actual instant when the response timezone differs from the query', function () {
     Http::fake(['api.aladhan.com/*' => Http::response(aladhanTimingsPayload())]);
 
-    // The query claims UTC, but the payload declares Asia/Kuala_Lumpur and
-    // carries 19:00 local clocks: the instant must be 11:00 UTC, not 19:00.
     $query = new PrayerQuery('MY', '2026-10-15', 'UTC', 3.1390, 101.6869, 'WLY01');
 
     $dto = app(AladhanPrayerProvider::class)->dailyPrayers($query);

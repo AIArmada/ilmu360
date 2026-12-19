@@ -24,8 +24,6 @@ beforeEach(function () {
 it('submits with zero live HTTP on a cold cache and records hardcoded provenance', function () {
     Http::preventStrayRequests();
 
-    // Build the fixtures before the form renders: taxonomy option lookups are
-    // cached on first render, and a term created afterwards would miss it.
     $form = submitEventPrayerFormData(['title' => 'Zero HTTP Submit Event']);
 
     setSubmitEventFormState(Livewire::test(Create::class), $form)
@@ -65,7 +63,6 @@ it('uses the cached provider clock when the flag is on', function () {
 
     $event = submittedOccurrenceByTitle('Provider Clock Submit Event');
 
-    // Seeded DTO: maghrib 19:02 MYT + the SelepasMaghrib offset.
     $offset = EventPrayerTime::SelepasMaghrib->getDefaultOffset()?->minutes() ?? 0;
     $expected = CarbonImmutable::parse($eventDate.' 19:02:00', 'Asia/Kuala_Lumpur')
         ->addMinutes($offset)
@@ -169,11 +166,6 @@ it('submits with a real sync queue and performs no inline HTTP work', function (
     Http::preventStrayRequests();
     config(['prayer.enabled' => true, 'queue.default' => 'sync']);
 
-    // Livewire's test kernel terminates each request, so deferred
-    // after-response jobs execute for real on the sync driver. Every
-    // provider-host request records its app frames so the test proves all
-    // HTTP originates from deferred jobs (post-response) and none from
-    // request-time resolution.
     $origins = [];
     $recorder = function (string $host) use (&$origins) {
         return function ($request) use (&$origins, $host) {
@@ -186,8 +178,6 @@ it('submits with a real sync queue and performs no inline HTTP work', function (
                     ->all(),
             ];
 
-            // Providers are unreachable: jobs must degrade to negatives
-            // without caching anything the submit could read.
             return Http::response(['message' => 'unavailable'], 500);
         };
     };
@@ -198,8 +188,6 @@ it('submits with a real sync queue and performs no inline HTTP work', function (
         'api.aladhan.com/*' => $recorder('aladhan'),
     ]);
 
-    // No Bus fake: dispatches run for real, proving submit never blocks
-    // on them even while deferred jobs execute post-response.
     $form = submitEventPrayerFormData(['title' => 'Sync Queue Submit Event']);
 
     setSubmitEventFormState(Livewire::test(Create::class), $form)
@@ -207,11 +195,8 @@ it('submits with a real sync queue and performs no inline HTTP work', function (
         ->assertHasNoErrors()
         ->assertRedirect(route('submit-event.success'));
 
-    // Deferred jobs ran (Livewire terminates test requests on sync)...
     expect($origins)->not->toBeEmpty();
 
-    // ...and every provider request came from a deferred job, never from
-    // request-time resolution.
     foreach ($origins as $origin) {
         $frames = implode("\n", $origin['frames']);
 
@@ -231,10 +216,6 @@ it('survives real sync dispatch with a failing prayer cache store', function () 
     Http::preventStrayRequests();
     config(['prayer.enabled' => true, 'queue.default' => 'sync']);
 
-    // No Bus fake: deferred jobs execute for real at request termination
-    // while every prayer cache operation — data, negatives, and lock
-    // acquisition — throws. Prayer owns its store end to end, so the
-    // default store stays healthy for unrelated app code.
     useFailingPrayerCacheStore();
 
     $form = submitEventPrayerFormData(['title' => 'Default Cache Down Submit Event']);
@@ -274,8 +255,6 @@ it('accepts an end time between the provider start and the hardcoded estimate', 
         $eventDate => prayerCacheDto($eventDate),
     ], 'MY');
 
-    // Seeded maghrib 19:02 MYT + Immediately (+5) => 19:07 provider start,
-    // hardcoded estimate 20:00. 19:30 must validate against 19:07, not 20:00.
     setSubmitEventFormState(Livewire::test(Create::class), $form)
         ->call('submit')
         ->assertHasNoErrors()
@@ -298,7 +277,6 @@ it('persists a prayer offset crossing midnight on the following local day', func
     ]);
     $eventDate = $form['event_date'];
 
-    // Isha 23:58 MYT + Immediately (+5) => 00:03 on the following day.
     $day = CarbonImmutable::parse($eventDate.' 00:00:00', 'UTC');
     $dto = new PrayerTimesDTO(
         timesUtc: [

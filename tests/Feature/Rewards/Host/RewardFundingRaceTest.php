@@ -19,11 +19,6 @@ use Symfony\Component\Process\Process;
 use Tests\Feature\Rewards\Host\Support\RewardFinanceWorkerDb;
 use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
 
-// R5 races on the isolated drivers: concurrent allocations from one
-// deposit cannot overallocate, concurrent evaluations obligate without
-// lost reserves, and an established stale snapshot never blinds the
-// funding lock.
-
 function fundingRaceReadyDir(string $case): string
 {
     $token = ParallelTesting::token();
@@ -123,8 +118,6 @@ it('refuses concurrent overallocation of one deposit on real drivers', function 
         $programA = CreateRewardProgramAction::run('race-cap-a-'.Str::lower(Str::random(6)), 'Race cap A', RewardProgramMode::Cash, null, null, 'race');
         $programB = CreateRewardProgramAction::run('race-cap-b-'.Str::lower(Str::random(6)), 'Race cap B', RewardProgramMode::Cash, null, null, 'race');
 
-        // Two 6000 allocations race against one 10000 deposit: exactly
-        // one wins, the loser is refused, the total never exceeds.
         [$first, $second] = runFundingRacePair($database, ['allocate', 'allocate'], [
             'slot-0' => fundingRaceSlotPayload((string) $programA->getKey(), 'TREASURY-race-cap', 6000, $staff),
             'slot-1' => fundingRaceSlotPayload((string) $programB->getKey(), 'TREASURY-race-cap', 6000, $staff),
@@ -197,8 +190,6 @@ it('obligates concurrent evaluations without lost reserves on real drivers', fun
         Assert::assertSame('held', (string) ($first['outcome'] ?? ''));
         Assert::assertSame('held', (string) ($second['outcome'] ?? ''));
 
-        // Both obligations landed; neither evaluation lost the other's
-        // reserve under the shared funding lock.
         Assert::assertSame(
             ['funded' => 10000, 'reserved' => 1000, 'net_spent' => 0, 'available' => 9000],
             RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'),
@@ -243,9 +234,6 @@ it('keeps the funding lock current under an established stale snapshot on real d
         Assert::assertTrue((bool) ($allocator['ok'] ?? false), 'Allocation refused: '.($allocator['error'] ?? ''));
         Assert::assertTrue((bool) ($observer['ok'] ?? false), 'Observer refused: '.($observer['error'] ?? ''));
 
-        // The observer read 4000 inside its open transaction before the
-        // allocator committed 3000 more. The locking read still observes
-        // the current 7000 total on both drivers.
         Assert::assertSame(4000, (int) ($observer['stale_funded'] ?? -1));
         Assert::assertSame(7000, (int) ($observer['fresh_funded'] ?? -1));
 

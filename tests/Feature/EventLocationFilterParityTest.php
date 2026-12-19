@@ -468,9 +468,6 @@ it('measures nearby distance from the selected row when the first primary venue 
 
     $titles = collect($events->items())->pluck('title')->all();
 
-    // The null first row measures from the near institution place; the
-    // orphan first marker matches no address at all, like an orphan
-    // default venue. Neither borrows the later far venue.
     expect($titles)->toContain('Parity Nearby First Null')
         ->and($titles)->not->toContain('Parity Nearby First Missing');
 });
@@ -506,8 +503,6 @@ it('matches the venue_id filter to the winning explicit place only', function ()
 
     expect($defaultWins->fresh()->resolvedLocationName())->toBe('Dewan Parity Default A')
         ->and(parityDiscoveryTitles(['venue_id' => $defaultId]))->toContain('Parity Venue Default Wins')
-        // An explicit default A plus package primary B never matches
-        // filter B, despite the canonically selected package row.
         ->and(parityDiscoveryTitles(['venue_id' => $packageId]))
         ->toContain('Parity Venue Package Only')
         ->not->toContain('Parity Venue Default Wins', 'Parity Venue Missing Default');

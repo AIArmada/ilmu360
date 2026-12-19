@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-// R1 proof: ShareCohortAuthority implements the landing → signup →
-// first COMMITTED outbound share → accepted participation funnel with
-// a fixed 30-day PER-SIGNUP maturation. Weeks mature only once their
-// last signup matured; post-window and future events never count;
-// only CONFIRMED fraud excludes (corrections are not fraud). Every
-// fact below is written by real production ingestion.
-
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
@@ -140,31 +133,24 @@ function scoMatureWeek(TestCase $testCase): array
 {
     $founder = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z')]);
 
-    // Mature week May 11–17 (Monday start). asOf Jun 17: week end
-    // May 17 23:59:59 + 30d = Jun 16 23:59:59 <= asOf → mature.
     $u1 = scoSignup($testCase, $founder, 'Cohort One', 'cohort-1@example.test', CarbonImmutable::parse('2026-05-11T10:00:00Z'));
     scoFirstShare($testCase, $u1, CarbonImmutable::parse('2026-05-15T10:00:00Z'));
     scoParticipation($testCase, $u1, CarbonImmutable::parse('2026-05-20T10:00:00Z'));
 
-    // Week-end signup gets its own full 30 days, not the week clock.
     $u2 = scoSignup($testCase, $founder, 'Cohort Two', 'cohort-2@example.test', CarbonImmutable::parse('2026-05-17T23:00:00Z'));
     scoFirstShare($testCase, $u2, CarbonImmutable::parse('2026-06-16T22:00:00Z'));
     scoParticipation($testCase, $u2, CarbonImmutable::parse('2026-06-16T22:30:00Z'));
 
-    // Exact 30-day edge: share AT signup+30d counts.
     $u3 = scoSignup($testCase, $founder, 'Cohort Three', 'cohort-3@example.test', CarbonImmutable::parse('2026-05-12T10:00:00Z'));
     scoFirstShare($testCase, $u3, CarbonImmutable::parse('2026-06-11T10:00:00Z'));
 
-    // One second past the window: excluded.
     $u4 = scoSignup($testCase, $founder, 'Cohort Four', 'cohort-4@example.test', CarbonImmutable::parse('2026-05-12T11:00:00Z'));
     scoFirstShare($testCase, $u4, CarbonImmutable::parse('2026-06-11T11:00:01Z'));
 
-    // First share in window, participation after it: no participation.
     $u5 = scoSignup($testCase, $founder, 'Cohort Five', 'cohort-5@example.test', CarbonImmutable::parse('2026-05-12T12:00:00Z'));
     scoFirstShare($testCase, $u5, CarbonImmutable::parse('2026-05-20T12:00:00Z'));
     scoParticipation($testCase, $u5, CarbonImmutable::parse('2026-06-12T12:00:01Z'));
 
-    // Reversed without fraud: corrected, not fraud, not participating.
     $u6 = scoSignup($testCase, $founder, 'Cohort Six', 'cohort-6@example.test', CarbonImmutable::parse('2026-05-12T13:00:00Z'));
     scoFirstShare($testCase, $u6, CarbonImmutable::parse('2026-05-20T13:00:00Z'));
     $reversedParticipation = scoParticipation($testCase, $u6, CarbonImmutable::parse('2026-05-21T13:00:00Z'));
@@ -175,7 +161,6 @@ function scoMatureWeek(TestCase $testCase): array
     );
     expect($correction)->not->toBeNull();
 
-    // Confirmed fraud: excluded from participations, listed as fraud.
     $u7 = scoSignup($testCase, $founder, 'Cohort Seven', 'cohort-7@example.test', CarbonImmutable::parse('2026-05-12T14:00:00Z'));
     scoFirstShare($testCase, $u7, CarbonImmutable::parse('2026-05-20T14:00:00Z'));
     $fraudConversion = scoParticipation($testCase, $u7, CarbonImmutable::parse('2026-05-21T14:00:00Z'))['conversion'];
@@ -193,14 +178,12 @@ function scoMatureWeek(TestCase $testCase): array
         'confirmed_at' => CarbonImmutable::parse('2026-05-23T14:00:00Z'),
     ]);
 
-    // Unattributed signup: no landing, no conversion → unknown.
     $u8 = User::factory()->create([
         'name' => 'Cohort Eight',
         'email' => 'cohort-8@example.test',
         'created_at' => CarbonImmutable::parse('2026-05-12T15:00:00Z'),
     ]);
 
-    // Claimed guest history inside the window counts as first share.
     $u10 = scoSignup($testCase, $founder, 'Cohort Ten', 'cohort-10@example.test', CarbonImmutable::parse('2026-05-12T16:00:00Z'));
     auth()->logout();
     $guest = scoPayload($testCase, null, route('events.show', $testCase->event));
@@ -213,7 +196,6 @@ function scoMatureWeek(TestCase $testCase): array
     Carbon::setTestNow();
     app(GuestShareClaims::class)->claim((string) $u10->getKey(), $u10->getMorphClass(), (string) $guest['guest_claim_capability'], true);
 
-    // Dismissed fraud is not fraud: still participating.
     $u11 = scoSignup($testCase, $founder, 'Cohort Eleven', 'cohort-11@example.test', CarbonImmutable::parse('2026-05-12T17:00:00Z'));
     scoFirstShare($testCase, $u11, CarbonImmutable::parse('2026-05-20T17:00:00Z'));
     $cleared = scoParticipation($testCase, $u11, CarbonImmutable::parse('2026-05-21T17:00:00Z'))['conversion'];
@@ -231,7 +213,6 @@ function scoMatureWeek(TestCase $testCase): array
         'dismissed_at' => CarbonImmutable::parse('2026-05-23T17:00:00Z'),
     ]);
 
-    // Immature week Jun 8–14: a complete funnel stays pending.
     $late = scoSignup($testCase, $founder, 'Cohort Late', 'cohort-late@example.test', CarbonImmutable::parse('2026-06-10T10:00:00Z'));
     scoFirstShare($testCase, $late, CarbonImmutable::parse('2026-06-12T10:00:00Z'));
     scoParticipation($testCase, $late, CarbonImmutable::parse('2026-06-13T10:00:00Z'));
@@ -283,9 +264,6 @@ it('holds immature weeks pending without rates', function (): void {
 it('refuses to mature a week on the week-start clock', function (): void {
     scoMatureWeek($this);
 
-    // Jun 16 noon: the old week_start+30d rule (May 11 + 30d = Jun 10)
-    // would call this week mature, but its Sunday signups mature only
-    // at Jun 16 23:59:59 + ... → still immature at noon.
     $report = (new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-16T12:00:00Z'), 6);
 
     $week = collect($report['cohorts'])->firstWhere('cohort_week', '2026-05-11');

@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-// Rw1 seams: the scalar gratitude digest Api, its provider binding, the
-// reward_digest_slot morph alias + literal table, the three-writer claim, the
-// thin root planner/command adapters, and a plan/cancel/dispatch round trip
-// through the Api only.
-
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use App\Features\Rewards\Actions\GratitudeDigests\GratitudeDigestAction;
 use App\Features\Rewards\Api\GratitudeDigest;

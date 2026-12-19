@@ -56,7 +56,6 @@ it('parses V2 monthly epochs into UTC anchors', function () {
 
     $dto = $days['2026-10-15'];
 
-    // Sanity vector: 1792014000 == 2026-10-15 05:40 MYT imsak.
     expect($dto->timeFor('imsak')?->format('Y-m-d H:i'))->toBe('2026-10-14 21:40')
         ->and($dto->timeFor('imsak')?->setTimezone('Asia/Kuala_Lumpur')->format('H:i'))->toBe('05:40')
         ->and($dto->timeFor('sunrise')?->setTimezone('Asia/Kuala_Lumpur')->format('H:i'))->toBe('06:57')
@@ -139,8 +138,6 @@ it('skips prayer rows with invalid day numbers', function () {
 
     $days = app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery());
 
-    // Exact keys: the day-32 and day-0 rows must not mint outside-month
-    // keys that inflate coverage counts.
     expect(array_keys($days))->toBe(['2026-10-14', '2026-10-15'])
         ->and($days)->toHaveCount(2)
         ->and(isset($days['2026-10-32'], $days['2026-10-00']))->toBeFalse();
@@ -148,7 +145,6 @@ it('skips prayer rows with invalid day numbers', function () {
 
 it('skips V2 rows whose absolute stamps fall outside the prayer day', function () {
     $payload = jakimV2MonthPayload();
-    // Correct zone/month echo, but day 15 carries day 14's maghrib epoch.
     $payload['prayers'][1]['maghrib'] = $payload['prayers'][0]['maghrib'];
 
     Http::fake(['api.waktusolat.app/v2/solat/*' => Http::response($payload)]);
@@ -192,8 +188,6 @@ it('rejects V2 rows whose isha names the next evening', function () {
 
 it('rejects V2 rows whose same-day isha precedes maghrib', function () {
     $payload = jakimV2MonthPayload();
-    // Correct zone/month echo, but day 15 carries the previous night's
-    // isha stamped with today's date: 00:30 against a 19:02 maghrib.
     $payload['prayers'][1]['isha'] = CarbonImmutable::parse('2026-10-15 00:30:00', 'Asia/Kuala_Lumpur')->timestamp;
 
     Http::fake(['api.waktusolat.app/v2/solat/*' => Http::response($payload)]);

@@ -37,13 +37,11 @@ it('expires due point lots through the operator command, idempotently', function
     $buckets = RewardPointLedger::balancesFor('user', $memberId, (string) $program->family_key, 'pts', CarbonImmutable::parse('2026-06-16T00:00:00Z'));
     expect($buckets->available)->toBe(0);
 
-    // Reruns converge: nothing left due.
     $again = Artisan::call('rewards:expire-point-lots', ['--as-of' => '2026-06-16T00:00:00Z']);
 
     expect($again)->toBe(0)
         ->and(Artisan::output())->toContain('0 lot movements');
 
-    // Unexpired lots are untouched.
     CreditRewardPointsAction::run(
         'user', $memberId, $program->family_key, 'pts', 50,
         CarbonImmutable::parse('2026-06-10T00:00:00Z'),

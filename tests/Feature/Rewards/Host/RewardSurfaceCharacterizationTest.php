@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// Rewards surface contracts: feature registration, package-canonical writer
-// coverage, member/admin transport ownership, and absence of duplicate root
-// paths or generic admin mutation access.
-
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\RewardAppealResource;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\RewardAwardResource;
 use AIArmada\FilamentRewards\Resources\RewardBenefitGrantResource\RewardBenefitGrantResource;

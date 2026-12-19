@@ -248,8 +248,6 @@ it('collapses equivalent linked zones to the mapped representative', function (
     $countryId = (string) ensureTestAddressCountry($iso2, $name, $iso3, $linked)->getKey();
     $policy = app(SubmissionTimingPolicy::class);
 
-    // Locks the dataset premise: beating cases must keep an alphabetically
-    // earlier linked zone, coincident cases must stay alphabetically first.
     expect(min($linked) === $expected)->toBe(! $beatsAlphabetical);
 
     expect($policy->countryTimezones($countryId))->toBe([$expected])
@@ -289,8 +287,6 @@ it('falls back to canonical order when the mapped representative is not linked',
         ->and($policy->previewSubmissionTimezone($countryId))->toBe($expected)
         ->and($policy->resolveSubmissionTimezone($countryId))->toBe($expected);
 
-    // The unlinked preference must neither appear in the effective options
-    // nor be accepted as an explicit choice.
     expect($policy->countryTimezones($countryId))->not->toContain($unlinkedPreferred);
 
     expect(fn () => $policy->resolveSubmissionTimezone($countryId, $unlinkedPreferred))
@@ -301,9 +297,6 @@ it('falls back to canonical order when the mapped representative is not linked',
 ]);
 
 it('still requires a choice when a mapped country links divergent zones', function () {
-    // Pacific/Auckland stands in for a divergent linked zone (data anomaly):
-    // any divergence in the set must disable collapsing even though the
-    // mapped representative is linked.
     $countryId = (string) ensureTestAddressCountry('DE', 'Germany', 'DEU', ['Europe/Berlin', 'Pacific/Auckland'], '49')->getKey();
     $policy = app(SubmissionTimingPolicy::class);
 

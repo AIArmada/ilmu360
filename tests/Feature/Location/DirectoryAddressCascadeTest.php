@@ -14,15 +14,11 @@ it('reveals the provider address levels once a state is chosen', function (): vo
     $country = ensureTestMalaysiaCountry();
     $geography = createTestPackageGeography('Selangor', 'Petaling', 'Petaling Jaya', country: $country);
 
-    // Choosing a state exposes the district level for a provider-backed country.
     Livewire::test(Index::class)
         ->set('filterData.country_id', (string) $country->getKey())
         ->set('filterData.state_id', (string) $geography['state']->getKey())
         ->assertSee(__('Daerah'));
 
-    // The subdivision level only reveals once a district is chosen — that
-    // completes the Malaysia provider cascade. The fixture subdivision is
-    // subdistrict-typed, so the precise label reads Daerah Kecil.
     Livewire::test(Index::class)
         ->set('filterData.country_id', (string) $country->getKey())
         ->set('filterData.state_id', (string) $geography['state']->getKey())
@@ -37,8 +33,6 @@ it('keeps the provider address levels collapsed for a country without a geograph
 
     $singapore = ensureTestAddressCountry('SG', 'Singapore');
 
-    // Only Malaysia registers a Geography provider, so Singapore exposes no
-    // district / subdivision levels to expand into.
     Livewire::test(Index::class)
         ->set('filterData.country_id', (string) $singapore->getKey())
         ->assertDontSee(__('Daerah'))

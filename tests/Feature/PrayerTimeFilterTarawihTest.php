@@ -12,10 +12,6 @@ use App\Features\Prayer\Api\PrayerReference;
 
 function tarawihFilterEvent(string $title, ?PrayerReference $reference, PrayerOffset $offset, string $label): Event
 {
-    // Pin the full schedule through the factory: unpinned schedule keys
-    // fall back to the factory's random 70%-prayer-relative mix, which
-    // would attach a second random expression and flake the filters.
-    // SyncEventScheduleAction persists the expression from these keys.
     return Event::factory()->create([
         'institution_id' => Institution::factory(),
         'title' => $title,
@@ -34,8 +30,6 @@ function tarawihFilterEvent(string $title, ?PrayerReference $reference, PrayerOf
 
 function tarawihFilterSeed(): void
 {
-    // Current writer shapes: Tarawih is null-anchor + label, Isyak is
-    // isha-anchored.
     tarawihFilterEvent('Tarawih Night', null, PrayerOffset::After60, 'Selepas Tarawih');
     tarawihFilterEvent('Isyak Night', PrayerReference::Isha, PrayerOffset::Immediately, 'Selepas Isyak');
 }

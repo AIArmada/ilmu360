@@ -158,7 +158,6 @@ it('rolls back staged creates when area sync fails', function () {
 
         $this->fail('Expected the unknown area role to fail area sync.');
     } catch (ValidationException) {
-        // Expected: the bogus role is rejected after the entity and address rows are written.
     }
 
     expect(Institution::query()->where('name', 'Masjid Gagal Tulis')->exists())->toBeFalse()

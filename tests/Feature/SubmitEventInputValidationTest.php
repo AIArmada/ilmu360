@@ -28,8 +28,6 @@ beforeEach(function () {
 
     $this->seed(EventRoleSeeder::class);
 
-    // Seed the canonical category catalog before any Event factory warms the
-    // per-request category cache; factories must never see an empty catalog.
     eventCategoryId('kuliah_ceramah');
 
     $this->domainTag = submitEventTerm('domain');

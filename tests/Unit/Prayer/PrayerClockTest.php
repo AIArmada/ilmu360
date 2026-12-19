@@ -52,21 +52,17 @@ it('rejects relative and wrong-day datetime text', function () {
 });
 
 it('accepts UTC crossover but only next-day isha', function () {
-    // 20:30-04:00 is past midnight UTC but still the prayer day locally.
     expect(PrayerClock::parseAbsoluteDatetime('2026-10-15T20:30:00-04:00', '2026-10-15', 'America/New_York')?->format('Y-m-d H:i'))
         ->toBe('2026-10-16 00:30')
-        // Post-midnight isha belongs to the previous prayer day.
         ->and(PrayerClock::parseAbsoluteDatetime('2026-10-16T00:30:00+08:00', '2026-10-15', 'Asia/Kuala_Lumpur', true)?->format('Y-m-d H:i'))
         ->toBe('2026-10-15 16:30')
         ->and(PrayerClock::parseAbsoluteDatetime('2026-10-16T00:30:00+08:00', '2026-10-15', 'Asia/Kuala_Lumpur', false))
         ->toBeNull()
-        // Two days out is never legitimate, even for isha.
         ->and(PrayerClock::parseAbsoluteDatetime('2026-10-17T00:30:00+08:00', '2026-10-15', 'Asia/Kuala_Lumpur', true))
         ->toBeNull();
 });
 
 it('constrains overnight isha to the pre-dawn interval', function () {
-    // A D+1 evening stamp belongs to the following prayer day, not this row.
     expect(PrayerClock::parseAbsoluteDatetime('2026-10-16T20:11:00+08:00', '2026-10-15', 'Asia/Kuala_Lumpur', true))
         ->toBeNull()
         ->and(PrayerClock::parseAbsoluteDatetime('2026-10-16T05:59:00+08:00', '2026-10-15', 'Asia/Kuala_Lumpur', true)?->format('Y-m-d H:i'))

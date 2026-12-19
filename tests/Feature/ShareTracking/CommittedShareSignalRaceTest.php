@@ -3,15 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-// R2 real-driver proof: two independent drain workers race the same
-// committed-share signal log on the isolated PostgreSQL 19 and
-// apply every signal exactly once with no stale overwrite: a stale
-// worker can neither double-apply nor drag the cursor backwards.
-// Timing is never asserted.
-//
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
-
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
@@ -38,7 +29,6 @@ function cssDrainRaceCase(TestCase $testCase): void
 
         SignalsConsentFixture::grant();
 
-        // Four shares accepted with consent, then processed by the package worker.
         foreach (['copy_link', 'whatsapp', 'telegram', 'threads'] as $provider) {
             app(AffiliatesShareTrackingService::class)->recordShareAction(
                 $provider,
@@ -70,11 +60,9 @@ function cssDrainRaceCase(TestCase $testCase): void
             ->where('reader_name', CommittedShareSignal::READER_NAME)
             ->firstOrFail();
 
-        // Every signal applied exactly once; the cursor sits at the end.
         expect((int) $cursor->processed_total)->toBe(4)
             ->and($cursor->last_signal_event_id)->not->toBeNull();
 
-        // A quiet drain afterwards is a verified no-op: no ghost backlog.
         expect(app(CommittedShareSignals::class)->drain(25))
             ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
     } finally {

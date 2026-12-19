@@ -108,7 +108,6 @@ it('publishes a fixed month behind dual thresholds with per-cell dual gating', f
         communityCleanPair($affiliate);
     }
 
-    // Recent months refuse: releases are delayed, never instantaneous.
     expect(fn () => PublishCommunityReleaseAction::run(
         '2026-05', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-01T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'at least 7 days ago');
@@ -128,7 +127,6 @@ it('publishes a fixed month behind dual thresholds with per-cell dual gating', f
         ->and($release->cells['suppressed'])->toBe([])
         ->and($release->published_by_role)->toBe('admin');
 
-    // Repetition converges on the published row; rows never rewrite.
     $again = PublishCommunityReleaseAction::run(
         '2026-05', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-11T00:00:00Z'),
     );
@@ -137,7 +135,6 @@ it('publishes a fixed month behind dual thresholds with per-cell dual gating', f
         ->and(CommunityRelease::query()->where('release_key', 'community:2026-05')->count())->toBe(1)
         ->and(fn () => $release->forceFill(['sharer_count' => 99])->save())->toThrow(LogicException::class, 'immutable');
 
-    // Below-threshold months refuse with honest insufficient-data.
     expect(fn () => PublishCommunityReleaseAction::run(
         '2026-04', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Insufficient data');
@@ -188,7 +185,6 @@ it('suppresses a whole cut when one cell fails either side of the dual threshold
     $affiliate = communityAffiliate('community-r8-cut');
     $staff = communityStaff();
 
-    // Channel link: 10 distinct sharers but only 5 distinct participants.
     $linkActors = [];
 
     for ($i = 0; $i < 5; $i++) {
@@ -203,7 +199,6 @@ it('suppresses a whole cut when one cell fails either side of the dual threshold
         ]);
     }
 
-    // Channel copy: fully evidenced, carries the global thresholds.
     for ($i = 0; $i < 10; $i++) {
         communityCleanPair($affiliate, 'copy');
     }
@@ -212,10 +207,6 @@ it('suppresses a whole cut when one cell fails either side of the dual threshold
         '2026-05', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
-    // Global: 20 sharers, 15 participants. The link cell fails the
-    // participant side, so the whole channel cut suppresses rather than
-    // leaking the sparse side through the total. The outcome cut (one
-    // fully evidenced kind) still publishes.
     expect($release->sharer_count)->toBe(20)
         ->and($release->participant_count)->toBe(15)
         ->and($release->cells['total_outcomes'])->toBe(20)
@@ -228,7 +219,6 @@ it('never lets one prolific sharer disclose a channel cell', function () {
     $affiliate = communityAffiliate('community-r8-solo');
     $staff = communityStaff();
 
-    // Solo channel: 25 actions, ONE sharer, 10 distinct actors.
     $solo = User::factory()->create();
 
     for ($i = 0; $i < 25; $i++) {
@@ -264,9 +254,6 @@ it('excludes staff actors from every proven count and cell', function () {
         $sharers[] = $sharer;
     }
 
-    // Five more shares acted on by staff members: staff act staff-side,
-    // never as community participants, and the single canonical proven
-    // set excludes them from counts, totals, and every cell alike.
     for ($i = 0; $i < 5; $i++) {
         communityConversion($affiliate, [
             'sharer_user_id' => (string) $sharers[$i]->getKey(),
@@ -298,7 +285,6 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         $sharers[] = $sharer;
     }
 
-    // Commercial affiliate outcomes never enter share evidence.
     for ($i = 0; $i < 5; $i++) {
         communityConversion($commercial, [
             'sharer_user_id' => (string) User::factory()->create()->getKey(),
@@ -306,7 +292,6 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         ]);
     }
 
-    // Invalid statuses: rejected, reversed, pending.
     foreach (['rejected', 'reversed', 'pending'] as $status) {
         communityConversion($affiliate, [
             'sharer_user_id' => (string) User::factory()->create()->getKey(),
@@ -315,7 +300,6 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         ]);
     }
 
-    // Non-share kinds are not participation evidence.
     foreach (['purchase', 'order_paid'] as $type) {
         communityConversion($affiliate, [
             'sharer_user_id' => (string) User::factory()->create()->getKey(),
@@ -324,15 +308,12 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         ]);
     }
 
-    // Confirmed conversion fraud excludes the row (fresh users: taint
-    // must not bleed onto the clean evidence).
     $fraudRow = communityConversion($affiliate, [
         'sharer_user_id' => (string) User::factory()->create()->getKey(),
         'actor_user_id' => (string) User::factory()->create()->getKey(),
     ]);
     communityFraudSignal($affiliate, (string) $fraudRow->getKey());
 
-    // A sharer tainted by outbound-share fraud loses every row.
     $tainted = User::factory()->create();
     $attribution = AffiliateAttribution::query()->create([
         'affiliate_id' => $affiliate->getKey(),
@@ -356,7 +337,6 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         'actor_user_id' => (string) User::factory()->create()->getKey(),
     ]);
 
-    // Unproven sharers: null and ghost.
     communityConversion($affiliate, [
         'sharer_user_id' => null,
         'actor_user_id' => (string) User::factory()->create()->getKey(),
@@ -366,8 +346,6 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         'actor_user_id' => (string) User::factory()->create()->getKey(),
     ]);
 
-    // Ghost and null actors: excluded from the single canonical proven
-    // set — invisible in counts, totals, and every cell.
     communityConversion($affiliate, [
         'sharer_user_id' => (string) $sharers[1]->getKey(),
         'actor_user_id' => (string) Str::uuid(),
@@ -381,8 +359,6 @@ it('excludes commercial, invalid, fraudulent, and unproven evidence consistently
         '2026-05', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
-    // Only the 10 clean proven rows survive, in counts, totals, AND cuts
-    // alike: one canonical qualified/proven participant set everywhere.
     expect($release->sharer_count)->toBe(10)
         ->and($release->participant_count)->toBe(10)
         ->and($release->cells['total_outcomes'])->toBe(10)
@@ -407,8 +383,6 @@ it('publishes unknown channels as an explicit dual-gated cell', function () {
 
     expect($release->cells['by_channel'])->toBe(['link' => 10, 'unknown' => 10]);
 
-    // A sparse unknown side suppresses the whole cut instead of leaking
-    // through the complement.
     for ($i = 0; $i < 10; $i++) {
         communityConversion($affiliate, [
             'sharer_user_id' => (string) User::factory()->create()->getKey(),
@@ -440,7 +414,6 @@ it('serves the latest period publicly with honest states and no history surface'
     $affiliate = communityAffiliate('community-r8-public');
     $staff = communityStaff();
 
-    // Nothing published yet: honest insufficient-data, not an error.
     $this->getJson('/api/v1/community/release')->assertOk()
         ->assertJsonPath('data.status', 'insufficient-data');
 
@@ -453,8 +426,6 @@ it('serves the latest period publicly with honest states and no history surface'
         ]);
     }
 
-    // Publish June first, then publish older May: the public surface still
-    // shows the latest PERIOD, and per-month drilldown does not exist.
     PublishCommunityReleaseAction::run(
         '2026-06', 'user', (string) $staff->getKey(), CarbonImmutable::parse('2026-07-10T00:00:00Z'),
     );
@@ -516,21 +487,18 @@ it('publishes months through the operator command with truthful exits', function
     expect(Artisan::output())->toContain('Published community release for 2026-05-01..2026-05-31')
         ->and(CommunityRelease::query()->where('release_key', 'community:2026-05')->count())->toBe(1);
 
-    // Idempotent repetition still exits success.
     expect(Artisan::call('rewards:publish-community-release', [
         'month' => '2026-05',
         '--actor' => (string) $staff->getKey(),
         '--as-of' => '2026-06-10T00:00:00Z',
     ]))->toBe(0);
 
-    // Insufficient data is a truthful failure, not success.
     expect(Artisan::call('rewards:publish-community-release', [
         'month' => '2026-04',
         '--actor' => (string) $staff->getKey(),
         '--as-of' => '2026-06-10T00:00:00Z',
     ]))->toBe(1);
 
-    // Usage and authorization errors exit invalid.
     expect(Artisan::call('rewards:publish-community-release', ['month' => '2026-05']))->toBe(2)
         ->and(Artisan::call('rewards:publish-community-release', [
             'month' => 'May 2026',

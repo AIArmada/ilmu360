@@ -121,7 +121,6 @@ it('ranks the subdivision literal ahead of its broader district', function () {
     assignPrayerCandidatesArea($address, $district, 'administrative_district');
     assignPrayerCandidatesArea($address, $mukim, 'administrative_subdivision');
 
-    // Mukim Chiku resolves KTN01; Gua Musang alone would resolve KTN02.
     expect(PrayerLocation::fromAddress($address, 'MY')['districtCandidates'])->toBe(['Mukim Chiku', 'Gua Musang']);
 });
 

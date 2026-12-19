@@ -63,7 +63,6 @@ it('serves the member benefit catalog, redemption, grants, use, and cancel flow'
     $this->getJson("/api/v1/rewards/benefits/grants/{$grantId}")->assertOk()
         ->assertJsonPath('data.status', 'reserved');
 
-    // Issued-only consumption refuses while reserved; stranger reads 404.
     $this->postJson("/api/v1/rewards/benefits/grants/{$grantId}/consume", ['use_reference' => 'X'])
         ->assertStatus(422);
 

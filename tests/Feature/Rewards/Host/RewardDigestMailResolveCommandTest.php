@@ -82,9 +82,6 @@ function resolveCmdAdmin(string $role = 'admin'): User
 
 function resolveCmdAmbiguous(string $prefix, string $source): array
 {
-    // The dispatch queues its send job; without a fake the sync queue
-    // would transmit during planning and no ambiguous attempt could be
-    // built. The crash drain below runs through the real job boundary.
     $realQueue = Queue::getFacadeRoot();
     Queue::fake();
 
@@ -137,7 +134,6 @@ function resolveCmdAmbiguous(string $prefix, string $source): array
             ->where('channel', NotificationTransport::DigestMail->value)
             ->value('id');
 
-        // Nothing transmitted while the dispatch job stayed queued.
         expect(CommunicationAttempt::query()->where('delivery_id', $mailDeliveryId)->count())->toBe(0)
             ->and(resolveCmdMailCount())->toBe(0)
             ->and(resolveCmdObserverCount($observer))->toBe(0);
@@ -190,8 +186,6 @@ function resolveCmdAmbiguous(string $prefix, string $source): array
 
         $slot = $slot->refresh();
 
-        // The committed attempt is retained unresolved and the job
-        // failure handler preserves the ambiguous hold, never Failed.
         expect(CommunicationDelivery::query()->whereKey($mailDeliveryId)->firstOrFail()->status)->toBe(DeliveryStatus::Sending)
             ->and(CommunicationAttempt::query()->where('delivery_id', $mailDeliveryId)->whereNull('responded_at')->whereNull('failed_at')->count())->toBe(1)
             ->and($slot->status)->toBe(RewardDigestSlot::STATUS_SENDING);

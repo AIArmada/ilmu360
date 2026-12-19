@@ -218,8 +218,6 @@ it('deletes an event through the named delete action', function () {
 });
 
 it('rejects event deletion before cleanup when a registration tree crosses events', function (): void {
-    // This test targets the cross-event registration guard. A randomly
-    // published event may hit the separate last-occurrence guard first.
     $event = Event::factory()->create([
         'status' => 'draft',
         'published_at' => null,
@@ -236,8 +234,6 @@ it('rejects event deletion before cleanup when a registration tree crosses event
     $eventId = (string) $event->getKey();
     $registrationIds = [(string) $registration->getKey(), (string) $foreignChild->getKey()];
 
-    // Both deletion paths must reject the cross-event child before removing
-    // any registration or membership rows.
     expect(fn () => $event->delete())
         ->toThrow(LogicException::class, 'A child registration belongs to a different event than its parent.')
         ->and(fn () => $event->primaryOccurrence?->delete())
