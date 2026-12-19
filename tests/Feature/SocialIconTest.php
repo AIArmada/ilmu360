@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Platform\Media\SocialIcon;
 
-it('builds the public s3 url when a bucket is configured', function () {
+it('always builds the bundled public url even when a bucket is configured', function () {
     config([
         'filesystems.disks.s3.key' => 'test-key',
         'filesystems.disks.s3.secret' => 'test-secret',
@@ -16,17 +16,17 @@ it('builds the public s3 url when a bucket is configured', function () {
     ]);
 
     expect(SocialIcon::url('whatsapp.svg'))
-        ->toBe('https://ilmu360.s3.ap-southeast-5.amazonaws.com/social-media-icons/whatsapp.svg');
+        ->toBe(asset('images/social-media-icons/whatsapp.svg'));
 });
 
-it('falls back to the bundled public icons when no bucket is configured', function () {
+it('builds the bundled public url when no bucket is configured', function () {
     config(['filesystems.disks.s3.bucket' => '']);
 
     expect(SocialIcon::url('whatsapp.svg'))
         ->toBe(asset('images/social-media-icons/whatsapp.svg'));
 });
 
-it('ships the bundled fallback icons under public_path', function () {
+it('ships the bundled icons under public_path', function () {
     foreach (['whatsapp.svg', 'telegram.svg', 'facebook.svg', 'threads.svg', 'link.svg'] as $file) {
         expect(public_path('images/social-media-icons/'.$file))->toBeFile();
     }

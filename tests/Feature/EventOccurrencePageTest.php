@@ -70,25 +70,18 @@ it('renders the occurrence page with a bounded enriched query budget', function 
         ->assertSee('Siri Khas Muamalat')
         ->assertSee('Tadabbur Muamalat Test')
         ->assertSee('Dewan Al-Ikhlas Test')
-        // Ruled MY block: street (mukim rides in the street line),
-        // postcode joined with the daerah partner, daerah + state.
         ->assertSee('Jalan USJ 1/1, Subang Jaya')
         ->assertSee('47600, Petaling')
         ->assertSee('Petaling, Selangor')
-        // The redesigned location card embeds the map and offers turn-by-turn
-        // navigation instead of the old "Buka Peta" link.
         ->assertSee('output=embed', false)
         ->assertSee('Navigasi ke sini');
 
-    // Enriched child view: event identity + shared public info + selected leaf
-    // commerce. Siblings must not widen the budget (see N+1 guard below).
     expect($queries)->toBeLessThanOrEqual(56);
 });
 
 it('keeps the occurrence budget stable when sibling dates grow', function (): void {
     foreach (['Siri Kedua', 'Siri Ketiga', 'Siri Keempat', 'Siri Kelima'] as $index => $title) {
         // EventOccurrence is vendor-owned without mass-assignable sort_order;
-        // staggered starts_at keeps sibling ordering deterministic.
         $extra = $this->event->occurrences()->create([
             'title' => $title,
             'slug' => 'siri-'.$index.'-'.Str::uuid(),
@@ -350,7 +343,6 @@ it('renders the session page with a bounded enriched query budget', function ():
         ->assertOk()
         ->assertSee('Sesi Soal Jawab');
 
-    // Session leaf plus parent date and event commerce, bounded.
     expect($queries)->toBeLessThan(65);
 });
 
@@ -774,13 +766,10 @@ it('does not substitute the parent address for an addressless scoped venue', fun
         ->assertDontSee('query=3.1%2C101.6', false);
 
     if ($page === 'session') {
-        // The session page keeps the classic "Buka Peta" search link.
         $response
             ->assertSee('query=Addressless+Scoped+Venue', false)
             ->assertSee('Buka Peta');
     } else {
-        // The occurrence page embeds the map and links turn-by-turn navigation;
-        // both search the scoped venue name, never the parent address.
         $response
             ->assertSee('q=Addressless+Scoped+Venue', false)
             ->assertSee('destination=Addressless+Scoped+Venue', false)

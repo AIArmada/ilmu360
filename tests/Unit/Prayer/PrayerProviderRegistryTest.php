@@ -47,13 +47,11 @@ it('registers interleaved country-index entries without loss', function () {
     $repository = Cache::store(config('prayer.cache.store'));
     $key = config('prayer.cache.prefix', 'prayer:v3').':metric:missing-mapping:countries';
 
-    // First registrations for two countries are both enumerable.
     app(PrayerProviderRegistry::class)->orderedFor('XX');
     app(PrayerProviderRegistry::class)->orderedFor('YY');
 
     expect($repository->get($key))->toBe(['XX', 'YY']);
 
-    // A contended update skips instead of clobbering the holder's entry.
     $repository->flush();
     $lock = $repository->getStore()->lock($key.':lock', 10);
 
@@ -81,8 +79,6 @@ it('serializes the missing-mapping counter with the country index', function () 
 
     app(PrayerProviderRegistry::class)->orderedFor('ZZ');
 
-    // Contended: the counter stays untouched with the index — counting
-    // outside the lock would lose simultaneous FileStore records.
     expect($repository->get($counter))->toBeNull()
         ->and($repository->get($key, []))->toBe([]);
 

@@ -413,7 +413,6 @@ it('formats federal-territory venue addresses with product state_id and no distr
     ]);
 
     $geo = createTestPackageGeography('Kuala Lumpur', 'Federal District Placeholder', 'Setiawangsa');
-    // Federal territory profile: no district assignment; the local-area role sits under the state.
     $address = syncPrimaryAddressForTest($venue, [
         ...$geo['address'],
         'area_assignments' => [

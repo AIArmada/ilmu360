@@ -16,7 +16,6 @@ it('previews exact start clocks from warm cache', function () {
     $response->assertOk();
     $data = $response->json('data');
 
-    // Fixture maghrib anchor 19:02 MYT + Immediately (+5) => 19:07.
     expect($data['zone'])->toBe('WLY01')
         ->and($data['source'])->toBe('jakim:v2/WLY01')
         ->and($data['exact'])->toBeTrue()

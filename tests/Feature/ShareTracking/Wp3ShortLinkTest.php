@@ -108,10 +108,6 @@ it('issues a separate claim capability alongside the guest credential', function
     $response->assertCookie('i360_guest')
         ->assertCookie('i360_guest_claim');
 
-    // Reuse never re-issues the capability: presenting the share
-    // credential again yields no fresh ownership proof. Header transport
-    // here follows the proven API pattern; encrypted-cookie presentation
-    // is covered on the web claim routes.
     $repeat = $this->withHeader('X-Guest-Credential', $payload['guest_credential'])
         ->getJson(route('share.payload', [
             'url' => route('events.index'),
@@ -134,11 +130,8 @@ it('forwards share, origin, channel, and allowlisted campaign across the hop', f
 
     expect($target)->toContain('share='.$link->custom_slug)
         ->and($target)->toContain('channel=whatsapp')
-        ->and($target)->toContain('utm_campaign=ramadan');
-
-    // The adapter is a pure redirect: no click trail, no attribution, no
-    // touchpoint, and no cookie of its own.
-    expect(LinkClick::query()->count())->toBe(0)
+        ->and($target)->toContain('utm_campaign=ramadan')
+        ->and(LinkClick::query()->count())->toBe(0)
         ->and(AffiliateAttribution::query()->count())->toBe(0)
         ->and(AffiliateTouchpoint::query()->count())->toBe(0)
         ->and($response->getCookie((string) config('share-tracking.cookie.name')))->toBeNull();
@@ -178,7 +171,6 @@ it('records exactly one landing when the destination is visited after the hop', 
     expect((string) $attribution->channel)->toBe('telegram')
         ->and((string) $attribution->affiliate_link_id)->toBe((string) $link->getKey());
 
-    // A second adapter hit alone writes nothing more.
     $this->get(route('share.short', ['slug' => wp3slShortSlug($link)]));
 
     expect(AffiliateAttribution::query()->count())->toBe(1)
@@ -228,8 +220,6 @@ it('keeps opening the public destination with credit cleared after deactivation'
     $response->assertRedirect();
     $target = (string) $response->headers->get('Location');
 
-    // Plain destination, no dead token: a disabled link behaves like a
-    // plain URL and can never clear an unrelated valid selection.
     expect($target)->not->toContain('share=');
 
     $landing = $this->get($target);
@@ -246,8 +236,6 @@ it('retains the public redirect with revoked credit after sharer deletion', func
 
     $this->sharer->delete();
 
-    // The share link is gone but the managed redirect survives, scrubbed
-    // into a minimal public mapping.
     expect(AffiliateLink::query()->whereKey($link->getKey())->exists())->toBeFalse();
 
     $tracked = Link::query()->withoutOwnerScope()->where('slug', $slug)->firstOrFail();
@@ -264,8 +252,6 @@ it('retains the public redirect with revoked credit after sharer deletion', func
 
     expect($target)->not->toContain('share=');
 
-    // The generic commercial route keeps its lifecycle semantics: a
-    // detached row is gone there, while the share entry still opens.
     $this->get(route('links.redirect', ['slug' => $slug]))->assertGone();
 
     $landing = $this->get($target);
@@ -304,8 +290,6 @@ it('treats preview bots as non-impact while still redirecting them', function ()
         ->and(AffiliateAttribution::query()->count())->toBe(0)
         ->and(AffiliateTouchpoint::query()->count())->toBe(0);
 
-    // The destination itself also ignores the bot: no attribution, no
-    // visit, cookie untouched.
     $landing = $this->withHeader('User-Agent', 'WhatsApp/2.24.0 iPhone')->get(
         (string) $response->headers->get('Location')
     );

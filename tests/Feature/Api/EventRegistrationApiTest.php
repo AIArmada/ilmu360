@@ -162,7 +162,6 @@ it('returns stored engagement counts for the current user event state', function
     $user = User::factory()->create();
     $event = registrationReadyEvent();
 
-    // Create 12 bookmarks (saves) by different users
     $bookmarkerIds = User::factory(12)->create()->pluck('id');
     foreach ($bookmarkerIds as $bid) {
         Bookmark::factory()->create([
@@ -173,7 +172,6 @@ it('returns stored engagement counts for the current user event state', function
         ]);
     }
 
-    // Create 34 going responses by different users
     $responderIds = User::factory(34)->create()->pluck('id');
     foreach ($responderIds as $rid) {
         Response::factory()->create([

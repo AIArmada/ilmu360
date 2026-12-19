@@ -1,12 +1,5 @@
 <?php
 
-/**
- * Codepoint coverage of the ACTUAL vendored TTFs, parsed from their cmap
- * tables without any font library. Render-ok alone cannot prove coverage
- * (a missing glyph still shapes as .notdef), so these assertions pin the
- * manifest's Jawi/script claims to the shipped binaries. Negative cases
- * prove the parser is not vacuous.
- */
 if (! function_exists('shareCardFontsDir')) {
     function shareCardFontsDir(): string
     {

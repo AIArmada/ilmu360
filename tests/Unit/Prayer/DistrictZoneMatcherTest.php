@@ -23,12 +23,7 @@ it('matches district names to zones within a state', function (string $candidate
     'kuala lumpur territory' => ['Kuala Lumpur', '14', 'WLY01'],
     'putrajaya territory' => ['Putrajaya', '16', 'WLY01'],
     'labuan territory' => ['Labuan', '15', 'WLY02'],
-    // Documented: zone text lists Ipoh under PRK02 while the live GPS
-    // polygon reports PRK01. Text truth applies here; the GPS memo
-    // outranks this step where coordinates exist.
     'ipoh follows zone text' => ['Ipoh', '08', 'PRK02'],
-    // Documented: `Bahagian Sandakan` resolves through the explicit
-    // `Bandar Sandakan` listing under SBH01 — never by first-listed luck.
     'sabah division follows explicit listing' => ['Bahagian Sandakan', '12', 'SBH01'],
     'directional qualifier sandakan barat' => ['Sandakan Barat', '12', 'SBH02'],
     'directional qualifier sandakan timur' => ['Sandakan Timur', '12', 'SBH01'],
@@ -61,7 +56,6 @@ it('matches unique districts without a state scope', function () {
 });
 
 it('rejects ambiguous matches without guessing', function () {
-    // Bare directional fragments match several zones: never guessed.
     expect(app(DistrictZoneMatcher::class)->matchZone('Barat'))->toBeNull()
         ->and(app(DistrictZoneMatcher::class)->matchZone('Barat', '12'))->toBeNull()
         ->and(app(DistrictZoneMatcher::class)->matchZone('Timur'))->toBeNull();

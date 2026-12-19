@@ -36,16 +36,11 @@ function wp1PrivacySharePayload(TestCase $testCase, User $user, string $url): ar
 
 function wp1PrivacyLandingUrl(string $sharedUrl, array $params): string
 {
-    // The emitted share URL is a branded redirect without its own query
-    // string; recipient-side parameters join with the correct separator.
     return $sharedUrl.(str_contains($sharedUrl, '?') ? '&' : '?').http_build_query($params);
 }
 
 function wp1PrivacyLandingCookie(TestCase $testCase, string $sharedUrl): string
 {
-    // WP3 cutover: the emitted share URL is a branded short redirect, so
-    // the harness traverses the mandated 302 hop. Every assertion below
-    // still reads the destination landing exactly as before.
     $cookie = $testCase->followingRedirects()->get($sharedUrl)->assertOk()->getCookie((string) config('share-tracking.cookie.name'));
 
     expect($cookie)->not->toBeNull();

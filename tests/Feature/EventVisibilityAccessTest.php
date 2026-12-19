@@ -12,7 +12,6 @@ beforeEach(function () {
     $this->otherUser = User::factory()->create();
 });
 
-// Public Event Tests
 describe('public events', function () {
     it('allows anyone to view public events', function () {
         $event = Event::factory()->create([
@@ -21,7 +20,6 @@ describe('public events', function () {
             'published_at' => now(),
         ]);
 
-        // Guest user
         Livewire::test(Show::class, ['event' => $event])
             ->assertSuccessful();
     });
@@ -51,7 +49,6 @@ describe('public events', function () {
 
 });
 
-// Unlisted Event Tests
 describe('unlisted events', function () {
     it('allows anyone to view unlisted events via direct link', function () {
         $event = Event::factory()->create([
@@ -60,7 +57,6 @@ describe('unlisted events', function () {
             'published_at' => now(),
         ]);
 
-        // Guest user
         Livewire::test(Show::class, ['event' => $event])
             ->assertSuccessful();
     });
@@ -90,7 +86,6 @@ describe('unlisted events', function () {
     });
 });
 
-// Private Event Tests
 describe('private events', function () {
     it('allows owner to view their private event', function () {
         $event = Event::factory()->create([
@@ -157,7 +152,6 @@ describe('private events', function () {
     });
 });
 
-// Common Tests
 describe('inactive or draft events', function () {
     it('returns 404 for inactive public events', function () {
         $event = Event::factory()->create([

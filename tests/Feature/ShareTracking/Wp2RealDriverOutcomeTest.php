@@ -3,19 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-// WP2 real-driver proof for the atomic outcome slice.
-//
-// Every case runs the actual current application + affiliates flows
-// (captureRequest landings, recordOutcome/recordInheritedOutcome,
-// ShareOutcomeReversals, PendingShareEffects) against
-// worker-namespaced databases built from the current original migrations
-// receipt-first freeze, the fraud/accounting rollback, the TTL/dedupe
-// edges, the dispatcher recovery, or the monetary guard were deleted,
-// these tests fail: only actual PostgreSQL execution can pass them.
-//
-// Guarded test-only worker databases: private Unix sockets and isolated databases
-// only. Never the persistent application database.
-
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
@@ -152,15 +139,9 @@ function wp2OutcomeCase(TestCase $testCase): void
         expect($receipt->isAttributed())->toBeTrue()
             ->and(wp2SameInstant($receipt->occurred_at, $occurredAt))->toBeTrue()
             ->and(AffiliateConversion::query()->count())->toBe(1)
-            ->and(ShareEffectReceipt::query()->count())->toBe(1);
+            ->and(ShareEffectReceipt::query()->count())->toBe(1)
+            ->and((int) $link->fresh()->conversions)->toBe(0);
 
-        // The projection is dispatcher-owned: recording must not move the
-        // link counter synchronously.
-        expect((int) $link->fresh()->conversions)->toBe(0);
-
-        // Replay with a later time and a different cookie keeps the
-        // committed decision and the original immutable source time, and
-        // writes nothing more.
         $replayed = $service->recordOutcome(
             ShareOutcomeType::EventSave,
             $businessKey,
@@ -194,8 +175,6 @@ function wp2UnattributedCase(TestCase $testCase): void
         $service = app(AffiliatesShareTrackingService::class);
         $businessKey = ShareOutcomeBusinessKey::eventSave((string) Str::uuid());
 
-        // No cookie at the original transition: the freeze is explicitly
-        // unattributed and earns nothing.
         expect($service->recordOutcome(
             ShareOutcomeType::EventSave,
             $businessKey,
@@ -208,16 +187,8 @@ function wp2UnattributedCase(TestCase $testCase): void
 
         expect($receipt->isAttributed())->toBeFalse()
             ->and(AffiliateConversion::query()->count())->toBe(0)
-            ->and(ShareEffectReceipt::query()->count())->toBe(0);
-
-        // A later landing cookie can never revive the frozen decision.
-        expect($service->recordOutcome(
-            ShareOutcomeType::EventSave,
-            $businessKey,
-            null,
-            $actor,
-            ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie)),
-        ))->toBeNull()
+            ->and(ShareEffectReceipt::query()->count())->toBe(0)
+            ->and($service->recordOutcome(ShareOutcomeType::EventSave, $businessKey, null, $actor, ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie))))->toBeNull()
             ->and(AffiliateConversion::query()->count())->toBe(0);
     } finally {
         wp2OutcomeTeardown($database, $previous);
@@ -235,8 +206,6 @@ function wp2FraudRejectionCase(TestCase $testCase): void
         $link = wp2OutcomeLink($sharer, $pageUrl);
         $cookie = wp2OutcomeLanding($pageUrl.'?share='.$link->custom_slug);
 
-        // The real velocity rule fires from the second same-day
-        // conversion; the lowered blocking threshold rejects it.
         config([
             'affiliates.fraud.velocity.max_conversions_per_day' => 1,
             'affiliates.fraud.blocking_threshold' => 30,
@@ -264,17 +233,8 @@ function wp2FraudRejectionCase(TestCase $testCase): void
             ->and(ShareEffectReceipt::query()->count())->toBe(0)
             ->and((int) $balance->available_minor)->toBe(0)
             ->and((int) $balance->holding_minor)->toBe(0)
-            ->and((int) $balance->lifetime_earnings_minor)->toBe(0);
-
-        // A rejected conversion stays rejected at the receipt boundary:
-        // replay never revives it into credit.
-        expect($service->recordOutcome(
-            ShareOutcomeType::EventSave,
-            $businessKey,
-            null,
-            $actor,
-            ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie)),
-        ))->toBeNull()
+            ->and((int) $balance->lifetime_earnings_minor)->toBe(0)
+            ->and($service->recordOutcome(ShareOutcomeType::EventSave, $businessKey, null, $actor, ShareRequestContext::fromRequest(wp2OutcomeRequest($cookie))))->toBeNull()
             ->and(AffiliateConversion::query()->count())->toBe(1);
     } finally {
         wp2OutcomeTeardown($database, $previous);
@@ -326,11 +286,6 @@ function wp2AccountingFaultCase(TestCase $testCase): void
 {
     [$database, $previous] = wp2OutcomeWorker('acctfault');
 
-    // Test-only query seam: throw once, after the first accounting UPDATE
-    // to affiliate_balances has executed inside the real production
-    // record/accounting transaction but before commit. The armed flag is
-    // the listener scope restore: once disarmed the listener stays
-    // registered but inert, so later cases are never affected.
     $faultArmed = true;
     $faultFired = false;
 
@@ -371,9 +326,6 @@ function wp2AccountingFaultCase(TestCase $testCase): void
             $failure = $exception->getMessage();
         }
 
-        // The fault really fired inside accounting, and the whole
-        // fact/fraud/accounting/projection/effect/source receipt rolled
-        // back together: no partial rows survive on either driver.
         expect($faultFired)->toBeTrue()
             ->and($failure)->toBe('wp2 injected accounting-stage failure')
             ->and(AffiliateConversion::query()->count())->toBe(0)
@@ -382,8 +334,6 @@ function wp2AccountingFaultCase(TestCase $testCase): void
             ->and(ShareSourceAttributionReceipt::query()->count())->toBe(0)
             ->and(ShareEffectReceipt::query()->count())->toBe(0);
 
-        // A subsequent legitimate retry records the frozen decision
-        // exactly once.
         $retry = $service->recordOutcome(
             ShareOutcomeType::EventSave,
             $businessKey,
@@ -427,8 +377,6 @@ function wp2DispatchRecoveryCase(TestCase $testCase): void
 
         $dispatcher = app(PendingShareEffects::class);
 
-        // Commit-before-dispatch recovery: the pending keyed receipt is
-        // the durable gap coverage, applied exactly once.
         expect($dispatcher->dispatch(50, 'wp2-worker-a'))->toBe(1)
             ->and((int) $link->fresh()->conversions)->toBe(1)
             ->and($dispatcher->dispatch(50, 'wp2-worker-a'))->toBe(0)
@@ -439,8 +387,6 @@ function wp2DispatchRecoveryCase(TestCase $testCase): void
         expect($receipt->status)->toBe(ShareEffectStatus::Succeeded)
             ->and($receipt->succeeded_at)->not->toBeNull();
 
-        // An expired lease from a dead worker is reclaimed and applied
-        // once instead of stranding the effect.
         $service->recordOutcome(
             ShareOutcomeType::EventSave,
             ShareOutcomeBusinessKey::eventSave((string) Str::uuid()),
@@ -483,8 +429,6 @@ function wp2TtlDedupeCase(TestCase $testCase): void
         expect(AffiliateAttribution::query()->count())->toBe(1)
             ->and(AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count())->toBe(1);
 
-        // Rolling five-minute dedupe: the same browser+link+route repeat
-        // is suppressed and never moves the accepted clock.
         $acceptedAt = ShareBrowserSelection::query()->firstOrFail()->accepted_at;
 
         $testCase->travel(4)->minutes();
@@ -494,8 +438,6 @@ function wp2TtlDedupeCase(TestCase $testCase): void
         expect(AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count())->toBe(1)
             ->and(wp2SameInstant(ShareBrowserSelection::query()->firstOrFail()->accepted_at, $acceptedAt))->toBeTrue();
 
-        // Past the rolling window, the same landing mints a fresh
-        // immutable attribution with a new window; it never renews the old.
         $testCase->travel(2)->minutes();
 
         wp2OutcomeLanding($landingUrl, $cookie);
@@ -503,9 +445,6 @@ function wp2TtlDedupeCase(TestCase $testCase): void
         expect(AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count())->toBe(2)
             ->and(AffiliateAttribution::query()->count())->toBe(2);
 
-        // Thirty-day TTL: after expiry the old cookie earns nothing and
-        // a fresh landing creates a new immutable attribution instead of
-        // renewing the old one.
         $testCase->travel(31)->days();
 
         $staleOutcome = $service->recordOutcome(
@@ -569,9 +508,6 @@ function wp2InheritanceCase(TestCase $testCase): void
             ->firstOrFail();
         $sourceMetadata = is_array($sourceConversion->metadata) ? $sourceConversion->metadata : [];
 
-        // Current link disablement cannot erase accrued provenance.
-        // Inheritance reads only the frozen source receipt, never any
-        // live staff browser cookie.
         $link->update(['deactivated_at' => now()]);
 
         $testCase->travel(31)->days();
@@ -763,19 +699,14 @@ function wp2CorrectionCase(TestCase $testCase): void
         expect($correction)->toBeInstanceOf(OutcomeCorrectionSnapshot::class)
             ->and(ShareOutcomeCorrection::query()->count())->toBe(1)
             ->and(wp2ConversionStatusValue(AffiliateConversion::query()->firstOrFail()))->toBe('reversed')
-            ->and(ShareEffectReceipt::query()->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled);
-
-        // The frozen source decision stays attributed history; the
-        // correction is idempotent under retry with different text.
-        expect(ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->firstOrFail()->isAttributed())->toBeTrue();
+            ->and(ShareEffectReceipt::query()->firstOrFail()->status)->toBe(ShareEffectStatus::Cancelled)
+            ->and(ShareSourceAttributionReceipt::query()->where('business_key', $businessKey)->firstOrFail()->isAttributed())->toBeTrue();
 
         $retry = $reverser->reverse($businessKey, 'save_removed_retry', (string) $actor->getKey());
 
         expect($retry->id)->toBe($correction->id)
             ->and(ShareOutcomeCorrection::query()->count())->toBe(1);
 
-        // A conversion carrying posted money is never touched by the
-        // zero-fact helper: the guarded throw leaves every row intact.
         $moneyKey = ShareOutcomeBusinessKey::eventSave((string) Str::uuid());
 
         expect($service->recordOutcome(
@@ -843,8 +774,6 @@ function wp2MalformedKeyCase(TestCase $testCase): void
 
 function wp2GoingCrashCase(TestCase $testCase): void
 {
-    // PostgreSQL only: the going flow spans the events and engagement
-    // unrelated vendor migration exceeds the identifier limit there).
     [$database, $previous] = wp2OutcomeWorker('goingcrash');
 
     try {
@@ -854,8 +783,6 @@ function wp2GoingCrashCase(TestCase $testCase): void
         $link = wp2OutcomeLink($sharer, $pageUrl);
         $cookieName = (string) config('share-tracking.cookie.name', 'i360_share');
 
-        // The landing runs through real HTTP so the attribution cookie
-        // round-trips encrypted exactly like a browser.
         $landingResponse = $testCase->get($pageUrl.'?share='.$link->custom_slug);
         $landingResponse->assertOk();
         $cookie = $landingResponse->getCookie($cookieName)?->getValue();
@@ -896,8 +823,6 @@ function wp2GoingCrashCase(TestCase $testCase): void
 
         Sanctum::actingAs($actor);
 
-        // Control: the going flow credits the response and the
-        // going-triggered admission, each with its own receipt.
         $event = $makeEvent();
 
         $testCase->withCredentials()
@@ -910,9 +835,6 @@ function wp2GoingCrashCase(TestCase $testCase): void
             ->and(ShareSourceAttributionReceipt::query()->count())->toBe(2)
             ->and(AffiliateConversion::query()->count())->toBe(2);
 
-        // Crash: a failure while recording the going outcome rolls the
-        // whole source transaction back, including the already-posted
-        // admission accounting and fraud signals.
         app()->tag([Wp2SignalFraudRule::class, Wp2ThrowingFraudRule::class], 'affiliates.fraud_rule');
         app()->forgetInstance(FraudApi::class);
 

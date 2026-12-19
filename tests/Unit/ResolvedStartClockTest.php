@@ -48,7 +48,6 @@ it('degrades a corrupt provider clock to the label estimate in the admin mapper'
         'resolved_start_clock' => 'bogus',
     ]);
 
-    // SelepasSubuh's own estimate, not the global 20:00 default.
     expect($data['starts_at']->setTimezone('Asia/Kuala_Lumpur')->format('H:i'))->toBe('06:30');
 });
 
@@ -63,7 +62,6 @@ it('ignores provider data in end-time comparison when providers are disabled', f
         'primary_organizer_id' => (string) $institution->getKey(),
     ];
 
-    // Warm cache that validation must NOT read while disabled.
     app(PrayerTimesCache::class)->putMonthly('WLY01', '2026-10', ['2026-10-15' => prayerCacheDto()], 'MY');
 
     $start = app(SubmissionTimingPolicy::class)->resolveStartTimeForComparison(

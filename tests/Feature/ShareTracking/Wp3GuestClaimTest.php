@@ -117,7 +117,6 @@ it('claims a guest history explicitly after signup', function (): void {
         ->and($row->claimed_at)->not->toBeNull()
         ->and($row->revoked_at)->toBeNull();
 
-    // Single-use: the capability is consumed, never reusable.
     $capability = AffiliateOwnershipCapability::query()
         ->where('affiliate_id', $guest['affiliate_id'])
         ->firstOrFail();
@@ -125,8 +124,6 @@ it('claims a guest history explicitly after signup', function (): void {
     expect($capability->status)->toBe('consumed')
         ->and($capability->consumed_at)->not->toBeNull();
 
-    // The guest source is untouched (owner stays null, kind stays
-    // guest); the future recipient is the distinct member identity.
     $source = Affiliate::query()->whereKey($guest['affiliate_id'])->firstOrFail();
     $recipient = app(AffiliatesShareTrackingService::class)->findAffiliateForUser($this->claimant);
 
@@ -138,11 +135,8 @@ it('claims a guest history explicitly after signup', function (): void {
             $recipient,
             $this->claimant->getMorphClass(),
             (string) $this->claimant->getKey(),
-        ))->toBeTrue();
-
-    // A claim records the association only: no award, no notification,
-    // no receipt rewrite.
-    expect(AffiliateConversion::query()->count())->toBe(0)
+        ))->toBeTrue()
+        ->and(AffiliateConversion::query()->count())->toBe(0)
         ->and(ShareSourceAttributionReceipt::query()->count())->toBe(0);
 
     Notification::assertNothingSent();
@@ -166,12 +160,9 @@ it('replays success idempotently to the original claimant without effects', func
 
     $second = $call();
     $second->assertOk();
-    expect($second->json('result'))->toBe(ShareGuestClaimResult::AlreadyClaimedByYou->value);
-
-    // No new row, no touch, no effect replay.
-    expect(AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->count())->toBe(1)
-        ->and((string) AffiliateOwnershipCapability::query()->where('affiliate_id', $guest['affiliate_id'])->value('consumed_at'))
-        ->toBe((string) $consumedAt)
+    expect($second->json('result'))->toBe(ShareGuestClaimResult::AlreadyClaimedByYou->value)
+        ->and(AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->count())->toBe(1)
+        ->and((string) AffiliateOwnershipCapability::query()->where('affiliate_id', $guest['affiliate_id'])->value('consumed_at'))->toBe((string) $consumedAt)
         ->and(AffiliateConversion::query()->count())->toBe(0)
         ->and(ShareSourceAttributionReceipt::query()->count())->toBe(0);
 });
@@ -196,25 +187,17 @@ it('refuses competing claimants generically without leaking history', function (
         ->postJson(route('share.claim.store'), ['confirm' => true]);
 
     $expired->assertStatus(422);
-    expect($expired->json('result'))->toBe('unverified');
-
-    // Identical rendered refusal: status, wire code, and message are
-    // equal, so claimed-by-other reveals nothing beyond what an
-    // invalid capability would.
-    expect($rival->json('result'))->toBe($expired->json('result'))
+    expect($expired->json('result'))->toBe('unverified')
+        ->and($rival->json('result'))->toBe($expired->json('result'))
         ->and($rival->json('message'))->toBe($expired->json('message'))
-        ->and($rival->getStatusCode())->toBe($expired->getStatusCode());
-
-    // The committed winner stands; the loser wrote nothing.
-    expect(AffiliateClaim::query()->count())->toBe(1)
-        ->and((string) AffiliateClaim::query()->value('claimant_id'))
-        ->toBe((string) $this->claimant->getKey());
+        ->and($rival->getStatusCode())->toBe($expired->getStatusCode())
+        ->and(AffiliateClaim::query()->count())->toBe(1)
+        ->and((string) AffiliateClaim::query()->value('claimant_id'))->toBe((string) $this->claimant->getKey());
 });
 
 it('never accepts public tokens, query secrets, or empty proof', function (): void {
     $guest = wp3gcGuestShare();
 
-    // A stolen public share token is not ownership proof.
     $stolen = $this->actingAs($this->rival)
         ->postJson(route('share.claim.store'), [
             'confirm' => true,
@@ -226,15 +209,12 @@ it('never accepts public tokens, query secrets, or empty proof', function (): vo
 
     $stranger = User::factory()->create();
 
-    // The valid capability in a GET query is never read, even when it
-    // is the only transport carrying it.
     $query = $this->actingAs($stranger)
         ->postJson(route('share.claim.store').'?guest_claim_capability='.$guest['capability'], ['confirm' => true]);
 
     $query->assertStatus(422);
     expect($query->json('result'))->toBe('unverified');
 
-    // Same session, same network, no capability: no proof, no claim.
     $empty = $this->actingAs($stranger)
         ->postJson(route('share.claim.store'), ['confirm' => true]);
 
@@ -273,8 +253,6 @@ it('never silently inherits claimed history across logout and account switch', f
 
     app(GuestShareClaims::class)->claim((string) $this->claimant->getKey(), $this->claimant->getMorphClass(), $guest['capability'], true);
 
-    // A different account on the same browser (same cookies) sees no
-    // prompt and cannot take the history.
     $page = $this->actingAs($this->rival)
         ->withCredentials()
         ->withCookie('i360_guest_claim', $guest['capability'])
@@ -299,7 +277,6 @@ it('never silently inherits claimed history across logout and account switch', f
     $dashboard->assertOk();
     $dashboard->assertDontSee(__('Review and link'));
 
-    // The original claimant replays their own success.
     $mine = $this->actingAs($this->claimant)
         ->withCredentials()
         ->withCookie('i360_guest_claim', $guest['capability'])
@@ -312,8 +289,6 @@ it('never silently inherits claimed history across logout and account switch', f
 it('prompts an unclaimed browser on the dashboard without auto-claiming', function (): void {
     $guest = wp3gcGuestShare();
 
-    // Quiet first: test-client cookies persist across calls, so the
-    // capability-bearing request runs last.
     $quiet = $this->actingAs($this->claimant)->get(route('dashboard'));
 
     $quiet->assertOk();
@@ -339,7 +314,6 @@ it('revokes claims on claimant deletion without steal, reassign, or restore', fu
 
     $row = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
 
-    // Preserved as revoked history: never stealable or reassignable.
     expect($row->status)->toBe('revoked')
         ->and($row->revoked_at)->not->toBeNull()
         ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $guest['affiliate_id'])->value('status'))
@@ -360,8 +334,6 @@ it('revokes claims on claimant deletion without steal, reassign, or restore', fu
     expect($restored->status)->toBe('revoked')
         ->and($restored->revoked_at)->not->toBeNull();
 
-    // Even the original claimant cannot reclaim deleted history, and
-    // nothing was replayed by the restore.
     // fresh() on the deleted in-memory model resolves null; requery.
     $restoredClaimant = User::query()->whereKey($this->claimant->getKey())->firstOrFail();
 
@@ -399,14 +371,11 @@ it('re-evaluates self credit after the claim without rewriting frozen attributio
 
     app(GuestShareClaims::class)->claim((string) $this->claimant->getKey(), $this->claimant->getMorphClass(), $payload['guest_claim_capability'], true);
 
-    // Frozen source attribution is untouched by the claim.
     expect((string) $attributionBefore->fresh()->affiliate_id)->toBe((string) $link->affiliate_id);
 
     $signupRequest = Request::create(route('events.show', $event), 'GET');
     $signupRequest->cookies->set((string) config('share-tracking.cookie.name'), $cookie);
 
-    // The claimant acting through their own claimed history earns
-    // nothing: self credit with an honest unattributed receipt.
     $outcome = app(AffiliatesShareTrackingService::class)->recordSignup($this->claimant, ShareRequestContext::fromRequest($signupRequest));
 
     expect($outcome)->toBeNull();
@@ -474,7 +443,6 @@ it('scopes ownership reads to primary plus actively claimed profiles', function 
 
     $detail->call('$refresh')->assertStatus(404);
 
-    // The rival never saw the history at all.
     expect($analytics->summaryForUser($this->rival)['outbound_shares'])->toBe(0)
         ->and($analytics->summaryForUser($this->rival)['visits'])->toBe(0);
 });
@@ -524,7 +492,6 @@ it('never auto-claims through signup or login', function (): void {
 
     expect(AffiliateClaim::query()->count())->toBe(0);
 
-    // The fresh account can still claim explicitly afterwards.
     $user = User::query()->where('email', 'wp3-fresh-signup@example.test')->firstOrFail();
 
     $claim = $this->actingAs($user)
@@ -637,7 +604,6 @@ it('seals claimed history from later anonymous activity on the same browser', fu
     $event = wp3gcEvent();
     $guest = wp3gcGuestShare(route('events.show', $event));
 
-    // Pre-claim activity on the old history.
     $this->withHeader('X-Guest-Credential', $guest['credential'])
         ->postJson(route('api.client.share.track'), [
             'tracking_token' => $guest['token'],
@@ -646,7 +612,6 @@ it('seals claimed history from later anonymous activity on the same browser', fu
 
     $this->get(route('events.show', $event).'?share='.$guest['token'])->assertOk();
 
-    // A claims explicitly over the web, then logs out.
     $this->actingAs($this->claimant)
         ->withCredentials()
         ->withCookie('i360_guest_claim', $guest['capability'])
@@ -657,15 +622,11 @@ it('seals claimed history from later anonymous activity on the same browser', fu
 
     expect(auth()->check())->toBeFalse();
 
-    // The historical credential is sealed in the claim transaction.
     $credentialRow = AffiliateCredential::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
 
     expect($credentialRow->status)->toBe('revoked')
         ->and($credentialRow->revoked_at)->not->toBeNull();
 
-    // B anonymously shares from the same browser presenting the stale
-    // credential: a genuinely new guest identity is issued, never a
-    // write into A's claimed history.
     $second = $this->withHeader('X-Guest-Credential', $guest['credential'])
         ->getJson(route('share.payload', [
             'url' => route('events.index'),
@@ -684,8 +645,6 @@ it('seals claimed history from later anonymous activity on the same browser', fu
         ->and($second['tracking_token'])->not->toBe($guest['token'])
         ->and($secondAffiliateId)->not->toBe($guest['affiliate_id']);
 
-    // The new identity is stable and reusable; replaying the dead
-    // credential mints fresh again instead of reusing claimed history.
     $reuse = $this->withHeader('X-Guest-Credential', $second['guest_credential'])
         ->getJson(route('share.payload', [
             'url' => route('events.index'),
@@ -712,8 +671,6 @@ it('seals claimed history from later anonymous activity on the same browser', fu
     expect($replayAffiliateId)->not->toBe($guest['affiliate_id'])
         ->and($replayAffiliateId)->not->toBe($secondAffiliateId);
 
-    // A's owned history is untouched: original source, same rows, same
-    // analytics; B's shares appear nowhere under A.
     $oldLink = AffiliateLink::query()->where('custom_slug', $guest['token'])->firstOrFail();
     $source = Affiliate::query()->whereKey($guest['affiliate_id'])->firstOrFail();
 
@@ -733,8 +690,6 @@ it('seals claimed history from later anonymous activity on the same browser', fu
     expect($linkIds)->toContain((string) $oldLink->getKey())
         ->and($linkIds)->not->toContain($secondLinkId);
 
-    // A lost capability stays honestly unverifiable: no credential, no
-    // header, no prompt, no proof.
     $page = $this->actingAs($this->rival)->get(route('share.claim.show'));
 
     $page->assertOk();
@@ -758,7 +713,6 @@ it('attributes later anonymous history to its own claimant, never the first', fu
 
     $secondAffiliateId = (string) AffiliateLink::query()->where('custom_slug', $second['tracking_token'])->value('affiliate_id');
 
-    // B logs in and claims the new history explicitly.
     $bClaim = $this->actingAs($this->rival)
         ->withCredentials()
         ->withCookie('i360_guest_claim', $second['guest_claim_capability'])
@@ -767,8 +721,6 @@ it('attributes later anonymous history to its own claimant, never the first', fu
     $bClaim->assertOk();
     expect($bClaim->json('result'))->toBe(ShareGuestClaimResult::Claimed->value);
 
-    // Ownership splits cleanly: each claimant reads only their history,
-    // each recipient is their own distinct member identity.
     $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
     $aLinks = $analytics->linksForUser($this->claimant)->map(fn ($link): string => (string) $link->id)->all();
     $bLinks = $analytics->linksForUser($this->rival)->map(fn ($link): string => (string) $link->id)->all();
@@ -788,8 +740,6 @@ it('attributes later anonymous history to its own claimant, never the first', fu
         ->and((string) $bRecipient->getKey())->not->toBe($secondAffiliateId)
         ->and((string) $bRecipient->getKey())->not->toBe((string) $aRecipient->getKey());
 
-    // Self-credit follows proven ownership: A acting through B's history
-    // attributes honestly, while B acting through it earns nothing.
     $landing = $this->get(route('events.index').'?share='.$second['tracking_token']);
     $landing->assertOk();
     $cookie = (string) $landing->getCookie((string) config('share-tracking.cookie.name'))?->getValue();
@@ -806,8 +756,6 @@ it('attributes later anonymous history to its own claimant, never the first', fu
     expect(app(AffiliatesShareTrackingService::class)->recordSignup($this->claimant, ShareRequestContext::fromRequest($requestFor($cookie))))->not->toBeNull()
         ->and(app(AffiliatesShareTrackingService::class)->recordSignup($this->rival, ShareRequestContext::fromRequest($requestFor($cookie))))->toBeNull();
 
-    // The claimant keeps recording on their owned tokens after the seal;
-    // strangers and the other claimant are refused on each history.
     $this->actingAs($this->claimant)
         ->postJson(route('api.client.share.track'), ['tracking_token' => $guest['token'], 'provider' => 'copy_link'])
         ->assertNoContent();
@@ -824,7 +772,6 @@ it('attributes later anonymous history to its own claimant, never the first', fu
 });
 
 it('seals claimed history across native API transport with the same guarantees', function (): void {
-    // Anonymous native issuance: no authentication on this client yet.
     $guest = $this->getJson(route('api.client.share.payload', [
         'url' => route('events.index'),
         'text' => 'Share this page',
@@ -844,7 +791,6 @@ it('seals claimed history across native API transport with the same guarantees',
     expect($claim->json('result'))->toBe(ShareGuestClaimResult::Claimed->value)
         ->and(AffiliateCredential::query()->where('affiliate_id', $guestAffiliateId)->value('status'))->toBe('revoked');
 
-    // Back to an anonymous native client for B's share.
     auth()->forgetGuards();
 
     $second = $this->withHeader('X-Guest-Credential', $guest['guest_credential'])
@@ -868,8 +814,6 @@ it('seals claimed history across native API transport with the same guarantees',
     $bClaim->assertOk();
     expect($bClaim->json('result'))->toBe(ShareGuestClaimResult::Claimed->value);
 
-    // Recording matrix over API: owners record on their history, revoked
-    // credentials and foreign histories refuse.
     $this->postJson(route('api.client.share.track'), ['tracking_token' => $second['tracking_token'], 'provider' => 'copy_link'])
         ->assertNoContent();
 
@@ -882,8 +826,6 @@ it('seals claimed history across native API transport with the same guarantees',
         ->postJson(route('api.client.share.track'), ['tracking_token' => $guest['tracking_token'], 'provider' => 'copy_link'])
         ->assertStatus(422);
 
-    // B's claim sealed the second credential too: anonymous recording on
-    // the new history refuses once owned.
     $this->withHeader('X-Guest-Credential', $second['guest_credential'])
         ->postJson(route('api.client.share.track'), ['tracking_token' => $second['tracking_token'], 'provider' => 'copy_link'])
         ->assertStatus(422);
@@ -897,7 +839,6 @@ it('centralizes claim transitions in actions with no model-level mutation path',
     $claim = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
     $capability = AffiliateOwnershipCapability::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
 
-    // Rows intact; the centralized transition still works exactly once.
     expect((string) $claim->fresh()->claimant_id)->toBe((string) $this->claimant->getKey())
         ->and($claim->fresh()->status)->toBe('active')
         ->and($capability->fresh()->status)->toBe('consumed');
@@ -907,8 +848,6 @@ it('centralizes claim transitions in actions with no model-level mutation path',
     expect($claim->fresh()->status)->toBe('revoked')
         ->and($claim->fresh()->revoked_at)->not->toBeNull();
 
-    // Revoking twice is a safe no-op, and a revoked claim seals every
-    // future claim — including the original claimant's.
     app(RevokeAffiliateClaim::class)->handle($claim->fresh());
 
     $retry = $this->actingAs($this->claimant)
@@ -948,8 +887,6 @@ it('revokes claims and disarms sources when the member profile is already gone',
 
     expect($link->deactivated_at)->not->toBeNull();
 
-    // The public redirect survives with credit cleared, and a second
-    // cleanup run is a safe no-op.
     $tracked = $link->trackedLink()->firstOrFail();
     $response = $this->get(route('share.short', ['slug' => $tracked->slug]));
 
@@ -1000,7 +937,6 @@ it('preserves settlement and the public redirect when a claimant is deleted', fu
 
     $this->get($target)->assertOk();
 
-    // No new credit accrues on the disarmed source.
     expect(AffiliateAttribution::query()->count())->toBe(1);
 });
 

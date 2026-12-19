@@ -38,7 +38,6 @@ function organizationDonationFixture(User $owner, ?string $countryIso2 = 'MY'): 
         default => $countryIso2,
     });
 
-    // Install the bootstrap country catalog so bank validation resolves.
     seedDonationBankCatalogForTests();
 
     app(SaveOrganizationAddressAction::class)->handle(

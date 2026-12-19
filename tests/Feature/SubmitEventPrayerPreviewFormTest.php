@@ -38,7 +38,6 @@ it('refreshes exact prayer hints when the event date changes', function () {
 
     $preview = json_decode((string) $component->get('data.prayer_preview'), true);
 
-    // Fixture maghrib anchor 19:02 MYT + Immediately (+5) => 19:07.
     expect($preview['exact'])->toBeTrue()
         ->and($preview['zone'])->toBe('WLY01')
         ->and($preview['starts']['selepas_maghrib'])->toBe('19:07');
@@ -77,8 +76,6 @@ it('defers refresh and sends zero HTTP on cold form updates', function () {
         ->set('data.submission_country_id', (string) ensureTestMalaysiaCountry()->getKey())
         ->set('data.event_date', '2026-10-15');
 
-    // Cold cache: the hint degrades to hardcoded estimates, computed
-    // cache-only, while the miss is deferred to after-response jobs.
     $preview = json_decode((string) $component->get('data.prayer_preview'), true);
 
     expect($preview['exact'])->toBeFalse()
@@ -115,11 +112,9 @@ it('keeps preview and submit on the organizer zone when switching online', funct
 
     $component = setSubmitEventFormState(Livewire::test(Create::class), $form);
 
-    // Physical at the Johor venue: the hint follows the venue.
     $preview = json_decode((string) $component->get('data.prayer_preview'), true);
     expect($preview['zone'])->toBe('JHR02');
 
-    // Switching online repoints the hint at the KL organizer.
     $component->set('data.event_format', EventFormat::Online->value);
     $preview = json_decode((string) $component->get('data.prayer_preview'), true);
     expect($preview['zone'])->toBe('WLY01');
@@ -134,7 +129,6 @@ it('keeps preview and submit on the organizer zone when switching online', funct
         ->where('anchor_type', 'prayer')
         ->first();
 
-    // Submit persists the organizer zone the preview showed.
     expect($expression?->metadata['prayer']['zone'] ?? null)->toBe('WLY01')
         ->and($expression?->metadata['prayer']['source'] ?? null)->toBe('jakim:v2/WLY01');
 });
@@ -146,17 +140,13 @@ it('accepts an end between the provider start and a stale cold hint', function (
     $eventDate = $form['event_date'];
     $yearMonth = substr($eventDate, 0, 7);
 
-    // Cold cache: the recorded hint degrades to the 20:00 estimate.
     $component = setSubmitEventFormState(Livewire::test(Create::class), $form);
     $preview = json_decode((string) $component->get('data.prayer_preview'), true);
 
     expect($preview['starts']['selepas_maghrib'])->toBe('20:00');
 
-    // Deferred warming lands after the hint was recorded.
     app(PrayerTimesCache::class)->putMonthly('WLY01', $yearMonth, [$eventDate => prayerCacheDto($eventDate)], 'MY');
 
-    // The end (19:30) sits between the provider start (19:07) and the stale
-    // hint (20:00): the fresh comparison accepts what submit persists.
     $component->call('submit')
         ->assertHasNoErrors()
         ->assertRedirect(route('submit-event.success'));
@@ -170,8 +160,6 @@ it('accepts an end between the provider start and a stale cold hint', function (
 it('preserves a frontend Tarawih expression across an admin title-only save', function () {
     Bus::fake();
 
-    // Future Ramadan date: submit rejects Tarawih outside Ramadan and
-    // rejects past starts.
     $form = submitEventPrayerFormData([
         'title' => 'Frontend Tarawih Event',
         'event_date' => '2027-02-10',
@@ -185,7 +173,6 @@ it('preserves a frontend Tarawih expression across an admin title-only save', fu
 
     $occurrence = submittedOccurrenceByTitle('Frontend Tarawih Event');
 
-    // Frontend stores Tarawih label-only with a null anchor.
     $expression = EventTimeExpression::query()->where('event_occurrence_id', $occurrence->getKey())->sole();
     expect($expression->anchor_code)->toBeNull();
 
@@ -213,7 +200,6 @@ it('duplicates a midnight-rolled event on its original prayer day', function () 
     $eventDate = now()->addDays(9)->format('Y-m-d');
     $yearMonth = substr($eventDate, 0, 7);
 
-    // Isha 23:58 KL + 5 rolls the start past midnight.
     $base = prayerCacheDto($eventDate);
     $times = $base->timesUtc;
     $times['isha'] = CarbonImmutable::parse($eventDate.' 15:58:00', 'UTC');
@@ -246,7 +232,6 @@ it('duplicates a midnight-rolled event on its original prayer day', function () 
         $source->fresh(), null, (string) ensureTestMalaysiaCountry()->getKey()
     );
 
-    // Form initialization shows the prayer day, not the rolled start day.
     expect($defaults['event_date'])->toBe($eventDate)
         ->and($defaults['prayer_time'])->toBe(EventPrayerTime::SelepasIsyak->value);
 
@@ -286,7 +271,6 @@ it('matches frontend country and start for an address-less online event', functi
     $eventDate = $form['event_date'];
     $yearMonth = substr($eventDate, 0, 7);
 
-    // Conflicting warm MY cache: neither path may read KL anchors for ID.
     app(PrayerTimesCache::class)->putMonthly('WLY01', $yearMonth, [$eventDate => prayerCacheDto($eventDate)], 'MY');
 
     setSubmitEventFormState(Livewire::test(Create::class), $form)
@@ -319,7 +303,6 @@ it('matches frontend country and start for an address-less online event', functi
         ->where('anchor_type', 'prayer')
         ->firstOrFail()->metadata['prayer'];
 
-    // Both fall back to the 20:00 estimate under ID — never WLY01 anchors.
     expect($admin->starts_at->toIso8601String())->toBe($frontend->starts_at->toIso8601String())
         ->and($adminProvenance['country'] ?? null)->toBe('ID')
         ->and($frontendProvenance['country'] ?? null)->toBe('ID')

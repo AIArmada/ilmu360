@@ -2,15 +2,6 @@
 
 declare(strict_types=1);
 
-// R4 real-driver proof: independent payout workers race the same reward
-// fixtures on the native manual rail. The per-request send mutex,
-// pre-send re-verification, and stable manual operation keys make every
-// interleaving coherent: exactly one terminal outcome and exact budget
-// accounting. Timing is never asserted.
-//
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
-
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
@@ -38,11 +29,7 @@ use Tests\TestCase;
 
 function lcrProgram(string $family): RewardProgram
 {
-    // Both the parent and every worker opt into the native manual rail;
-    // the shipped host binds the null executor with an empty catalog.
 
-    // Mute the notification side channel in the setup process too (the
-    // workers do the same): it is not the raced boundary.
     config(['affiliates.notifications.enabled' => false]);
 
     $program = CreateRewardProgramAction::run(
@@ -67,9 +54,6 @@ function lcrProgram(string $family): RewardProgram
 
 function lcrAward(RewardProgram $program, string $memberId, string $source): RewardAward
 {
-    // Direct fixture row: the payout actions under test (submit, cancel,
-    // confirm, reverse) run for real against it. Entitlement evaluation
-    // is not the boundary under test here.
     return RewardAward::query()->create([
         'program_id' => $program->getKey(),
         'recipient_type' => 'user',
@@ -210,8 +194,6 @@ function lcrDoubleSubmitCase(TestCase $testCase): void
             ],
         ]);
 
-        // One successful manual submission, one stable operation id, one
-        // reservation; the loser aborts cleanly instead of re-recording.
         expect($request->refresh()->status)->toBe(RewardPayoutRequestStatus::Submitted)
             ->and($request->external_payout_id)->toBe('manual:reward-payout:'.$award->getKey())
             ->and(collect([$first, $second])->where('outcome', 'done')->count())->toBe(1)
@@ -244,9 +226,6 @@ function lcrDoubleReverseCase(TestCase $testCase): void
             CarbonImmutable::parse('2026-06-19T00:00:00Z'),
         );
 
-        // Constructed Fulfilled pre-state (machine-valid): the payout leg
-        // above ran for real and paid-only fulfillment is proven
-        // sequentially. The raced boundary here is the reversal itself.
         $award->forceFill([
             'status' => RewardAwardStatus::Fulfilled->value,
             'fulfilled_at' => CarbonImmutable::parse('2026-06-19T01:00:00Z'),
@@ -269,7 +248,6 @@ function lcrDoubleReverseCase(TestCase $testCase): void
             ],
         ]);
 
-        // One reversal wins with a single receivable; the loser refuses.
         expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed)
             ->and(collect([$first, $second])->where('outcome', 'done')->count())->toBe(1)
             ->and(RewardRecovery::query()->where('award_id', $award->getKey())->count())->toBe(1);
@@ -296,7 +274,6 @@ function lcrDoubleCancelCase(TestCase $testCase): void
             'user', $verifier, 'staff', null, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
         );
 
-        // Requested, never approved: no manual submission exists yet.
         $request = RequestRewardPayoutAction::run(
             (string) $award->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
             null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
@@ -315,7 +292,6 @@ function lcrDoubleCancelCase(TestCase $testCase): void
             ],
         ]);
 
-        // One cancellation wins; the attempt releases exactly once.
         expect($request->refresh()->status)->toBe(RewardPayoutRequestStatus::Cancelled)
             ->and(collect([$first, $second])->where('outcome', 'done')->count())->toBe(1)
             ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
@@ -336,8 +312,6 @@ function lcrDoubleConfirmCase(TestCase $testCase): void
         $award = lcrAward($program, $memberId, 'src-race-lc-1');
         [$request, $actors] = lcrRequest($award, $memberId, 'bank_transfer', 'ACCT-RACE-LC');
 
-        // Main process drives the manual request to Submitted; both
-        // workers then race the independent confirmation.
         $request = SubmitRewardPayoutAction::run(
             (string) $request->getKey(), 'user', $actors['staff'], 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
         );

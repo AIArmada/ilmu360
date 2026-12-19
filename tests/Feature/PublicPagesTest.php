@@ -374,7 +374,6 @@ it('shows federal territory event cards on series pages with subdistrict and sta
 
     $country = ensureTestMalaysiaCountry();
     $geo = createTestPackageGeography('Kuala Lumpur', 'Kuala Lumpur', 'Setiawangsa', country: $country);
-    // Federal territory: subdistrict under state tree parent, no district on the product address.
     $subdistrict = createTestAddressArea('Setiawangsa', 3, parent: $geo['area_tree_root'], country: $country);
 
     syncPrimaryAddressForTest($venue, [
@@ -437,8 +436,6 @@ it('shows comma-separated location hierarchy text on public events index cards',
 
     $geo = createTestPackageGeography('Selangor', 'Petaling', 'Shah Alam');
 
-    // Shah Alam is a bandar: the helper's generic subdistrict type would
-    // (correctly) read rural and partner the daerah instead.
     $geo['subdistrict']->update(['type' => 'bandar']);
 
     syncPrimaryAddressForTest($institution, [

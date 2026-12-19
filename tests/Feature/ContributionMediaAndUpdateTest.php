@@ -269,8 +269,6 @@ it('stages visitor person media on a pending contribution request and applies it
         'status' => 'verified',
     ]);
 
-    // The upload endpoint attaches the visitor's file to the entity, then submit
-    // stages it for moderation (mirrors SuggestUpdate::stageDirectEditMediaChanges).
     $person->addMedia(fakeGeneratedImageUpload('visitor-square.jpg'))
         ->toMediaCollection('square');
     $square = $person->getFirstMedia('square');
@@ -331,7 +329,6 @@ it('preserves the original person avatar when a visitor replaces it and the requ
     expect($request)->not->toBeNull()
         ->and($request->status)->toBe(ContributionRequestStatus::Pending)
         ->and($request->getMedia('pending_media'))->toHaveCount(1)
-        // Original avatar must remain on the entity: a reject must not lose it.
         ->and($person->fresh()->getFirstMedia('avatar')->getKey())->toBe($originalId);
 
     $request->update(['status' => ContributionRequestStatus::Rejected]);
@@ -457,8 +454,6 @@ it('requires the creation form language and topic on event updates', function ()
         'institution_id' => $institution->id,
         'description' => 'Original description',
         'starts_at' => now()->addDays(3)->setTime(20, 0),
-        // Pin absolute timing: a prayer-relative lottery draw can prefill a
-        // date-gated option (Jumaat/Tarawih) that is invalid for this date.
         'ends_at' => now()->addDays(3)->setTime(22, 0),
         'timing_mode' => 'absolute',
     ]);
@@ -534,8 +529,6 @@ it('keeps a prayer-relative event schedule unchanged when a visitor updates othe
         'institution_id' => $institution->id,
         'description' => 'Original description',
         'starts_at' => $startsAt,
-        // Explicit: factory ends_at is random and can predate the overridden
-        // starts_at, which the schedule validation correctly rejects.
         'ends_at' => $startsAt->addHours(2),
     ]);
     $event->setPrimaryOrganizer($institution);

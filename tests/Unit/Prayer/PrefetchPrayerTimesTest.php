@@ -77,7 +77,6 @@ it('dispatches zone-month refresh without a requester timezone for a second zone
     $this->artisan('app:prayer:prefetch', ['--country' => 'YY', '--zone' => 'WLY01', '--month' => '2026-10'])
         ->assertSuccessful();
 
-    // The job derives Asia/Jakarta from country configuration itself.
     Queue::assertPushed(
         RefreshPrayerTimes::class,
         fn (RefreshPrayerTimes $job): bool => $job->kind === 'zone-month'
@@ -97,7 +96,5 @@ it('re-dispatches a fallback-filled month so the primary can heal it', function 
     $this->artisan('app:prayer:prefetch', ['--zone' => 'WLY01', '--month' => '2026-10'])
         ->assertSuccessful();
 
-    // Complete but fallback-sourced: still dispatched for healing (the
-    // refresh job's self-heal then restores primary coverage).
     Queue::assertPushed(RefreshPrayerTimes::class, 1);
 });

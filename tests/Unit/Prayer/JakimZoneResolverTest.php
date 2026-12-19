@@ -148,22 +148,16 @@ it('drops memoized zones removed from the snapshot so GPS remaps', function () {
 
     expect($resolver->memoizedZone(3.1390, 101.6869))->toBe('WLY01');
 
-    // The snapshot drops the zone.
     $zones = config('prayer_zones.zones');
     unset($zones['WLY01']);
     config(['prayer_zones.zones' => $zones]);
 
-    // The obsolete memo reads as a miss and is forgotten...
-    expect($resolver->memoizedZone(3.1390, 101.6869))->toBeNull();
+    expect($resolver->memoizedZone(3.1390, 101.6869))->toBeNull()
+        ->and($resolver->resolve(3.1390, 101.6869, '14', [])['source'])->toBe('state-default:14');
 
-    // ...resolution falls back instead of serving the dead zone...
-    expect($resolver->resolve(3.1390, 101.6869, '14', [])['source'])->toBe('state-default:14');
-
-    // ...GPS dispatch proceeds...
     $resolver->queueGpsResolution(3.1390, 101.6869);
     Bus::assertDispatched(ResolveGpsZone::class);
 
-    // ...and a replacement mapping sticks.
     $resolver->rememberZone(3.1390, 101.6869, 'SGR01');
 
     expect($resolver->memoizedZone(3.1390, 101.6869))->toBe('SGR01');

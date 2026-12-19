@@ -168,9 +168,6 @@ it('projects signals into cohort stages and resumes after partial drains', funct
     $first = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
     $second = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-11T08:00:00Z'), route('events.show', $bareEvent));
 
-    // Accepted downstream evidence on the first share's link settles its
-    // stage to participated at projection time. Landing and outcome share
-    // one clock so the browser selection is live when the outcome lands.
     $payload = cssPayload($this, $this->sharer, route('events.show', $this->event));
     Carbon::setTestNow(Carbon::parse('2026-05-12T08:00:00Z'));
     $cookie = cssLandingCookie($this, (string) $payload['url']);
@@ -191,7 +188,6 @@ it('projects signals into cohort stages and resumes after partial drains', funct
 
     $reader = app(CommittedShareSignals::class);
 
-    // Partial drain, as if the process crashed after one event.
     $partial = $reader->drain(1);
 
     expect($partial)->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
@@ -204,20 +200,15 @@ it('projects signals into cohort stages and resumes after partial drains', funct
 
     $stages = ShareCohortProjection::query()->pluck('stage', 'business_key')->all();
 
-    // The link carrying the accepted outcome is participated; the bare
-    // share stays observed. Nothing double-applied.
     expect($stages)->toHaveCount(2)
         ->and(collect($stages)->contains(ShareCohortProjection::STAGE_PARTICIPATED))->toBeTrue()
         ->and(collect($stages)->contains(ShareCohortProjection::STAGE_OBSERVED))->toBeTrue();
 
     $cursor = ShareSignalReaderCursor::query()->where('reader_name', CommittedShareSignal::READER_NAME)->firstOrFail();
 
-    expect((int) $cursor->processed_total)->toBe(2);
+    expect((int) $cursor->processed_total)->toBe(2)
+        ->and($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
-    // A quiet drain is a verified no-op.
-    expect($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
-
-    // Operator replay re-reads the retained log without duplicating.
     $reader->resetCursor();
 
     expect($reader->drain(25))->toBe(['processed' => 2, 'projected' => 2, 'failed' => 0])
@@ -250,23 +241,17 @@ it('skips poison signals loudly without stalling the pipeline', function (): voi
     $result = app(CommittedShareSignals::class)->drain(25);
 
     expect($result)->toBe(['processed' => 3, 'projected' => 1, 'failed' => 2])
-        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$touchpoint->getKey())->count())->toBe(1);
-
-    // The cursor advanced past the poison: the pipeline is not wedged,
-    // and the retained log still holds the evidence for replay.
-    expect(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])
+        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$touchpoint->getKey())->count())->toBe(1)
+        ->and(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3);
 });
 
 it('keeps the generic dispatcher away from committed-share work, both directions', function (): void {
     cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
 
-    // Signals live in the package log, not in effect receipts: the
-    // dispatcher has nothing to steal and processes nothing.
     expect(ShareEffectReceipt::query()->count())->toBe(0)
         ->and(app(PendingShareEffects::class)->dispatch(50))->toBe(0);
 
-    // A foreign effect row is explicitly not owned: ignored, never failed.
     $foreign = ShareEffectReceipt::query()->create([
         'effect_key' => 'mystery:css-1',
         'source_type' => 'test',
@@ -280,9 +265,6 @@ it('keeps the generic dispatcher away from committed-share work, both directions
     expect(app(PendingShareEffects::class)->dispatch(50))->toBe(0)
         ->and($foreign->refresh()->status)->toBe(ShareEffectStatus::Pending);
 
-    // Owned projection effects still dispatch: ownership is explicit,
-    // not a blanket skip. Landing and outcome share one clock so the
-    // browser selection is live when the outcome lands.
     $payload = cssPayload($this, $this->sharer, route('events.show', $this->event));
     Carbon::setTestNow(Carbon::parse('2026-05-12T08:00:00Z'));
     $cookie = cssLandingCookie($this, (string) $payload['url']);

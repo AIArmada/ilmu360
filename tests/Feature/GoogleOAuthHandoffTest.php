@@ -61,9 +61,8 @@ it('issues a one-time handoff instead of logging in on the callback host', funct
         'name' => 'Bridge User',
     ]);
 
-    // The handoff is stored hashed: the raw token must not be a cache key.
-    expect(Cache::has('oauth-handoff:'.$token))->toBeFalse();
-    expect(Cache::has('oauth-handoff:'.hash('sha256', $token)))->toBeTrue();
+    expect(Cache::has('oauth-handoff:'.$token))->toBeFalse()
+        ->and(Cache::has('oauth-handoff:'.hash('sha256', $token)))->toBeTrue();
 });
 
 it('keeps user data out of the handoff URL', function () {
@@ -131,7 +130,6 @@ it('rejects an expired handoff token', function () {
 
     $token = OAuthTransactionStore::issueHandoff('google', (string) $user->getKey(), false, null, hash('sha256', 'test-verifier'));
 
-    // Simulate TTL expiry by dropping the cached entry.
     Cache::forget('oauth-handoff:'.hash('sha256', $token));
 
     $response = $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $token]));
@@ -253,7 +251,6 @@ it('rejects a callback without the browser verifier cookie', function () {
         'hd' => 'example.com',
     ]));
 
-    // No redirect call, so the browser never received a verifier cookie.
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $issued['state']]));
 
     $response->assertRedirect(route('login'));
@@ -266,7 +263,6 @@ it('rejects a handoff without the browser verifier cookie', function () {
 
     $token = OAuthTransactionStore::issueHandoff('google', (string) $user->getKey(), false, null, hash('sha256', 'test-verifier'));
 
-    // No redirect call, so the browser never received a verifier cookie.
     $response = $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $token]));
 
     $response->assertRedirect(route('login'));
@@ -334,8 +330,6 @@ it('claims guest submissions and shows the notice when completing the handoff', 
 
     $token = googleOAuthHandoffToken();
 
-    // Resolving the user fires no verification event, so the bridge callback
-    // claims nothing; the claim runs when the login completes.
     expect($submission->fresh()->submitter_id)->toBeNull();
 
     $response = $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $token]));

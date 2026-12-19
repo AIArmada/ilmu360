@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for RewardFundingRaceTest. Executed only as a standalone
-// immediately when merely included, so test runners never execute it.
-
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
@@ -76,7 +73,6 @@ config(['database.connections.rewards_finance_race' => $workerConfig]);
 DB::purge('rewards_finance_race');
 DB::setDefaultConnection('rewards_finance_race');
 
-// File barrier: both slots start the critical section together.
 file_put_contents($readyDir.'/ready-'.$slot, (string) $slot);
 
 $deadline = microtime(true) + 25.0;
@@ -120,8 +116,6 @@ try {
 
             return ['ok' => true, 'award_id' => (string) $result->award->getKey(), 'outcome' => $result->outcome->value];
         })(),
-        // Holds an open transaction with an established snapshot read,
-        // then proves the funding lock still observes current rows.
         'stale-observe' => (function () use ($p, $readyDir, $fail): array {
             DB::beginTransaction();
 
@@ -187,8 +181,6 @@ try {
 
     exit(0);
 } catch (Throwable $throwable) {
-    // Business refusals are race outcomes, not infrastructure failures:
-    // report them with a zero exit so the test can assert exactly-one-wins.
     echo json_encode([
         'ok' => false,
         'error' => substr($throwable->getMessage(), 0, 300),

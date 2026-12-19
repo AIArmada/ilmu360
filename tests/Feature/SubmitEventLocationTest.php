@@ -100,8 +100,6 @@ it('flashes actual private parent visibility after submitting a public session',
     $event = Event::factory()->create([
         'status' => 'draft',
         'visibility' => EventVisibility::Private,
-        // Explicit window so the session prefill inherited from the parent
-        // occurrence is deterministic (the session's own end is set below).
         'timing_mode' => TimingMode::Absolute->value,
         'starts_at' => now()->addDays(6),
         'ends_at' => now()->addDays(6)->addHours(2),
@@ -116,9 +114,6 @@ it('flashes actual private parent visibility after submitting a public session',
         submitEventLocationFormData([
             'title' => 'Private Parent Session Confirmation',
             'primary_organizer_id' => $institution->getKey(),
-            // Explicit session end: without it the form keeps the parent
-            // occurrence end prefill, which predates the prayer-derived
-            // start (Maghrib 19:25 in the faked API) and fails validation.
             'end_time' => '21:00',
             'location_same_as_institution' => true,
             'persons' => [$person->getKey()],
@@ -342,7 +337,6 @@ it('keeps picker area assignment keys present for nested event locations', funct
 });
 
 it('clears a stale end time when the prayer selection moves past it', function (): void {
-    // The faked API pins Maghrib at 19:25 and Subuh at 05:50.
     Livewire::actingAs($this->user)->test(Create::class)
         ->set('data.end_time', '18:00')
         ->set('data.prayer_time', EventPrayerTime::SelepasMaghrib->value)

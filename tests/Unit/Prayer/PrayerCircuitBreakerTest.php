@@ -112,11 +112,6 @@ it('opens from an empty database store', function () {
 });
 
 it('writes the failure counter with atomic primitives only, so interleaved failures cannot erase each other', function () {
-    // The database store lets the test observe every Repository::put —
-    // the exact operation that lets a post-increment reset erase a
-    // concurrent worker's increment and miss the opening threshold. The
-    // counter must never see one: the persistent seed for stores whose
-    // increment cannot create goes through add(), never put().
     $spy = new class(Cache::store('database')->getStore()) extends Repository
     {
         /** @var list<array{0: string, 1: mixed}> */
@@ -148,8 +143,6 @@ it('writes the failure counter with atomic primitives only, so interleaved failu
         static fn (array $put): bool => str_ends_with($put[0], ':failures'),
     ));
 
-    // The open key is still put at the threshold; the counter itself must
-    // never see any put at all.
     expect($counterPuts)->toBeEmpty()
         ->and(array_column($spy->puts, 0))->toContain('prayer:v3:breaker:aladhan:open');
 
@@ -162,8 +155,6 @@ it('accumulates a slow trickle of consecutive failures to the threshold', functi
     $breaker = app(PrayerCircuitBreaker::class);
     $start = Carbon::now('UTC');
 
-    // Failures 150s apart with no success between: a fixed window from
-    // the first failure would expire the counter before the fifth lands.
     foreach ([0, 150, 300, 450, 600] as $index => $seconds) {
         Carbon::setTestNow($start->copy()->addSeconds($seconds));
         $breaker->recordFailure('ummah');
@@ -189,17 +180,12 @@ it('starts a fresh failure cycle once the cooldown elapses', function () {
 
     expect($breaker->allow('aladhan'))->toBeFalse();
 
-    // Past the cooldown but inside marker retention: the elapsed
-    // deadline is still visible, so the cycle resets — twice, to pin
-    // that concurrent cooldown expiries are idempotent.
     Carbon::setTestNow($start->copy()->addSeconds(61));
 
     expect($breaker->allow('aladhan'))->toBeTrue()
         ->and($breaker->allow('aladhan'))->toBeTrue()
         ->and($breaker->state('aladhan'))->toBe(['failures' => 0, 'open' => false]);
 
-    // One fresh failure counts from one instead of re-opening on
-    // retained history.
     $breaker->recordFailure('aladhan');
 
     expect($breaker->state('aladhan'))->toBe(['failures' => 1, 'open' => false])
@@ -209,9 +195,6 @@ it('starts a fresh failure cycle once the cooldown elapses', function () {
 });
 
 it('serializes failure counts under a lock on the file store', function () {
-    // True cross-process interleaving is not reproducible in-process;
-    // the spy pins that file counts take the lifecycle lock while
-    // sequential counting still reaches the threshold and opens.
     $files = new Filesystem;
     $path = sys_get_temp_dir().'/prayer-breaker-file-'.uniqid();
 
@@ -320,9 +303,6 @@ it('starts a fresh failure cycle when a failure lands on an elapsed cooldown', f
 
     expect($breaker->allow('aladhan'))->toBeFalse();
 
-    // The reset never ran (no allow() call): the first post-cooldown
-    // failure performs it under the lifecycle lock instead of
-    // tripping on retained history.
     Carbon::setTestNow($start->copy()->addSeconds(61));
     $breaker->recordFailure('aladhan');
 
@@ -333,9 +313,6 @@ it('starts a fresh failure cycle when a failure lands on an elapsed cooldown', f
 });
 
 it('defers lifecycle transitions without mutating under lock contention', function () {
-    // True cross-process interleaving is not reproducible in-process;
-    // the controllable lock stands in for a worker holding the
-    // lifecycle lock: every transition must defer without mutating.
     $store = new class extends ArrayStore
     {
         public bool $contended = false;
@@ -396,20 +373,15 @@ it('defers lifecycle transitions without mutating under lock contention', functi
 
     $store->contended = true;
 
-    // Elapsed cooldown allows the request but defers the reset: both
-    // keys stay untouched for the lock holder.
     expect($breaker->allow('aladhan'))->toBeTrue()
         ->and($breaker->state('aladhan'))->toBe(['failures' => 2, 'open' => false]);
 
-    // A contended failure drops its signal instead of counting outside
-    // the lifecycle lock.
     $breaker->recordFailure('aladhan');
 
     expect($breaker->state('aladhan'))->toBe(['failures' => 2, 'open' => false]);
 
     $store->contended = false;
 
-    // The next holder performs the deferred reset, then counts fresh.
     expect($breaker->allow('aladhan'))->toBeTrue()
         ->and($breaker->state('aladhan'))->toBe(['failures' => 0, 'open' => false]);
 

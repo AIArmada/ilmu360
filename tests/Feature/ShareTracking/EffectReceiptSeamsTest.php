@@ -66,7 +66,6 @@ it('freezes the projection receipt once with the exact row shape', function (): 
         ->and($snapshot->status)->toBe(ShareEffectStatus::Pending->value)
         ->and($snapshot->payload)->toEqual($receipt->payload);
 
-    // Freeze-once: a replay with a different payload keeps the first row.
     $replayed = $receipts->ensureProjection(
         businessKey: $businessKey,
         conversionId: (string) Str::uuid(),
@@ -167,16 +166,13 @@ it('leases pending effects for five minutes and fences other workers', function 
     expect($row->status)->toBe(ShareEffectStatus::Leased)
         ->and((int) $row->attempts)->toBe(1)
         ->and($row->lease_expires_at?->greaterThan(now()->addMinutes(4)))->toBeTrue()
-        ->and($row->lease_expires_at?->lessThan(now()->addMinutes(6)))->toBeTrue();
-
-    // A live lease cannot be stolen by another worker.
-    expect($receipts->claim($projection->id, ['projection'], 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->toBeNull()
+        ->and($row->lease_expires_at?->lessThan(now()->addMinutes(6)))->toBeTrue()
+        ->and($receipts->claim($projection->id, ['projection'], 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->toBeNull()
         ->and($receipts->claimableBatch(['projection'], 10))->toBeEmpty()
         ->and($receipts->lockLease($projection->id, 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->toBeNull();
 
     $this->travel(6)->minutes();
 
-    // The expired lease is reclaimable by the next worker.
     $reclaimed = $receipts->claim($projection->id, ['projection'], 'worker-b', '00000000-0000-7000-8000-0000000000b2');
 
     expect($reclaimed)->not->toBeNull()
@@ -186,7 +182,6 @@ it('leases pending effects for five minutes and fences other workers', function 
         ->and($receipts->lockLease($projection->id, 'worker-a', '00000000-0000-7000-8000-0000000000a1'))->toBeNull()
         ->and($receipts->lockLease($projection->id, 'worker-b', '00000000-0000-7000-8000-0000000000b2'))->not->toBeNull();
 
-    // A stale worker cannot settle the receipt it no longer owns.
     $receipts->markSucceeded($projection->id, 'worker-a', '00000000-0000-7000-8000-0000000000a1');
 
     expect(ShareEffectReceipt::query()->whereKey($projection->id)->sole()->status)->toBe(ShareEffectStatus::Leased);
@@ -257,8 +252,6 @@ it('cancels only the non-terminal effects of a corrected source', function (): v
         linkId: (string) Str::uuid(),
     );
 
-    // Distinct effect keys so the fixture can hold leased and terminal rows;
-    // they are re-pointed at the same source below.
     $leased = $receipts->ensureProjection(
         businessKey: effectReceiptBusinessKey(),
         conversionId: (string) Str::uuid(),
@@ -280,7 +273,6 @@ it('cancels only the non-terminal effects of a corrected source', function (): v
     $receipts->claim($succeeded->id, ['projection'], 'worker-success', '00000000-0000-7000-8000-0000000000f5');
     $receipts->markSucceeded($succeeded->id, 'worker-success', '00000000-0000-7000-8000-0000000000f5');
 
-    // Re-point the fixtures at one source id so cancellation sees them all.
     ShareEffectReceipt::query()->whereKey($pending->id)->update(['source_id' => $sourceId]);
     ShareEffectReceipt::query()->whereKey($leased->id)->update(['source_id' => $sourceId]);
     ShareEffectReceipt::query()->whereKey($succeeded->id)->update(['source_id' => $sourceId]);

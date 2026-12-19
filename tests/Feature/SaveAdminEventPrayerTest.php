@@ -53,8 +53,6 @@ it('saves a localized admin date with providers enabled', function () {
         'timezone' => 'Asia/Kuala_Lumpur',
     ], $actor);
 
-    // Provider clock: maghrib 19:02 + Immediately (+5) => 19:07, proving
-    // the d/m/Y input normalized before provider resolution.
     $expected = CarbonImmutable::parse('2026-02-20 19:07:00', 'Asia/Kuala_Lumpur')->utc();
 
     expect($event->starts_at->toIso8601String())->toBe($expected->toIso8601String());
@@ -74,7 +72,6 @@ it('resolves an online event from the organizer institution like frontend submit
         '2026-02-20' => prayerCacheDto('2026-02-20', 'jakim:v2/JHR02'),
     ], 'MY');
 
-    // The KL default carries a different maghrib so a KL resolution fails.
     $klBase = prayerCacheDto('2026-02-20');
     $klTimes = $klBase->timesUtc;
     $klTimes['maghrib'] = CarbonImmutable::parse('2026-02-20 11:12:00', 'UTC');
@@ -99,7 +96,6 @@ it('resolves an online event from the organizer institution like frontend submit
         'timezone' => 'Asia/Kuala_Lumpur',
     ], $actor);
 
-    // Organizer zone: maghrib 19:02 + Immediately (+5) => 19:07.
     $expected = CarbonImmutable::parse('2026-02-20 19:07:00', 'Asia/Kuala_Lumpur')->utc();
 
     expect($event->starts_at->toIso8601String())->toBe($expected->toIso8601String())
@@ -115,7 +111,6 @@ it('resolves an online event from the organizer institution like frontend submit
         ->and($expression?->metadata['prayer']['country'] ?? null)->toBe('MY')
         ->and($expression?->resolver_class)->toBe(PrayerTimeExpressionResolver::class);
 
-    // Frontend submit resolves identical targets through the shared selector.
     [$frontendInstitutionId, $frontendVenueId] = app(SubmissionContextResolver::class)
         ->resolveTargetLocationFor(
             ['event_format' => EventFormat::Online->value],
@@ -150,8 +145,6 @@ it('preserves resolved timing on a title-only edit during provider unavailabilit
 
     expect($event->starts_at->toIso8601String())->toBe($expected->toIso8601String());
 
-    // Providers go away: cold cache plus disabled flag. A title-only edit
-    // must keep the resolved 19:07, not fall back to the 20:00 estimate.
     Cache::flush();
     config(['prayer.enabled' => false]);
 
@@ -181,7 +174,6 @@ it('rejects prayer timings outside their calendar eligibility', function () {
         'timezone' => 'Asia/Kuala_Lumpur',
     ];
 
-    // Thursday Jumaat rejected without writes (2026-02-19 is Thursday).
     try {
         saveAdminEventForTest($base + [
             'title' => 'Thursday Jumaat Event',
@@ -196,7 +188,6 @@ it('rejects prayer timings outside their calendar eligibility', function () {
 
     expect(Event::query()->where('title', 'Thursday Jumaat Event')->exists())->toBeFalse();
 
-    // Friday Jumaat passes.
     $friday = saveAdminEventForTest($base + [
         'title' => 'Friday Jumaat Event',
         'event_date' => '2026-02-20',
@@ -205,7 +196,6 @@ it('rejects prayer timings outside their calendar eligibility', function () {
 
     expect($friday->exists)->toBeTrue();
 
-    // Moving it to Thursday is rejected too.
     try {
         saveAdminEventForTest(['event_date' => '2026-02-19'], $actor, $friday->fresh());
 
@@ -214,7 +204,6 @@ it('rejects prayer timings outside their calendar eligibility', function () {
         expect($exception->errors())->toHaveKey('prayer_time');
     }
 
-    // Tarawih outside the declared evening window rejected without writes.
     try {
         saveAdminEventForTest($base + [
             'title' => 'Off Window Tarawih Event',
@@ -229,7 +218,6 @@ it('rejects prayer timings outside their calendar eligibility', function () {
 
     expect(Event::query()->where('title', 'Off Window Tarawih Event')->exists())->toBeFalse();
 
-    // The declared boundary evening passes.
     $tarawih = saveAdminEventForTest($base + [
         'title' => 'Boundary Tarawih Event',
         'event_date' => '2026-03-19',
@@ -256,8 +244,6 @@ it('rejects unrelated edits when persisted timing violates calendar eligibility'
         'timezone' => 'Asia/Kuala_Lumpur',
     ], $actor);
 
-    // Persisted timing moved off Friday without a timing change: the
-    // eligibility rule applies on every save, not just timing edits.
     $expression = EventTimeExpression::query()
         ->where('event_id', $event->getKey())
         ->where('anchor_type', 'prayer')
@@ -304,8 +290,6 @@ it('preserves complete provenance including country on a title-only edit during 
 
     expect($before['country'] ?? null)->toBe('MY');
 
-    // Providers go away: a title-only edit must keep every provenance
-    // field, not just the clock — re-resolution needs the country.
     Cache::flush();
     config(['prayer.enabled' => false]);
 
@@ -319,8 +303,6 @@ it('preserves complete provenance including country on a title-only edit during 
 
     expect($after)->toEqual($before);
 
-    // Providers return with a changed anchor: re-resolution still works
-    // because the pinned country survived the outage edit.
     config(['prayer.enabled' => true]);
 
     $changed = prayerCacheDto('2026-02-20');
@@ -344,7 +326,6 @@ it('preserves complete provenance including country on a title-only edit during 
 
     $resolved = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-    // Changed anchor: maghrib 19:12 + Immediately (+5) => 19:17.
     expect($resolved?->setTimezone('Asia/Kuala_Lumpur')->format('H:i'))->toBe('19:17');
 });
 
@@ -376,8 +357,6 @@ it('preserves start, end, and provenance on a title-only edit when the fallback 
     expect($event->starts_at->toIso8601String())->toBe($expectedStart->toIso8601String())
         ->and($event->ends_at->toIso8601String())->toBe($expectedEnd->toIso8601String());
 
-    // Providers go away: the 20:00 fallback start lands after the persisted
-    // 19:30 end, so a title-only edit must preserve before normalizing.
     Cache::flush();
     config(['prayer.enabled' => false]);
 
@@ -402,7 +381,6 @@ it('reopens a midnight-rolled event on its original prayer day', function () {
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
-    // Isha 23:58 + Immediately (+5) rolls the start past midnight.
     $base = prayerCacheDto('2026-02-20');
     $times = $base->timesUtc;
     $times['isha'] = CarbonImmutable::parse('2026-02-20 15:58:00', 'UTC');
@@ -433,12 +411,10 @@ it('reopens a midnight-rolled event on its original prayer day', function () {
 
     expect($event->starts_at->toIso8601String())->toBe($expectedStart->toIso8601String());
 
-    // Reopening labels the original prayer day, not the rolled start day.
     $form = app(AdminEventFormStateBuilder::class)->formStateForRecord($event->fresh());
 
     expect($form['event_date'])->toBe('2026-02-20');
 
-    // Changing the end re-resolves Feb 20 Isha: the start must not shift to Feb 22.
     $updated = saveAdminEventForTest(['end_time' => '01:30'], $actor, $event->fresh());
     $expectedEnd = CarbonImmutable::parse('2026-02-21 01:30:00', 'Asia/Kuala_Lumpur')->utc();
 
@@ -472,7 +448,6 @@ it('stores admin Tarawih label-only and hydrates it back', function () {
 
     $expected = CarbonImmutable::parse('2026-02-20 22:30:00', 'Asia/Kuala_Lumpur')->utc();
 
-    // Label-only like frontend storage: null anchor, estimate start.
     expect($event->prayer_reference)->toBeNull()
         ->and($event->starts_at->toIso8601String())->toBe($expected->toIso8601String());
 
@@ -488,7 +463,6 @@ it('stores admin Tarawih label-only and hydrates it back', function () {
 
     expect($form['prayer_time'])->toBe(EventPrayerTime::SelepasTarawih->value);
 
-    // A title-only save keeps the label-only expression (not custom time).
     $updated = saveAdminEventForTest(['title' => 'Renamed Tarawih Event'], $actor, $event->fresh());
 
     expect($updated->starts_at->toIso8601String())->toBe($expected->toIso8601String());
@@ -523,7 +497,6 @@ it('preserves non-default prayer offsets on title-only admin saves', function (P
         'timezone' => 'Asia/Kuala_Lumpur',
     ], $actor);
 
-    // Maghrib 19:02 plus the dataset offset.
     $expectedStart = CarbonImmutable::parse('2026-02-20 19:02:00', 'Asia/Kuala_Lumpur')->addMinutes($offset->minutes());
 
     rewritePrayerExpressionOffset($event, $offset, $expectedStart);
@@ -542,11 +515,8 @@ it('preserves non-default prayer offsets on title-only admin saves', function (P
         ->and($expression->relation)->toBe($offset->minutes() < 0 ? 'before' : 'after')
         ->and($expression->offset_minutes)->toBe(abs($offset->minutes()))
         ->and($expression->display_label)->toBe($offset->displayText(PrayerReference::Maghrib))
-        ->and($event->starts_at->toIso8601String())->toBe($expectedStart->utc()->toIso8601String());
-
-    // Warm-cache re-resolution honors the preserved offset.
-    expect(app(PrayerTimeExpressionResolver::class)->resolve($expression->fresh()->toData())?->toIso8601String())
-        ->toBe($expectedStart->utc()->toIso8601String());
+        ->and($event->starts_at->toIso8601String())->toBe($expectedStart->utc()->toIso8601String())
+        ->and(app(PrayerTimeExpressionResolver::class)->resolve($expression->fresh()->toData())?->toIso8601String())->toBe($expectedStart->utc()->toIso8601String());
 })->with([
     'before 30' => [PrayerOffset::Before30],
     'after 30' => [PrayerOffset::After30],
@@ -600,16 +570,12 @@ it('derives ID country when an admin moves an event to an ID target without coun
 
     expect(adminPrayerCountry($event))->toBe('MY');
 
-    // Move the physical target to ID, omitting country input: the new
-    // address governs, not the inherited MY provenance.
     $updated = saveAdminEventForTest([
         'institution_id' => $indonesia->getKey(),
     ], $actor, $event->fresh());
 
     expect(adminPrayerCountry($updated->fresh()))->toBe('ID');
 
-    // ID Ramadan eligibility applies: Feb 17 admits Tarawih while exact
-    // MY would reject it.
     $moved = saveAdminEventForTest([
         'event_date' => '2026-02-17',
         'prayer_time' => EventPrayerTime::SelepasTarawih->value,

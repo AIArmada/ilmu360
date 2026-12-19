@@ -739,7 +739,6 @@ it('does not stage or delete live institution media on visitor text-only updates
             'subjectId' => $institution->slug,
         ]);
 
-    // A maintainer adds a logo after the visitor mounted the page.
     $logo = fakeGeneratedImageUpload('owner-logo.png', 128, 128);
     $institution->addMediaFromString((string) file_get_contents($logo->getRealPath()))
         ->usingFileName('owner-logo.png')
@@ -789,7 +788,6 @@ it('handles donation QR uploads stored under Filament file keys', function () {
     $tuf = is_array($uploaded) ? array_first($uploaded) : $uploaded;
     expect($tuf)->toBeInstanceOf(TemporaryUploadedFile::class);
 
-    // Production Filament state keys the file by its generated file key.
     $keyedRows = [[
         'recipient' => 'Jawatankuasa Surau',
         'method' => 'ewallet',
@@ -1495,8 +1493,6 @@ it('stages visitor donation QR uploads and attaches them on approval', function 
         ->and($request->fresh()->getMedia('pending_media'))->toBeEmpty();
 });
 
-// --- Joint audit hardening: visitor media policy, QR atomicity, sync guards ---
-
 it('shows the institution media section to visitors and maintainers on the update page', function () {
     $owner = User::factory()->create();
     $visitor = User::factory()->create();
@@ -1824,8 +1820,6 @@ it('runs the institution update submit under the Maps identity lock', function (
     giveInstitutionStoredMapsPlace($institution);
     withGlobalOwnerContext(fn (): null => addTestMember($institution, $owner, MemberRole::Owner));
 
-    // Hold the identity lock up front: a submit that truly runs under the
-    // lock must block on it instead of sailing through.
     $heldLock = Cache::lock(
         'contribution-create:institution-maps:'.hash('sha256', 'place:place_stored_existing'),
         300,
@@ -1864,8 +1858,6 @@ it('shows a busy validation error when the Maps identity lock is held during ins
 
     $busyMessage = __('The review service is busy. Please try again in a moment.');
 
-    // The fixture carries google_cid 11885663895765773631, so the identity
-    // lock key is cid-based.
     $heldLock = Cache::lock(
         'contribution-create:institution-maps:'.hash('sha256', 'cid:11885663895765773631'),
         300,

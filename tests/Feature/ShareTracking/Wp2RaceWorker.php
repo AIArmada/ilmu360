@@ -3,11 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Models\CheckoutSession;
-// Permanent race worker for Wp2RealDriverRaceTest. Executed only as a
-// standalone OS process (`php Wp2RaceWorker.php --database=... ...`); returns
-// immediately when merely included, so test runners and autoloaders never
-// execute it.
-
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
@@ -84,10 +79,7 @@ $workerConfig = RealDriverFixture::connectionConfig($database);
 
 config(['database.connections.wp2_race_worker' => $workerConfig]);
 config(['database.default' => 'wp2_race_worker']);
-// Same URL base as the parent test process so canonical destinations match.
 config(['app.url' => (string) ($options['app-url'] ?? config('app.url'))]);
-// The worker is a bare console process outside phpunit.xml: pin the same
-// non-persistent testing stores so no stray table is ever required.
 config([
     'cache.default' => 'array',
     'queue.default' => 'sync',
@@ -104,10 +96,6 @@ try {
     $fail('Worker database fixture is not reachable: '.$exception->getMessage());
 }
 
-// Deterministic start barrier: both workers arrive before either calls
-// the service, so the two requests genuinely overlap. Bounded wait with
-// an explicit failure; the race proof itself is the asserted end state,
-// never timing.
 $peer = $slot === 0 ? 1 : 0;
 
 file_put_contents($readyDir.'/ready-'.$slot, (string) getmypid());
@@ -133,8 +121,6 @@ $buildRequest = static function (?string $cookie): Request {
 };
 
 try {
-    // This standalone process has no HTTP middleware to establish the
-    // public share flow's explicit global owner context.
     $report = OwnerContext::withOwner(null, fn (): array => match ($mode) {
         'outcome', 'correction' => (static function () use ($mode, $slot, $payload, $buildRequest): array {
             if ($mode === 'correction' && $slot === 1) {
@@ -176,10 +162,6 @@ try {
             ];
         })(),
         'landing', 'landing_ordered' => (static function () use ($mode, $payload, $slot, $readyDir, $fail): array {
-            // Ordered landings serialize commit order deterministically:
-            // each worker lands only after the parent releases its turn
-            // file, then records completion. The landing itself is the
-            // same real captureRequest call as the concurrent mode.
             if ($mode === 'landing_ordered') {
                 $turnFile = $readyDir.'/turn-'.$slot;
                 $deadline = microtime(true) + 90;
@@ -262,9 +244,6 @@ try {
         'prepare' => (static function () use ($payload, $buildRequest): array {
             config()->set('events.features.commerce.public_paid_checkout_enabled', true);
 
-            // TicketType carries an owner scope: resolve fixtures and run
-            // the real checkout action inside the same global context the
-            // in-process retry uses.
             return OwnerContext::withOwner(null, static function () use ($payload, $buildRequest): array {
                 $event = Event::query()->whereKey((string) ($payload['event_id'] ?? ''))->firstOrFail();
                 $ticket = TicketType::query()->whereKey((string) ($payload['ticket_id'] ?? ''))->firstOrFail();

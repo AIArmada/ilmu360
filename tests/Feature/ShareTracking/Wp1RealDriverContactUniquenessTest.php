@@ -2,19 +2,6 @@
 
 declare(strict_types=1);
 
-// Canonical primary-contact uniqueness proof on real drivers.
-//
-// The original contact_methods migration enforces at most one primary per
-// non-null (contactable_type, contactable_id, type, purpose) via a partial
-// and a nullable VIRTUAL SHA2 hash column with an ordinary unique index on
-// original migration on worker-namespaced databases built from the current
-// fixtures. Raw inserts bypass the ContactMethod model demotion so the
-// database backstop itself must reject the second primary. If the owning
-// these tests would fail.
-//
-// Guarded test-only worker databases: private Unix sockets and isolated databases
-// only. Never the persistent application database.
-
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -63,11 +50,8 @@ function wp1ContactUniquenessCase(): void
             return $id;
         };
 
-        // First primary for the canonical tuple succeeds.
         $firstPrimaryId = $insert($morph, (string) $ownerOne->getKey(), 'email', 'general', true, 'first-primary@example.test');
 
-        // Second primary on the identical non-null tuple must be rejected by
-        // the canonical uniqueness constraint.
         $failure = null;
 
         try {
@@ -79,7 +63,6 @@ function wp1ContactUniquenessCase(): void
         expect($failure)->not->toBeNull('Second primary on the same tuple must be rejected.')
             ->and((string) $failure)->toContain($indexName);
 
-        // Different purpose, type, and owner each allow their own primary.
         $insert($morph, (string) $ownerOne->getKey(), 'email', 'support', true, 'purpose-split@example.test');
         $insert($morph, (string) $ownerOne->getKey(), 'phone', 'general', true, '+60123456789');
         $insert($morph, (string) $ownerTwo->getKey(), 'email', 'general', true, 'owner-split@example.test');
@@ -87,7 +70,6 @@ function wp1ContactUniquenessCase(): void
         expect(DB::table($table)->where('contactable_id', (string) $ownerOne->getKey())->where('is_primary', true)->count())->toBe(3)
             ->and(DB::table($table)->where('contactable_id', (string) $ownerTwo->getKey())->where('is_primary', true)->count())->toBe(1);
 
-        // Multiple non-primary rows on the same tuple are allowed.
         $insert($morph, (string) $ownerOne->getKey(), 'email', 'general', false, 'nonprimary-one@example.test');
         $insert($morph, (string) $ownerOne->getKey(), 'email', 'general', false, 'nonprimary-two@example.test');
 
@@ -99,15 +81,11 @@ function wp1ContactUniquenessCase(): void
             ->where('is_primary', false)
             ->count())->toBe(2);
 
-        // Nullable-global primaries (both contactable columns null) allow
-        // duplicates because the constraint requires non-null scope.
         $insert(null, null, 'email', 'general', true, 'global-one@example.test');
         $insert(null, null, 'email', 'general', true, 'global-two@example.test');
 
         expect(DB::table($table)->whereNull('contactable_type')->whereNull('contactable_id')->where('is_primary', true)->count())->toBe(2);
 
-        // Partial null scope also allows duplicates: both contactable
-        // columns must be non-null for the constraint to apply.
         $insert($morph, null, 'email', 'general', true, 'half-null-one@example.test');
         $insert($morph, null, 'email', 'general', true, 'half-null-two@example.test');
         $insert(null, (string) $ownerOne->getKey(), 'email', 'general', true, 'half-null-three@example.test');
@@ -115,9 +93,6 @@ function wp1ContactUniquenessCase(): void
 
         expect(DB::table($table)->where('contactable_type', $morph)->whereNull('contactable_id')->where('is_primary', true)->count())->toBe(2);
 
-        // non-qualifying rows stay null. PGSQL has no hash column.
-
-        // DB-only helper can never become editable or public API shape.
         $model = ContactMethod::query()->create([
             'contactable_type' => $morph,
             'contactable_id' => (string) $ownerTwo->getKey(),

@@ -7,9 +7,6 @@ use App\Platform\Mcp\Servers\AdminServer;
 use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 
-/**
- * Return the process-specific log path so parallel workers don't share a log file.
- */
 function debugLogTestPath(): string
 {
     $token = $_SERVER['TEST_TOKEN'] ?? null;
@@ -21,8 +18,6 @@ function debugLogTestPath(): string
 beforeEach(function (): void {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    // Configure Laravel's single channel to write to a worker-specific log file
-    // so parallel processes don't contaminate each other's log assertions.
     $logPath = debugLogTestPath();
     config()->set('logging.channels.single.path', $logPath);
 

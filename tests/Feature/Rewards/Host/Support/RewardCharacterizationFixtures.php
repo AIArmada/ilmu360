@@ -23,13 +23,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Fixtures for the claim-free Rewards characterization suite (Rw0).
- *
- * These helpers mirror the existing reward digest fixtures but live in a
- * support class so several characterization files share them without
- * global-function collisions.
- */
 final class RewardCharacterizationFixtures
 {
     /**

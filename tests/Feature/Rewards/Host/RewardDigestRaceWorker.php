@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for RewardDigestRaceTest. Executed only as a standalone
-// immediately when merely included, so test runners never execute it.
-
 use App\Features\Communications\Api\ManagedNotificationDelivery;
 use App\Features\Communications\Notifications\ManagedNotification;
 use App\Features\Rewards\Actions\GratitudeDigests\CancelRewardDigestAction;
@@ -88,7 +85,6 @@ $slotPayload = isset($payload['slots']) && is_array($payload['slots']) ? ($paylo
 $p = is_array($slotPayload) ? $slotPayload : (isset($payload[$mode]) && is_array($payload[$mode]) ? $payload[$mode] : $payload);
 
 if (($payload['controlled'] ?? false) !== true) {
-    // File barrier: both slots start the critical section together.
     file_put_contents($readyDir.'/ready-'.$slot, (string) $slot);
 
     $deadline = microtime(true) + 25.0;

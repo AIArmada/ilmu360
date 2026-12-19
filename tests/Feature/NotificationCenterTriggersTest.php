@@ -167,7 +167,6 @@ it('sends 2-hour and check-in reminders', function () {
         $service = app(EventNotificationService::class);
         $service->dispatchDueReminderNotifications($now);
 
-        // Reminder triggers map into package inbox triggers (scheduled_dispatch / check_in_recorded).
         expect(DB::table('notification_inboxes')
             ->whereIn('recipient_id', [$goingUser->id, $registeredUser->id])
             ->count())->toBeGreaterThan(0);

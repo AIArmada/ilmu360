@@ -9,8 +9,6 @@ use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 use Tests\Support\RealDriverFixture;
 
-// WP3-owned schema additions and OS-process race support. The shared
-// real-driver fixture owns database provisioning and connections.
 final class Wp3RealDriverHarness
 {
     public static function migrateWorkerDatabase(): void
@@ -29,13 +27,6 @@ final class Wp3RealDriverHarness
     }
 
     /**
-     * Run one solo worker against a parent-held lock, forcing a genuine
-     * empty-lookup overlap: the worker must attempt its creation BEFORE
-     * the parent's $commitStep commits, so its lookup blocks on the
-     * parent-held row lock and then reuses the committed row. Returns the
-     * commit report and the worker report. Worker errors and exits are
-     * asserted exactly like the two-worker race.
-     *
      * @param  array{database: string, app_url: string, mode: string, payload: array<string, mixed>}  $job
      * @param  callable(): array<string, mixed>  $commitStep
      * @return array{0: array<string, mixed>, 1: array<string, mixed>}
@@ -91,10 +82,6 @@ final class Wp3RealDriverHarness
             usleep(5000);
         }
 
-        // Let the worker arrive at the lock wait before committing, so
-        // the blocked duration measures a real lock hold, not a boot
-        // race. The overlap itself is structural (attempt precedes
-        // commit by protocol), never timing luck.
         usleep(1500000);
 
         $commit = $commitStep();

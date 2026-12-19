@@ -3,19 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-// WP2 real-driver OS-process race proof.
-//
-// Two independent OS processes with independent connections run the actual
-// current flows behind a start barrier on worker-namespaced databases
-// built from the current original migrations on the isolated PostgreSQL
-// state (one frozen decision, one projection, coherent correction), never
-// timing and never a sleep. If the receipt-first freeze, the browser
-// selection lock, the dispatcher lease fencing, or the correction
-// idempotency were deleted, these tests fail.
-//
-// Guarded test-only worker databases: private Unix sockets and isolated databases
-// only. Never the persistent application database.
-
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -91,9 +78,6 @@ function wp2AttributedUnattributedRaceCase(TestCase $testCase): void
         $cookie = wp2RaceLanding($pageUrl.'?share='.$link->custom_slug);
         $businessKey = ShareOutcomeBusinessKey::eventSave((string) Str::uuid());
 
-        // One worker observes the landing cookie, the other observes no
-        // attribution, for the same source transition. Exactly one
-        // decision freezes; credit follows the winner only.
         [$first, $second] = Wp2RealDriverHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -139,9 +123,6 @@ function wp2DifferentSharerRaceCase(TestCase $testCase): void
         $cookieB = wp2RaceLanding($pageUrl.'?share='.$linkB->custom_slug);
         $businessKey = ShareOutcomeBusinessKey::eventSave((string) Str::uuid());
 
-        // Two tabs credit two different sharers for the same action.
-        // Exactly one attribution wins the freeze; one conversion and
-        // one effect at most follow the winner.
         [$first, $second] = Wp2RealDriverHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -171,12 +152,6 @@ function wp2DifferentSharerRaceCase(TestCase $testCase): void
 
 function wp2ConcurrentSelectionRaceCase(TestCase $testCase): void
 {
-    // Three legs on three fresh worker databases. The concurrent leg
-    // captures real OS-process lock contention and pins the coherence
-    // shape EVERY commit order must satisfy; the two ordered legs pin
-    // each order's deterministic winner, provenance, clocks, and deduped
-    // visit counts per the accepted A→B→A semantics. Attributions and
-    // selections are immutable: no leg may lose an update.
     wp2SelectionContentionLeg();
     wp2SelectionOrderedLeg('b_then_a');
     wp2SelectionOrderedLeg('a_then_b');
@@ -194,11 +169,6 @@ function wp2SelectionContentionLeg(): void
         $linkB = wp2RaceLink($sharerB, $pageUrl);
         $cookie = wp2RaceLanding($pageUrl.'?share='.$linkA->custom_slug);
 
-        // One browser opens two different sharers' links concurrently.
-        // The persistent selection lock serializes the landings; the
-        // winner depends on the commit order, so this leg pins only the
-        // order-independent coherence shape. The ordered legs below pin
-        // each order's exact winner.
         [$first, $second] = Wp2RealDriverHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -250,8 +220,6 @@ function wp2SelectionOrderedLeg(string $order): void
         $initial = AffiliateAttribution::query()->firstOrFail();
         $initialId = (string) $initial->getKey();
 
-        // Slot 0 lands B, slot 1 re-lands A. The turn protocol commits
-        // them in the requested order across two real OS processes.
         [$first, $second] = Wp2RealDriverHarness::runOrderedLandings([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -278,8 +246,6 @@ function wp2SelectionOrderedLeg(string $order): void
             ->count();
 
         if ($order === 'b_then_a') {
-            // B lands first, then an explicit A re-landing: A wins with a
-            // NEW immutable attribution even though its visit is deduped.
             $aAttributions = AffiliateAttribution::query()
                 ->where('affiliate_link_id', $linkA->getKey())
                 ->get();
@@ -304,8 +270,6 @@ function wp2SelectionOrderedLeg(string $order): void
             return;
         }
 
-        // A refreshes first (a deduped same landing: no new attribution,
-        // no new visit), then B lands and wins the selection.
         expect(AffiliateAttribution::query()->count())->toBe(2)
             ->and(AffiliateAttribution::query()->where('affiliate_link_id', $linkA->getKey())->count())->toBe(1)
             ->and((string) $winner->affiliate_link_id)->toBe((string) $linkB->getKey())
@@ -347,9 +311,6 @@ function wp2DispatchFencingRaceCase(TestCase $testCase): void
             ShareRequestContext::fromRequest($request),
         );
 
-        // Two dispatcher workers race the same pending receipt. Lease
-        // fencing lets exactly one claim+apply: the projection moves by
-        // one and the loser processes nothing.
         [$first, $second] = Wp2RealDriverHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -378,9 +339,6 @@ function wp2CorrectionRaceCase(TestCase $testCase): void
         $cookie = wp2RaceLanding($pageUrl.'?share='.$link->custom_slug);
         $businessKey = ShareOutcomeBusinessKey::eventSave((string) Str::uuid());
 
-        // Recording races a correction for a fresh key. Both orders are
-        // coherent: either no correction with a valid fact, or exactly
-        // one correction with a reversed fact and cancelled effects.
         Wp2RealDriverHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -531,11 +489,6 @@ function wp2PrepareRaceCase(TestCase $testCase): void
 
         $organizer = User::factory()->create();
 
-        // Lean deterministic fixtures through real models and the real
-        // package occurrence writer. The full event factory hooks
-        // (schedule/classification/link sync, membership, spatie roles)
-        // this race only needs a registrable paid event. Full-stack
-        // checkout creation stays covered by Wp2LifecycleTest.
         $event = Event::query()->create([
             'title' => 'Paid Prepare Race',
             'slug' => 'paid-prepare-race-'.Str::lower(Str::random(7)),

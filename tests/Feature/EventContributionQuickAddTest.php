@@ -174,7 +174,6 @@ it('keeps sebelum maghrib available outside ramadhan while restricting selepas t
 });
 
 it('swaps zuhur for the jumaat pair on friday', function (): void {
-    // 2026-10-02 is a Friday; 2026-10-03 is a Saturday.
     $friday = EventContributionFormRules::prayerTimeOptions('2026-10-02', 'Asia/Kuala_Lumpur');
     $saturday = EventContributionFormRules::prayerTimeOptions('2026-10-03', 'Asia/Kuala_Lumpur');
 

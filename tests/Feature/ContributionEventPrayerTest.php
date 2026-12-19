@@ -55,9 +55,6 @@ function contributionPrayerOrganizer(): Institution
 
 function contributionOvernightIsyaDto(): PrayerTimesDTO
 {
-    // Prayer day 2026-02-20 with isha 23:58 local, so Selepas Isyak (+5)
-    // starts 2026-02-21 00:03 local — the start's local day differs from
-    // the prayer day.
     $base = prayerCacheDto('2026-02-20');
     $times = $base->timesUtc;
     $times['isha'] = CarbonImmutable::parse('2026-02-20 15:58:00', 'UTC');
@@ -74,9 +71,6 @@ function contributionOvernightIsyaDto(): PrayerTimesDTO
 
 function contributionProviderEvent(User $actor, Institution $institution, string $prayerTime, string $eventDate, ?PrayerTimesDTO $feb20Dto = null): Event
 {
-    // Seed the category taxonomy before anything resolves catalog options:
-    // the taxonomy must be hierarchical for term validation, and options
-    // cache on first read.
     eventCategoryId('komuniti_kebajikan');
     EventTaxonomy::query()->where('code', 'event_category')->update([
         'is_active' => true,
@@ -338,7 +332,6 @@ it('re-resolves a changed anchor through cached provider data after a title-only
         ->call('submit')
         ->assertHasNoFormErrors();
 
-    // Isha 20:11 + Immediately (+5) => 20:16, resolved from cache.
     $expectedStart = CarbonImmutable::parse('2026-02-20 20:16:00', 'Asia/Kuala_Lumpur')->utc()->toIso8601String();
 
     $event->refresh();
@@ -404,8 +397,6 @@ it('accepts valid prayer calendar counterparts on the contribution API', functio
 ]);
 
 it('nulls the anchor on a direct isyak to tarawih contribution update', function () {
-    // Discovery only surfaces upcoming events: travel into Ramadan 1447
-    // so the February event reads as future.
     $this->travelTo(CarbonImmutable::parse('2026-02-15 12:00:00', 'Asia/Kuala_Lumpur'));
 
     $owner = User::factory()->create();
@@ -476,7 +467,6 @@ it('preserves the overnight instant on a UI direct title-only edit', function ()
     addTestMember($institution, $owner, MemberRole::Owner);
     $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20', contributionOvernightIsyaDto());
 
-    // Isha 23:58 + Immediately (+5) => next day 00:03.
     $expectedStart = CarbonImmutable::parse('2026-02-21 00:03:00', 'Asia/Kuala_Lumpur')->utc()->toIso8601String();
     $beforeMeta = contributionPrayerExpression($event)?->metadata['prayer'] ?? null;
 
@@ -570,12 +560,10 @@ it('resolves the intended prayer day on an intentional overnight date change', f
     Livewire::actingAs($owner)
         ->test(SuggestUpdate::class, contributionSuggestParams($event))
         ->set('data.event_date', '2026-02-19')
-        // Changing the date clears the prayer-time select by design.
         ->set('data.prayer_time', EventPrayerTime::SelepasIsyak->value)
         ->call('submit')
         ->assertHasNoFormErrors();
 
-    // Standard 19th row: isha 20:11 + Immediately (+5) => 20:16.
     $expectedStart = CarbonImmutable::parse('2026-02-19 20:16:00', 'Asia/Kuala_Lumpur')->utc()->toIso8601String();
 
     $event->refresh();
@@ -592,7 +580,6 @@ it('shows exact-MY tarawih options for an address-less online event', function (
 
     expect(contributionPrayerExpression($event)?->metadata['prayer']['country'] ?? null)->toBe('MY');
 
-    // Exact MY rejects 2026-02-17; the tabular estimate would admit it.
     $component = Livewire::actingAs($owner)
         ->test(SuggestUpdate::class, contributionSuggestParams($event))
         ->set('data.event_date', '2026-02-17');
@@ -615,7 +602,6 @@ it('updates tarawih options when the contribution location changes country', fun
         ->test(SuggestUpdate::class, contributionSuggestParams($event))
         ->set('data.event_date', '2026-02-17');
 
-    // Persisted MY location: the exact window rejects the 17th.
     expect(contributionPrayerTimeOptions($component))->not->toHaveKey(EventPrayerTime::SelepasTarawih->value);
 
     $component
@@ -623,7 +609,6 @@ it('updates tarawih options when the contribution location changes country', fun
         ->set('data.location_type', 'institution')
         ->set('data.location_institution_id', (string) $indonesia->getKey());
 
-    // ID has no announced window: the tabular estimate admits the 17th.
     expect(contributionPrayerTimeOptions($component))->toHaveKey(EventPrayerTime::SelepasTarawih->value);
 });
 
@@ -652,7 +637,6 @@ it('preserves non-default prayer offsets on UI direct title-only edits', functio
     addTestMember($institution, $owner, MemberRole::Owner);
     $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
 
-    // Maghrib 19:02 plus the dataset offset.
     $expectedStart = CarbonImmutable::parse('2026-02-20 19:02:00', 'Asia/Kuala_Lumpur')->addMinutes($offset->minutes());
 
     rewritePrayerExpressionOffset($event, $offset, $expectedStart);
@@ -672,11 +656,8 @@ it('preserves non-default prayer offsets on UI direct title-only edits', functio
         ->and($expression?->relation)->toBe($offset->minutes() < 0 ? 'before' : 'after')
         ->and($expression?->offset_minutes)->toBe(abs($offset->minutes()))
         ->and($expression?->display_label)->toBe($offset->displayText(PrayerReference::Maghrib))
-        ->and($event->starts_at->toIso8601String())->toBe($expectedStart->utc()->toIso8601String());
-
-    // Warm-cache re-resolution honors the preserved offset.
-    expect(app(PrayerTimeExpressionResolver::class)->resolve($expression->fresh()->toData())?->toIso8601String())
-        ->toBe($expectedStart->utc()->toIso8601String());
+        ->and($event->starts_at->toIso8601String())->toBe($expectedStart->utc()->toIso8601String())
+        ->and(app(PrayerTimeExpressionResolver::class)->resolve($expression->fresh()->toData())?->toIso8601String())->toBe($expectedStart->utc()->toIso8601String());
 })->with([
     'before 30' => [PrayerOffset::Before30],
     'after 30' => [PrayerOffset::After30],

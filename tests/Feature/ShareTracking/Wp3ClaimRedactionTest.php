@@ -18,10 +18,6 @@ beforeEach(function (): void {
 });
 
 /**
- * Issue a real anonymous share through current source: the capability and
- * credential below are genuine 32-character secrets, asserted absent from
- * every redacted surface but never printed.
- *
  * @return array{capability: string, credential: string, token: string}
  */
 function wp3crGuestShare(): array
@@ -59,8 +55,6 @@ it('redacts the claim capability across its canonical transports through the bou
     $cookie = (string) config('share-tracking.claim_cookie.name', 'i360_guest_claim');
     $guestCookie = (string) config('share-tracking.guest_cookie.name', 'i360_guest');
 
-    // Every canonical issuance/POST/header/cookie shape, nested forms, and
-    // the real HeaderBag::all() array-valued header shape.
     $sample = [
         $input => $capability,
         $header => $capability,
@@ -110,8 +104,6 @@ it('redacts the claim capability across its canonical transports through the bou
 it('redacts sensitive array-valued subtrees before visiting their values', function (): void {
     $redactor = app(PayloadRedactor::class);
 
-    // Package-sensitive parents with array values redact wholesale rather
-    // than leaking through recursion; nonsensitive lists still pass.
     $clean = $redactor->redactRequest([
         'token' => ['inner-secret-value'],
         'password' => ['nested' => 'hunter2'],

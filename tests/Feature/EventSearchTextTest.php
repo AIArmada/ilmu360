@@ -20,9 +20,7 @@ require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        // Set locale to English for tests
         app()->setLocale('en');
-        // Get an actual state for filtering
         $this->state = ensureMalaysiaStateForTests();
     });
 
@@ -525,7 +523,6 @@ describe('Event Search Filters', function () {
             'institution_id' => $institution->id,
         ]);
 
-        // With institution scope enabled (default), event surfaces via institution name.
         $withScope = app(EventSearchService::class)->search(
             query: 'Markaz Ilmu Sejahtera',
             filters: ['search_include_institutions' => true],
@@ -536,7 +533,6 @@ describe('Event Search Filters', function () {
         expect(collect($withScope->items())->pluck('title')->all())
             ->toContain('Kuliah Unique Xqrz');
 
-        // With institution scope disabled, event must not appear.
         $withoutScope = app(EventSearchService::class)->search(
             query: 'Markaz Ilmu Sejahtera',
             filters: ['search_include_institutions' => false],
@@ -570,7 +566,6 @@ describe('Event Search Filters', function () {
             'role_code' => EventKeyPersonRole::Speaker->value,
         ]);
 
-        // With person scope enabled (default), event surfaces via person name.
         $withScope = app(EventSearchService::class)->search(
             query: 'Zakaria Najib',
             filters: ['search_include_persons' => true],
@@ -581,7 +576,6 @@ describe('Event Search Filters', function () {
         expect(collect($withScope->items())->pluck('title')->all())
             ->toContain('Kuliah Person Scope Xqrz');
 
-        // With person scope disabled, event must not appear.
         $withoutScope = app(EventSearchService::class)->search(
             query: 'Zakaria Najib',
             filters: ['search_include_persons' => false],
@@ -608,7 +602,6 @@ describe('Event Search Filters', function () {
         ]);
         $referenceEvent->references()->attach($reference->id);
 
-        // With reference scope enabled (default), event surfaces via reference title.
         $withScope = app(EventSearchService::class)->search(
             query: 'Ibn Juzayy',
             filters: ['search_include_references' => true],
@@ -619,7 +612,6 @@ describe('Event Search Filters', function () {
         expect(collect($withScope->items())->pluck('title')->all())
             ->toContain('Kuliah Reference Scope Xqrz');
 
-        // With reference scope disabled, event must not appear.
         $withoutScope = app(EventSearchService::class)->search(
             query: 'Ibn Juzayy',
             filters: ['search_include_references' => false],

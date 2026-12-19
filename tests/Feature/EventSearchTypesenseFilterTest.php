@@ -24,10 +24,6 @@ function typesenseDiscoveryDependencies(): array
     ];
 }
 
-/**
- * Create an anonymous class extending TypesenseEventDiscovery
- * that exposes protected methods for testing.
- */
 function exposedTypesenseDiscovery(): TypesenseEventDiscovery
 {
     return new class(...typesenseDiscoveryDependencies()) extends TypesenseEventDiscovery
@@ -204,8 +200,6 @@ test('typesense rehydration revalidates current event visibility and publication
         'starts_at' => now()->addDays(4),
     ]);
 
-    // Search-engine filters read indexed values; the current rows are now
-    // non-public while the engine still matches the same query text.
     $stalePrivate->updateQuietly(['visibility' => 'private']);
     $staleUnpublished->updateQuietly(['published_at' => null]);
 
@@ -276,8 +270,6 @@ test('typesense rehydration drops stale ids returned by the index', function () 
     $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch('Stale Index', [], 20, 'time', page: 1);
     $results = $discovery->search($criteria);
 
-    // Scout recomputes the paginator total through the query callback, so both
-    // the hydrated payload and the total exclude stale current-state rows.
     expect(collect($results->items())->pluck('id')->all())->toBe([(string) $fresh->getKey()])
         ->and($results->total())->toBe(1);
 });

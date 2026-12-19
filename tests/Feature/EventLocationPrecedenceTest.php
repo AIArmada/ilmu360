@@ -137,8 +137,6 @@ it('selects the same event-level primary row for the loaded presenter and the ca
         'default_venue_id' => null,
     ]);
 
-    // Occurrence-scoped primary inserted first: it must never stand in for
-    // the event-level primary, no matter the collection order.
     $occurrence = $event->occurrences()->firstOrFail();
     EventLocation::create([
         'event_id' => (string) $event->getKey(),
@@ -185,8 +183,6 @@ it('selects the same event-level primary row for the loaded presenter and the ca
         ->and($canonical)->toBeInstanceOf(EventLocation::class)
         ->and((string) $canonical->getKey())->toBe((string) $canonicalRow->getKey());
 
-    // A loaded primaryLocation (including a loaded null) wins over the
-    // locations collection: absence is never replaced by another row.
     $loaded->setRelation('primaryLocation', null);
 
     expect($presenter->primaryLocationFor($loaded))->toBeNull();
@@ -263,8 +259,6 @@ it('resolves null when the first primary row has no venue even with a later real
         'sort_order' => 1,
     ]);
 
-    // The inner join must not skip the selected no-venue row: the direct
-    // eager property itself agrees with the canonical null selection.
     $lazy = Event::query()->whereKey($event->getKey())->firstOrFail();
 
     expect($lazy->primaryLocationVenue)->toBeNull()
@@ -313,10 +307,6 @@ it('never resolves a later venue when the first primary venue marker is missing'
         'sort_order' => 1,
     ]);
 
-    // An orphan first UUID pins the selection: it must never resolve the
-    // later real primary venue, lazily or eagerly. Like an orphan default
-    // venue marker, the explicit selection stands and never borrows the
-    // institution place.
     $lazy = Event::query()->whereKey($event->getKey())->firstOrFail();
 
     expect($lazy->primaryLocationVenue)->toBeNull()

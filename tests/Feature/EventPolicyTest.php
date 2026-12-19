@@ -18,11 +18,9 @@ use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function () {
-    // Ensure teams mode is ON for Authz scoping
     config(['permission.teams' => true]);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    // Create global roles (unscoped) for admin/moderator
     $previousTeam = getPermissionsTeamId();
     setPermissionsTeamId(null);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -40,9 +38,6 @@ beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 });
 
-/**
- * Helper: make a user an event member with a scoped role.
- */
 function makeEventMember(User $user, Event $event, ?string $roleName = null): void
 {
     addTestMember($event, $user, match ($roleName) {
@@ -248,7 +243,6 @@ describe('delete', function () {
             'status' => Draft::class,
         ]);
 
-        // Member with event.update but not event.delete
         makeEventMember($user, $event, 'editor');
 
         expect($user->can('delete', $event))->toBeFalse();
@@ -319,7 +313,6 @@ describe('manageMembers', function () {
         $user = User::factory()->create();
         $event = Event::factory()->create();
 
-        // Member with update-only role
         makeEventMember($user, $event, 'editor');
 
         expect($user->can('manageMembers', $event))->toBeFalse();

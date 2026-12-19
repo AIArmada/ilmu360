@@ -76,8 +76,6 @@ it('extracts media data with AI and moves the wizard to review step', function (
         ->assertSet('data.children_allowed', false)
         ->assertSet('data.domain_tags', [$domainTag->id])
         ->assertSet('data.source_tags', [$sourceTag->id])
-        // Review is always the 5th visible step: the religious topic detail is
-        // a conditional section now, not a conditional step.
         ->assertWizardCurrentStep(5);
 
     $state = $component->get('data');
@@ -176,7 +174,6 @@ it('extracts uploaded jpeg posters through the real ai pipeline', function () {
     expect($content[1]['type'] ?? null)->toBe('input_image')
         ->and($content[1]['image_url'] ?? '')->toStartWith('data:image/jpeg;base64,');
 
-    // Extraction must feed the exact same form state that submit persists.
     $component
         ->call('submit')
         ->assertHasNoErrors()

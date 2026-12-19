@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-// R6 proof: redemption identity binds caller + terms, coupon eligibility is
-// real recipient binding (not per-user limits or wallet association),
-// manual recall is a reachable recorded proof, and post-expiry revocation
-// follows frozen refund terms. Concurrency closure lives in
-// RewardFinanceRaceTest (fulfill/cancel/usage/reversal/stock races).
-
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
@@ -108,11 +102,8 @@ it('refuses a cross-recipient same-key redemption without leaking the bound gran
     expect(fn () => RedeemRewardBenefitAction::run(
         'user', $second, $program->family_key, $item, 1, 'shared-key-1', 'manual',
         'user', $second, 'member', null, CarbonImmutable::parse('2026-06-15T01:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'already bound to different terms');
-
-    // The refusal carries no stored data and leaves no effects: the
-    // second recipient owns nothing and spent nothing.
-    expect(RewardBenefitGrant::query()->where('grant_key', 'redeem:shared-key-1')->count())->toBe(1)
+    ))->toThrow(InvalidArgumentException::class, 'already bound to different terms')
+        ->and(RewardBenefitGrant::query()->where('grant_key', 'redeem:shared-key-1')->count())->toBe(1)
         ->and(RewardBenefitGrant::query()->where('recipient_id', $second)->count())->toBe(0)
         ->and(RewardPointLedger::balancesFor('user', $second, $program->family_key, 'pts', CarbonImmutable::parse('2026-07-01T00:00:00Z'))->available)->toBe(500)
         ->and(RewardBenefitStockLedger::balances($item->refresh())['available'])->toBe(4)
@@ -207,7 +198,6 @@ it('never serves another member’s grant through the member redemption endpoint
         'adapter' => 'manual',
     ])->assertStatus(422);
 
-    // No grant payload leaks to the foreign caller.
     expect($refused->json('data'))->toBeNull()
         ->and(RewardBenefitGrant::query()->where('recipient_id', (string) $second->getKey())->count())->toBe(0);
 });
@@ -236,7 +226,6 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
 
     $code = (string) $issued->external_ref;
 
-    // The issued voucher carries the generic assignee marker.
     expect(VoucherModel::query()->where('code', $code)->firstOrFail()->metadata['assignee'])
         ->toEqual(['type' => $member->getMorphClass(), 'id' => $memberId]);
 
@@ -245,7 +234,6 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
     Auth::setUser($member);
     expect($validator->validate($code, null)->isValid)->toBeTrue();
 
-    // Another account cannot validate the issued code …
     Auth::setUser($stranger);
     $foreign = $validator->validate($code, null);
     expect($foreign->isValid)->toBeFalse()
@@ -253,19 +241,16 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
 
     Auth::logout();
 
-    // … cannot record usage on it, attributed or not …
     expect(fn () => RecordVoucherUsage::run(
         $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
         ['idempotency_key' => 'foreign-use-1'], new AIArmada\CommerceSupport\Data\RecordReference($stranger->getMorphClass(), (string) $stranger->getKey()),
-    ))->toThrow(InvalidVoucherException::class, 'another account');
-
-    expect(fn () => RecordVoucherUsage::run(
-        $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
-        ['idempotency_key' => 'ghost-use-1'],
     ))->toThrow(InvalidVoucherException::class, 'another account')
+        ->and(fn () => RecordVoucherUsage::run(
+            $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
+            ['idempotency_key' => 'ghost-use-1'],
+        ))->toThrow(InvalidVoucherException::class, 'another account')
         ->and(VoucherUsage::query()->whereHas('voucher', fn ($query) => $query->where('code', $code))->count())->toBe(0);
 
-    // … while the recipient uses it normally.
     $usage = RecordVoucherUsage::run(
         $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
         ['idempotency_key' => 'bound-use-1'], new AIArmada\CommerceSupport\Data\RecordReference($member->getMorphClass(), (string) $member->getKey()),
@@ -273,7 +258,6 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
 
     expect($usage->redeemedById)->toBe($memberId);
 
-    // Consumption auto-resolves the recipient's canonical usage.
     $consumed = ConsumeRewardBenefitAction::run(
         (string) $issued->getKey(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
     );
@@ -303,9 +287,6 @@ it('refuses consumption on a foreign usage row even when cited explicitly', func
         (string) $grant->getKey(), [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    // White-box guard proof: a foreign usage row for the voucher cannot
-    // exist through RecordVoucherUsage (assignee-bound), so it is placed
-    // directly to prove consumption still refuses it.
     $voucher = VoucherModel::query()->where('code', (string) $issued->external_ref)->firstOrFail();
 
     $foreign = VoucherUsage::query()->create([
@@ -368,7 +349,6 @@ it('records manual recalls through the reachable action and refuses replays', fu
         'user', $member, 'member', null, CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
-    // Reserved grants cannot record a handoff recall.
     expect(fn () => RecordRewardBenefitRecallAction::run(
         (string) $grant->getKey(), 'EARLY-1', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-15T01:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Only issued grants');
@@ -414,9 +394,6 @@ it('revokes after lot expiry into expired value under frozen refund terms', func
         (string) $issued->getKey(), 'RECALL-11', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
     );
 
-    // Revocation after the captured lots expired: the refund inherits
-    // the past expiry and reports as expired value — never spendable
-    // resurrection — while stock restocks exactly once.
     $revoked = RevokeRewardBenefitGrantAction::run(
         (string) $issued->getKey(), 'user', $operator, 'staff', 'late-recall', CarbonImmutable::parse('2026-06-21T01:00:00Z'),
     );

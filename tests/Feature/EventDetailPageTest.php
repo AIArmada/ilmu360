@@ -179,8 +179,6 @@ describe('Event Detail Page', function () {
             'status' => 'verified',
         ]);
 
-        // Guests only see public involvements; the app sync always writes an
-        // explicit visibility, so mirror that instead of a bare NULL attach.
         $event->persons()->attach($personOne->id, ['visibility' => 'public']);
         $event->persons()->attach($personTwo->id, ['visibility' => 'public']);
 

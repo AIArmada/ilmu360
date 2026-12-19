@@ -121,17 +121,6 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
 
 }
 
-/*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
-|
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind a different classes or traits.
-|
-*/
-
 $committedDatabaseTests = [
     __DIR__.'/Feature/Laravel13CacheSerializationTest.php',
     __DIR__.'/Feature/PersonContributionOptimizationTest.php',
@@ -154,8 +143,6 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/TestBaselineTruncationTest.php',
 ];
 
-// Tier 0: Unit files use Pest's default case unless they explicitly opt into Laravel.
-// Tier 1: application boot without database reset or baseline fixtures.
 $databaseFreeTests = [
     __DIR__.'/Feature/CommercePackageConfigurationTest.php',
     __DIR__.'/Feature/FilamentScriptVersionTest.php',
@@ -170,8 +157,6 @@ pest()->in(...$databaseFreeTests)->beforeEach(function (): void {
     });
 });
 
-// Tier 2: transactional Feature tests and explicitly bound integration Unit tests.
-// Tier 3: committed-state integration with native truncation and reseeding.
 pest()->use(DatabaseTruncation::class, SeedsTestBaseline::class)->in(...$committedDatabaseTests);
 pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in(
     ...array_values(array_diff(
@@ -180,8 +165,6 @@ pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in(
         $databaseFreeTests,
     )),
 );
-
-// Tier 4: existing real-driver group and Browser partition retain their proofs.
 
 pest()->extend(TestCase::class)->in('Feature', 'Browser');
 
@@ -215,8 +198,6 @@ pest()->beforeEach(function () {
     File::ensureDirectoryExists($mediaTemporaryPath);
     config()->set('view.compiled', $compiledViewPath);
     config()->set('media-library.temporary_directory_path', $mediaTemporaryPath);
-    // Optimizer binaries add per-conversion process overhead in tests and
-    // no test asserts optimizer output.
     config()->set('media-library.image_optimizers', []);
 
     if (app()->resolved('blade.compiler')) {
@@ -233,8 +214,6 @@ pest()->beforeEach(function () {
     config()->set('services.turnstile.expected_action', 'submit_event');
     config()->set('services.turnstile.hostnames', ['ilmu360.test']);
 
-    // Bust submission option and default listing caches to prevent stale data in tests.
-    // Skipped on the database-free partition, where generation writes would execute SQL.
     app(EventSubmissionOptionsCache::class)->invalidate();
     app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
 })
@@ -256,42 +235,14 @@ pest()->group('real-driver')->in(
     'Feature/ShareTracking/Wp3VendorSchemaTest.php',
 );
 
-/**
- * Get a language UUID by its ISO 639-1 code for use in tests.
- */
 function languageId(string $code): ?string
 {
     return DB::table('languages')->where('code', $code)->value('id');
 }
 
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
-
 expect()->extend('toBeOne', fn () => $this->toBe(1));
 
-/*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
-*/
-
-function something()
-{
-    // ..
-}
+function something() {}
 
 function addTestMember(Model $subject, Model $user, MemberRole|string $role = MemberRole::Viewer): void
 {
@@ -383,8 +334,6 @@ function normalizeTestAddressAttributes(array $attributes): array
 }
 
 /**
- * Create records for package models that guard attributes from mass assignment.
- *
  * @param  class-string<Model>  $modelClass
  * @param  array<string, mixed>  $attributes
  */
@@ -487,7 +436,6 @@ function fakeGeneratedImageUpload(string $name = 'image.png', int $width = 1200,
 
 function fakePrayerTimesApi(): void
 {
-    // Submit-event feature tests do not exercise real notification delivery.
     Notification::fake();
 
     Http::fake([
@@ -513,8 +461,6 @@ function prayerCacheDto(string $date = '2026-10-15', string $source = 'jakim:v2/
 
     return new PrayerTimesDTO(
         timesUtc: [
-            // Pre-dawn local clocks live on the previous UTC day, exactly
-            // as real +08 provider rows serialize them.
             'fajr' => $day->subDay()->setTime(21, 50),
             'sunrise' => $day->subDay()->setTime(22, 57),
             'dhuhr' => $day->setTime(5, 2),
@@ -530,12 +476,6 @@ function prayerCacheDto(string $date = '2026-10-15', string $source = 'jakim:v2/
     );
 }
 
-/**
- * Stamps a hand-built monthly DTO with the owning provider's current
- * canonical fingerprint so the row survives calc pruning exactly like a
- * provider-warmed row. Unknown sources and authoritative rows pass
- * through unstamped.
- */
 function prayerWithCalcFingerprint(PrayerTimesDTO $dto, string $zone = 'WLY01', string $country = 'MY'): PrayerTimesDTO
 {
     $registry = app(PrayerProviderRegistry::class);
@@ -565,11 +505,6 @@ function prayerWithCalcFingerprint(PrayerTimesDTO $dto, string $zone = 'WLY01', 
     return $dto;
 }
 
-/**
- * Rewrites an event's prayer expression to the given offset through the
- * real schedule writer, keeping provenance intact. Returns the new
- * persisted start instant.
- */
 function rewritePrayerExpressionOffset(Event $event, PrayerOffset $offset, CarbonImmutable $starts): CarbonImmutable
 {
     $expression = EventTimeExpression::query()
@@ -678,8 +613,6 @@ function useFailingPrayerCacheStore(): void
 {
     Cache::extend('failing-prayer-store', fn (): Repository => new Repository(new FailingPrayerCacheStore));
 
-    // The store entry must exist: without it CacheManager throws at
-    // resolution instead of exercising the failing store itself.
     config([
         'cache.stores.failing-prayer-store' => ['driver' => 'failing-prayer-store'],
         'prayer.cache.store' => 'failing-prayer-store',
@@ -719,11 +652,6 @@ function submitEventPrayerFormData(array $overrides = []): array
 }
 
 /**
- * Resolve a Filament select's current server-side options from a Livewire test.
- *
- * Filament 5.12 renders non-native select options client-side, so rendered
- * HTML no longer carries option labels. Assert the schema contract instead.
- *
  * @return array<array-key, mixed>
  */
 function submitEventFieldOptions(mixed $component, string $fieldName): array
@@ -855,15 +783,6 @@ function testMalaysiaCountryId(): string
     return (string) ensureTestMalaysiaCountry()->getKey();
 }
 
-/**
- * Initialize the admin-managed donation bank catalog for every country that
- * currently exists in the test database.
- *
- * The catalog table is the runtime source, so tests that exercise bank
- * validation need the bootstrap data installed. The seeder only initializes a
- * country without entries, so calling it again after creating another country
- * never overwrites earlier seeds.
- */
 function seedDonationBankCatalogForTests(): void
 {
     app(DonationBankCatalogSeeder::class)->run();
@@ -920,11 +839,6 @@ function createTestAddressArea(
 }
 
 /**
- * Canonical MY product geography fixture:
- * - package State/City tables for state_id/city_id
- * - AddressArea tree for administrative district + subdivision assignments
- * - area_tree_root is AddressArea level-1 used only as parent for district nodes (never address FK)
- *
  * @return array{
  *     country: AddressCountry,
  *     state: State,
@@ -1006,11 +920,6 @@ function createTestPackageGeography(
 }
 
 /**
- * Start a Google OAuth flow through the redirect endpoint and return the
- * opaque state issued for the provider callback.
- *
- * Must run before Socialite::fake() so the real driver builds the auth URL.
- *
  * @param  array<string, mixed>  $parameters
  */
 function googleOAuthState(array $parameters = []): string
@@ -1039,12 +948,6 @@ function googleOAuthState(array $parameters = []): string
 }
 
 /**
- * Run a cross-domain Google OAuth callback and return the handoff token.
- *
- * Requires bridge-mode configuration (services.google.redirect on a different
- * host than app.url). Asserts the callback redirects to the canonical
- * complete endpoint instead of logging in on the callback host.
- *
  * @param  array<string, mixed>  $socialUserAttributes
  * @param  array<string, mixed>  $redirectParameters
  */
@@ -1082,9 +985,6 @@ function googleOAuthHandoffToken(array $socialUserAttributes = [], array $redire
 }
 
 /**
- * Test-only admin event model hydration; production consumers call the
- * Events-owned scalar AdminEventWriter instead of an obsolete root Action.
- *
  * @param  array<string, mixed>  $data
  */
 function saveAdminEventForTest(array $data, User $actor, ?Event $event = null): Event
@@ -1095,9 +995,6 @@ function saveAdminEventForTest(array $data, User $actor, ?Event $event = null): 
 }
 
 /**
- * Test-only model hydration for the Events public announcement contract.
- * Production code receives IDs and has no former root Action alias.
- *
  * @param  array<string, mixed>  $changes
  */
 function publishEventChangeForTest(

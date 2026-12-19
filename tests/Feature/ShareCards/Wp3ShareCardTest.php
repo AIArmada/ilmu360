@@ -143,7 +143,6 @@ it('serves a reachable immutable 1200x630 card', function (): void {
     expect($bytes)->toStartWith("\x89PNG\r\n\x1a\n")
         ->and(wp3scPngSize($bytes))->toBe([1200, 630, 'image/png']);
 
-    // Second hit serves the cached file: same bytes, no rerender.
     $disk = Storage::disk('public');
     $files = $disk->files('share-cards');
 
@@ -195,7 +194,6 @@ it('selects the intended occurrence accurately', function (): void {
         $this->cards->resolveDisplayTimezone($event)
     );
 
-    // 12:00 UTC renders as 8:00 PM in +08 with the October date.
     expect($input->scheduleLabel)->toContain('19')
         ->and($input->scheduleLabel)->toContain('8:00')
         ->and($this->cards->cardUrl($event, 'no-such-occurrence'))->toBeNull();
@@ -207,9 +205,6 @@ it('selects the intended occurrence accurately', function (): void {
 it('rejects malformed occurrence keys honestly on every driver', function (): void {
     $event = wp3scEvent();
 
-    // Malformed keys never reach the uuid key lookup (PostgreSQL
-    // raises a uuid syntax error for them); the slug lookup misses
-    // and the card 404s like any unknown occurrence.
     foreach (['!!!', "1' OR '1'='1", str_repeat('x', 500), 'not-a-uuid'] as $key) {
         expect($this->cards->resolveOccurrence($event, $key))->toBeNull()
             ->and($this->cards->cardUrl($event, $key))->toBeNull();
@@ -218,8 +213,6 @@ it('rejects malformed occurrence keys honestly on every driver', function (): vo
             ->assertNotFound();
     }
 
-    // A well-formed but unknown UUID still resolves through the key
-    // path and 404s.
     $unknown = '00000000-0000-0000-0000-000000000000';
 
     expect($this->cards->resolveOccurrence($event, $unknown))->toBeNull();
@@ -258,7 +251,6 @@ it('prints the published display timezone and isolates cache keys by zone', func
 
     $input = $this->cards->renderInputFor($event->fresh(), null, 'ms', 'Pacific/Auckland');
 
-    // 12:00 UTC on 12 Oct is 1:00 AM on 13 Oct in NZDT.
     expect($input->scheduleLabel)->toContain('13')
         ->and($input->scheduleLabel)->toContain('NZDT')
         ->and(mb_strlen($input->scheduleLabel))->toBeLessThanOrEqual(40);
@@ -268,11 +260,8 @@ it('prints the published display timezone and isolates cache keys by zone', func
     $event->update(['timezone' => 'UTC']);
     $utcUrl = $this->cards->cardUrl($event->fresh());
 
-    expect($aucklandUrl)->not->toBe($utcUrl);
-
-    // Unconfigured events fall back to the configured default zone.
-    expect($this->cards->resolveDisplayTimezone(wp3scEvent(['timezone' => null])))
-        ->toBe((string) config('app.default_user_timezone'));
+    expect($aucklandUrl)->not->toBe($utcUrl)
+        ->and($this->cards->resolveDisplayTimezone(wp3scEvent(['timezone' => null])))->toBe((string) config('app.default_user_timezone'));
 });
 
 it('shows cancellation and rescheduling honestly on reachable cards', function (): void {
@@ -340,8 +329,6 @@ it('labels verified organizers and speakers from current state', function (): vo
 it('uses the canonical prayer presentation for prayer-relative events', function (): void {
     $event = wp3scEvent(['timing_mode' => 'prayer_relative']);
 
-    // The factory seeds its own prayer expression; replace it so the
-    // custom label is the canonical first prayer expression.
     $event->timeExpressions()->delete();
 
     $event->timeExpressions()->create([
@@ -368,7 +355,6 @@ it('falls back to cover art honestly when a title cannot render', function (): v
 
     expect((string) $response->headers->get('Cache-Control'))->toContain('no-store');
 
-    // The full title survives in alt text: nothing is silently dropped.
     $alt = $this->cards->cardAltText($event->fresh(), null, 'ms', 'UTC');
 
     expect($alt)->toContain('Kuliah Khas 🎉🎊🥳 Mubarak');
@@ -391,9 +377,6 @@ it('settles the revision on venue, organizer, and speaker edits', function (): v
     $event = wp3scEvent();
     $before = $this->cards->cardUrl($event);
 
-    // Related rows never touch the event, so the revision must carry
-    // their identity: otherwise venue/organizer/speaker edits would
-    // leave stale immutable cards.
     $location = EventLocation::create([
         'event_id' => $event->getKey(),
         'location_role' => 'primary',
@@ -579,7 +562,6 @@ it('pre-warms the default card after event writes', function (): void {
 
     Queue::assertPushed(RenderShareCardJob::class);
 
-    // Unrelated writes do not warm.
     Queue::fake();
 
     $event->update(['slug' => $event->slug.'-x']);
@@ -652,8 +634,6 @@ it('settles the revision on live space and venue renames', function (): void {
         'status' => 'active',
     ]);
 
-    // Force the live fallback path: no explicit label and no stored
-    // snapshot, so the presenter reads the space row itself.
     EventLocation::query()->whereKey($location->getKey())->update(['label' => null, 'space_name_snapshot' => null]);
 
     expect($this->cards->renderInputFor($event->fresh(), null, 'ms', 'UTC')->venueLabel)->toBe('Dewan Utama');
@@ -664,12 +644,10 @@ it('settles the revision on live space and venue renames', function (): void {
     $this->travelTo(now()->addSecond());
     $space->update(['name' => 'Dewan Besar']);
 
-    // The EventLocation row is untouched; pixels and revision still move.
     expect((string) $location->fresh()->updated_at)->toBe($locationTouchedAt)
         ->and($this->cards->cardUrl($event->fresh()))->not->toBe($before)
         ->and($this->cards->renderInputFor($event->fresh(), null, 'ms', 'UTC')->venueLabel)->toBe('Dewan Besar');
 
-    // Venue fallback: no space at all, the venue name prints live.
     EventLocation::query()->whereKey($location->getKey())->update(['venue_space_id' => null, 'space_name_snapshot' => null]);
 
     expect($this->cards->renderInputFor($event->fresh(), null, 'ms', 'UTC')->venueLabel)->toBe('Masjid An-Nur');
@@ -749,7 +727,6 @@ it('keeps cache keys coherent between fresh and loaded models', function (): voi
 });
 
 it('falls back honestly when the card cache read fails', function (): void {
-    // No prewarm: the request must reach the cache read, not a warmed file.
     Queue::fake();
 
     $event = wp3scEvent();
@@ -771,7 +748,6 @@ it('falls back honestly when the card cache read fails', function (): void {
 });
 
 it('falls back honestly when card publishing fails', function (): void {
-    // No prewarm: the request must reach the publish write, not a file.
     Queue::fake();
 
     $event = wp3scEvent();
@@ -781,7 +757,6 @@ it('falls back honestly when card publishing fails', function (): void {
 
     $revision = (string) ($query['v'] ?? '');
 
-    // A file blocking the cache directory: every publish write fails.
     Storage::disk('public')->put('share-cards', 'blocked');
 
     $response = $this->get($url);
@@ -790,14 +765,12 @@ it('falls back honestly when card publishing fails', function (): void {
     expect((string) $response->headers->get('Cache-Control'))->toContain('no-store')
         ->and(app(EventShareCardCache::class)->read($revision))->toBeNull();
 
-    // No stale partial publication survives the failure.
     Storage::disk('public')->delete('share-cards');
 
     expect(Storage::disk('public')->exists('share-cards'))->toBeFalse();
 });
 
 it('falls back honestly when the card presenter fails', function (): void {
-    // No prewarm: the request must reach the presenter, not a warmed file.
     Queue::fake();
 
     $event = wp3scEvent();
@@ -812,7 +785,6 @@ it('falls back honestly when the card presenter fails', function (): void {
 });
 
 it('falls back honestly when the card renderer fails', function (): void {
-    // No prewarm: the request must reach the renderer, not a warmed file.
     Queue::fake();
 
     $event = wp3scEvent();
@@ -847,11 +819,9 @@ it('renders share-card meta urls escaped exactly once for browser parsing', func
 
         $content = $matches[1];
 
-        // Exactly-once HTML escaping: separators encoded, never double-encoded.
         expect($content)->toContain('&amp;')
             ->and($content)->not->toContain('&amp;amp;');
 
-        // Browser-equivalent parse: attribute entities decode to real separators.
         $decoded = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         expect($decoded)->toBe($cardUrl);

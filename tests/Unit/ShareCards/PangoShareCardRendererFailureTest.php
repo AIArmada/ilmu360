@@ -80,9 +80,6 @@ if (! function_exists('shareCardSolidRaster')) {
 }
 
 it('rejects undecodable or blank required labels without echoing input', function (string $field, string $value, bool $withMarker): void {
-    // The marker proves error text never echoes caller input; it is only
-    // appended to undecodable values, never to blank ones (which would stop
-    // being blank).
     $value = $withMarker ? $value.' MARKER-should-never-echo-'.$field : $value;
 
     $input = new ShareCardRenderInput(

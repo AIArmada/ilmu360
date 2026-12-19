@@ -855,7 +855,6 @@ it('searches /majlis-style events through the dedicated admin MCP tool', functio
         'starts_at' => Carbon::parse('2026-05-25 12:00:00', 'UTC'),
     ]);
 
-    // Verify event exists before searching to catch database issues early
     expect(Event::whereHas('audiences', fn ($query) => $query
         ->where('audience_type', 'religion')
         ->where('value', 'muslim_only'))

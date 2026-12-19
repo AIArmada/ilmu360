@@ -116,7 +116,6 @@ it('lets staff dismiss fraud without approving, and reverse approved awards', fu
 
     expect($suspect->fresh()->status)->toBe(RewardAwardStatus::Held);
 
-    // Dismissal is not approval: the still-suspect source blocks approval.
     Livewire::actingAs($this->staff)
         ->test(ListRewardAwards::class)
         ->callTableAction('approve', $suspect->getKey(), data: [

@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-// Late-arrival proof: an old outbound share delayed by a Signals
-// outage is ingested AFTER a newer event already advanced the
-// cursor. Normal draining must still project the old event exactly
-// once without a manual reset; replays must not duplicate.
-
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
@@ -67,7 +62,6 @@ it('projects a late older signal after a newer event drained, without reset', fu
     expect(CarbonImmutable::parse($old->touched_at)->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
 
-    // Newer share ingests normally while the old source waits.
     $new = cslShare($this, $this->sharer, CarbonImmutable::parse('2026-05-11T08:00:00Z'));
 
     Carbon::setTestNow(Carbon::parse('2026-05-11T08:01:00Z'));
@@ -76,16 +70,12 @@ it('projects a late older signal after a newer event drained, without reset', fu
 
     expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
 
-    // Newer event drains first and advances the cursor past the old
-    // occurrence time.
     $reader = app(CommittedShareSignals::class);
 
     expect($reader->drain(25))->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
         ->and(ShareCohortProjection::query()->count())->toBe(1)
         ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$new->getKey())->count())->toBe(1);
 
-    // Outage recovery ingests the old source late, with its original
-    // occurrence time preserved behind the cursor.
     Carbon::setTestNow(Carbon::parse('2026-05-11T08:02:00Z'));
     $receipt->update(['available_at' => CarbonImmutable::now()]);
     SignalsConsentFixture::process();
@@ -94,16 +84,11 @@ it('projects a late older signal after a newer event drained, without reset', fu
 
     expect(CarbonImmutable::parse($recovered->occurred_at)->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
         ->and($recovered->idempotency_key)->toBe('committed-share:'.$old->getKey())
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(2);
-
-    // Normal drain projects the late old event exactly once — no reset.
-    expect($reader->drain(25))->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
+        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(2)
+        ->and($reader->drain(25))->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
         ->and(ShareCohortProjection::query()->count())->toBe(2)
-        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$old->getKey())->count())->toBe(1);
-
-    // Quiet drain is a verified no-op; replay and duplicate recovery
-    // never duplicate the projection.
-    expect($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
+        ->and(ShareCohortProjection::query()->where('business_key', 'committed-share:'.$old->getKey())->count())->toBe(1)
+        ->and($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
     SignalsConsentFixture::process();
     $duplicate = SignalEvent::query()->where('idempotency_key', $receipt->idempotency_key)->sole();

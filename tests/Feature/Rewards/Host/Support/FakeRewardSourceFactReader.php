@@ -7,15 +7,6 @@ namespace Tests\Feature\Rewards\Host\Support;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceFact;
 
-/**
- * Explicit fake source-reader boundary for ledger tests.
- *
- * FIXTURE evidence only: scripted facts let tests exercise real persisted
- * core/ledger transactions (locks, uniques, races) without a production
- * source integration. Passing ledger tests prove domain behavior against
- * scripted facts — never source-integration correctness, which requires the
- * accepted share/claim adapters.
- */
 final class FakeRewardSourceFactReader implements RewardSourceFactReader
 {
     /**

@@ -10,20 +10,6 @@ use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 use Tests\Support\RealDriverFixture;
 
-/**
- * WP2 real-driver extensions over the guarded WP1 harness.
- *
- * WP2 outcome flows additionally need the ORIGINAL affiliates
- * attribution/conversion/touchpoint/fraud/balance migrations, bookmark
- * and event outcome tables, and the new app share tables, loaded here
- * from their current original files. Outcome workers separately load the
- * reward-award and milestone-contribution tables. The
- * PostgreSQL workers run the full original migration set through the WP1
- * schema entrypoint, which already includes every required table.
- *
- * Guarded test-only worker databases: private Unix sockets and isolated databases
- * only. Never the persistent application database.
- */
 final class Wp2RealDriverHarness
 {
     public static function migrateWorkerDatabase(): void
@@ -68,9 +54,6 @@ final class Wp2RealDriverHarness
     }
 
     /**
-     * Run two independent race workers as separate OS processes with
-     * independent connections, started together behind a file barrier.
-     *
      * @param  array{database: string, app_url: string, mode: string, payload: array<string, mixed>}  $job
      * @return array{0: array<string, mixed>, 1: array<string, mixed>}
      */
@@ -88,9 +71,6 @@ final class Wp2RealDriverHarness
 
         RealDriverFixture::guardWorkerDatabaseName($job['database']);
 
-        // Slot inputs travel through the barrier directory: cookie state
-        // and keys are argv-hostile, and both workers must read identical
-        // bytes.
         file_put_contents(
             $readyDir.'/payload.json',
             json_encode($job['payload'], JSON_THROW_ON_ERROR)
@@ -139,13 +119,6 @@ final class Wp2RealDriverHarness
     }
 
     /**
-     * Run two landing workers as separate OS processes with a controlled
-     * commit order: both boot behind the worker start barrier, then the
-     * parent releases $firstSlot's turn, waits for its landing to commit,
-     * and only then releases the other slot. Real OS processes, real
-     * connections, real selection-row locking — with a deterministic
-     * winner instead of a timing lottery.
-     *
      * @param  array{database: string, app_url: string, mode: string, payload: array<string, mixed>}  $job
      * @return array{0: array<string, mixed>, 1: array<string, mixed>}
      */
@@ -161,7 +134,6 @@ final class Wp2RealDriverHarness
             Assert::fail('Unable to create race barrier directory.');
         }
 
-        // A crashed run must never satisfy this run's barrier or turns.
         foreach (glob($readyDir.'/ready-*') ?: [] as $stale) {
             @unlink($stale);
         }
@@ -205,7 +177,6 @@ final class Wp2RealDriverHarness
             $processes[$slot]->start();
         }
 
-        // Both workers must reach the start barrier before either lands.
         self::waitForRaceFile($readyDir.'/ready-0', 'First ordered worker never reached the start barrier.');
         self::waitForRaceFile($readyDir.'/ready-1', 'Second ordered worker never reached the start barrier.');
 

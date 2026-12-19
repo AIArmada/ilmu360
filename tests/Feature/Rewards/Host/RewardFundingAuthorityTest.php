@@ -105,8 +105,6 @@ it('allocates one deposit across two programs and refuses overallocation per cur
     [$programB] = RewardLedgerFixtures::seedVersionedProgram('fa-split-b', RewardProgramMode::Cash);
     [$funder] = faStaff();
 
-    // The SAME confirmed 10000 deposit feeds both programs: 7000 + 4000
-    // would overallocate, so the second allocation refuses.
     expect(fn () => RecordRewardFundingAction::run(
         (string) $programB->getKey(), 'MYR', 4000, 'TREASURY-fa-split-a',
         'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
@@ -123,12 +121,8 @@ it('allocates one deposit across two programs and refuses overallocation per cur
     expect(RewardBudgetLedger::balances((string) $programA->getKey(), 'MYR'))
         ->toBe(['funded' => 7000, 'reserved' => 0, 'net_spent' => 0, 'available' => 7000])
         ->and(RewardBudgetLedger::balances((string) $programB->getKey(), 'MYR'))
-        ->toBe(['funded' => 3000, 'reserved' => 0, 'net_spent' => 0, 'available' => 3000]);
-
-    // The source row is the immutable ceiling: still exactly 10000, and
-    // no currency is ever summed with another (a USD source is separate).
-    expect(RewardFundingSource::query()->where('source_ref', 'TREASURY-fa-split-a')->value('amount_minor'))
-        ->toBe(10000);
+        ->toBe(['funded' => 3000, 'reserved' => 0, 'net_spent' => 0, 'available' => 3000])
+        ->and(RewardFundingSource::query()->where('source_ref', 'TREASURY-fa-split-a')->value('amount_minor'))->toBe(10000);
 
     RecordRewardFundingSourceAction::run(
         'TREASURY-fa-split-usd', 'USD', 5000, 'user', $funder, 'staff',
@@ -153,8 +147,6 @@ it('refuses allocation without a recorded source and replays retries on same ter
         'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
 
-    // Ambiguous operator retry: identical terms replay the same row
-    // instead of double-counting; conflicting terms refuse.
     $replayed = RecordRewardFundingAction::run(
         (string) $program->getKey(), 'MYR', 1000, 'TREASURY-fa-nosrc',
         'user', $funder, 'staff', ['document' => 'treasury-fa-nosrc'],
@@ -187,14 +179,12 @@ it('reserves earned held awards at the evaluation boundary', function () {
 
     [$awardTwo] = faHeld($program, $version, 'src-fa-held-2');
 
-    // Two earned obligations both reserve; nothing waits for request.
     expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
         ->toBe(['funded' => 10000, 'reserved' => 1000, 'net_spent' => 0, 'available' => 9000])
         ->and($awardTwo->refresh()->obligated_minor)->toBe(500);
 });
 
 it('holds earning harmless for shortfall while the approval gate waits for funding', function () {
-    // Source 10000, program allocated only 400: the 500 award still earns.
     [$program, $version] = faProgram('fa-short', 400, 'MYR', 10000);
 
     [$award, , $reader] = faHeld($program, $version, 'src-fa-short-1');
@@ -203,21 +193,17 @@ it('holds earning harmless for shortfall while the approval gate waits for fundi
     expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
         ->toBe(['funded' => 400, 'reserved' => 500, 'net_spent' => 0, 'available' => -100]);
 
-    // Approval refuses while the program cannot cover the debt...
     $payee = VerifyRewardPayeeAction::run(
         'user', (string) $award->recipient_id, 'bank_transfer', 'ACCT-SHORT', 'Bank ••SH',
         'user', (string) Str::uuid(), 'staff', null, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     expect(fn () => faApprove($award, $reader, $staff, '2026-06-17T00:00:00Z'))
-        ->toThrow(InvalidArgumentException::class, 'insufficient-confirmed-funding');
-
-    // ...and passes once the treasury tops the allocation up. The new
-    // ref needs its own confirmed source first.
-    expect(fn () => RecordRewardFundingAction::run(
-        (string) $program->getKey(), 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
-        null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
+        ->toThrow(InvalidArgumentException::class, 'insufficient-confirmed-funding')
+        ->and(fn () => RecordRewardFundingAction::run(
+            (string) $program->getKey(), 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
+            null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
 
     RecordRewardFundingSourceAction::run(
         'TREASURY-fa-short-topup', 'MYR', 9600, 'user', $staff, 'staff',
@@ -250,7 +236,6 @@ it('releases the held obligation on rejection with replay-safe double release', 
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
         ->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 0, 'available' => 10000]);
 
-    // A second rejection is a replay no-op, never a double credit.
     $again = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
         (string) $rejected->getKey(), RewardAwardStatus::Rejected, 'user', $staff, 'staff', 'not-qualified',
         null, null, CarbonImmutable::parse('2026-06-16T01:00:00Z'),
@@ -271,8 +256,6 @@ it('re-obligates an overturned rejection under a fresh epoch', function () {
         (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
-    // Unverified at earning time: the award rejects at evaluation with
-    // no obligation and no claim.
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact(
         'src-fa-over-1', $memberId, '2026-06-12T00:00:00Z',
@@ -294,8 +277,6 @@ it('re-obligates an overturned rejection under a fresh epoch', function () {
         'user', (string) Str::uuid(), 'staff', null, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    // The source verifies later; merit review overturns against
-    // now-qualified evidence and the revived debt reserves under epoch 1.
     $reader->seed(RewardLedgerFixtures::fact('src-fa-over-1', $memberId));
 
     $opened = OpenRewardAppealAction::run(
@@ -332,8 +313,6 @@ it('converts the held obligation into the payout reserve without double counting
 
     $approved = faApprove($award, $reader, $staff, '2026-06-17T00:00:00Z');
 
-    // Held: 500 obligated. Request: 500 retired, 500 reserved — the
-    // ledger prices only the incremental reserve, never 500 + 500.
     $request = RequestRewardPayoutAction::run(
         (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
@@ -383,23 +362,17 @@ it('keeps manual payouts reserved until independent confirmation', function () {
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
-        ->toBe(['funded' => 10000, 'reserved' => 500, 'net_spent' => 0, 'available' => 9500]);
-
-    // A manual payout already submitted cannot be resubmitted; the single
-    // attempt-1 reserve stands and only independent confirmation spends it.
-    expect(fn () => SubmitRewardPayoutAction::run(
-        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'Only approved or unknown payouts can be submitted.');
-
-    expect(RewardBudgetMovement::query()
-        ->where('program_id', (string) $program->getKey())
-        ->where('currency', 'MYR')
-        ->where('kind', RewardBudgetMovementKind::Reserve->value)
-        ->where('movement_key', 'like', 'reserve:%')
-        ->count())->toBe(1)
+        ->toBe(['funded' => 10000, 'reserved' => 500, 'net_spent' => 0, 'available' => 9500])
+        ->and(fn () => SubmitRewardPayoutAction::run(
+            (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'Only approved or unknown payouts can be submitted.')
+        ->and(RewardBudgetMovement::query()
+            ->where('program_id', (string) $program->getKey())
+            ->where('currency', 'MYR')
+            ->where('kind', RewardBudgetMovementKind::Reserve->value)
+            ->where('movement_key', 'like', 'reserve:%')->count())->toBe(1)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(500);
 
-    // Reconciliation never attests receipt for a manual rail.
     $request = ReconcileRewardPayoutAction::run(
         (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T02:00:00Z'),
     );
@@ -458,8 +431,6 @@ it('bounds confirmed recoveries to actual spend and refuses to mint budget', fun
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
         ->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 0, 'available' => 10000]);
 
-    // Nothing remains spent: a second recovery against the same spend
-    // would mint budget, so it refuses.
     $second = OpenRewardRecoveryAction::run(
         (string) $fulfilled->getKey(), 'dispute', null, null, 500, 'MYR', null, null,
         'user', $staff, 'staff', 'double-claim', null, CarbonImmutable::parse('2026-06-22T00:00:00Z'),
@@ -484,8 +455,6 @@ it('labels member payout funds truthfully across every status', function () {
         ->and(RewardMemberPresenter::payoutFundsState('failed', null)['state'])->toBe('failed')
         ->and(RewardMemberPresenter::payoutFundsState('cancelled', null)['state'])->toBe('cancelled');
 
-    // The member endpoint carries the same block: submitted renders
-    // processing, never paid.
     [$program, $version] = faProgram('fa-words', 10000);
     $member = User::factory()->create();
     $memberId = (string) $member->getKey();

@@ -7,22 +7,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Location\VisitorCountryResolver;
 
-/**
- * D0 characterization: pin the visibility matrix that D1a applies.
- *
- * Ruled matrix:
- * - home featured selection: approved + public + published.
- * - /majlis: approved, pending and cancelled + public + published.
- * - REST event list: approved, pending and cancelled + public + published.
- * - REST event detail + Livewire event detail: approved, pending and cancelled
- *   + public/unlisted + published.
- * - sitemap: approved, pending and cancelled + public + published.
- * - draft and private events are absent from every public surface; unlisted
- *   events are reachable by direct link but absent from listings/sitemaps.
- */
 beforeEach(function (): void {
-    // PublicScheduleDiscoveryTest does the same: the visitor-country memo is a
-    // static per-app/request scope and must not leak a stale UUID across tests.
     app(VisitorCountryResolver::class)->forget();
 });
 
@@ -40,8 +25,6 @@ function d0VisibilityEvent(string $title, string $status, string $visibility, bo
         'ends_at' => now()->addDays(2)->addHour(),
     ]);
 
-    // Home is featured-only; mark every matrix event featured so the home
-    // surface can be asserted against the same fixture set.
     $event->occurrences()->update(['is_featured' => true]);
 
     if (! $published) {

@@ -404,19 +404,11 @@ it('shapes javanese from the vendored font, never system fallback', function ():
         $fullJavanese = shareCardRenderer()->render($javanese);
         $partialJavanese = shareCardRenderer(fontDirectory: $partialDir)->render($javanese);
 
-        // Truthful boundary: the full set renders, while the Javanese-less
-        // set refuses with a typed error instead of success-with-tofu. Both
-        // outcomes still prove the render path reads the configured font set:
-        // a CoreText/system-font regression would render both identically.
         expect($fullJavanese->ok)->toBeTrue()
             ->and($partialJavanese->ok)->toBeFalse()
             ->and($partialJavanese->error)->toBe(ShareCardError::UnsupportedText)
             ->and($partialJavanese->pngBytes)->toBeNull();
 
-        // Control: a latin title must be byte-identical with and without the
-        // javanese file present, proving the difference above is script
-        // coverage rather than an experiment artifact (cache dirs, manifest
-        // bytes, run directories).
         $latin = new ShareCardRenderInput(
             title: 'Kuliah Maghrib: Tafsir Surah Al-Kahfi',
             locale: 'ms',

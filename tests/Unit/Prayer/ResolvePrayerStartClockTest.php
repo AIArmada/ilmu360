@@ -52,7 +52,6 @@ it('preserves the UTC instant across the Jakarta calendar boundary end to end', 
         'ID', '2026-10-15', 'Asia/Jakarta', EventPrayerTime::SelepasSubuh, -6.2, 106.8,
     );
 
-    // Oct 15 04:40 WIB lives on Oct 14 in UTC; the local day stays Oct 15.
     expect($resolved['clock'])->toBe('04:45')
         ->and($resolved['date'])->toBe('2026-10-15');
 
@@ -77,15 +76,11 @@ it('resolves sebelum subuh fifteen minutes before the fajr anchor', function () 
         'ID', '2026-10-15', 'Asia/Jakarta', EventPrayerTime::SebelumSubuh, -6.2, 106.8,
     );
 
-    // Fajr anchor 04:40 WIB - 15 => 04:25, same local day.
     expect($resolved['clock'])->toBe('04:25')
         ->and($resolved['date'])->toBe('2026-10-15');
 });
 
 it('resolves rolled overnight isha to the next local day', function () {
-    // Overnight row: isha 00:30 WIB renders on Oct 16. The pre-dawn spill
-    // passes cache validation, and resolution must carry the instant's own
-    // day instead of silently attaching the clock to Oct 15 (24h early).
     warmJakartaCell(jakartaFajrDto('2026-10-14 21:40:00', '2026-10-15 17:30:00'));
 
     $resolved = app(ResolvePrayerStartClockAction::class)->handle(
@@ -135,7 +130,6 @@ it('persists the second fold occurrence through admin and frontend paths', funct
         'US', '2026-11-01', 'America/New_York', EventPrayerTime::SelepasMaghrib, 40.7128, -74.0060,
     );
 
-    // 06:15Z + 5 renders the second 01:20 EST.
     expect($resolved['clock'])->toBe('01:20')
         ->and($resolved['date'])->toBe('2026-11-01');
 

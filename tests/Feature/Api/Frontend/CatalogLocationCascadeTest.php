@@ -27,7 +27,6 @@ it('serves provider-driven area options through the catalog endpoints', function
         ->assertOk()
         ->assertJsonFragment(['id' => (string) $bandung->getKey(), 'label' => 'Bandung', 'type' => 'regency']);
 
-    // Country is inferred from the district when omitted.
     getJson('/api/v1/catalogs/administrative-subdivisions?administrative_district='.$bandung->getKey())
         ->assertOk()
         ->assertJsonFragment(['id' => (string) $cimahi->getKey(), 'label' => 'Cimahi', 'type' => 'district']);

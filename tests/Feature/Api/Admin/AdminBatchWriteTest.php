@@ -93,7 +93,6 @@ it('batch-creates records and returns per-row validation errors without rolling 
             [
                 'external_row_id' => 'row-fail',
                 'payload' => [
-                    // Missing required name
                     'gender' => 'male',
                     'status' => 'verified',
                 ],

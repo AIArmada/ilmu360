@@ -2,14 +2,6 @@
 
 declare(strict_types=1);
 
-// W3 canonical social-profile schema proof.
-//
-// The owning original contacting migration must run in full on PostgreSQL
-// with its complete index semantics: the 8-column
-// validity index and the conditional primary-unique rule. No swallowed
-// migration failure, no omitted index, no global string shortening, no
-// lossy uniqueness cast. Guarded worker databases only
-
 use AIArmada\Contacting\Features\SocialProfiles\Actions\CreateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use App\Models\User;
@@ -62,7 +54,6 @@ function wp3SocialSchemaCase(): void
             ->and((string) $indexes->get('social_profiles_primary_unique')->definition)
             ->toContain('socialable_type', 'socialable_id', 'platform', 'purpose', 'WHERE', 'is_primary IS TRUE');
 
-        // Real model insert: one primary per (socialable, platform, purpose).
         $first = app(CreateSocialProfileAction::class)->execute($owner, [
             'platform' => 'facebook',
             'purpose' => 'general',
@@ -71,9 +62,6 @@ function wp3SocialSchemaCase(): void
 
         expect($first->is_primary)->toBeTrue();
 
-        // The database backstop rejects a duplicate primary for the same
-        // scope. Raw inserts bypass the canonical writer's sibling demotion so the
-        // unique index itself is exercised.
         $raw = [
             'id' => (string) Str::uuid(),
             'socialable_type' => $socialableType,
@@ -96,7 +84,6 @@ function wp3SocialSchemaCase(): void
             expect((string) ($exception->errorInfo[0] ?? $exception->getCode()))->toBe('23505');
         }
 
-        // Non-primary duplicates never collide.
         DB::table('social_profiles')->insert(array_merge($raw, [
             'id' => (string) Str::uuid(),
             'is_primary' => false,
@@ -106,8 +93,6 @@ function wp3SocialSchemaCase(): void
             'is_primary' => false,
         ]));
 
-        // A different platform scopes a separate primary, through the canonical
-        // writer (its sibling demotion is platform-scoped, so no demotion).
         $other = app(CreateSocialProfileAction::class)->execute($owner, [
             'platform' => 'instagram',
             'purpose' => 'general',
@@ -120,7 +105,6 @@ function wp3SocialSchemaCase(): void
         expect($other->is_primary)->toBeTrue()
             ->and($firstStillPrimary)->toBeTrue();
 
-        // Unscoped primaries (NULL socialable) never collide.
         DB::table('social_profiles')->insert(array_merge($raw, [
             'id' => (string) Str::uuid(),
             'socialable_type' => null,
@@ -132,8 +116,6 @@ function wp3SocialSchemaCase(): void
             'socialable_id' => null,
         ]));
 
-        // Package behavior stays intact on the new schema: a second canonical
-        // primary for the same scope demotes the first.
         $replacement = app(CreateSocialProfileAction::class)->execute($owner, [
             'platform' => 'facebook',
             'purpose' => 'general',

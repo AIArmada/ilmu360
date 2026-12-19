@@ -79,7 +79,6 @@ it('caches default majlis schedule page 1 and busts cleanly on occurrence mutati
 
     expect(Cache::get($cacheKey))->toBeArray();
 
-    // Mutate occurrence and verify RefreshOccurrenceDiscoveryAction busts cached page
     $secondEvent = Event::factory()->create([
         'title' => 'Newly Added Majlis',
         'status' => 'approved',
@@ -285,7 +284,6 @@ it('caches homepageSelection featured occurrences and busts on occurrence mutati
 
     expect(Cache::get("homepage_featured_occurrences:{$version}"))->toBeArray();
 
-    // Feature another occurrence and bust via RefreshOccurrenceDiscoveryAction
     $second = Event::factory()->create([
         'title' => 'Second Featured Majlis',
         'status' => 'approved',
@@ -362,7 +360,6 @@ it('preserves text query alongside geo coordinates across SearchController, Even
         'starts_at' => now()->addDays(2),
     ]);
 
-    // 1. SearchController
     $httpResponse = $this->getJson('/api/v1/search?search=Tafsir&lat=3.1390&lng=101.6869&radius_km=15')
         ->assertOk();
     $httpTitles = collect($httpResponse->json('data.events.items'))->pluck('title')->all();
@@ -370,7 +367,6 @@ it('preserves text query alongside geo coordinates across SearchController, Even
     expect($httpTitles)->toContain('Kuliah Tafsir Nearby')
         ->not->toContain('Kuliah Fiqh Nearby');
 
-    // 2. EventSavedSearchExecutor
     $user = User::factory()->create();
     $snapshot = new SavedSearchSnapshot(
         id: (string) Str::uuid(),
@@ -391,7 +387,6 @@ it('preserves text query alongside geo coordinates across SearchController, Even
     expect($savedSearchIds)->toContain((string) $matching->getKey())
         ->not->toContain((string) $otherNearby->getKey());
 
-    // 3. McpEventSearchService
     $mcpResult = app(McpEventSearchService::class)->search([
         'query' => 'Tafsir',
         'lat' => 3.1390,
@@ -443,7 +438,6 @@ it('executes zero EventCards::forIds hydration during PublicScheduleDiscoverySer
 });
 
 it('paginates timing_mode and prayer_time filters in SQL respecting occurrence-level overrides and Tarawih isolation', function (): void {
-    // Event 1: event-level Selepas Maghrib; Occurrence 1 inherits Maghrib, Occurrence 2 overrides with absolute mode
     $parentEvent = Event::factory()->create([
         'title' => 'Parent Prayer Programme',
         'status' => 'approved',
@@ -478,7 +472,6 @@ it('paginates timing_mode and prayer_time filters in SQL respecting occurrence-l
         'display_label' => '21:00',
     ]);
 
-    // Event 2: Tarawih (null anchor_code, label-only) vs Event 3: Isyak (anchor_code = isha)
     $tarawihEvent = Event::factory()->create([
         'title' => 'Tarawih SQL Event',
         'status' => 'approved',

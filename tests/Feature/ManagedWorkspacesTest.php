@@ -408,8 +408,6 @@ it('applies the public first-session timing rules to the advanced builder', func
         ->call('submit')
         ->assertHasErrors('form.end_time');
 
-    // 2027-03-19 is a Friday: zuhur is rejected and hidden in favor of
-    // the jumaat pair.
     $component
         ->set('form.event_date', '2027-03-19')
         ->set('form.prayer_time', 'selepas_zuhur')

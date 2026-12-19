@@ -104,7 +104,6 @@ it('keeps balances complete when award history paginates past the first page', f
     $member = User::factory()->create();
     $memberId = (string) $member->getKey();
 
-    // Sixteen awards all in family A; family B holds lots but no awards.
     for ($i = 0; $i < 16; $i++) {
         webMemberAward($programA, $versionA, $member);
     }

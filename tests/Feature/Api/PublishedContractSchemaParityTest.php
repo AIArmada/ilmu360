@@ -11,12 +11,6 @@ use App\Platform\ApiDocumentation\ApiDocumentationDocumentResolver;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
 
-/**
- * Couples the published OpenAPI schema to actual HTTP payloads for the
- * operations normalized by PublishedContractSchemasContributor. The document
- * snapshot prevents silent schema drift; the HTTP assertions prevent the
- * patcher from describing a payload the API no longer returns.
- */
 beforeEach(function (): void {
     Cache::flush();
     $this->published = json_decode(
@@ -56,9 +50,6 @@ function assertPublishedDataKeys(array $payload, array $response): void
 }
 
 /**
- * Check actual nested response values against the frozen contract's primitive
- * types, including nullable pagination fields. Generic payloads remain generic.
- *
  * @param  array<string, mixed>  $payload
  * @param  array<string, mixed>  $response
  * @param  list<string>  $path

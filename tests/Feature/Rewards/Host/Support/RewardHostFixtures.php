@@ -12,9 +12,6 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Committed share-evidence builders for host-integration tests.
- */
 final class RewardHostFixtures
 {
     public static function guestAffiliate(): Affiliate

@@ -10,9 +10,6 @@ use Livewire\Livewire;
 
 function createCascadeTestEvent(Venue $venue, string $title): Event
 {
-    // ends_at must be pinned alongside starts_at: the factory's random
-    // ends_at can otherwise land before the overridden start and fail
-    // occurrence sync intermittently (~3% per event).
     $startsAt = now()->addDays(2);
 
     return Event::factory()->for($venue)->create([

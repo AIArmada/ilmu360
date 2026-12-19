@@ -137,10 +137,6 @@ function mailAmbiguityDrain(RewardDigestSlot $slot): void
     ]));
     $notification->withCommunicationContext((string) $slot->communication_id, $byChannel);
 
-    // One job attempt through the real mail/attempt/communication
-    // boundary (pre-send flip, guarded channels, post-send record).
-    // Queue-level failure accounting stays out: tries remain, so a
-    // crash here models the attempt a worker would retry.
     Notification::sendNow($user, $notification, array_keys($byChannel));
 }
 
@@ -417,8 +413,6 @@ it("holds logic-class transport errors as UNKNOWN without auto-fail on {$mailLab
             $crashed = $exception->getMessage() === 'simulated logic failure inside transport: invalid recipient';
         }
 
-        // The exception class proves nothing about delivery: a
-        // logic-class error inside the send still holds UNKNOWN.
         expect($crashed)->toBeTrue()
             ->and(mailAmbiguityFileCount($observer))->toBe(0)
             ->and(mailAmbiguityMailCount())->toBe(0);
@@ -444,8 +438,6 @@ it("holds logic-class transport errors as UNKNOWN without auto-fail on {$mailLab
             ->and($held['cancelled'])->toBe(0)
             ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
 
-        // No acceptance was ever observed, so the only truthful
-        // resolution is failed with verified non-delivery evidence.
         $actorId = RewardLedgerFixtures::staffId();
 
         $resolved = app(ManagedNotificationDelivery::class)->resolveAmbiguousExternalDelivery(
@@ -631,9 +623,6 @@ it("holds post-send listener errors after acceptance as UNKNOWN on {$mailLabel}"
     $arrayInner = $previousTransport instanceof ArrayTransport ? $previousTransport : new ArrayTransport;
     $arrayInner->flush();
 
-    // A post-send callback that observes the accepted message and
-    // then throws an Error: acceptance already happened, so the
-    // error class must not become a failure guess.
     Event::listen(MessageSent::class, function () use ($observer): void {
         file_put_contents($observer, "sent\n", FILE_APPEND);
 
@@ -669,8 +658,6 @@ it("holds post-send listener errors after acceptance as UNKNOWN on {$mailLabel}"
             $crashed = $exception->getMessage() === 'simulated post-send listener error';
         }
 
-        // The message reached the transport (ArrayTransport holds
-        // it) before the listener threw: accepted but unrecorded.
         expect($crashed)->toBeTrue()
             ->and(mailAmbiguityMailCount())->toBe(1)
             ->and(mailAmbiguityFileCount($observer))->toBe(1);
@@ -709,7 +696,6 @@ it("holds post-send listener errors after acceptance as UNKNOWN on {$mailLabel}"
             ->and(mailAmbiguityMailCount())->toBe(1)
             ->and(mailAmbiguityFileCount($observer))->toBe(1);
 
-        // The throwing listener must not leak into later tests.
         Event::getFacadeRoot()->forget(MessageSent::class);
 
         mailAmbiguityDrain($slot->refresh());

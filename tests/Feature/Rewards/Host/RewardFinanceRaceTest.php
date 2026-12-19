@@ -113,9 +113,6 @@ function financeRaceWorkersExited(array $a, array $b): void
 }
 
 /**
- * Seeds an active points program, an enrolled member, and a fulfilled
- * 10-point award on the worker connection.
- *
  * @return array{0: mixed, 1: string, 2: RewardAward}
  */
 function financeRaceFulfilledAward(string $prefix, string $source): array
@@ -464,10 +461,6 @@ it('converges fulfill-vs-reversal without deadlock on real drivers', function ()
 
         financeRaceWorkersExited($fulfill, $clawback);
 
-        // Fulfill always captures; reversal either refuses the sending
-        // handoff (then proceeds coherently right after) or lands after
-        // the capture and opens the consumed-value dispute directly. Both
-        // take lots-before-movements, so no interleaving deadlocks.
         expect($fulfill['ok'] ?? false)->toBeTrue()
             ->and($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
 
@@ -478,8 +471,6 @@ it('converges fulfill-vs-reversal without deadlock on real drivers', function ()
         } else {
             expect($clawback['error'] ?? '')->toContain('unknown external status');
 
-            // Post-fulfillment reversal then proceeds coherently: nothing
-            // left to claw, the consumed value opens a dispute.
             $settlement = ClawBackAwardPointsAction::run(
                 (string) $award->getKey(), 'user', $staff, 'staff', 'race-reversal',
                 CarbonImmutable::parse('2026-06-18T00:00:00Z'),

@@ -178,7 +178,6 @@ it('renders benefit catalog and fraud stewardship tables', function (): void {
         ])
         ->assertHasNoActionErrors();
 
-    // Fraud stewardship requires both staff membership and stewardship.
     Livewire::actingAs($this->staff)
         ->test(ListRewardFraudCases::class)
         ->assertForbidden();

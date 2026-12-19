@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for RewardPayoutRaceTest. Executed only as a
-// subprocess by ShareMetricRaceHarness; returns immediately when merely
-// included, so test runners and autoloaders never execute it.
-
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Features\Entitlements\Actions\ReverseRewardFulfillmentAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
@@ -39,8 +35,6 @@ $mode = (string) ($options['mode'] ?? '');
 $readyDir = (string) ($options['ready-dir'] ?? '');
 $slot = (int) ($options['slot'] ?? 0);
 
-// Same guards as the WP1/WP2 harnesses: loopback isolated fixtures only,
-// worker-namespaced databases only.
 if (preg_match('/^share_rewards_test_[a-z0-9_]{1,43}$/', $database) !== 1) {
     $fail('Refusing a database outside the isolated worker namespace.');
 }
@@ -77,8 +71,6 @@ $workerConfig = RealDriverFixture::connectionConfig($database);
 config(['database.connections.smr_race_worker' => $workerConfig]);
 config(['database.default' => 'smr_race_worker']);
 config(['app.url' => (string) ($options['app-url'] ?? config('app.url'))]);
-// Shared file cache (NOT array): the payout send mutex must exclude
-// across the two worker processes, exactly as in production.
 config([
     'cache.default' => 'file',
     'queue.default' => 'sync',
@@ -86,9 +78,6 @@ config([
     'mail.default' => 'array',
 ]);
 DB::purge('smr_race_worker');
-
-// Subprocesses do not inherit the parent's container bindings: opt into
-// the native manual rail here, exactly as the parent setup does.
 
 OwnerContext::setForRequest(null);
 
@@ -100,10 +89,6 @@ try {
     $fail('Worker database fixture is not reachable: '.$exception->getMessage());
 }
 
-// Deterministic start barrier: both workers arrive before either acts,
-// so the two operations genuinely overlap. Bounded wait with an
-// explicit failure; the race proof itself is the asserted end state,
-// never timing.
 $peer = $slot === 0 ? 1 : 0;
 
 file_put_contents($readyDir.'/ready-'.$slot, (string) getmypid());
@@ -183,8 +168,6 @@ try {
         default => $fail('Unknown race operation.'),
     };
 } catch (InvalidArgumentException|LogicException $exception) {
-    // A clean refusal (lost race, wrong gate) is a REPORTED outcome, not
-    // a worker crash: the parent asserts exactly one winner.
     $report = ['outcome' => 'aborted', 'message' => $exception->getMessage()];
 } catch (Throwable $exception) {
     $fail('Race worker crashed: '.$exception::class.': '.$exception->getMessage());

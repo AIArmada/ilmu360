@@ -3,17 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-// Late-arrival real-driver proof: on the isolated PostgreSQL 19, an
-// older source delayed by a Signals outage is recovered from an
-// INDEPENDENT OS process through the real inbox worker. Normal
-// draining (here raced by two concurrent drain workers) must project
-// the late old event exactly once without a manual reset; replays
-// and duplicate recoveries must not duplicate. Timing is never
-// asserted — only the committed end state.
-//
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
-
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
@@ -180,7 +169,6 @@ function cslaLateArrivalCase(TestCase $testCase): void
 
         SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', CommittedShareSignalProducer::semanticKey((string) $old->getKey()))->sole()->update(['available_at' => CarbonImmutable::parse('2027-01-01T00:00:00Z')]);
 
-        // Newer share ingests while the old accepted receipt waits.
         $testCase->travelTo(CarbonImmutable::parse('2026-05-11T08:00:00Z'));
 
         try {
@@ -199,24 +187,17 @@ function cslaLateArrivalCase(TestCase $testCase): void
 
         expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
 
-        // Newer event drains first from this process, advancing the cursor.
         $reader = app(CommittedShareSignals::class);
 
         expect($reader->drain(25))->toBe(['processed' => 1, 'projected' => 1, 'failed' => 0])
             ->and(ShareCohortProjection::query()->count())->toBe(1);
 
-        // Ordered recovery: the old source is ingested late from an
-        // INDEPENDENT process after the cursor already advanced. The
-        // worker commits through the real producer API on its own
-        // connection; this process waits for that commit before draining.
         $report = cslaRecoverInWorkerProcess($database, (string) $old->getKey());
 
         expect($report['occurred_at'])->toBe('2026-05-10T08:00:00+00:00')
             ->and($report['idempotency_key'])->toBe('committed-share:'.$old->getKey())
             ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(2);
 
-        // Two concurrent drains race the late backlog: exactly-once
-        // projection, no stale overwrite, no duplicate.
         [$first, $second] = ShareMetricRaceHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -235,11 +216,8 @@ function cslaLateArrivalCase(TestCase $testCase): void
             ->where('reader_name', CommittedShareSignal::READER_NAME)
             ->firstOrFail();
 
-        expect((int) $cursor->processed_total)->toBe(2);
-
-        // Quiet drain is a verified no-op; duplicate recovery never duplicates.
-        expect(app(CommittedShareSignals::class)->drain(25))
-            ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
+        expect((int) $cursor->processed_total)->toBe(2)
+            ->and(app(CommittedShareSignals::class)->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
         $duplicate = cslaRecoverInWorkerProcess($database, (string) $old->getKey());
 
@@ -248,7 +226,6 @@ function cslaLateArrivalCase(TestCase $testCase): void
             ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])
             ->and(ShareCohortProjection::query()->count())->toBe(2);
 
-        // Operator replay re-reads the retained log without duplicating.
         app(CommittedShareSignals::class)->resetCursor();
 
         expect(app(CommittedShareSignals::class)->drain(25))

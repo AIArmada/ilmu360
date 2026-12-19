@@ -140,7 +140,7 @@ describe('Event Show Page Going Feature', function () {
 
         $this->get(route('events.show', $event))
             ->assertOk()
-            ->assertSee(__('Akan Hadir')); // Button always visible, redirects guests to login
+            ->assertSee(__('Akan Hadir'));
     });
 
     it('does not show a duplicate event link on public event pages', function () {
@@ -163,8 +163,6 @@ describe('Event Show Page Going Feature', function () {
             'visibility' => 'public',
             'published_at' => now()->subWeek(),
             'starts_at' => now()->subDay(),
-            // Pin a past end: the definition lottery draws future absolute
-            // ends 30% of the time, which legitimately reads as happening now.
             'ends_at' => now()->subDay()->addHour(),
         ]);
 
@@ -280,7 +278,6 @@ describe('Event Show Page Going Feature', function () {
             'starts_at' => now()->addDay(),
         ]);
 
-        // Pre-attach the user
         $user->respond($event, 'going');
 
         $this->actingAs($user);
@@ -361,9 +358,8 @@ describe('Event Show Page Going Feature', function () {
 
         $this->get(route('events.show', $event))
             ->assertOk()
-            ->assertSee(__('Akan Hadir')); // Button always visible regardless of auth
+            ->assertSee(__('Akan Hadir'));
 
-        // Verify the going count is persisted correctly
         expect(withGlobalOwnerContext(fn (): int => app(UpdateEngagementCountersAction::class)->countResponses($event, 'going')))->toBe(5);
     });
 });
@@ -555,8 +551,6 @@ it('renders every public occurrence and session with hierarchical cover media', 
 
     $response = $this->get(route('events.show', $event));
 
-    // The event URL is a listing once there is more than one date, so it
-    // carries one row per date and no session detail.
     $response->assertOk()
         ->assertSee('data-testid="event-occurrence-'.$firstOccurrence->id.'"', false)
         ->assertSee('data-testid="event-occurrence-'.$secondOccurrence->id.'"', false)
@@ -566,8 +560,6 @@ it('renders every public occurrence and session with hierarchical cover media', 
         ->assertDontSee('Majlis lain yang berkaitan')
         ->assertDontSee('data-testid="event-session-'.$firstSession->id.'"', false);
 
-    // Session-level media belongs to the date page, where each node resolves
-    // its own image and falls back upward to the date and then the event.
     $this->get(route('events.occurrence', [
         $event,
         PublicScheduleSlug::occurrence(slug: (string) $firstOccurrence->slug, title: $firstOccurrence->title, id: (string) $firstOccurrence->getKey()),
@@ -931,8 +923,6 @@ describe('Event Show Page Location & Contact Info', function () {
 
         $reference = Reference::factory()->create([
             'title' => 'Al-Hikam',
-            // The hero block keys on the book reference; the factory draws
-            // the type at random, so pin it for a deterministic render.
             'type' => ReferenceType::Book->value,
         ]);
 
@@ -942,8 +932,6 @@ describe('Event Show Page Location & Contact Info', function () {
             'published_at' => now()->subDay(),
             'starts_at' => now()->addDay(),
             'default_venue_id' => $venue->id,
-            // Online events (25% of the factory draw) hide the location
-            // chip, so pin a physical format for the ordering assertion.
             'delivery_mode' => EventFormat::InPerson,
         ]);
 
@@ -1078,12 +1066,10 @@ describe('Event Show Page Location & Contact Info', function () {
         $response = $this->get(route('events.show', $event));
         $response->assertOk();
 
-        // Should show line1 of the address
         if (filled($address?->line1)) {
             $response->assertSee($address->line1);
         }
 
-        // Should show postcode if present
         if (filled($address?->postcode)) {
             $response->assertSee($address->postcode);
         }

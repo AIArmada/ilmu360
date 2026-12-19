@@ -132,9 +132,6 @@ it('warms shared zone months with the canonical country timezone, ignoring stale
         'ummahapi.com/*' => Http::response(refreshUmmahMonthPayload()),
     ]);
 
-    // A stale queued payload (or older dispatcher) carrying a requester
-    // timezone must not poison the shared month: the job derives the
-    // canonical country timezone itself, matching preview/prefetch.
     new RefreshPrayerTimes('zone-month', [
         'zone' => 'WLY01',
         'year_month' => '2026-10',
@@ -147,7 +144,6 @@ it('warms shared zone months with the canonical country timezone, ignoring stale
 
     $days = app(PrayerTimesCache::class)->getMonthly('WLY01', '2026-10', 'MY');
 
-    // Fixture maghrib 19:01+08:00 lands 11:01Z — no requester-tz shift.
     expect($days['2026-10-15']?->timeFor('maghrib')?->format('Y-m-d H:i'))->toBe('2026-10-15 11:01');
 });
 
@@ -211,8 +207,6 @@ it('drops both refresh kinds without throwing when the prayer store is down', fu
         'timezone' => 'Asia/Jakarta',
     ]);
 
-    // Lock acquisition itself throws on a dead store; the handle catch
-    // degrades instead of propagating onto request termination.
     expect(fn () => $zoneMonth->handle(app(PrayerProviderRegistry::class), app(PrayerTimesCache::class)))->not->toThrow(Throwable::class)
         ->and(fn () => $daily->handle(app(PrayerProviderRegistry::class), app(PrayerTimesCache::class)))->not->toThrow(Throwable::class);
 
@@ -228,8 +222,6 @@ it('fills a partial primary month from the secondary without clobbering primary 
     new RefreshPrayerTimes('zone-month', ['zone' => 'WLY01', 'year_month' => '2026-10', 'country' => 'MY'])
         ->handle(app(PrayerProviderRegistry::class), app(PrayerTimesCache::class));
 
-    // Mirror carries day 15 only; Ummah carries 14+15. The overlap keeps
-    // the primary source while the gap fills from the secondary.
     $days = app(PrayerTimesCache::class)->getMonthly('WLY01', '2026-10', 'MY');
 
     expect($days['2026-10-15']?->source)->toBe('jakim:v2/WLY01')
@@ -243,14 +235,12 @@ it('preserves complete stale coverage when the refresh is partial', function () 
     ]);
     $cache = app(PrayerTimesCache::class);
 
-    // Complete stale month whose fresh layer expired.
     $cache->putMonthly('WLY01', '2026-10', prayerCompleteMonth('2026-10'), 'MY');
     $cache->forget($cache->monthlyKey('WLY01', '2026-10', 'MY'));
 
     new RefreshPrayerTimes('zone-month', ['zone' => 'WLY01', 'year_month' => '2026-10', 'country' => 'MY'])
         ->handle(app(PrayerProviderRegistry::class), $cache);
 
-    // The single-day fresh fetch merges; no stale day is wiped.
     $stale = $cache->getStaleMonthly('WLY01', '2026-10', 'MY');
 
     expect($stale)->toHaveCount(31)
@@ -266,8 +256,6 @@ it('keeps primary coverage across complementary partial refreshes', function () 
     $jakim14 = refreshV2Payload();
     $day14 = array_merge($jakim14['prayers'][0], ['day' => 14]);
 
-    // Genuine day-14 epochs: absolute stamps must land on the row's own
-    // prayer day, so a relabeled row shifts its clocks by a full day.
     foreach (['imsak', 'fajr', 'syuruk', 'dhuha', 'dhuhr', 'asr', 'maghrib', 'isha'] as $field) {
         $day14[$field] -= 86400;
     }
@@ -275,11 +263,9 @@ it('keeps primary coverage across complementary partial refreshes', function () 
     $jakim14['prayers'] = [$day14];
 
     Http::fake([
-        // Run 1: mirror carries day 15 only; run 2: day 14 only.
         'api.waktusolat.app/*' => Http::sequence()
             ->push(refreshV2Payload())
             ->push($jakim14),
-        // Run 1: secondary down; run 2: secondary carries both days.
         'ummahapi.com/*' => Http::sequence()
             ->push([], 500)
             ->push(refreshUmmahMonthPayload()),
@@ -291,7 +277,6 @@ it('keeps primary coverage across complementary partial refreshes', function () 
     new RefreshPrayerTimes('zone-month', ['zone' => 'WLY01', 'year_month' => '2026-10', 'country' => 'MY'])
         ->handle(app(PrayerProviderRegistry::class), $cache);
 
-    // The secondary overlap must not replace retained primary day 15.
     $days = $cache->getMonthly('WLY01', '2026-10', 'MY');
 
     expect($days['2026-10-15']?->source)->toBe('jakim:v2/WLY01')
@@ -303,8 +288,6 @@ it('dispatches both jobs for real with a failing default cache store', function 
     config([
         'cache.stores.failing-default-store' => ['driver' => 'failing-default-store'],
         'cache.default' => 'failing-default-store',
-        // Prayer owns its store end to end: pinned healthy while the
-        // default store is down.
         'prayer.cache.store' => 'array',
         'queue.default' => 'sync',
     ]);
@@ -321,7 +304,6 @@ it('dispatches both jobs for real with a failing default cache store', function 
     RefreshPrayerTimes::dispatch('zone-month', ['zone' => 'WLY01', 'year_month' => '2026-10', 'country' => 'MY']);
     ResolveGpsZone::dispatch(3.139, 101.6869);
 
-    // Both jobs executed against the healthy prayer store.
     $cache = app(PrayerTimesCache::class);
 
     expect($cache->hasNegative($cache->monthlyKey('WLY01', '2026-10', 'MY')))->toBeTrue()
@@ -385,13 +367,11 @@ it('discards a deferred daily refresh whose calculation settings drifted', funct
     $cache = app(PrayerTimesCache::class);
     $aladhan = app(AladhanPrayerProvider::class);
 
-    // Dispatch-time cell under method 3.
     $dispatchQuery = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, null, 'Shafi');
     $cell = $cache->dailyCell($dispatchQuery, $aladhan);
 
     expect($cell)->toBe('ID:Asia/Jakarta:aladhan:3:Shafi:-6.20:106.80');
 
-    // Settings change before the worker runs.
     config(['prayer.methods.default.aladhan' => 4]);
 
     Http::fake(['api.aladhan.com/*' => Http::response([
@@ -423,13 +403,10 @@ it('discards a deferred daily refresh whose calculation settings drifted', funct
         'madhab' => 'Shafi',
     ])->handle(app(PrayerProviderRegistry::class), $cache);
 
-    // Discarded before any fetch: the method-3 key holds no method-4
-    // result a rollback or older worker could serve.
     Http::assertNothingSent();
 
     expect($cache->getDaily('aladhan', $cell, '2026-10-15'))->toBeNull();
 
-    // Restored config still resolves nothing from that key.
     config(['prayer.methods.default.aladhan' => 3]);
 
     expect(app(ResolvePrayerAnchorAction::class)->handle($dispatchQuery, PrayerReference::Maghrib, false))->toBeNull();
@@ -470,8 +447,6 @@ it('lets later warmers run when GPS retry dispatch fails', function () {
     $dispatchQuery = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, null, 'Shafi');
     $cell = $cache->dailyCell($dispatchQuery, app(AladhanPrayerProvider::class));
 
-    // GPS first (as the submit path schedules it), warmer second — both
-    // real after-response callbacks, throwing retry transport.
     Bus::dispatchAfterResponse(new ResolveGpsZone(3.139, 101.6869));
     Bus::dispatchAfterResponse(new RefreshPrayerTimes('daily', [
         'provider' => 'aladhan',
@@ -485,8 +460,6 @@ it('lets later warmers run when GPS retry dispatch fails', function () {
         'madhab' => 'Shafi',
     ]));
 
-    // Real termination loop: the failed retry dispatch must not cancel
-    // the warmer queued behind it.
     app()->terminate();
 
     expect($cache->getDaily('aladhan', $cell, '2026-10-15')?->source)->toBe('aladhan:3/Shafi');
@@ -521,8 +494,6 @@ it('lets later warmers run when GPS returns a malformed zone', function () {
     $dispatchQuery = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, null, 'Shafi');
     $cell = $cache->dailyCell($dispatchQuery, app(AladhanPrayerProvider::class));
 
-    // GPS first (as the submit path schedules it), warmer second — both
-    // real after-response callbacks, array-valued zone response.
     Bus::dispatchAfterResponse(new ResolveGpsZone(3.139, 101.6869));
     Bus::dispatchAfterResponse(new RefreshPrayerTimes('daily', [
         'provider' => 'aladhan',
@@ -536,8 +507,6 @@ it('lets later warmers run when GPS returns a malformed zone', function () {
         'madhab' => 'Shafi',
     ]));
 
-    // Real termination loop: the malformed zone must be contained, not
-    // escape as an exception that cancels the warmer queued behind it.
     app()->terminate();
 
     expect($cache->getDaily('aladhan', $cell, '2026-10-15')?->source)->toBe('aladhan:3/Shafi');
@@ -546,7 +515,6 @@ it('lets later warmers run when GPS returns a malformed zone', function () {
         fn (array $pair): bool => str_contains($pair[0]->url(), '/zones/')
     );
 
-    // Deterministic stop: no retry storm on a malformed success payload.
     expect($gpsCalls)->toHaveCount(1);
 
     Log::shouldHaveReceived('warning', ['GPS zone lookup returned a malformed zone.', Mockery::any()]);

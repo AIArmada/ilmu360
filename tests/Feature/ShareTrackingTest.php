@@ -92,10 +92,6 @@ function shareLandingCookie(TestCase $testCase, User $sharer, string $url, ?stri
         ->assertOk()
         ->json();
 
-    // WP3 cutover: the emitted share URL is a branded short redirect, so
-    // the harness traverses the mandated 302 hop (same as
-    // wp1LandingCookie). Every assertion below still reads the
-    // destination landing exactly as before.
     $landingResponse = $testCase->followingRedirects()->get($payload['url']);
     $cookie = $landingResponse->getCookie(config('share-tracking.cookie.name'));
 
@@ -190,8 +186,6 @@ test('multi-level commission payouts stay off while members can create share lin
 
     $response->assertOk();
 
-    // WP3 cutover: the emitted share URL is a branded short redirect;
-    // the share token crosses the mandated 302 hop, never the payload.
     $sharedUrl = (string) $response->json('url');
 
     expect($sharedUrl)->toStartWith(url('/k/'));
@@ -349,11 +343,6 @@ test('deleting share tracking detaches links-managed rows only for that sharer',
 
     $this->assertDatabaseMissing($deletedLink->getTable(), ['id' => $deletedLink->id]);
 
-    // WP3 cutover (accepted Wp3ShortLinkTest contract): the deleted
-    // sharer's managed row survives as a scrubbed minimal public
-    // redirect with its subject repointed at the nil UUID, so the
-    // short URL keeps opening with zero credit and no private identity.
-    // Its clicks survive on the detached row, unlinked from the user.
     $this->assertDatabaseHas($tracked->getTable(), [
         'id' => $tracked->id,
         'name' => 'Detached link redirect',
@@ -433,8 +422,6 @@ test('share payload includes a tracking token for authenticated and anonymous sh
         ->assertOk()
         ->json();
 
-    // WP3 cutover: the emitted URLs are branded short redirects; the
-    // share token and origin cross the mandated 302 hop.
     $authenticatedHop = (string) $this->get((string) data_get($authenticatedPayload, 'url'))->assertRedirect()->headers->get('Location');
 
     parse_str((string) parse_url($authenticatedHop, PHP_URL_QUERY), $shareQuery);
@@ -470,7 +457,6 @@ test('share payload resolves reference slugs without UUID casting errors', funct
         ->assertJsonPath('tracking_token', fn (mixed $token): bool => is_string($token) && $token !== '')
         ->json();
 
-    // WP3 cutover: branded short redirect; the share token crosses the hop.
     $referenceUrl = (string) data_get($referencePayload, 'url');
 
     expect($referenceUrl)->toStartWith(url('/k/'));
@@ -557,7 +543,6 @@ test('api share payload exposes origin-aware mobile and native share data', func
     parse_str((string) parse_url((string) data_get($iosPayload, 'channel_urls.copy_link'), PHP_URL_QUERY), $copyLinkQuery);
     parse_str((string) parse_url((string) data_get($iosPayload, 'channel_urls.native_share'), PHP_URL_QUERY), $nativeShareQuery);
 
-    // WP3 cutover: origin crosses the short-redirect hop, not the payload.
     $iosHop = (string) $this->get((string) data_get($iosPayload, 'url'))->assertRedirect()->headers->get('Location');
     $copyLinkHop = (string) $this->get((string) data_get($iosPayload, 'channel_urls.copy_link'))->assertRedirect()->headers->get('Location');
     $ipadHop = (string) $this->get((string) data_get($ipadOsPayload, 'url'))->assertRedirect()->headers->get('Location');
@@ -639,8 +624,6 @@ test('landing attributions preserve copy and native share channels', function (s
         ->assertOk()
         ->json();
 
-    // The emitted share URL is a branded redirect without its own query
-    // string; recipient-side parameters join with the correct separator.
     $landingUrl = $payload['url'].(str_contains($payload['url'], '?') ? '&' : '?').http_build_query([
         (string) config('share-tracking.provider_query_parameter', 'channel') => $provider,
     ]);
@@ -696,8 +679,6 @@ test('share redirects record outbound shares for guest callers', function () {
 
     $location = (string) $response->headers->get('Location');
 
-    // WP3 cutover: the provider intent carries the short URL; the share
-    // token crosses the short-redirect hop.
     $sharedUrl = shareExtractSharedUrlFromWhatsAppRedirect($response);
     $hopTarget = (string) $this->get($sharedUrl)->assertRedirect()->headers->get('Location');
 
@@ -845,9 +826,6 @@ test('new signups are attributed after a shared landing', function () {
     $request->cookies->set(config('share-tracking.cookie.name'), $cookie?->getValue());
     app()->instance('request', $request);
 
-    // Canonical subject fields only: the frozen visitor_key must keep
-    // matching the landing cookie, or the accepted browser-winner check
-    // (selection + visitor_key + landing type) honestly refuses credit.
     AffiliateAttribution::query()->latest('first_seen_at')->firstOrFail()->forceFill([
         'subject_type' => 'event',
         'subject_key' => 'event:canonical-signup-subject',
@@ -912,8 +890,6 @@ test('event registrations are attributed after a shared landing', function () {
 
     expect($cookie)->not->toBeNull();
 
-    // The registrant is a guest: drop the sharer session so this request
-    // is not misattributed as authenticated self-referral credit.
     auth()->forgetGuards();
 
     $response = $this

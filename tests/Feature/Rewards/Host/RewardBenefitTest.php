@@ -137,7 +137,6 @@ it('redeems, fulfills, and consumes a point-funded benefit exactly', function ()
         ->and(RewardBenefitStockLedger::balances($item->refresh()))
         ->toBe(['capacity' => 5, 'reserved' => 2, 'consumed' => 0, 'available' => 3]);
 
-    // Replay returns the stored grant; over-redemption refuses atomically.
     $replay = RedeemRewardBenefitAction::run(
         'user', $memberId, $program->family_key, $item, 2, 'red-001', 'manual',
         'user', $memberId, 'member', null, CarbonImmutable::parse('2026-06-15T00:00:00Z'),
@@ -213,7 +212,6 @@ it('revokes an unused issued grant and refuses revocation after use', function (
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    // Manual revocation needs a recorded recall first.
     expect(fn () => RevokeRewardBenefitGrantAction::run(
         (string) $issued->getKey(), 'user', $operator, 'staff', 'recall', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'recall_reference');
@@ -282,12 +280,10 @@ it('issues coupons on fulfillment and consumes only on canonical usage', functio
     );
 
     expect($issued->status)->toBe(RewardBenefitGrantStatus::Issued)
-        ->and($issued->external_ref)->toStartWith('RB-');
-
-    // Issuance is not use: consumption refuses without canonical usage.
-    expect(fn () => ConsumeRewardBenefitAction::run(
-        (string) $issued->getKey(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'No canonical usage exists');
+        ->and($issued->external_ref)->toStartWith('RB-')
+        ->and(fn () => ConsumeRewardBenefitAction::run(
+            (string) $issued->getKey(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'No canonical usage exists');
 
     $usage = RecordVoucherUsage::run(
         (string) $issued->external_ref,
@@ -310,7 +306,6 @@ it('fulfills a direct-entitlement benefit award through the catalog', function (
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram('ben-direct', RewardProgramMode::Benefit);
     [$staff] = benefitStaff();
 
-    // Benefit programs activate only with catalog coverage.
     expect(fn () => TransitionRewardProgramStatusAction::run(
         TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready),
         RewardProgramStatus::Active,
@@ -423,8 +418,6 @@ it('reverses a confirmed cash payout through recovery and settles the budget', f
         (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
     );
 
-    // Submitted-but-unpaid is never presented as received: fulfillment
-    // refuses until the manual leg confirms, then stamps paid-only.
     expect(fn () => $transition->handle(
         (string) $approved->getKey(), RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'paid-pending-confirm',
         null, null, CarbonImmutable::parse('2026-06-18T01:00:00Z'),
@@ -450,12 +443,10 @@ it('reverses a confirmed cash payout through recovery and settles the budget', f
     $recovery = RewardRecovery::query()->whereKey($outcome['recovery_ids'][0])->firstOrFail();
 
     expect($recovery->status)->toBe(RewardRecoveryStatus::Open)
-        ->and($recovery->amount_minor)->toBe(500);
-
-    // Settlement without proof refuses; confirmed recovery replenishes.
-    expect(fn () => SettleRewardRecoveryAction::run(
-        (string) $recovery->getKey(), [], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
-    ))->toThrow(InvalidArgumentException::class, 'recovery_proof');
+        ->and($recovery->amount_minor)->toBe(500)
+        ->and(fn () => SettleRewardRecoveryAction::run(
+            (string) $recovery->getKey(), [], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
+        ))->toThrow(InvalidArgumentException::class, 'recovery_proof');
 
     $settled = SettleRewardRecoveryAction::run(
         (string) $recovery->getKey(), ['recovery_proof' => 'BANK-RETURN-1'], 'user', $staff, 'staff',

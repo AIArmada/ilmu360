@@ -3,16 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-// R1 real-driver proof: actual ingestion races (duplicate outcomes,
-// concurrent shares, concurrent A-B landings) on the isolated
-// cohort authority asserting exact end states on each driver. If the
-// receipt-first freeze, the outbound-share commit, the frozen
-// visitor_key union, or the per-driver cohort window math were wrong,
-// these tests fail. Timing is never asserted.
-//
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
-
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
@@ -30,7 +20,6 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Assert;
 use Tests\Feature\ShareTracking\ShareMetricRaceHarness;
 use Tests\TestCase;
@@ -59,9 +48,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
 
         Assert::assertIsString($landingCookie);
 
-        // Race 1: two workers record the SAME outbound share token at
-        // once. Shares are committed facts, not idempotent intents: both
-        // commit, and the reader counts both.
         ShareMetricRaceHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -75,12 +61,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
             ],
         ]);
 
-        // Race 2: two workers record the SAME outcome business key with
-        // the same landing cookie. Exactly one attributed decision
-        // freezes; the replay follows the winner. Signup-typed: its
-        // source record (users) exists in the minimal worker schema on
-        // every driver, so the real reward-evaluation listener runs
-        // unmodified instead of being faked away.
         $businessKey = ShareOutcomeBusinessKey::signup((string) $actor->getKey());
 
         ShareMetricRaceHarness::runRace([
@@ -95,11 +75,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
             ],
         ]);
 
-        // Race 3: the same browser lands on the same link with two new
-        // channels at once. Both frozen landing rows commit (channel
-        // switches reuse the deduped visit window by design); the mutable
-        // selection resolves to exactly one winner, and the historical
-        // browser union stays one.
         ShareMetricRaceHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -112,8 +87,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
             ],
         ]);
 
-        // Claimed guest history (parent leg): a pre-claim guest share on
-        // this member's future claim joins the member scope.
         $guest = ShareMetricRaceHarness::guestPayload($pageUrl);
         $guestRequest = Request::create($pageUrl, 'POST');
         $guestRequest->request->set(
@@ -126,8 +99,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
         app(GuestShareClaims::class)->claim((string) $member->getKey(), $member->getMorphClass(), (string) $guest['guest_claim_capability'], true,
         );
 
-        // Window the raced facts into the mature signup window. Rows were
-        // written by real ingestion; only the clock is controlled.
         $factString = $factAt->format('Y-m-d H:i:s');
         AffiliateTouchpoint::query()->update(['touched_at' => $factString]);
         AffiliateConversion::query()->update(['occurred_at' => $factString, 'approved_at' => $factString]);
@@ -145,9 +116,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
             $member,
         );
 
-        // 2 raced member shares + 1 claimed guest share; 1 raced outcome;
-        // 1 browser across 3 landings (setup + 2 raced channel switches)
-        // and 1 visit (channel switches reuse the deduped visit window).
         expect($summary['status'])->toBe('active')
             ->and($summary['totals']['recorded_shares'])->toBe(3)
             ->and($summary['totals']['recorded_visits'])->toBe(1)
@@ -160,10 +128,6 @@ function smrIngestionRaceCase(TestCase $testCase): void
         $cohorts = (new ShareCohortAuthority)->summarize(CarbonImmutable::now('UTC'), 12);
         $week = collect($cohorts['cohorts'])->firstWhere('cohort_week', $signupAt->startOfWeek()->toDateString());
 
-        // The raced first-shares count the member once; the raced outcome
-        // is their accepted participation. No signup conversion exists
-        // for this member, so they stay outside the attributed sample:
-        // the funnel never invents a signup stage.
         expect($cohorts['status'])->toBe('active')
             ->and($week)->not->toBeNull()
             ->and($week['mature'])->toBeTrue()
@@ -198,7 +162,6 @@ function smrCohortBoundaryRaceCase(TestCase $testCase): void
             'created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z'),
         ]);
 
-        // Attributed signup evidence through the real recordSignup path.
         $founderLink = ShareMetricRaceHarness::link($founder, $pageUrl);
         $signupCookie = ShareMetricRaceHarness::landing($pageUrl.'?share='.$founderLink->custom_slug);
         $signupRequest = Request::create($pageUrl, 'GET');
@@ -208,8 +171,6 @@ function smrCohortBoundaryRaceCase(TestCase $testCase): void
         $link = ShareMetricRaceHarness::link($member, $pageUrl);
         $landingCookie = ShareMetricRaceHarness::landing($pageUrl.'?share='.$link->custom_slug);
 
-        // Two workers race the member's first shares at the 30-day edge.
-        // Both commit; the cohort counts the member once.
         ShareMetricRaceHarness::runRace([
             'database' => $database,
             'app_url' => (string) config('app.url'),
@@ -223,10 +184,6 @@ function smrCohortBoundaryRaceCase(TestCase $testCase): void
             ],
         ]);
 
-        // Two workers race the same downstream outcome at the edge.
-        // Exactly one conversion commits. Signup-typed so the source
-        // record resolves inside the minimal worker schema on every
-        // driver (see Race 2 above).
         $edgeActor = User::factory()->create(['email' => 'smr-edge-actor2@example.test']);
         $businessKey = ShareOutcomeBusinessKey::signup((string) $edgeActor->getKey());
 
@@ -242,7 +199,6 @@ function smrCohortBoundaryRaceCase(TestCase $testCase): void
             ],
         ]);
 
-        // Pin the raced facts exactly at signup+30d: inside the window.
         $edgeString = $edgeAt->format('Y-m-d H:i:s');
         $memberAffiliateIds = Affiliate::query()
             ->where('owner_type', $member->getMorphClass())
@@ -255,8 +211,6 @@ function smrCohortBoundaryRaceCase(TestCase $testCase): void
             ->where('idempotency_key', hash('sha256', $businessKey))
             ->update(['occurred_at' => $edgeString, 'approved_at' => $edgeString]);
 
-        // A second member whose only participation carries CONFIRMED
-        // fraud: excluded from participations, listed under fraud.
         $fraudMember = User::factory()->create([
             'email' => 'smr-fraud@example.test',
             'created_at' => CarbonImmutable::parse('2026-05-12T11:00:00Z'),
@@ -307,7 +261,6 @@ function smrCohortBoundaryRaceCase(TestCase $testCase): void
             ->and($week['fraud_excluded'])->toBe(1)
             ->and($week['reversed_excluded'])->toBe(0);
 
-        // Metric reader on the same driver: edge facts inside the window.
         $summary = (new ShareMetricReader)->summarize(
             'UTC',
             CarbonImmutable::parse('2026-05-01'),

@@ -48,11 +48,6 @@ function deliveryCommittedShare(object $testCase, User $user, CarbonImmutable $a
 }
 
 it('summarizes share metrics with viewer-local bounds and freshness', function () {
-    // Canonical R1 contract coverage lives in ShareMetricReaderTest /
-    // ShareCohortAuthorityTest (real ingestion, hand ledger, A-B-A,
-    // claimed guest, categories, viewer-local boundary, 30-day edges).
-    // This pins the delivery-surface shape: status, canonical version,
-    // scope, and privacy (no actor ids).
     config(['share-tracking.reporting.reporting_start' => '2026-05-01']);
 
     $sharer = User::factory()->create();
@@ -83,10 +78,6 @@ it('summarizes share metrics with viewer-local bounds and freshness', function (
 });
 
 it('drains committed-share signals to projections through the operations command', function () {
-    // Canonical producer/reader proof lives in CommittedShareSignalsTest
-    // (real package ingest, semantic keys, dispatcher isolation, outage
-    // survival). This pins the delivery/operations surface: the scheduled
-    // drain command projecting the durable log exactly once.
     config(['share-tracking.reporting.reporting_start' => '2026-05-01']);
 
     $touchpoint = deliveryCommittedShare($this, User::factory()->create(), CarbonImmutable::parse('2026-05-10T08:00:00Z'));
@@ -100,10 +91,8 @@ it('drains committed-share signals to projections through the operations command
         ->firstOrFail();
 
     expect($projection->outcome)->toBe('committed_share')
-        ->and($projection->stage)->toBe(ShareCohortProjection::STAGE_OBSERVED);
-
-    // A quiet drain is a verified no-op: nothing double-applies.
-    expect(Artisan::call('signals:drain-committed-shares'))->toBe(0)
+        ->and($projection->stage)->toBe(ShareCohortProjection::STAGE_OBSERVED)
+        ->and(Artisan::call('signals:drain-committed-shares'))->toBe(0)
         ->and(Artisan::output())->toContain('Signals processed: 0; projected 0; failed 0.')
         ->and(ShareCohortProjection::query()->count())->toBe(1);
 });
@@ -116,8 +105,6 @@ it('resumes interrupted drains and skips poison signals through the operations c
     deliveryCommittedShare($this, $sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
     deliveryCommittedShare($this, $sharer, CarbonImmutable::parse('2026-05-11T08:00:00Z'));
 
-    // Partial drain, as if the process died after one event; the next
-    // scheduled run resumes exactly after the durable cursor.
     expect(Artisan::call('signals:drain-committed-shares', ['--batch' => 1]))->toBe(0)
         ->and(Artisan::output())->toContain('Signals processed: 1; projected 1; failed 0.')
         ->and(ShareCohortProjection::query()->count())->toBe(1);
@@ -133,21 +120,15 @@ it('resumes interrupted drains and skips poison signals through the operations c
         'properties' => [],
     ], true);
 
-    // Poison is skipped loudly without wedging the pipeline; the
-    // command reports failure for operational alerting while the retained log keeps the evidence.
     expect(Artisan::call('signals:drain-committed-shares'))->toBe(1)
         ->and(Artisan::output())->toContain('Signals processed: 2; projected 1; failed 1.')
         ->and(ShareCohortProjection::query()->count())->toBe(2)
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3);
-
-    expect(Artisan::call('signals:drain-committed-shares'))->toBe(0)
+        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3)
+        ->and(Artisan::call('signals:drain-committed-shares'))->toBe(0)
         ->and(Artisan::output())->toContain('Signals processed: 0; projected 0; failed 0.');
 });
 
 it('reports cohorts with fixed maturity, pending unknowns, and fraud separation', function () {
-    // Canonical funnel coverage (per-signup windows, edges, fraud vs
-    // reversal) lives in ShareCohortAuthorityTest with real ingestion.
-    // This pins delivery-surface maturity/pending behavior.
     config(['share-tracking.reporting.reporting_start' => '2026-01-01']);
 
     $oldWeekStart = CarbonImmutable::now('UTC')->startOfWeek()->subWeeks(8);
@@ -194,15 +175,12 @@ it('plans one digest slot per recipient day and dispatches after recheck', funct
     expect($slot->status)->toBe(RewardDigestSlot::STATUS_PLANNED)
         ->and($slot->plan_key)->toBe('gratitude:'.$user->getKey().':'.$slot->local_day);
 
-    // Own-slot-aware: planning again merges into the stored slot, so
-    // the single daily send covers every planned section.
     $replay = PlanRewardGratitudeDigestAction::run('user', (string) $user->getKey(), ['awards', 'badges']);
 
     expect((string) $replay->getKey())->toBe((string) $slot->getKey())
         ->and($replay->categories)->toBe(['awards', 'badges'])
         ->and(array_keys($replay->payload['sections'] ?? []))->toBe(['awards', 'badges']);
 
-    // Nothing to thank: an empty window cancels instead of sending.
     $outcome = DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinute());
 
     expect($outcome['cancelled'])->toBe(1)

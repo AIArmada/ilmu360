@@ -73,7 +73,6 @@ it('does not repeat identical locality and state names in short labels', functio
 });
 
 it('leads with the mukim when no locality assignment exists', function (): void {
-    // Live 4511 shape: district + mukim subdivision, no postal_locality.
     $address = hierarchyTestAddress([
         'line1' => 'Pt Hj Ibrahim, Bagan Mukim 2',
         'city' => 'Bandar Penggaram',

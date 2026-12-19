@@ -135,8 +135,6 @@ it('serializes monthly merges under the per-scope merge lock', function () {
     $keys = ['jakim', 'ummah'];
     $cache->putMonthly('WLY01', '2026-10', ['2026-10-15' => prayerCacheDto('2026-10-15')], 'MY', $keys);
 
-    // Hold the merge lock: a concurrent secondary write must skip, never
-    // clobber the stored primary day with its older snapshot.
     $store = Cache::store(config('prayer.cache.store'))->getStore();
     $lock = $store->lock('prayer:lock:zone-merge:MY:WLY01:2026-10', 10);
 
@@ -152,7 +150,6 @@ it('serializes monthly merges under the per-scope merge lock', function () {
     expect(array_keys($days ?? []))->toBe(['2026-10-15'])
         ->and($days['2026-10-15']?->source)->toBe('jakim:v2/WLY01');
 
-    // Released: the complementary secondary day merges, primary intact.
     $lock->release();
     $cache->putMonthly('WLY01', '2026-10', [
         '2026-10-14' => prayerWithCalcFingerprint(prayerCacheDto('2026-10-14', 'ummah:malaysia/Shafi')),
@@ -171,13 +168,10 @@ it('prunes monthly days computed under superseded calculation settings', functio
         '2026-10-15' => prayerCacheDto('2026-10-15', 'jakim:v2/WLY01'),
     ], 'MY');
 
-    // Control: under matching settings the whole mixed month serves.
     expect($cache->getMonthly('WLY01', '2026-10', 'MY'))->toHaveCount(2);
 
     config(['prayer.methods.MY.madhab' => 'Hanafi']);
 
-    // Only the obsolete Ummah day prunes; the setting-free JAKIM day and
-    // the stale layer behave identically.
     $fresh = $cache->getMonthly('WLY01', '2026-10', 'MY');
     $stale = $cache->getStaleMonthly('WLY01', '2026-10', 'MY');
 
@@ -200,7 +194,6 @@ it('reads a fully obsolete month as a gap that refresh can heal', function () {
 it('rejects cached rows whose instants fall off the prayer day', function () {
     $cache = app(PrayerTimesCache::class);
 
-    // A pre-validation row: date D, maghrib instant on D-1 local.
     $base = prayerCacheDto('2026-10-15');
     $times = $base->timesUtc;
     $times['maghrib'] = CarbonImmutable::parse('2026-10-14 11:02:00', 'UTC');
@@ -219,8 +212,6 @@ it('rejects cached rows whose instants fall off the prayer day', function () {
     ], 'MY');
     $cache->putDaily('ummah', 'cell-1', '2026-10-15', $poisoned);
 
-    // Wrong-day rows degrade to misses on every layer; the valid
-    // sibling day still serves.
     $fresh = $cache->getMonthly('WLY01', '2026-10', 'MY');
     $stale = $cache->getStaleMonthly('WLY01', '2026-10', 'MY');
 
@@ -236,11 +227,9 @@ it('misses calculated monthly rows after representative coordinates change', fun
 
     $cache->putMonthly('WLY01', '2026-10', app(UmmahPrayerProvider::class)->monthlyPrayers(canonicalWly01Query()), 'MY');
 
-    // Control: the warmed month serves on both layers.
     expect($cache->getMonthly('WLY01', '2026-10', 'MY'))->toHaveCount(2)
         ->and($cache->getStaleMonthly('WLY01', '2026-10', 'MY'))->toHaveCount(2);
 
-    // Only the representative coordinates change: settings untouched.
     config(['prayer_zones.zone_coords.WLY01' => ['lat' => 1.5, 'lng' => 100.5]]);
 
     expect($cache->getMonthly('WLY01', '2026-10', 'MY'))->toBeNull()
@@ -270,7 +259,6 @@ it('keeps authoritative mirror rows across coordinate and timezone edits', funct
     config(['prayer_zones.zone_coords.WLY01' => ['lat' => 1.5, 'lng' => 100.5]]);
     config(['prayer.country_timezones.MY' => 'UTC']);
 
-    // Authority data, not calculated: calc inputs cannot obsolete it.
     expect($cache->getMonthly('WLY01', '2026-10', 'MY'))->toHaveCount(1)
         ->and($cache->getStaleMonthly('WLY01', '2026-10', 'MY'))->toHaveCount(1);
 });
@@ -278,7 +266,6 @@ it('keeps authoritative mirror rows across coordinate and timezone edits', funct
 it('rejects cached rows filed under the wrong serving date', function () {
     $cache = app(PrayerTimesCache::class);
 
-    // Internally consistent row, but filed under a neighboring key.
     $cache->putMonthly('WLY01', '2026-10', ['2026-10-15' => prayerCacheDto('2026-10-16')], 'MY');
     $cache->putDaily('ummah', 'cell-1', '2026-10-15', prayerCacheDto('2026-10-16'));
 
@@ -296,7 +283,6 @@ it('heals poisoned primary rows through lower-priority refresh data', function (
     $cache = app(PrayerTimesCache::class);
     $keys = ['jakim', 'ummah'];
 
-    // Poisoned JAKIM row: maghrib instant off the prayer day.
     $base = prayerCacheDto('2026-10-15');
     $times = $base->timesUtc;
     $times['maghrib'] = CarbonImmutable::parse('2026-10-14 11:02:00', 'UTC');
@@ -311,20 +297,16 @@ it('heals poisoned primary rows through lower-priority refresh data', function (
 
     $cache->putMonthly('WLY01', '2026-10', ['2026-10-15' => $poisoned], 'MY', $keys);
 
-    // Control: readers reject the poisoned row on both layers.
     expect($cache->getMonthly('WLY01', '2026-10', 'MY'))->toBeNull()
         ->and($cache->getStaleMonthly('WLY01', '2026-10', 'MY'))->toBeNull();
 
-    // JAKIM unavailable; valid Ummah refresh arrives for the same day.
     $cache->putMonthly('WLY01', '2026-10', [
         '2026-10-15' => prayerWithCalcFingerprint(prayerCacheDto('2026-10-15', 'ummah:malaysia/Shafi')),
     ], 'MY', $keys);
 
-    // Both layers heal to the valid fallback row.
     expect($cache->getMonthly('WLY01', '2026-10', 'MY')['2026-10-15']?->source)->toBe('ummah:malaysia/Shafi')
         ->and($cache->getStaleMonthly('WLY01', '2026-10', 'MY')['2026-10-15']?->source)->toBe('ummah:malaysia/Shafi');
 
-    // Preview and submission agree on the healed row without live HTTP.
     app(JakimZoneResolver::class)->rememberZone(3.1390, 101.6869, 'WLY01');
 
     $anchor = app(ResolvePrayerAnchorAction::class)->handle(
@@ -347,8 +329,6 @@ it('heals poisoned primary rows through lower-priority refresh data', function (
 it('rejects cached rows whose same-day isha precedes maghrib', function () {
     $cache = app(PrayerTimesCache::class);
 
-    // Same-day stamp, but the previous night's anchor: isha 00:30
-    // against maghrib 19:02 local.
     $base = prayerCacheDto('2026-10-15');
     $times = $base->timesUtc;
     $times['isha'] = CarbonImmutable::parse('2026-10-14 16:30:00', 'UTC');

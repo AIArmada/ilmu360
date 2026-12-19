@@ -25,7 +25,6 @@ function internationalDonationInstitution(string $iso2 = 'ID', string $name = 'I
 {
     $country = ensureTestAddressCountry($iso2, $name);
 
-    // Install the bootstrap country catalog so bank validation resolves.
     seedDonationBankCatalogForTests();
 
     if ($currencyCode !== '') {

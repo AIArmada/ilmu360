@@ -3,11 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
-// Permanent race worker for Wp3RealDriverRaceTest. Executed only as a
-// standalone OS process (`php Wp3RaceWorker.php --database=... ...`); returns
-// immediately when merely included, so test runners and autoloaders never
-// execute it.
-
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
@@ -80,10 +75,7 @@ $workerConfig = RealDriverFixture::connectionConfig($database);
 
 config(['database.connections.wp3_race_worker' => $workerConfig]);
 config(['database.default' => 'wp3_race_worker']);
-// Same URL base as the parent test process so canonical destinations match.
 config(['app.url' => (string) ($options['app-url'] ?? config('app.url'))]);
-// The worker is a bare console process outside phpunit.xml: pin the same
-// non-persistent testing stores so no stray table is ever required.
 config([
     'cache.default' => 'array',
     'queue.default' => 'sync',
@@ -92,9 +84,6 @@ config([
 ]);
 DB::purge('wp3_race_worker');
 
-// Mirror the Pest bootstrap: the worker is a bare console process, and
-// owner-scoped production paths (including the user-deletion snapshot)
-// require an explicit global context, exactly as in tests.
 OwnerContext::setForRequest(null);
 
 try {
@@ -105,11 +94,6 @@ try {
     $fail('Worker database fixture is not reachable: '.$exception->getMessage());
 }
 
-// Deterministic start barrier: both workers arrive before either calls
-// the service, so the two requests genuinely overlap. Bounded wait with
-// an explicit failure; the race proof itself is the asserted end state,
-// never timing. Solo workers skip the peer barrier: the parent
-// orchestrates the forced overlap instead.
 $solo = ($payload['solo'] ?? false) === true;
 
 if (! $solo) {
@@ -143,9 +127,6 @@ try {
         'claim_solo' => (static function () use ($payload, $readyDir): array {
             $claimant = User::query()->whereKey((string) ($payload['user_id'] ?? ''))->firstOrFail();
 
-            // Forced claim-vs-creation overlap: the parent holds the user
-            // (or profile) lock while this worker attempts the real claim,
-            // so the attempt structurally blocks until the parent commits.
             file_put_contents($readyDir.'/attempting-0', (string) microtime(true));
 
             $attemptedAt = microtime(true);
@@ -165,9 +146,6 @@ try {
         'slug' => (static function () use ($payload): array {
             $sharer = User::query()->whereKey((string) ($payload['user_id'] ?? ''))->firstOrFail();
 
-            // Current source, current migrations: concurrent creation for
-            // the same owner and destination must converge on one link
-            // and one managed short URL, never a duplicate row.
             $link = app(AffiliatesShareTrackingService::class)->createOrReuseLink(
                 $sharer,
                 (string) ($payload['url'] ?? ''),
@@ -175,10 +153,6 @@ try {
                 'web'
             );
 
-            // createOrReuseLink returns a ShareTrackingLinkData DTO whose id
-            // is the affiliate link id; the public token lives on the
-            // converged AffiliateLink row and is re-read from the same
-            // worker database both racers share.
             $token = AffiliateLink::query()->whereKey($link->id)->value('custom_slug');
 
             return [
@@ -189,9 +163,6 @@ try {
         'slug_solo' => (static function () use ($payload, $readyDir): array {
             $sharer = User::query()->whereKey((string) ($payload['user_id'] ?? ''))->firstOrFail();
 
-            // Forced overlap: the parent holds the affiliate lock while
-            // this worker attempts the same creation, so the lookup must
-            // block and then reuse the parent's committed row.
             file_put_contents($readyDir.'/attempting-0', (string) microtime(true));
 
             $attemptedAt = microtime(true);
@@ -218,8 +189,6 @@ try {
             $request = Request::create((string) ($payload['url'] ?? ''), 'GET');
             $request->headers->set('X-Guest-Credential', (string) ($payload['credential'] ?? ''));
 
-            // Forced guest overlap: same protocol as the member leg, over
-            // the anonymous credential transport.
             file_put_contents($readyDir.'/attempting-0', (string) microtime(true));
 
             $attemptedAt = microtime(true);
@@ -247,12 +216,6 @@ try {
         'delete_solo' => (static function () use ($payload, $readyDir): array {
             $victim = User::query()->whereKey((string) ($payload['user_id'] ?? ''))->firstOrFail();
 
-            // Forced claim-vs-delete overlap through the REAL production
-            // model entry point: snapshot, deletion-hook cleanup, and
-            // physical removal run exactly as production runs them. The
-            // parent holds the user lock while this worker attempts the
-            // deletion, so the attempt structurally blocks until the
-            // parent commits.
             file_put_contents($readyDir.'/attempting-0', (string) microtime(true));
 
             $attemptedAt = microtime(true);

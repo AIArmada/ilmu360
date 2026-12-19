@@ -63,9 +63,6 @@ it('synchronizes repeater person linking while keeping guest contact requirement
             return true;
         })
         ->assertFormFieldExists('submitter_phone', function (PhoneInput $field): bool {
-            // PhoneInput extends the base Field, which has no
-            // extraAlpineAttributes support; the conditional
-            // required() closure below remains the enforcement.
             expect($field->isLive())->toBeFalse()
                 ->and($field->getInitialCountry())->toBe('MY')
                 ->and($field->getDisplayNumberFormat())->toBe(PhoneInputNumberType::INTERNATIONAL->value)

@@ -18,11 +18,6 @@ use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
-/**
- * Point every addressing consumer at renamed package tables. Any code
- * still reading the obsolete `addressing.tables.*` keys or hardcoded
- * table names fails loudly instead of silently reading the defaults.
- */
 function configureCanonicalAddressingTablesForRegression(): void
 {
     $tables = [

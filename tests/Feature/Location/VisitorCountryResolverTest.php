@@ -70,7 +70,6 @@ it('ignores a malformed or forged country header', function (string $code): void
     $resolved = app(VisitorCountryResolver::class)->resolveWithSource($request);
 
     expect($resolved['country_code'])->toBe('MY')
-        // A country that does not exist must not be allowed through.
         ->and($resolved['country_id'])->toBe(testMalaysiaCountryId());
 })->with(['ZZZZ', '1', 'MYX', '<script>', '']);
 
@@ -78,7 +77,7 @@ it('falls back when the header country is not seeded', function (): void {
     ensureTestMalaysiaCountry();
 
     $request = Request::create('/majlis');
-    $request->headers->set('CF-IPCountry', 'AQ'); // Antarctica, not in the countries table
+    $request->headers->set('CF-IPCountry', 'AQ');
 
     $resolved = app(VisitorCountryResolver::class)->resolveWithSource($request);
 
@@ -167,7 +166,6 @@ it('keeps an explicitly chosen country instead of the visitor default', function
         ->test(Index::class)
         ->assertSet('country_id', (string) $singapore->getKey());
 
-    // An explicit URL value must win over the inferred default.
     $this->withHeaders(['CF-IPCountry' => 'SG'])
         ->get('/majlis?country_id='.testMalaysiaCountryId())
         ->assertOk();
@@ -176,8 +174,6 @@ it('keeps an explicitly chosen country instead of the visitor default', function
 it('does not count the automatic country scope as an active filter', function (): void {
     ensureTestMalaysiaCountry();
 
-    // "Negara" is the country select's label and always renders; the active
-    // filter chip renders as "Negara: <name>" and must not appear.
     Livewire\Livewire::test(Index::class)
         ->assertSet('country_id', testMalaysiaCountryId())
         ->assertDontSee(__('Negara').': Malaysia');

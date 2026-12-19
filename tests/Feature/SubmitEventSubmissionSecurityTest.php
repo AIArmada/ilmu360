@@ -94,7 +94,6 @@ it('rejects a revoked membership on a subsequent submit request', function () {
         ->test(Create::class)
         ->assertHasNoErrors();
 
-    // Membership is revoked after the form was rendered.
     $institution->members()->detach($user->id);
 
     setSubmitEventFormState(

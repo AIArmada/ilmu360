@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-// Rw2a/Rw2b seams: the scalar MemberEnrollment Api, its feature enrollment
-// binding, the published-version and account seams, root controller/page
-// delegation, explicit-vs-published version resolution, the web-vs-API signal
-// asymmetry, and the removed root enrollment action.
-
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentAcceptance;

@@ -103,8 +103,6 @@ it('counts committed outbound shares, never downstream outcomes', function (): v
     smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
     smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'whatsapp');
 
-    // A true outbound share with no downstream outcome still counts, and
-    // downstream outcomes never inflate the share count.
     $cookie = smrLandingCookie($this, (string) $payload['url']);
     Carbon::setTestNow(CarbonImmutable::parse('2026-05-11T08:00:00Z'));
     $actor = User::factory()->create();
@@ -147,22 +145,17 @@ it('preserves historical browser counts across A-B-A landings and channel switch
 
     Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T08:00:00Z'));
 
-    // Browser lands via link A, then link B, then link A again: the
-    // frozen history grows (3 landings) while the browser union stays 1.
     $cookie = smrLandingCookie($this, (string) $first['url'], 'whatsapp');
     $readAfterA = (new ShareMetricReader)->summarize('UTC', CarbonImmutable::parse('2026-05-01'), CarbonImmutable::parse('2026-05-31'), $this->sharer);
 
     $cookie = smrLandingCookie($this, (string) $second['url'], 'telegram', $cookie);
     $readAfterB = (new ShareMetricReader)->summarize('UTC', CarbonImmutable::parse('2026-05-01'), CarbonImmutable::parse('2026-05-31'), $this->sharer);
 
-    // Past the 5-minute visit dedupe: the return to A records again.
     Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T08:06:00Z'));
     $cookie = smrLandingCookie($this, (string) $first['url'], 'whatsapp', $cookie);
     Carbon::setTestNow();
     $readAfterABA = (new ShareMetricReader)->summarize('UTC', CarbonImmutable::parse('2026-05-01'), CarbonImmutable::parse('2026-05-31'), $this->sharer);
 
-    // Channel switch on the same link: a new frozen landing row, while
-    // the mutable current_attribution_id moves underneath the readers.
     $cookie = smrLandingCookie($this, (string) $first['url'], 'copy_link', $cookie);
     $readAfterSwitch = (new ShareMetricReader)->summarize('UTC', CarbonImmutable::parse('2026-05-01'), CarbonImmutable::parse('2026-05-31'), $this->sharer);
 
@@ -178,7 +171,6 @@ it('preserves historical browser counts across A-B-A landings and channel switch
 it('buckets days in the viewer timezone, not UTC', function (): void {
     $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
 
-    // 2026-05-10 16:30 UTC == 2026-05-11 00:30 Asia/Kuala_Lumpur.
     Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T16:30:00Z'));
     smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
     Carbon::setTestNow();
@@ -233,8 +225,6 @@ it('splits outcomes into valid, unknown, reversed, rejected, and unattributed ca
     $rejected = $make();
     $rejected->forceFill(['status' => 'rejected', 'rejected_at' => $at])->save();
 
-    // Unattributed: a real outcome with no landing winner freezes a
-    // receipt with no conversion and no owner.
     $lonely = User::factory()->create();
     smrRecordOutcome(
         ShareOutcomeType::EventCheckin,
@@ -266,8 +256,6 @@ it('splits outcomes into valid, unknown, reversed, rejected, and unattributed ca
         $this->sharer,
     );
 
-    // Unattributed receipts belong to no sharer: the member scope says
-    // so with null instead of inventing a zero-or-share.
     expect($member['by_category']['unattributed_observed'])->toBeNull()
         ->and($member['by_category']['valid'])->toBe(3);
 });

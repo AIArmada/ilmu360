@@ -106,18 +106,12 @@ it('keeps media files when a rolled-back transaction restores the media row', fu
     $institution = Institution::factory()->create(['name' => 'Deferred Removal Institution']);
     $media = $institution->addMedia(fakeGeneratedImageUpload('deferred.png', 800, 800))->toMediaCollection('logo');
     $path = $media->getPathRelativeToRoot();
+    expect(fn () => DB::transaction(function () use ($media): void {
+        $media->delete();
 
-    try {
-        DB::transaction(function () use ($media): void {
-            $media->delete();
-
-            throw new RuntimeException('Rollback after media delete.');
-        });
-    } catch (RuntimeException) {
-        // Expected: the transaction rolls back and restores the media row.
-    }
-
-    expect(Storage::disk($media->disk)->exists($path))->toBeTrue()
+        throw new RuntimeException('Rollback after media delete.');
+    }))->toThrow(RuntimeException::class)
+        ->and(Storage::disk($media->disk)->exists($path))->toBeTrue()
         ->and(Media::query()->whereKey($media->getKey())->exists())->toBeTrue();
 });
 

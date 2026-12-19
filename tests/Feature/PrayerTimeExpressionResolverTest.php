@@ -166,7 +166,6 @@ it('round-trips every offset case through stored relation and magnitude', functi
 
         $resolved = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-        // Fixture maghrib anchor 11:02Z on D, plus the signed offset.
         $expectedInstant = CarbonImmutable::parse('2026-10-15 11:02:00', 'UTC')->addMinutes($expected->minutes());
 
         expect($resolved?->setTimezone('UTC')->format('Y-m-d H:i:s'))->toBe($expectedInstant->format('Y-m-d H:i:s'));
@@ -233,8 +232,6 @@ it('re-resolves rolled provenance-bearing event expressions on the original pray
         'state' => 'Wilayah Persekutuan',
     ]);
 
-    // Late-night event rolled past midnight: the stored start sits on D+1
-    // in MYT while the prayer anchor belongs to D.
     $event = Event::factory()->create([
         'institution_id' => $institution->getKey(),
         'status' => 'approved',
@@ -262,8 +259,6 @@ it('re-resolves rolled provenance-bearing event expressions on the original pray
 
     $resolved = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-    // Fixture maghrib anchor 19:02 MYT on D + 30 min => 11:32Z on D:
-    // re-resolution anchors on the prayer day, not the rolled start day.
     expect($resolved?->setTimezone('UTC')->format('Y-m-d H:i:s'))->toBe('2026-10-15 11:32:00');
 });
 
@@ -334,7 +329,6 @@ it('re-resolves session expressions on the session prayer day instead of the par
 
     $resolved = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-    // The session anchor belongs to the session day, not the parent day.
     expect($resolved?->setTimezone('UTC')->format('Y-m-d H:i:s'))->toBe('2026-10-17 11:32:00');
 });
 
@@ -369,8 +363,6 @@ it('keeps the persisted instant when providers are disabled', function () {
 
     $resolved = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-    // Disabled providers skip provider re-resolution even with usable
-    // provenance; the persisted instant stands.
     expect($resolved?->setTimezone('UTC')->format('Y-m-d H:i:s'))->toBe('2026-10-15 11:32:00');
 });
 
@@ -394,10 +386,6 @@ it('re-resolves no-GPS addresses through the persisted resolver coordinates', fu
     expect($location['latitude'])->toBeNull()
         ->and($location['longitude'])->toBeNull();
 
-    // Whatever the resolver returns for this coordinate-less address,
-    // warm exactly that coordinate cell — submission reads it, and
-    // re-resolution must read it too instead of the no-coords cell.
-    // The zone month itself stays cold: the mirror is down for it.
     $registry = app(PrayerProviderRegistry::class);
     $resolved = $registry->zoneResolverFor('MY')->resolve(
         $location['latitude'], $location['longitude'], $location['stateCode'], $location['districtCandidates'],
@@ -454,8 +442,6 @@ it('re-resolves no-GPS addresses through the persisted resolver coordinates', fu
 
     $resolvedStart = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-    // Same anchor + same +5 offset as submission: the scoped UTC instant
-    // round-trips exactly, with no live HTTP fallback.
     expect($resolvedStart?->toIso8601String())->toBe($submitted['starts_at']);
     Http::assertNothingSent();
 });
@@ -520,7 +506,6 @@ it('borrows the venue owner address when re-resolving unpinned session expressio
         'sort_order' => 0,
     ]);
 
-    // Unpinned provenance: no coordinates or targets.
     $expression = EventTimeExpression::factory()->create([
         'event_id' => $event->getKey(),
         'event_session_id' => $session->getKey(),
@@ -540,8 +525,6 @@ it('borrows the venue owner address when re-resolving unpinned session expressio
 
     $resolved = app(PrayerTimeExpressionResolver::class)->resolve($expression->toData());
 
-    // The owner's KL address resolves the session-day anchor — the same
-    // approximation submission used — instead of the persisted instant.
     expect($resolved?->setTimezone('UTC')->format('Y-m-d H:i:s'))->toBe('2026-10-17 11:32:00');
     Http::assertNothingSent();
 });
@@ -562,8 +545,6 @@ it('re-resolves online sessions through the persisted organizer targets', functi
         'longitude' => 106.8,
     ]);
 
-    // The parent stays in KL on another day: the session must resolve in
-    // its own organizer scope, never inherit the parent's.
     $parentInstitution = Institution::factory()->create(['status' => 'verified']);
     syncPrimaryAddressForTest($parentInstitution, [
         'country_id' => (string) ensureTestMalaysiaCountry()->getKey(),
@@ -594,8 +575,6 @@ it('re-resolves online sessions through the persisted organizer targets', functi
         'delivery_mode' => 'online',
         'sort_order' => 1,
     ]);
-
-    // Online sessions persist no locations.
 
     $methods = app(PrayerProviderRegistry::class)->methodsFor('ID');
     $probe = new PrayerQuery('ID', '2026-10-18', 'Asia/Jakarta', -6.2, 106.8, null, $methods['ummah'], $methods['madhab']);
@@ -683,9 +662,6 @@ it('re-resolves with the persisted country when the current address country chan
         'resolved_at' => now(),
     ]);
 
-    // The organizer address is later corrected to Indonesia: the pinned
-    // submission identity (MY + WLY01 + KL coords) must still win over
-    // the current address country.
     $indonesia = ensureTestAddressCountry(iso2: 'ID', name: 'Indonesia', iso3: 'IDN', timezones: ['Asia/Jakarta'], phoneCode: '62');
     $address->update(['country_id' => $indonesia->getKey(), 'country_code' => 'ID']);
 
@@ -719,9 +695,6 @@ it('keeps the persisted instant when provenance lacks a coherent country', funct
         'timezone' => 'Asia/Kuala_Lumpur',
     ]);
 
-    // Old-shape provenance: no country, so no coherent original identity
-    // can be reconstructed — the persisted instant stands even though
-    // the warm cell would resolve 11:32.
     $expression = EventTimeExpression::factory()->create([
         'event_id' => $event->getKey(),
         'time_mode' => 'prayer_time',
