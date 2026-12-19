@@ -26,6 +26,7 @@ class EventEscalationNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
+        // Escalation alerts stay mail-only; submitter in-app alerts use Communications transport.
         return ['mail'];
     }
 

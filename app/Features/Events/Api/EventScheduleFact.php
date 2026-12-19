@@ -6,6 +6,7 @@ namespace App\Features\Events\Api;
 
 use Carbon\CarbonImmutable;
 
+/** Immutable schedule data needed by Discovery before page models are hydrated. */
 final readonly class EventScheduleFact
 {
     /**

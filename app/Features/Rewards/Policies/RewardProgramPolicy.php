@@ -9,6 +9,14 @@ use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use App\Shared\Auth\AccountActor;
 
+/**
+ * Program authorization: staff manage, members read active/enrolled.
+ *
+ * - Staff (`super_admin`, `admin`) see and manage every program.
+ * - Members see active programs plus any program they are enrolled in
+ *   (paused history stays readable for accrued obligations).
+ * - Guests see nothing: the catalog is a member surface.
+ */
 class RewardProgramPolicy
 {
     public function viewAny(?AccountActor $user): bool

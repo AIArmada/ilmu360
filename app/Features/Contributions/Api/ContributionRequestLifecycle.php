@@ -49,6 +49,8 @@ interface ContributionRequestLifecycle
     public function cancel(string $requestId, string $proposerId): void;
 
     /**
+     * Delete requests one row at a time and return the deleted count.
+     *
      * @param  list<string>  $requestIds
      */
     public function delete(array $requestIds): int;

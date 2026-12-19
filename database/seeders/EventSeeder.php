@@ -87,7 +87,7 @@ class EventSeeder extends Seeder
             }
 
             $count = 0;
-            $limit = 50;
+            $limit = 50; // We already have ~50 from seedIlmu360Schedule
 
             foreach ($institutions as $institution) {
                 if ($count >= $limit) {
@@ -102,6 +102,9 @@ class EventSeeder extends Seeder
                     'default_venue_id' => null,
                 ]);
 
+                // Ensure seeded events follow location invariant:
+                // - online: no physical location
+                // - non-online: institution XOR venue
                 /** @var Event $event */
                 foreach ($events as $event) {
                     if ($event->delivery_mode === EventFormat::Online->value) {
@@ -133,6 +136,7 @@ class EventSeeder extends Seeder
                     $this->seedKeyPeopleForEvent($event, $personIds);
                 }
 
+                // If a series exists in the system, attach events via pivot table.
                 if ($randomSeriesId) {
                     $order = 1;
                     /** @var Event $event */
@@ -155,9 +159,11 @@ class EventSeeder extends Seeder
                     }
                 }
 
+                // Prepare bulk key-person data
                 $personKeyPeople = [];
 
                 foreach ($events as $event) {
+                    // Randomly select 1-3 persons
                     if ($personIds !== []) {
                         $numPersons = min(random_int(1, 3), count($personIds));
                         $selectedPersons = (array) array_rand(array_flip($personIds), $numPersons);
@@ -183,6 +189,7 @@ class EventSeeder extends Seeder
                     }
                 }
 
+                // Bulk insert person key people
                 if ($personKeyPeople !== []) {
                     DB::table('event_involvements')->insert($personKeyPeople);
                 }
@@ -367,6 +374,7 @@ class EventSeeder extends Seeder
                 $descriptionParts[] = $note;
             }
 
+            // Determine timing mode
             $timingMode = TimingMode::Absolute->value;
             $prayerReference = null;
             $prayerOffset = null;
@@ -381,7 +389,7 @@ class EventSeeder extends Seeder
             } elseif (str_contains($slotLower, 'isyak') || str_contains($slotLower, 'isya')) {
                 $timingMode = TimingMode::PrayerRelative->value;
                 $prayerReference = PrayerReference::Isha->value;
-                $prayerOffset = PrayerOffset::After15->value;
+                $prayerOffset = PrayerOffset::After15->value; // Usually Isyak lectures start a bit later
                 $prayerDisplayText = '15 minit selepas Isyak';
             } elseif (str_contains($slotLower, 'subuh')) {
                 $timingMode = TimingMode::PrayerRelative->value;
@@ -408,6 +416,7 @@ class EventSeeder extends Seeder
                 'ends_at' => $endsAt,
                 'schedule_kind' => ScheduleKind::CustomChain->value,
                 'timezone' => 'Asia/Kuala_Lumpur',
+                // 'language' has been removed; genre/audience use event categories and age groups.
                 'gender' => EventGenderRestriction::All,
                 'age_group' => [EventAgeGroup::AllAges->value],
                 'children_allowed' => true,
@@ -547,6 +556,9 @@ class EventSeeder extends Seeder
             unset($this->schedulePersonIds[$personName]);
         }
 
+        // SpeakerSeeder is the sole source of seeded persons: never create a
+        // Person here. Unresolvable names seed as personless events with the
+        // institution assigned as organizer.
         return Person::query()->where('name', $personName)->first();
     }
 

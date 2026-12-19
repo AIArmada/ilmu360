@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery\Api\Data;
 
+/**
+ * Immutable page of public event-search results.
+ *
+ * The page carries the already-serialized event cards plus the pagination
+ * metadata from the underlying Typesense/database pipeline, so callers never
+ * receive mutable Eloquent models or paginators across the feature boundary.
+ */
 final readonly class EventSearchPage
 {
     /**

@@ -10,6 +10,9 @@ use Illuminate\Http\UploadedFile;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 
+/**
+ * Synchronize person media collections from admin payloads.
+ */
 final readonly class SyncPersonMediaAction
 {
     public function __construct(

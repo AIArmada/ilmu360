@@ -14,6 +14,9 @@ use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
+/**
+ * Transition a persisted donation channel and record lifecycle timestamps.
+ */
 final readonly class TransitionDonationChannelStatusAction
 {
     public function handle(DonationChannel $channel, DonationChannelStatus $status, ?string $verifierId = null): DonationChannel

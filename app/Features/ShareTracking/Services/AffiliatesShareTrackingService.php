@@ -102,6 +102,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 {
     private const int SHARE_TOKEN_LENGTH = 16;
 
+    /**
+     * Issued identity secrets are package-generated 64-char lowercase hex
+     * strings; only their SHA-256 verifiers are stored.
+     */
     private const string IDENTITY_SECRET_PATTERN = '/^[0-9a-f]{64}$/';
 
     public function __construct(
@@ -686,6 +690,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
                 return $this->mapOutcome($conversion);
             });
+            // Concurrent same-key inserts deadlock on gap locks under
+            // InnoDB; the retry replays the committed winner decision.
         }, 3);
 
         $this->dispatchReferralQualification($type, $businessKey);
@@ -824,6 +830,11 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
+     * Record an outcome inheriting frozen source provenance, never the
+     * current browser cookie. Used for registration-linked attendance
+     * (self or staff-assisted), including attendance later than 30 days.
+     * Current link disablement cannot erase accrued provenance.
+     *
      * @param  array<string, mixed>  $metadata
      */
     public function recordInheritedOutcome(
@@ -1064,6 +1075,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
                 return $this->mapOutcome($conversion);
             });
+            // Concurrent same-key inserts deadlock on gap locks under
+            // InnoDB; the retry replays the committed winner decision.
         }, 3);
 
         if (! $replayRejected) {
@@ -1075,6 +1088,18 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
+     * Record an outcome inheriting the frozen paid-checkout intent decision,
+     * never the current browser cookie or a late token. Used for
+     * order-driven registrations created after payment confirmation: the
+     * persisted attribution id was captured once on the authoritative
+     * server-created checkout session before the external payment handoff.
+     *
+     * Unknown persisted refs fail closed to explicitly unattributed, and
+     * source-linked policy (proven self-credit) plus real fraud/accounting
+     * stay enforced at freeze time. Capture-time eligibility (link enabled,
+     * TTL) is not rechecked: accrued provenance survives later link
+     * disablement, like registration inheritance.
+     *
      * @param  array<string, mixed>  $metadata
      */
     public function recordCheckoutInheritedOutcome(
@@ -1256,6 +1281,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
                 return $this->mapOutcome($conversion);
             });
+            // Concurrent same-key inserts deadlock on gap locks under
+            // InnoDB; the retry replays the committed winner decision.
         }, 3);
     }
 
@@ -1271,6 +1298,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         $user = $this->resolveActorUser($user);
 
         OwnerContext::withOwner($user, fn () => DB::transaction(function () use ($user): void {
+            // Claimant-scoped revocation runs first and unconditionally:
+            // claims detach and their source identities disarm even when
+            // the member profile is already gone. Serialized on the user
+            // row — the same first lock the claim action takes — so a
+            // racing claim either commits before (and is revoked here) or
+            // observes the deletion honestly.
             User::query()->whereKey($user->getKey())->lockForUpdate()->first();
             $this->revokeGuestClaimsForClaimant($user);
             $this->disarmClaimedGuestSources($user);
@@ -1281,6 +1314,11 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 return;
             }
 
+            // Financial obligations are determined BEFORE any destructive
+            // write. Monetary conversions (paid/reversed/payout-linked or
+            // nonzero money/held counters, including signed reversal legs)
+            // are never deleted by tracking cleanup, and the source facts
+            // they reference stay as reward evidence.
             $affiliate = Affiliate::query()->forOwner($user, includeGlobal: false)->whereKey($affiliate->getKey())->lockForUpdate()->firstOrFail();
             if (! ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())) {
                 throw new LogicException('Share profile changed during account cleanup.');
@@ -1294,6 +1332,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
             $this->revokeActivityCredentials->handle($affiliate->lifecycleReference());
 
+            // Non-monetary conversions only; preserved rows keep their ids,
+            // values and payout links untouched.
             $this->removeNonfinancialConversions->handle($affiliate->lifecycleReference());
 
             if ($referencedAttributionIds !== []) {
@@ -1327,6 +1367,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     public function findAffiliateForUser(User $user): ?Affiliate
     {
+        // Marker plus owner association. An unmarked commercial profile is
+        // never adopted, and code/name/description prefixes are never read.
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
         $affiliate = Affiliate::query()
@@ -1341,6 +1383,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             : null;
     }
 
+    /**
+     * Canonical member affiliate for a guest-claim recipient.
+     *
+     * Always distinct from the guest source profile (owner-bound member
+     * vs ownerless guest). Throws when the existing profile is suspended
+     * or an identity conflict cannot resolve, so the claim fails honestly
+     * instead of adopting a foreign profile.
+     */
     public function ensureClaimRecipientAffiliate(User $claimant): Affiliate
     {
         return OwnerContext::withOwner($claimant, fn (): Affiliate => $this->ensureAffiliateForUser($claimant));
@@ -1352,6 +1402,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         $input = (string) config('share-tracking.claim_capability.input', 'guest_claim_capability');
         $cookie = (string) config('share-tracking.claim_cookie.name', 'i360_guest_claim');
 
+        // Private transports only: dedicated header, encrypted cookie, or an
+        // explicitly validated non-cacheable POST body field. GET query input
+        // is never read, so secrets in shared URLs can never prove ownership.
         $candidates = [
             $request->headers->get($header),
             $request->cookies->get($cookie),
@@ -1370,12 +1423,28 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         return null;
     }
 
+    /**
+     * Whether the current browser can be offered an explicit guest claim.
+     *
+     * True only when the browser presents a usable claim capability for an
+     * unclaimed guest profile. Read-only: prompting never writes, and the
+     * claim itself still needs authenticated explicit consent.
+     */
     public function claimPromptAvailable(User $user, Request $request): bool
     {
         return $this->claimPageState($user, $request)['state'] === 'available';
     }
 
     /**
+     * Explicit claim surface state for an authenticated user and browser.
+     *
+     * Available only with a usable presented capability for an unclaimed
+     * guest profile. Claimed-by-you replays the claimant's own success;
+     * every other history (claimed by someone else, revoked, expired, or
+     * never issued) renders the same generic unavailable state so the
+     * browser learns nothing about which valid history another account
+     * owns. Read-only: no state here writes anything.
+     *
      * @return array{state: string}
      */
     public function claimPageState(User $user, Request $request): array
@@ -1424,6 +1493,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         return ['state' => 'available'];
     }
 
+    /**
+     * Canonical emitted share URL for a link: the app short URL over the
+     * single links-managed tracked row. Falls back to a safe direct
+     * attributed URL only when the managed row is missing, so generation
+     * failure never produces a dead link.
+     */
     public function shortUrlForLink(AffiliateLink $link): string
     {
         $tracked = $link->relationLoaded('trackedLink')
@@ -1443,6 +1518,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
      */
     private function monetaryConversionsQuery(Affiliate $affiliate): Builder
     {
+        // Conversion-level obligations: payout-linked rows, any nonzero
+        // money/held counters (including signed reversal legs), and
+        // paid/reversed settlement statuses. A zero accounting projection
+        // never makes settled money history disposable.
         return AffiliateConversion::query()
             ->where('affiliate_id', $affiliate->id)
             ->where(function ($query): void {
@@ -1489,6 +1568,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function revokeGuestClaimsForClaimant(User $user): void
     {
+        // Claim rows are preserved as permanent revoked ownership records:
+        // deleted claim history can never be stolen or reassigned, and a
+        // later restore reactivates nothing.
         ShareProfileScope::guestClaims()
             ->where('claimant_type', $user->getMorphClass())
             ->where('claimant_id', (string) $user->getKey())
@@ -1501,6 +1583,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function disarmClaimedGuestSources(User $user): void
     {
+        // The proven claimant is gone: claimed guest sources keep every
+        // accrued provenance and settlement row, but no new credit can
+        // accrue on them. Residual historical credentials are revoked
+        // (normally already sealed at claim time) and live share links are
+        // disabled, so published short URLs open the clean public
+        // destination with credit cleared. Nothing is deleted, no award or
+        // notification is replayed, and no secret is restored.
         $guestIds = ShareProfileScope::guestClaims()
             ->where('claimant_type', $user->getMorphClass())
             ->where('claimant_id', (string) $user->getKey())
@@ -1544,6 +1633,17 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         $target = $this->shareTrackingUrlService->classifyShareTarget($url, $fallbackTitle);
         $resolvedOrigin = $this->resolveShareOrigin($origin);
 
+        // One canonical share-link creation per affiliate: the lookup and
+        // the creation run inside one transaction serialized on the
+        // persisted affiliate row, so two overlapping requests for the same
+        // affiliate/destination/origin converge on one AffiliateLink and one
+        // managed short URL instead of minting duplicates. The retry loop
+        // wraps whole transactions (never retries inside one): a unique
+        // token collision aborts its PostgreSQL transaction, and the next
+        // attempt re-locks, re-reads, and mints a fresh token. No global
+        // uniqueness rule is imposed on legitimate commercial campaigns.
+        // A sealed guest identity is never retried here: the caller issues
+        // a truthful fresh identity instead.
         $attempts = 0;
 
         do {
@@ -1569,6 +1669,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
      */
     private function createOrReuseAffiliateLinkInTransaction(Affiliate $affiliate, array $target, string $resolvedOrigin, ?string $guestCredential = null): AffiliateLink
     {
+        // Serialize per-affiliate creation on the persisted profile row and
+        // re-read eligibility under that lock: a revocation racing an
+        // issuance can never mint one extra link.
         $lockedAffiliate = Affiliate::query()->whereKey($affiliate->getKey())->lockForUpdate()->first();
 
         if (! $lockedAffiliate instanceof Affiliate || ! ShareTrackingProfile::isEligibleForNewCredit($lockedAffiliate)) {
@@ -1589,10 +1692,16 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ->first();
 
         if ($link instanceof AffiliateLink) {
+            // A disabled link is never reactivated and its obsolete token is
+            // never replaced. The operator decision stands; sharing this
+            // destination fails closed with an honest error.
             if (! $link->isEnabled()) {
                 throw new InvalidArgumentException('This share link has been disabled. Ask an administrator to review it before sharing again.');
             }
 
+            // The public share token is server-issued at creation through
+            // the sanctioned package seam. A row without one predates issued
+            // tokens; it is never silently healed or emitted.
             if (! is_string($link->custom_slug) || $link->custom_slug === '') {
                 throw new InvalidArgumentException('This share link predates issued share tokens and cannot be shared. Ask an administrator to review it before sharing again.');
             }
@@ -1665,6 +1774,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         [$affiliate, $issuedCredential, $issuedClaimCapability] = $this->ensureAffiliateForGuest($request);
 
         if (is_string($issuedCredential)) {
+            // Freshly minted identity: create under it directly.
             return [
                 $this->createOrReuseAffiliateLinkForAffiliate(
                     $affiliate,
@@ -1677,6 +1787,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ];
         }
 
+        // Reused identity: the credential read above predates the creation
+        // locks, so a claim may seal it while this request waits. The seal
+        // is revalidated under the creation locks; a sealed identity
+        // receives a truthful fresh anonymous identity (with its own new
+        // credential and capability transport) instead of authoring a
+        // post-seal link into the already owned history.
         $presentedCredential = $this->presentedGuestCredential($request);
 
         try {
@@ -1708,6 +1824,15 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
+     * Revalidate the guest write authorization under the creation locks.
+     *
+     * The caller already holds the affiliate row lock. The credential row
+     * is locked next — the same affiliate-then-credential acquisition
+     * order the claim action uses when it seals history — and the claim
+     * seal is rechecked, so a creator that read a live credential just
+     * before a claim cannot add a link to the owned history after the
+     * claim commits.
+     *
      * @throws SealedGuestIdentityException
      */
     private function revalidateGuestCredentialSeal(Affiliate $lockedAffiliate, string $guestCredential): void
@@ -1750,6 +1875,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                     throw new InvalidArgumentException('This share profile is not eligible to create new tracked links.');
                 }
 
+                // Reuse never re-issues the claim capability: a lost
+                // capability is permanently unverifiable, and the reusable
+                // share credential must never mint fresh ownership proof.
                 return [$affiliate, null, null];
             }
         }
@@ -1827,6 +1955,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         $input = (string) config('share-tracking.guest_credential.input', 'guest_credential');
         $cookie = (string) config('share-tracking.guest_cookie.name', 'i360_guest');
 
+        // Private transports only: dedicated header, encrypted cookie, or an
+        // explicitly validated non-cacheable POST body field. GET query input
+        // is never read, so secrets in shared URLs can never prove ownership.
         $candidates = [
             $request->headers->get($header),
             $request->cookies->get($cookie),
@@ -1994,6 +2125,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 return $link;
             }
 
+            // A proven claim extends the claimant's ownership to the guest
+            // history they own: recording on a claimed token stays possible
+            // after the historical share credential is sealed, while every
+            // account without a claim on that history is still refused.
             if ($affiliate instanceof Affiliate
                 && ShareTrackingProfile::isMarkedGuest($affiliate)
                 && $this->hasActiveGuestClaim($affiliate, $user)) {
@@ -2042,6 +2177,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         return ShareTrackingProfile::isEligibleForNewCredit($affiliate);
     }
 
+    /**
+     * Re-fetch the link and its profile under lock inside a write
+     * transaction (fixed order: link, then affiliate). Every new credit
+     * write uses this instead of trusting a prechecked stale object, so a
+     * revocation racing resolution cannot earn one extra visit or outcome.
+     */
     private function lockedEligibleShareLink(AffiliateLink|string|null $linkOrId): ?AffiliateLink
     {
         if ($linkOrId === null || $linkOrId === '') {
@@ -2089,6 +2230,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return true;
         }
 
+        // A proven guest claim re-evaluates historical self credit at
+        // outcome time: the actor owns this guest history through an active
+        // association. The frozen source attribution itself is never
+        // rewritten, and pre-claim unattributed receipts stay frozen.
         if (! ShareTrackingProfile::isMarkedGuest($affiliate)) {
             return false;
         }
@@ -2128,6 +2273,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             : null;
     }
 
+    /**
+     * Locked browser winner: the persisted selection is attribution
+     * authority, never the transported cookie value. Assumes the
+     * selection row is already locked; locks attribution, then link,
+     * then affiliate (fixed order: selection, attribution, link,
+     * affiliate). Returns null for missing, mismatched, expired, or
+     * ineligible winners; the caller clears the selection.
+     */
     private function lockedBrowserWinner(string $selectionId, string $browserKey): ?AffiliateAttribution
     {
         $attributionId = $this->browserSelections->currentAttributionId($selectionId);
@@ -2210,6 +2363,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         }
     }
 
+    /**
+     * Locked source validity for inheritance: receipt, conversion,
+     * correction, and fraud evidence serialized with the child freeze.
+     * Link deactivation and TTL never invalidate accrued provenance;
+     * cancellation, rejection, correction, and confirmed fraud do.
+     */
     private function lockedValidInheritanceSource(string $sourceBusinessKey): ?AffiliateAttribution
     {
         $sourceReceipt = ShareSourceAttributionReceipt::query()
@@ -2360,6 +2519,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     {
         $request ??= request();
 
+        // Browser authority: the persisted selection is the winner, never
+        // the transported cookie value. A stale or reordered cookie can
+        // never override the committed selection.
         $browserKey = $this->browserKeyFromRequest($request);
 
         if ($browserKey === null) {

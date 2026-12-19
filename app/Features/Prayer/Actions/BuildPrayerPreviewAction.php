@@ -13,6 +13,14 @@ use App\Features\Prayer\Services\PrayerProviderRegistry;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
+/**
+ * Builds the prayer-start preview shared by the API endpoint and the
+ * submit form hints: per-label start clocks plus day-level provenance.
+ *
+ * Exact clocks come from provider anchors plus each label's default offset;
+ * anything unresolvable degrades label-by-label to the hardcoded estimates.
+ * Tarawih stays label-only, matching submit behavior.
+ */
 final readonly class BuildPrayerPreviewAction implements BuildPrayerPreviewActionContract
 {
     public function __construct(
@@ -51,6 +59,11 @@ final readonly class BuildPrayerPreviewAction implements BuildPrayerPreviewActio
         $zone = $explicitZone ?? $resolved['zone'];
 
         if ($explicitZone !== null && ! $hadInputCoords) {
+            // An explicit zone without genuine coords uses only its own
+            // representatives — never another zone's fallback coordinates.
+            // When representatives are unavailable the coords stay null so
+            // the daily fallback (which would serve wrong-zone times from
+            // a warm fallback cell) is skipped entirely.
             $zoneCoords = $zones->coordsForZone($explicitZone);
             $latitude = $zoneCoords['lat'] ?? null;
             $longitude = $zoneCoords['lng'] ?? null;
@@ -63,6 +76,8 @@ final readonly class BuildPrayerPreviewAction implements BuildPrayerPreviewActio
             ? null
             : ($explicitZone !== null ? 'explicit-zone' : $resolved['source']);
 
+        // Same calculation settings as submit so preview warms the exact
+        // daily cells submit will read.
         $methods = $this->providers->methodsFor($country);
         $query = new PrayerQuery($country, $date, $timezone, $latitude, $longitude, $zone, $methods['ummah'], $methods['madhab']);
         $starts = [];

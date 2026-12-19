@@ -16,6 +16,7 @@ use App\Features\Reports\Api\ReportSubjectType;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
+/** Application adapter composing independently-owned report subjects. */
 final readonly class CompositeReportSubjectResolver implements ReportSubjectResolver
 {
     public function __construct(

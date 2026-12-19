@@ -18,6 +18,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
 /**
+ * One country-scoped, admin-managed bank catalog entry.
+ *
+ * The code is the stable identity scoped to the canonical addressing country
+ * UUID and the name is the catalog display name derived onto every new
+ * donation channel. An entry referenced by a stored donation channel can be
+ * renamed or retired, but never re-identified or deleted; retiring it removes
+ * it from new selection while stored references keep resolving.
+ *
  * @property DonationBankStatus $status
  * @property CarbonImmutable|null $retired_at
  * @property CarbonImmutable|null $reactivated_at
@@ -70,6 +78,12 @@ class DonationBank extends Model implements AuditableContract
     }
 
     /**
+     * Bank-account donation channels that store this catalog code.
+     *
+     * The relation keys on the stored code alone: donation_channels does not
+     * record the entry country and catalog codes are unique per country in
+     * practice, so any matching stored code keeps the entry referenced.
+     *
      * @return HasMany<DonationChannel, $this>
      */
     public function referencedChannels(): HasMany

@@ -20,6 +20,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Throwable;
 
+/**
+ * Entrypoint-neutral state rules for the canonical public event form.
+ *
+ * Both the submit-event wizard and contribution update tabs evaluate the same
+ * category, topic, age-group and organizer rules; entrypoints only supply
+ * their own state keys.
+ */
 final class EventContributionFormRules
 {
     /**
@@ -263,6 +270,9 @@ final class EventContributionFormRules
     }
 
     /**
+     * Resolve or create a pending taxonomy term, mirroring the contribution
+     * form's create-option contract.
+     *
      * @param  array<string, mixed>  $data
      */
     public static function ensureTaxonomyTerm(EventTaxonomyCode $type, array $data): string

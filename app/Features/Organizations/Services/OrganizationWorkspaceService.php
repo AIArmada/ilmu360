@@ -13,6 +13,12 @@ use App\Features\Organizations\Api\OrganizationWorkspace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+/**
+ * Organization workspace reader over the package aggregate.
+ *
+ * Reads stay inside the owning feature; the package remains canonical for
+ * organization tables and models.
+ */
 final readonly class OrganizationWorkspaceService implements OrganizationWorkspace
 {
     public function __construct(

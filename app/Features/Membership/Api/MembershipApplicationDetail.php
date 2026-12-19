@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Api;
 
+/**
+ * Review snapshot for one membership application.
+ */
 final readonly class MembershipApplicationDetail
 {
     /**

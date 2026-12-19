@@ -20,6 +20,10 @@ use Dedoc\Scramble\Support\Generator\Types\NumberType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
+/**
+ * Documents the authenticated user, account settings, and the public manifest
+ * and search contracts that route clients into the rest of the API.
+ */
 final readonly class IdentitySchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

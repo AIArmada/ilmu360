@@ -220,6 +220,7 @@ final class ActivateLocalShareExamples extends Command
                 'label' => 'Bintang '.$level,
                 'outcomes' => $outcomes,
                 'roles' => $roles,
+                // Registration facts are Accepted; check-ins are StaffVerified.
                 'min_verification' => 'accepted',
                 'first_only' => false,
                 'target_count' => $threshold,

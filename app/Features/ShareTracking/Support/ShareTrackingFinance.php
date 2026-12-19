@@ -8,6 +8,19 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 
+/**
+ * Financial preservation guard for share-tracking cleanup/restoration.
+ *
+ * A conversion is monetary when it carries settled money history: a payout
+ * link, any nonzero money/held counter (including signed reversal legs), or
+ * a paid settlement status. Zero-value reversed share facts are canonical
+ * nonfinancial history with explicit correction evidence, never automatic
+ * monetary liabilities. Monetary rows are never deleted by tracking cleanup
+ * and never replayed from snapshots; zero-value share outcomes without
+ * payout links remain deletable nonfinancial history.
+ *
+ * Internal package-owned settlement classification. Never exposed as a feature API.
+ */
 final readonly class ShareTrackingFinance
 {
     /**

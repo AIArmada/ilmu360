@@ -6,9 +6,29 @@ namespace App\Host\Pango\ShareCards;
 
 use IntlChar;
 
+/**
+ * Truthful-render guard: every visible codepoint in the sanitized strip texts
+ * must have a glyph in at least one font of the render's own pinned set.
+ *
+ * Render-ok alone cannot prove this (a missing glyph still shapes as a
+ * .notdef/hex box), so the renderer refuses uncovered text with a typed
+ * error instead of returning success-with-tofu. Coverage is read from the
+ * ACTUAL font binaries passed in (the render's configured directory, never a
+ * global or system font), parsed dependency-free from their cmap tables.
+ *
+ * Only genuinely non-visible codepoints are exempt: Unicode control, format,
+ * line/paragraph separator and surrogate categories (joiners, isolates, word
+ * joiner, soft hyphen, BOM remnants) plus variation selectors and the
+ * combining grapheme joiner, which are marks by category but zero-width.
+ * Combining marks that shape visible output (tamil pulli, javanese pangkon,
+ * arabic harakat) are NOT exempt: uncovered marks refuse like any visible
+ * character.
+ */
 final class ShareCardGlyphCoverage
 {
     /**
+     * Visible codepoints lacking a glyph in every given font file.
+     *
      * @param  list<string>  $fontPaths  Absolute pinned font binaries for this render.
      * @param  list<string|null>  $texts  Sanitized strip texts (null strips skipped).
      * @return list<int> Sorted unique missing codepoints; empty means renderable.
@@ -43,6 +63,13 @@ final class ShareCardGlyphCoverage
         return self::sorted($missing);
     }
 
+    /**
+     * True only for codepoints that never paint visible pixels: controls and
+     * format characters (joiners, isolates, word joiner, soft hyphen), line
+     * and paragraph separators, surrogates, variation selectors and the
+     * combining grapheme joiner. Out-of-range values are exempt defensively;
+     * they cannot occur in sanitized UTF-8.
+     */
     public static function isExemptCodepoint(int $codepoint): bool
     {
         if ($codepoint < 0 || $codepoint > 0x10FFFF) {
@@ -109,6 +136,11 @@ final class ShareCardGlyphCoverage
     }
 
     /**
+     * Best cmap subtable of one font: format 12 preferred, then 4, then 6,
+     * over the Unicode (0) and Windows Unicode (3) platforms only. Null when
+     * the file is unreadable or has no usable subtable; an unreadable font
+     * contributes no coverage, so the caller fails closed.
+     *
      * @return array{bytes: string, offset: int, format: int}|null
      */
     private static function loadCmap(string $path): ?array

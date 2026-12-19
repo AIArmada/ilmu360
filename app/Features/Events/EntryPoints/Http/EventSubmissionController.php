@@ -234,6 +234,8 @@ class EventSubmissionController extends FrontendController
 
     private function eventMatchesScopedInstitution(Event $event, string $institutionId): bool
     {
+        // The location institution is not ownership; only the primary
+        // organizer establishes the institutional scope.
         return OrganizerResolver::involvementMatchesInstitution(
             $event->primaryOrganizerInvolvement?->involveable_type,
             $event->primaryOrganizerInvolvement?->involveable_id,

@@ -36,6 +36,7 @@
 <div data-art-direction="living-majlis" data-active-tab="{{ $activeTab }}"
     class="living-majlis-field min-h-screen pb-24 text-[#2d2c2b]">
 
+    {{-- Hero header --}}
     <header class="relative overflow-hidden border-b border-[#e5ded8] bg-gradient-to-b from-[#fdfbf7] via-[#faf7f1] to-[#f9f4f2]">
         <div class="pointer-events-none absolute inset-0 opacity-[0.03]" aria-hidden="true"
             style="background-image: url('{{ asset('images/pattern-bg.jpg') }}'); background-size: 320px;"></div>
@@ -78,6 +79,7 @@
     </header>
 
     <div class="{{ $pageShell }} relative">
+        {{-- Conditional context banners --}}
         @if($blocked)
             <div class="mt-6 rounded-3xl border border-amber-200 bg-amber-50/90 p-5 sm:p-6" role="status">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -118,6 +120,7 @@
             </div>
         @endif
 
+        {{-- Live contribution pulse --}}
         <dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="rounded-3xl border border-[#e5ded8] bg-white/85 px-4 py-4">
                 <dt class="text-xs font-semibold text-[#6b645e]">{{ __('Total Contributions') }}</dt>
@@ -137,6 +140,7 @@
             </div>
         </dl>
 
+        {{-- Tab rail --}}
         <nav class="mt-6" aria-label="{{ __('Contribution sections') }}">
             <div class="-mx-4 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
                 <div class="flex w-max min-w-full snap-x snap-mandatory gap-2">
@@ -172,6 +176,7 @@
             </div>
         </nav>
 
+        {{-- Shared filter bar for the detail tabs --}}
         @if($activeTab !== 'overview')
             <section aria-label="{{ __('Filters') }}"
                 class="mt-5 rounded-3xl border border-[#e5ded8] bg-white/85 p-4 sm:p-5">
@@ -242,6 +247,7 @@
             </section>
         @endif
 
+        {{-- Tab content --}}
         <div class="mt-6" wire:loading.class="opacity-60" wire:loading.attr="aria-busy"
             wire:target="selectTab,statusFilter,subjectFilter,search,resetFilters">
             @switch($activeTab)

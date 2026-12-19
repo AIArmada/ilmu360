@@ -20,6 +20,8 @@ interface MembershipInvitations
     public function findByToken(string $rawToken): ?MembershipInvitationDetail;
 
     /**
+     * Pending, unexpired invitations for one subject.
+     *
      * @return list<MembershipInvitationDetail>
      */
     public function pendingForSubject(
@@ -71,5 +73,8 @@ interface MembershipInvitations
      */
     public function accept(string $invitationId, string $accountId, string $token): MembershipInvitationDetail;
 
+    /**
+     * Revoke one pending invitation on behalf of an actor.
+     */
     public function revoke(string $invitationId, string $actorId): void;
 }

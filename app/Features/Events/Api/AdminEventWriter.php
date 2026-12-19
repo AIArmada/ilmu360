@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
+/** Canonical admin persistence and initial-moderation workflow. */
 interface AdminEventWriter
 {
     /** @param array<string, mixed> $data */

@@ -7,6 +7,9 @@ namespace App\Features\References\Actions;
 use AIArmada\References\Enums\ReferenceStatus;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Create a reference from a contribution submission.
+ */
 final readonly class CreateReferenceAction
 {
     public function __construct(

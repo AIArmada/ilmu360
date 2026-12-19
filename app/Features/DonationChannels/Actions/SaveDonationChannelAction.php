@@ -233,6 +233,14 @@ final readonly class SaveDonationChannelAction
     }
 
     /**
+     * Resolve the bank from the owner country catalog and derive its display
+     * name; caller supplied names may only confirm the catalog name.
+     *
+     * A channel that still submits the exact bank code it already stores keeps
+     * its stored reference when the catalog entry was retired, so editing
+     * account details never silently forces a payout change. Any other code
+     * must come from the active catalog.
+     *
      * @param  array<string, mixed>  $data
      */
     private function resolveBank(array $data, DonationChannel $donationChannel, DonationChannelCountryProfile $profile): DonationBank
@@ -293,6 +301,9 @@ final readonly class SaveDonationChannelAction
         return $bank;
     }
 
+    /**
+     * Keep a stored payout resolvable when its catalog entry was retired.
+     */
     private function retainedBank(DonationChannel $donationChannel, string $bankCode, DonationChannelCountryProfile $profile): ?DonationBank
     {
         if (! $donationChannel->exists) {
@@ -309,6 +320,12 @@ final readonly class SaveDonationChannelAction
     }
 
     /**
+     * Resolve the optional local routing / sort code for bank accounts.
+     *
+     * Only countries whose trusted bank catalog defines routing codes accept
+     * one; the code names the branch or local clearing system that routes the
+     * transfer next to the account number.
+     *
      * @param  array<string, mixed>  $data
      */
     private function resolveRoutingCode(array $data, DonationChannel $donationChannel, DonationChannelCountryProfile $profile): ?string

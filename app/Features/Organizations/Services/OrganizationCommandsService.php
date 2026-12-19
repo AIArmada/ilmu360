@@ -21,6 +21,13 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use RuntimeException;
 
+/**
+ * Organization command adapter over the canonical package actions.
+ *
+ * Authorization, transactions and lifecycle hooks remain inside those actions;
+ * this service only resolves scalar account/aggregate identifiers for the
+ * feature boundary.
+ */
 final readonly class OrganizationCommandsService implements OrganizationCommands
 {
     public function __construct(

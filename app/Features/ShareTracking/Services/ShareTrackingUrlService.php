@@ -139,6 +139,9 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
+     * Classify a recipient navigation URL. Lenient: visited pages can be
+     * anything, including private screens, and must never throw here.
+     *
      * @return array{
      *     subject_type: string,
      *     subject_id: string|null,
@@ -155,6 +158,9 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
+     * Classify a proposed share target. Strict: private, admin, auth and
+     * secret-bearing URLs can never become tracked share destinations.
+     *
      * @return array{
      *     subject_type: string,
      *     subject_id: string|null,
@@ -225,6 +231,16 @@ final readonly class ShareTrackingUrlService
         );
     }
 
+    /**
+     * Canonical minimal persisted identity for a recipient-visited URL.
+     *
+     * Stored attributions and visits keep the route path only. No recipient
+     * query survives here: not tracking parameters, not campaign markers,
+     * and never private trails (emails, tokens, credentials, q/search
+     * terms). The deliberately shared destination URL, including the
+     * sender's known public criteria, lives on the sender-owned link row
+     * instead and is never rebuilt from recipient navigation.
+     */
     public function minimalPersistedUrl(string $url): string
     {
         $parsed = parse_url($this->normalizeAbsoluteInternalUrl($url)) ?: [];
@@ -388,11 +404,23 @@ final readonly class ShareTrackingUrlService
             'refresh_token',
             'api_key',
             'otp',
+            // The canonical private claim-capability body input must never
+            // arrive as a share-target query key: URLs carrying it cannot
+            // become tracked destinations.
             'guest_claim_capability',
         ];
     }
 
     /**
+     * Explicit bounded safe campaign ids/slugs from an incoming request.
+     *
+     * Allowlisted utm keys survive only when the value is already a short
+     * safe slug. Free-form values, secrets smuggled into campaign keys and
+     * overlong values are dropped outright: truncating an arbitrary secret
+     * would still store a secret prefix. Shared by the attribution writer
+     * and the short-link adapter so both forward the identical canonical
+     * campaign set.
+     *
      * @return array<string, string>
      */
     public function sanitizedCampaignParams(Request $request): array

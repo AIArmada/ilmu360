@@ -7,6 +7,15 @@ namespace App\Features\Prayer\Api;
 use AIArmada\Events\Data\EventFormat;
 use BackedEnum;
 
+/**
+ * Single home of the online→organizer prayer-target rule.
+ *
+ * Online events have no physical location: frontend submit, frontend
+ * preview, and admin saves all anchor the prayer clock to the
+ * organizer institution. A person organizer (or none) leaves both
+ * targets null so every path degrades to the same country default.
+ * Physical targets pass through untouched.
+ */
 final readonly class PrayerTargetSelector
 {
     /**

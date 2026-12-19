@@ -19,9 +19,24 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Structural boundary guard for frontend event submissions.
+ *
+ * Rejects malformed shapes, invalid explicit enums, non-UUID IDs, and bad
+ * booleans before any lossy normalization, scoped coercion, captcha spend,
+ * or write. Defaults apply only when the input key is truly omitted.
+ *
+ * Entity existence, access, country, timing, and captcha checks stay in the
+ * submission orchestrator and its policies; this action only validates
+ * structure and returns the normalized state (backed enums as values,
+ * collections as arrays, omitted-key defaults).
+ */
 final readonly class ValidateEventSubmissionInputAction
 {
     /**
+     * Flat list fields whose item failures are reported at the whole-field
+     * key, matching the established form/API error contract.
+     *
      * @var list<string>
      */
     private const array FLAT_LIST_FIELDS = [
@@ -57,6 +72,12 @@ final readonly class ValidateEventSubmissionInputAction
     }
 
     /**
+     * Validation runs on a sanitized copy: backed enums become their values,
+     * collections become arrays, UUID inputs are trimmed, and blank strings
+     * on blank-tolerant optional fields become null. The original input is
+     * never mutated here, so malformed values still reach the rules and fail
+     * instead of being silently dropped or coerced.
+     *
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
      */
@@ -94,6 +115,11 @@ final readonly class ValidateEventSubmissionInputAction
     }
 
     /**
+     * Shared UUID sanitization (trim, blank-to-null, collections to arrays)
+     * used by both the validation copy and the returned normalized state, so
+     * valid whitespace-padded IDs validate and persist identically instead of
+     * being rejected or dropped downstream.
+     *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
@@ -262,6 +288,12 @@ final readonly class ValidateEventSubmissionInputAction
         return $messages;
     }
 
+    /**
+     * Description accepts a string or the canonical localized array (locale
+     * keys mapping to string/null values); arbitrary arrays are rejected so
+     * the persister never receives an unpersistable shape. No built-in rule
+     * expresses this union, so it stays a small closure.
+     */
     private function descriptionRule(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
@@ -286,6 +318,9 @@ final readonly class ValidateEventSubmissionInputAction
     }
 
     /**
+     * Internal arbitrary-taxonomy selections are excluded from this public
+     * boundary; only the exposed category and named taxonomy fields persist.
+     *
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
      */
@@ -320,6 +355,10 @@ final readonly class ValidateEventSubmissionInputAction
     }
 
     /**
+     * Collapse single-level item errors (for example `age_group.0`) back to
+     * the whole-field key. Nested `other_key_people` paths keep their indexes.
+     * Identical item messages collapse to one entry per field.
+     *
      * @param  array<string, list<string>>  $errors
      * @return array<string, list<string>>
      */

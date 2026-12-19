@@ -25,6 +25,7 @@ class EventSubmittedNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
+        // Moderator alerts stay mail-only; submitter in-app alerts use Communications transport.
         return ['mail'];
     }
 

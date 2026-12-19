@@ -7,6 +7,14 @@ namespace App\Features\Contributions\Services;
 use App\Features\Contributions\Api\ContributionEntityState;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Neutral dispatcher for owner-published contribution projections.
+ *
+ * Entity form contracts, current state and update validation live with the
+ * feature that owns the entity. This class only accepts the persisted morph
+ * alias or model and delegates to the matching owner projection, so it never
+ * imports an owner's models, workflows or per-entity schema.
+ */
 final readonly class ContributionEntityStateService implements ContributionEntityState
 {
     public function __construct(private ContributionProjectionResolver $resolver) {}

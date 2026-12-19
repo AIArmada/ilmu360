@@ -37,11 +37,17 @@ class ReferenceResource extends Resource
     protected static ?string $recordTitleAttribute = 'title';
 
     /**
+     * References are global records; do not require ambient owner context when
+     * Filament resolves records before the page boots.
+     *
      * @return Builder<Reference>
      */
     #[\Override]
     public static function getEloquentQuery(): Builder
     {
+        // The admin panel has no tenancy; querying the model directly keeps
+        // the owner-scope call statically typed. Revisit if panel tenancy is
+        // enabled, because parent::getEloquentQuery() applies tenant scoping.
         return Reference::query()->withoutOwnerScope();
     }
 

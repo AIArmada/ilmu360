@@ -6,6 +6,7 @@ namespace App\Features\Contributions\Api;
 
 use Closure;
 
+/** Direct contribution editing through the subject's authoring feature. */
 interface ContributionDirectUpdates
 {
     /**

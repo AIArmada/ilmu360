@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Data;
 
+/** Immutable evidence of an event submission; the Eloquent model stays in Events. */
 final readonly class EventSubmissionRewardFact
 {
     /** @param array<string, mixed> $metadata */

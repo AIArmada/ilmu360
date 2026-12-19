@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 /**
+ * Ordered admin resource discovery plus thin delegation to the registered
+ * owner definitions.
+ *
  * @phpstan-import-type AdminResourceMeta from \App\Platform\Api\Resources\AdminResourceMetadataBuilder
  */
 class AdminResourceRegistry

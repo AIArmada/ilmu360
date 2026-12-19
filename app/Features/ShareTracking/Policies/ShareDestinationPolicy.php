@@ -48,6 +48,8 @@ final readonly class ShareDestinationPolicy
             ShareSubjectType::Person->value => $this->isPersonReachable($subjectId),
             ShareSubjectType::Series->value => $this->isSeriesReachable($subjectId),
             ShareSubjectType::Reference->value => $this->isReferenceReachable($subjectId),
+            // Generic public pages and search listings carry no subject
+            // lifecycle; the route allowlist above is the whole check.
             default => true,
         };
     }

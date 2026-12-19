@@ -20,6 +20,7 @@
         </div>
     </div>
 
+    {{-- Inline claim starter --}}
     @if($blocked)
         <div class="{{ $cardClass }} mt-5 p-5 sm:p-6" role="status">
             <p class="text-sm font-semibold text-amber-900">{{ __('Directory feedback is paused for your account') }}</p>
@@ -144,6 +145,7 @@
     </div>
     @endif
 
+    {{-- Existing claims --}}
     <div class="mt-6 space-y-3">
         @forelse($claims as $claim)
             @php

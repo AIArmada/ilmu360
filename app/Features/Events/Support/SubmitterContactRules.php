@@ -9,6 +9,9 @@ use Illuminate\Validation\ValidationException;
 
 final class SubmitterContactRules
 {
+    /**
+     * Mirror of the submitter phone input limit shared by the Livewire form and the API.
+     */
     public const int PHONE_MAX_LENGTH = 20;
 
     public const int PHONE_MIN_DIGITS = 7;

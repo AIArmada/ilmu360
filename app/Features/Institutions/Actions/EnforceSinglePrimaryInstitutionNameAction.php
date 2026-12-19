@@ -8,6 +8,9 @@ use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Keep exactly one primary name per institution after any name save.
+ */
 final readonly class EnforceSinglePrimaryInstitutionNameAction
 {
     public function handle(Model $name): void

@@ -8,6 +8,13 @@ use Closure;
 use Filament\Resources\Resource;
 use RuntimeException;
 
+/**
+ * Deterministic keyed registry for resource definitions.
+ *
+ * Filament may register several resource classes for the same model and
+ * public key. Such collisions must be declared explicitly at application
+ * composition time; unexpected collisions always fail.
+ */
 final class ResourceDefinitionRegistry
 {
     /** @var array<string, array{0: class-string<resource>, 1: class-string<resource>}> */
@@ -60,6 +67,9 @@ final class ResourceDefinitionRegistry
     }
 
     /**
+     * The application composition root declares exact, intentional duplicate
+     * resource keys before feature providers register their definitions.
+     *
      * @param  class-string<resource>  $firstResource
      * @param  class-string<resource>  $secondResource
      */
@@ -83,6 +93,10 @@ final class ResourceDefinitionRegistry
     }
 
     /**
+     * Set the public discovery order for Filament-backed resources. Definitions
+     * registered by feature providers are sorted by this list; unknown classes
+     * keep their registration order after the known ones.
+     *
      * @param  list<class-string>  $resourceClasses
      */
     public function orderBy(array $resourceClasses): void

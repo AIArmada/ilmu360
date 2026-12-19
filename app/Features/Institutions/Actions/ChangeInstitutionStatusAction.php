@@ -11,6 +11,9 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
+/**
+ * Apply an explicit institution status transition for contribution review.
+ */
 final readonly class ChangeInstitutionStatusAction
 {
     public function handle(string $institutionId, string $status): void

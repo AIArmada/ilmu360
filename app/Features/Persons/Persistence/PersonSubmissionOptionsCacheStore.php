@@ -8,6 +8,9 @@ use App\Features\Persons\Api\PersonSubmissionOptionsCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
+/**
+ * Guest person submission-options cache store.
+ */
 final readonly class PersonSubmissionOptionsCacheStore implements PersonSubmissionOptionsCache
 {
     public function __construct(

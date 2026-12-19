@@ -9,6 +9,10 @@ use Database\Factories\ModerationReviewFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use OwenIt\Auditing\Contracts\Auditable;
 
+/**
+ * App wrapper around package moderation actions used by moderation transitions
+ * and account-deletion cleanup.
+ */
 class ModerationReview extends ModerationAction implements Auditable
 {
     use AuditsModelChanges;

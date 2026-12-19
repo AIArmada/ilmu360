@@ -34,6 +34,19 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use stdClass;
 
+/**
+ * Imports production speakers from the restored dump database into the local
+ * Person model, along with every relationship that can be safely resolved to
+ * local records.
+ *
+ * The source database is the restored production dump (`ilmu360-prod`); the
+ * target is the currently configured connection. Production user accounts are
+ * never imported: member links are matched by email against local users only,
+ * and global admins are never attached. Avatar media rows are imported as
+ * metadata only; the S3 files themselves are not copied.
+ *
+ * Usage: php artisan db:seed --class=ProductionSpeakerSeeder
+ */
 class ProductionSpeakerSeeder extends Seeder
 {
     private const string SOURCE_DATABASE = 'ilmu360-prod';
@@ -208,6 +221,9 @@ class ProductionSpeakerSeeder extends Seeder
     {
         $name = trim((string) $sourceSpeaker->name);
 
+        // Source id first: the address observer rewrites imported slugs to the
+        // canonical local form after commit, so the source slug no longer
+        // matches on a rerun while the preserved source id always does.
         $person = Person::query()->whereKey((string) $sourceSpeaker->id)->first()
             ?? Person::query()->where('slug', $sourceSpeaker->slug)->first();
 

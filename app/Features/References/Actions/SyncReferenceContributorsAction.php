@@ -15,10 +15,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Replace the author links stored in reference_contributors.
+ *
+ * Authors are an unordered set owned by the root work; editions and parts
+ * inherit them and must never keep their own links.
+ */
 final readonly class SyncReferenceContributorsAction
 {
     public function __construct(private ReindexReferenceContributorEffectsAction $effects) {}
 
+    /**
+     * Lock valid author rows in canonical id order before a reference save
+     * takes the discovery generation advisory lock.
+     */
     public function lockAuthors(mixed $authorIds): void
     {
         if (! is_array($authorIds)) {

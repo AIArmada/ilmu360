@@ -6,6 +6,7 @@ namespace App\Features\Identity\Actions;
 
 use LogicException;
 
+/** Guard canonical immutable signup sources from ad hoc updates. */
 final readonly class AssertSignupAttributionImmutabilityAction
 {
     public function updating(): never

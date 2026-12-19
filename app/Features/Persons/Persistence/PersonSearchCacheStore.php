@@ -9,6 +9,9 @@ use App\Platform\Cache\PublicDirectorySearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
+/**
+ * Public person-search cache store.
+ */
 final readonly class PersonSearchCacheStore implements PersonSearchCache
 {
     public function __construct(

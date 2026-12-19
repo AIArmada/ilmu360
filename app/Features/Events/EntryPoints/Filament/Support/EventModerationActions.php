@@ -24,6 +24,13 @@ use LogicException;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
 
+/**
+ * Shared moderation actions for events.
+ *
+ * Built on the EventModeration workflow contract so the moderation queue,
+ * the events table and the view page all drive the same state machine,
+ * guards and failure handling.
+ */
 final class EventModerationActions
 {
     /**

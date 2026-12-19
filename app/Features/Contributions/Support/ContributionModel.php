@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
+/**
+ * Runtime model access for Contributions while the models remain in the
+ * application root namespace. Resolution goes through the registered morph aliases
+ * so the feature never imports its private model classes directly.
+ */
 final class ContributionModel
 {
     /**

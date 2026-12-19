@@ -20,6 +20,29 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
+/**
+ * Dispatch due gratitude digests and reconcile sending ones.
+ *
+ * Each hourly run does two passes: claim due planned slots (exactly
+ * once, under the slot lock) and reconcile sending slots against
+ * observed delivery. The slot lifecycle reflects actual delivery —
+ * planned → sending → sent only when at least one channel observably
+ * sent — never a sent mark on a merely queued transport.
+ *
+ * Claim (single transaction): due + consent/cadence/quiet-hour rechecks,
+ * payload recompute over the frozen window and merged categories (zero
+ * material cancels, changed material recalculates), then adopt-or-create
+ * the managed communication and mark sending. An adopted transport is
+ * redriven only when provably jobless (pre-send and stalled), so crash
+ * recovery applies once and a live job is never doubled.
+ *
+ * Reconcile: any sent-or-beyond delivery marks sent with per-channel
+ * outcomes; in-flight deliveries keep waiting (ambiguous sending is
+ * never released or re-sent); all-terminal failures requeue up to three
+ * attempts, then cancel as delivery-failed; pre-send work stalled past
+ * two hours (lost job) requeues for redelivery, bounded, then cancels
+ * as stalled. The next planned event always starts a fresh day.
+ */
 final readonly class DispatchDueRewardDigestsAction
 {
     use AsAction;
@@ -139,6 +162,9 @@ final readonly class DispatchDueRewardDigestsAction
                 return 'cancelled';
             }
 
+            // Delivery bookkeeping (attempts, escapes, channel
+            // outcomes) survives recomputes; only the material
+            // sections refresh.
             $delivery = $slotPayload['delivery'] ?? null;
 
             if ($delivery !== null) {
@@ -214,6 +240,8 @@ final readonly class DispatchDueRewardDigestsAction
                 : $this->communications->snapshot((string) $communicationId);
 
             if (! $communication instanceof ManagedCommunicationSnapshot) {
+                // Defensive: the bound aggregate vanished; requeue so the
+                // next claim adopts-or-creates afresh.
                 if (! $slot->forceFill(['status' => RewardsModel::SLOT_PLANNED])->save()) {
                     throw new RuntimeException('Reward digest state could not be saved.');
                 }
@@ -245,6 +273,9 @@ final readonly class DispatchDueRewardDigestsAction
             }
 
             if ($inFlight) {
+                // Stalled escape: pre-send work with no job behind it
+                // (lost dispatch) requeues for redelivery, bounded.
+                // Ambiguous in-flight work never escapes.
                 $queuedAt = $communication->queuedAt;
 
                 if (! $ambiguous
@@ -283,6 +314,8 @@ final readonly class DispatchDueRewardDigestsAction
                 return 'skipped';
             }
 
+            // Every delivery terminal without a single send: requeue for
+            // redelivery up to three attempts, then cancel truthfully.
             $payload = (array) ($slot->getAttribute('payload') ?? []);
             $attempts = ((int) ($payload['delivery']['attempts'] ?? 0)) + 1;
             $payload['delivery']['attempts'] = $attempts;

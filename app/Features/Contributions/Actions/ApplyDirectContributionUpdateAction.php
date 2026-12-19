@@ -21,6 +21,10 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Spatie\MediaLibrary\HasMedia;
 
+/**
+ * Direct edits use the relevant entity owner's public authoring contract.
+ * Contributions owns the transaction; subject features own their mutations.
+ */
 final readonly class ApplyDirectContributionUpdateAction implements ContributionDirectUpdates
 {
     public function __construct(

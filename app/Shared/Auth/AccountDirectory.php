@@ -10,6 +10,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 interface AccountDirectory
 {
+    /**
+     * Resolve a notification recipient for the given account identifier.
+     */
     public function resolveNotifiable(string $accountId): ?Authenticatable;
 
     /**
@@ -28,6 +31,9 @@ interface AccountDirectory
 
     public function exists(string $accountId): bool;
 
+    /**
+     * Read the immutable identity profile for the given account.
+     */
     public function profile(string $accountId): ?AccountProfile;
 
     /**
@@ -48,5 +54,8 @@ interface AccountDirectory
      */
     public function accountType(string $accountId): ?string;
 
+    /**
+     * Acquire the account row lock that serialises actor-scoped mutations.
+     */
     public function lockForUpdate(string $accountId): void;
 }

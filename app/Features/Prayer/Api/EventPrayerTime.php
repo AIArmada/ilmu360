@@ -35,11 +35,22 @@ enum EventPrayerTime: string implements HasLabel
         };
     }
 
+    /**
+     * Check if this is a custom time selection.
+     */
     public function isCustomTime(): bool
     {
         return $this === self::LainWaktu;
     }
 
+    /**
+     * Get the corresponding PrayerReference for this timing.
+     *
+     * Tarawih maps to no anchor: rows store a null anchor (label-only),
+     * and every writer special-cases Tarawih before reaching this map.
+     * Returning Isha here would make discovery filters match Isyak rows
+     * for Tarawih queries, so readers fall through to label matching.
+     */
     public function toPrayerReference(): ?PrayerReference
     {
         return match ($this) {
@@ -57,6 +68,9 @@ enum EventPrayerTime: string implements HasLabel
         };
     }
 
+    /**
+     * Get the default PrayerOffset for this timing.
+     */
     public function getDefaultOffset(): ?PrayerOffset
     {
         if ($this === self::LainWaktu) {

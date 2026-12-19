@@ -14,5 +14,8 @@ namespace App\Features\Events\Api;
  */
 interface EventDeletion
 {
+    /**
+     * Remove the app-owned rows that point at the event before it is deleted.
+     */
     public function cleanup(string $eventId): void;
 }

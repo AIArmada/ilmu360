@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
+/** Event taxonomy reads for display, validation and classification. */
 interface EventCategoryCatalog
 {
     public const string TAXONOMY_CODE = 'event_category';

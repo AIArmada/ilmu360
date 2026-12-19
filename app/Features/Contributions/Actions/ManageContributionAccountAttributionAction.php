@@ -7,6 +7,9 @@ namespace App\Features\Contributions\Actions;
 use App\Features\Contributions\Support\ContributionModel;
 use Illuminate\Support\Str;
 
+/**
+ * Owns contribution proposer and reviewer attribution during account lifecycle.
+ */
 final readonly class ManageContributionAccountAttributionAction
 {
     public function detach(string $accountId): void

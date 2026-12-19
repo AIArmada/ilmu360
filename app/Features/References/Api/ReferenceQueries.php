@@ -34,11 +34,16 @@ interface ReferenceQueries
     public function defaultEventReferenceIds(string $referenceId): array;
 
     /**
+     * Default-event reference ids for each selected directory reference.
+     *
      * @param  list<string>  $referenceIds
      * @return array<string, list<string>>
      */
     public function defaultEventReferenceIdsForMany(array $referenceIds): array;
 
+    /**
+     * The stored polymorphic alias for reference links.
+     */
     public function referenceMorphType(): string;
 
     public function publicSearchIdsSql(string $search): PublicSearchIdsSql;

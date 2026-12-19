@@ -22,6 +22,8 @@ class InstitutionFactory extends Factory
     protected $model = Institution::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     /**

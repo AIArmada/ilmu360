@@ -6,6 +6,9 @@ namespace App\Features\Membership\Api;
 
 use App\Shared\Media\StagedUpload;
 
+/**
+ * Request to submit one membership application and its uploaded evidence.
+ */
 final readonly class SubmitMembershipApplicationInput
 {
     /**

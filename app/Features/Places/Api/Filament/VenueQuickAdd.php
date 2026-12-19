@@ -7,6 +7,12 @@ namespace App\Features\Places\Api\Filament;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 
+/**
+ * Venue quick-add Filament form boundary.
+ *
+ * Consumers compose the owner's venue create-option form without importing
+ * the feature's Filament entrypoints.
+ */
 interface VenueQuickAdd
 {
     /**

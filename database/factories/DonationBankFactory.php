@@ -17,6 +17,8 @@ class DonationBankFactory extends Factory
     protected $model = DonationBank::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     public function definition(): array

@@ -156,6 +156,7 @@
 @endphp
 
 <div class="min-h-screen bg-[#f7f6f1] text-slate-900">
+    {{-- Individual person profile hero --}}
     <section class="relative isolate overflow-hidden border-b border-emerald-950/10 bg-[#f4efe4]">
         <div class="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_12%_15%,rgba(201,154,55,0.18),transparent_28%),radial-gradient(circle_at_88%_8%,rgba(5,98,76,0.18),transparent_34%),linear-gradient(135deg,#fffdf8_0%,#f3eee2_55%,#e6eee8_100%)]"></div>
         <div class="absolute inset-0 -z-10 opacity-[0.24]" style="background-image: radial-gradient(circle at 1px 1px, rgba(6,78,59,.22) 1px, transparent 0); background-size: 26px 26px;"></div>
@@ -259,6 +260,7 @@
         </div>
     </section>
 
+    {{-- Person-specific profile content --}}
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="min-w-0 space-y-8">

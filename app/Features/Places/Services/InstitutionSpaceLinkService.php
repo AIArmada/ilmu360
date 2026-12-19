@@ -8,6 +8,9 @@ use App\Features\Places\Actions\Spaces\AttachInstitutionSpaceAction;
 use App\Features\Places\Actions\Spaces\DetachInstitutionSpaceAction;
 use App\Features\Places\Api\InstitutionSpaceLinks;
 
+/**
+ * Implements the institution↔space bridge boundary through named actions.
+ */
 final readonly class InstitutionSpaceLinkService implements InstitutionSpaceLinks
 {
     public function __construct(

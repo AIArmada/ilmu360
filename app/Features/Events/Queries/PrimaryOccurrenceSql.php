@@ -150,6 +150,15 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return self::expression($column, $eventsTable, publicOnly: $publicOnly);
     }
 
+    /**
+     * End instant of the event schedule: the effective `ends_at` falling back
+     * to `starts_at` when an occurrence has no end time.
+     *
+     * Grouped public submissions hold many occurrences, so their end instant is
+     * the latest effective end across every eligible occurrence. An ongoing
+     * grouped event therefore stays upcoming until its last eligible
+     * occurrence ends instead of falling out of both time scopes.
+     */
     public static function endInstant(?string $eventsTable = null, bool $publicOnly = false): string
     {
         $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));

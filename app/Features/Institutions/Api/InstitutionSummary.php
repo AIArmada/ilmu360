@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Api;
 
+/** Immutable public and membership display snapshot. */
 final readonly class InstitutionSummary
 {
     public function __construct(

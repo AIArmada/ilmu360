@@ -13,6 +13,9 @@ use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 
+/**
+ * Documents the GitHub issue-report field contract.
+ */
 final readonly class GitHubIssuesSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

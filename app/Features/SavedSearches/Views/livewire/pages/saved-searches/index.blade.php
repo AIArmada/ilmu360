@@ -10,6 +10,7 @@
                 </p>
             </div>
 
+            {{-- Create section: only show when arriving from /majlis with actual filters --}}
             @if ($hasFilters)
                 <section class="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
                     <div class="mb-4 space-y-2">
@@ -148,6 +149,7 @@
                             <article wire:key="saved-search-{{ $savedSearch->id }}"
                                 class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
 
+                                {{-- View mode --}}
                                 @if($editingId !== $savedSearch->id)
                                     <div class="flex items-start justify-between gap-4">
                                         <div>
@@ -200,6 +202,7 @@
                                         </button>
                                     </div>
 
+                                    {{-- Edit mode --}}
                                 @else
                                     <div class="space-y-4">
                                         <div class="flex items-center justify-between">

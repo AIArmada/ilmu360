@@ -13,6 +13,7 @@ class InspirationSeeder extends Seeder
     public function run(): void
     {
         $items = [
+            // ── Quran Quotes ──
             [
                 'category' => InspirationCategory::QuranQuote,
                 'title' => 'Kesenangan Selepas Kesusahan',
@@ -38,6 +39,7 @@ class InspirationSeeder extends Seeder
                 'source' => 'Surah Al-Baqarah, 2:216',
             ],
 
+            // ── Hadith Quotes ──
             [
                 'category' => InspirationCategory::HadithQuote,
                 'title' => 'Senyuman Adalah Sedekah',
@@ -63,6 +65,7 @@ class InspirationSeeder extends Seeder
                 'source' => 'HR Ahmad',
             ],
 
+            // ── Motivational Quotes ──
             [
                 'category' => InspirationCategory::MotivationalQuote,
                 'title' => 'Kekuatan Doa',
@@ -82,6 +85,7 @@ class InspirationSeeder extends Seeder
                 'source' => null,
             ],
 
+            // ── Did You Know ──
             [
                 'category' => InspirationCategory::DidYouKnow,
                 'title' => 'Al-Quran dan Sains',
@@ -107,6 +111,7 @@ class InspirationSeeder extends Seeder
                 'source' => null,
             ],
 
+            // ── Islamic FAQ ──
             [
                 'category' => InspirationCategory::IslamicFaq,
                 'title' => 'Apa itu Rukun Islam?',
@@ -126,6 +131,7 @@ class InspirationSeeder extends Seeder
                 'source' => null,
             ],
 
+            // ── Islamic Comic (placeholders) ──
             [
                 'category' => InspirationCategory::IslamicComic,
                 'title' => 'Kisah Nabi Yusuf AS',

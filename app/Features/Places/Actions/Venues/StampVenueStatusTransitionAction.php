@@ -6,6 +6,7 @@ namespace App\Features\Places\Actions\Venues;
 
 use App\Features\Places\Models\Venue;
 
+/** Maintain status audit fields before Venue is persisted. */
 final readonly class StampVenueStatusTransitionAction
 {
     public function handle(Venue $venue): void

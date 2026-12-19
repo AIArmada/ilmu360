@@ -52,6 +52,8 @@ final readonly class EventListData
     }
 
     /**
+     * Rehydrate a card payload produced by {@see self::toArray()}.
+     *
      * @param  array<string, mixed>  $payload
      */
     public static function fromArray(array $payload): self

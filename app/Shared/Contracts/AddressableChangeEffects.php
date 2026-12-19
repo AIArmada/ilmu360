@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Shared\Contracts;
 
+/**
+ * Domain effects of an addressing link changing, without a feature dependency
+ * in the Platform addressing observer.
+ */
 interface AddressableChangeEffects
 {
     /** @param list<string> $morphTypes */

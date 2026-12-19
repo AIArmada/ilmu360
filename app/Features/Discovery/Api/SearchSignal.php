@@ -7,6 +7,8 @@ namespace App\Features\Discovery\Api;
 final readonly class SearchSignal
 {
     /**
+     * Normalize a discovery interaction into the exact product-signal payload.
+     *
      * @param  array<string, mixed>  $filters
      * @return array{event_name: string, event_category: string, properties: array<string, mixed>}|null
      */

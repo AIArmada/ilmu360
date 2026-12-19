@@ -6,6 +6,12 @@ namespace App\Features\Identity\Api;
 
 use DateTimeImmutable;
 
+/**
+ * Immutable read model for an account profile.
+ *
+ * Consumers outside Identity use this value instead of importing the mutable
+ * user model when they only need identity facts.
+ */
 final readonly class AccountProfile
 {
     public function __construct(

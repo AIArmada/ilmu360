@@ -1,3 +1,26 @@
+{{--
+    Shared public-directory search box.
+
+    Used by the /majlis, /institusi and /penceramah hero sections so the three
+    directories cannot drift apart visually or behaviourally.
+
+    @param string      $inputId      Element id for the input (hint id defaults to "{inputId}-hint").
+    @param string      $model        Livewire property bound with wire:model (supports dot paths, e.g. "filterData.search").
+    @param mixed       $value        Current value; when filled the clear button is rendered.
+    @param string      $placeholder  Input placeholder.
+    @param string|null $label        Accessible label.
+    @param bool        $labelVisible Render the label above the input instead of sr-only.
+    @param int|null    $count        Result total to show beside a visible label.
+    @param string|null $countLabel   Noun following the count.
+    @param string      $clearMethod  Livewire method invoked by the clear button and the Escape key.
+    @param string|null $clearLabel   Accessible label for the clear button.
+    @param int         $debounce     Livewire live-debounce in milliseconds.
+    @param string|null $hint         Screen-reader hint rendered below the input.
+    @param string|null $hintId       Override for the hint element id.
+    @param string|null $ariaControls Id of the results region the input controls.
+    @param array       $clearAttributes Extra attributes rendered on the clear button (analytics markers).
+    @param string      $width        Wrapper width classes.
+--}}
 @props([
     'inputId',
     'model' => 'search',

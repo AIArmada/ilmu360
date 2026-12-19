@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 final class SignalsDocsExtension extends OperationExtension
 {
     /**
+     * Summaries for vendor signals collectors, keyed by URI suffix.
+     *
      * @var array<string, array{summary: string, description: string}>
      */
     private const array OPERATIONS = [

@@ -21,6 +21,9 @@ class CreateSeries extends CreateRecord
     protected static string $resource = SeriesResource::class;
 
     /**
+     * The authoring boundary receives language IDs and persists the relation;
+     * Filament continues to manage the media collections.
+     *
      * @param  array<string, mixed>  $data
      */
     protected function handleRecordCreation(array $data): Model

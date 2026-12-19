@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Api;
 
+/** Follow/unfollow application workflows for supported public subject morphs. */
 interface SubjectFollowCommands
 {
     /**

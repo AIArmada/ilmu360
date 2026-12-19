@@ -1665,6 +1665,9 @@ final readonly class EventHomepageAndCollectionQueries
     }
 
     /**
+     * Public occurrence state shared by directory counts, next-event
+     * selection and next-event detail lookups.
+     *
      * @param  Builder<Event>|QueryBuilder  $query
      */
     private function constrainPublicUpcomingOccurrences(

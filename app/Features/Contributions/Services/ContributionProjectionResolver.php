@@ -12,6 +12,15 @@ use App\Features\References\Api\ContributionProjection as ReferenceContributionP
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 
+/**
+ * Resolves the owner-published contribution projection for a persisted morph alias.
+ *
+ * Contributions owns contribution requests, not the form contract, state or
+ * update validation of another entity. Each subject owner publishes its own
+ * ContributionProjection Api contract; this resolver only maps the persisted
+ * subject alias to the owning contract and lets the container supply the
+ * owner's implementation, so no Platform or Shared class owns the dispatch.
+ */
 final readonly class ContributionProjectionResolver
 {
     public function __construct(private ContainerInterface $container) {}

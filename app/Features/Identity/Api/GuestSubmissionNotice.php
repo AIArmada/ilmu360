@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Api;
 
+/**
+ * Presents the outcome of the Events guest-submission claim to the visitor.
+ */
 final readonly class GuestSubmissionNotice
 {
     public static function flash(int $claimed): void

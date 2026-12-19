@@ -12,6 +12,17 @@ use App\Features\Places\Api\VenueWorkflow;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Shared\Auth\AccountLifecycleContributor;
 
+/**
+ * Preserves Directory verification attribution and submission eligibility
+ * across account deletion and restoration.
+ *
+ * The five verifier links are owned by their respective features. They are
+ * detached on account deletion and restored only when the column is still
+ * null, so a record verified by someone else in the meantime is never
+ * overwritten. Submission eligibility is recomputed after restore because it
+ * depends on both the restored phone verification state and the restored
+ * membership pivots.
+ */
 final readonly class VerificationAttributionContributor implements AccountLifecycleContributor
 {
     public function __construct(
@@ -64,6 +75,8 @@ final readonly class VerificationAttributionContributor implements AccountLifecy
 
     public function afterRestore(string $accountId): void
     {
+        // Eligibility depends on the restored phone-verification state and the
+        // membership pivots restored by the Membership contributor.
         $this->eligibilitySync->syncForAccount($accountId);
     }
 

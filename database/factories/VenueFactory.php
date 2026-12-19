@@ -18,6 +18,8 @@ class VenueFactory extends PackageVenueFactory
     protected $model = Venue::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     #[\Override]

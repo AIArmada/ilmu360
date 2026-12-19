@@ -69,6 +69,8 @@ final class ReferenceFamily
     }
 
     /**
+     * Expand multiple independent default-event families using bounded ID batches.
+     *
      * @param  list<string>  $referenceIds
      * @return array<string, list<string>>
      */
@@ -136,6 +138,11 @@ final class ReferenceFamily
     }
 
     /**
+     * Expand a family without the public-visibility filter.
+     *
+     * Search reindexing must still visit hidden descendants so their index
+     * entries are removed when they stop being public.
+     *
      * @param  list<string>  $referenceIds
      * @return list<string>
      */

@@ -74,6 +74,10 @@ final readonly class EventCardsQuery implements EventCards
     }
 
     /**
+     * The shared search relation set serves full event-array consumers.
+     * Card projection loads occurrence media once for every displayed event,
+     * so that relation is excluded from the initial query here only.
+     *
      * @return array<int|string, mixed>
      */
     private function cardRelations(): array

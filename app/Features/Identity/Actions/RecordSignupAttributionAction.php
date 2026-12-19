@@ -11,6 +11,9 @@ use App\Features\Identity\Models\SignupAttribution;
 use App\Features\Identity\Services\SignupAttributionSnapshots;
 use RuntimeException;
 
+/**
+ * Persist the immutable acquisition source for a newly created account.
+ */
 final class RecordSignupAttributionAction
 {
     public function handle(RecordSignupAttributionInput $input): SignupAttributionSnapshot

@@ -10,6 +10,14 @@ use App\Features\Prayer\Api\PrayerReference;
 use App\Features\Prayer\Services\PrayerProviderRegistry;
 use Carbon\CarbonImmutable;
 
+/**
+ * Resolves a provider-backed start clock for one prayer label.
+ *
+ * Gated by `prayer.enabled`: disabled, custom-time, and Tarawih timings
+ * return null so callers fall back to the hardcoded estimates. GPS-memo
+ * misses dispatch an after-response resolve for future submissions.
+ * Never performs live HTTP itself.
+ */
 final readonly class ResolvePrayerStartClockAction implements \App\Features\Prayer\Api\ResolvePrayerStartClockAction
 {
     public function __construct(
@@ -47,6 +55,9 @@ final readonly class ResolvePrayerStartClockAction implements \App\Features\Pray
 
         $countryCode = strtoupper(trim($countryCode));
 
+        // Only genuine address coords qualify for the live GPS lookup;
+        // representative coords (zone/state defaults) must never be
+        // memoized as if they were surveyed positions.
         $hadInputCoords = $latitude !== null && $longitude !== null;
 
         $resolver = $this->providers->zoneResolverFor($countryCode);
@@ -96,8 +107,14 @@ final readonly class ResolvePrayerStartClockAction implements \App\Features\Pray
             'source' => $anchor['source'],
             'fetched_at' => $anchor['fetched_at'],
             'zone' => $zone,
+            // Post-resolver coordinates (genuine inputs or zone/state
+            // representatives): persistence pins these so expression
+            // re-resolution queries the same cache cells submission read.
             'lat' => $latitude,
             'lng' => $longitude,
+            // The calculation identity submission resolved under: pinned
+            // alongside zone/coords so later address edits cannot mix a
+            // new country with the original cache inputs.
             'country' => $countryCode,
         ];
     }

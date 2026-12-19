@@ -45,6 +45,8 @@ class RevertToDraft extends Transition implements HasColor, HasIcon, HasLabel
             $event = $this->event;
             $moderatorId = $this->moderator?->id;
 
+            // External effects only run once the surrounding transaction commits,
+            // so a rolled-back revert never indexes or logs.
             DB::afterCommit(function () use ($event, $moderatorId): void {
                 try {
                     $event->unsearchable();

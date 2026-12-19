@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
+use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
@@ -32,6 +33,37 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Production source-fact adapter over committed share attribution evidence.
+ *
+ * Read path (all fail-closed, never invented):
+ * - key must be canonical `share-outcome:{type}:{transition}` with a known
+ *   outcome; anything else is an unknown source (null) and evaluation refuses
+ *   it without freezing a row.
+ * - the frozen `ShareSourceAttributionReceipt` is the attribution authority;
+ *   a missing receipt is null, an unattributed receipt yields a fact with
+ *   `isAttributed=false` so policy rejects on merits (frozen) instead of
+ *   throwing transiently — an originally unattributed fact can never become
+ *   attributed later.
+ * - the `AffiliateConversion` (idempotency key `sha256(business key)`) carries
+ *   sharer/actor identities, occurrence evidence and status. A missing
+ *   conversion under an attributed receipt is null (inconsistent: refuse and
+ *   let a later legitimate read decide, never freeze).
+ * - guest sharers resolve to their proven claimant through an ACTIVE
+ *   `AffiliateClaim` on the conversion affiliate; revoked/expired claims do
+ *   not resolve, and guest actors never resolve (no stored actor-affiliate
+ *   link), so unclaimed-guest participant rewards stay impossible.
+ * - verification is per-outcome evidence: staff check-in needs
+ *   `verified_by_user_id`, registration needs an accepted status, submissions
+ *   need moderation approval; everything unproven is `Unverified`.
+ * - corrections and conversion status drive validity: a
+ *   `ShareOutcomeCorrection` row or a reversed/rejected conversion invalidates
+ *   the fact with the correction id as evidence.
+ * - fraud uses matching affiliate and conversion evidence: any confirmed
+ *   signal takes precedence over unresolved signals; dismissed signals do
+ *   not mask other active findings. Dismissal here only clears the reading; award approval stays a
+ *   separate human decision in `DismissRewardFraudAction`.
+ */
 final class ShareAttributionRewardSourceFactReader implements RewardSourceFactReader
 {
     /**
@@ -180,6 +212,8 @@ final class ShareAttributionRewardSourceFactReader implements RewardSourceFactRe
 
         $expectedPrefixes = ShareOutcomeBusinessKey::sourcePrefixes();
 
+        // The host outcome registry shares values with the share outcome
+        // vocabulary; match the canonical source prefix for this outcome.
         $prefix = $expectedPrefixes[$outcome] ?? null;
 
         if (! is_string($prefix) || ! str_starts_with($parts[2], $prefix)) {
@@ -251,6 +285,9 @@ final class ShareAttributionRewardSourceFactReader implements RewardSourceFactRe
     private function sourceInvalidates(string $outcome, Model|RegistrationSnapshot|CheckInSnapshot|null $source): array
     {
         if ($source === null) {
+            // Connection facts (save/going/follow) live and die with their
+            // source row: an unsave/unfollow deletes it, which must stop new
+            // qualification even before a correction row lands.
             if (in_array($outcome, [
                 'event_save',
                 'event_going',

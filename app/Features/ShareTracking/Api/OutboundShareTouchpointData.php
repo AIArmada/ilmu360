@@ -6,6 +6,9 @@ namespace App\Features\ShareTracking\Api;
 
 use AIArmada\Affiliates\Features\Attribution\Data\OutboundShareTouchpointData as PackageData;
 
+/**
+ * Scalar facts required to record an outbound-share touchpoint.
+ */
 final readonly class OutboundShareTouchpointData
 {
     public function __construct(

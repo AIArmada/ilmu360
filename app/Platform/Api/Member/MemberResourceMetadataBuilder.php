@@ -10,6 +10,13 @@ use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+/**
+ * Builds the exact member resource metadata envelope from a member Filament
+ * resource plus its owner hook.
+ *
+ * Member metadata intentionally differs from the admin envelope: it exposes no
+ * filters or API routes, keeps create disabled, and uses Ahli panel routes.
+ */
 final class MemberResourceMetadataBuilder
 {
     /** @var array<class-string<resource>, list<string>> */

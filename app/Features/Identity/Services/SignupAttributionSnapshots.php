@@ -11,6 +11,9 @@ use App\Features\Identity\Models\SignupAttribution;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
+/**
+ * Convert an owned attribution row to the public Identity value.
+ */
 final class SignupAttributionSnapshots
 {
     public static function fromModel(SignupAttribution $attribution): SignupAttributionSnapshot

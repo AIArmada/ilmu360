@@ -434,6 +434,9 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     }
 
     /**
+     * Extract IDs and distances without full model hydration, keeping the
+     * lightweight public-state freshness filter in Typesense hit order.
+     *
      * @param  ScoutBuilder<Event>  $search
      */
     private function toHitIdsFromScoutPaginator(ScoutBuilder $search, int $perPage, int $page): EventSearchHitIds

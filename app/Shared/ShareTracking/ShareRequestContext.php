@@ -6,6 +6,13 @@ namespace App\Shared\ShareTracking;
 
 use Illuminate\Http\Request;
 
+/**
+ * HTTP boundary adapter for share tracking calls.
+ *
+ * ShareTracking needs the inbound request for cookies, query parameters,
+ * client metadata and redirect behaviour, but that framework detail is not
+ * part of its published API. Callers hand over an opaque context instead.
+ */
 final readonly class ShareRequestContext
 {
     private function __construct(

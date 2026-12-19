@@ -9,6 +9,9 @@ use Illuminate\Database\Seeder;
 
 class ProductionSeeder extends Seeder
 {
+    /**
+     * Seed only deterministic bootstrap data that is safe for production.
+     */
     public function run(): void
     {
         $this->call([AddressingSeeder::class]);

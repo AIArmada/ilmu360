@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Spatie\MediaLibrary\HasMedia;
 
+/**
+ * Sync reference imagery through the Platform media boundary.
+ */
 final readonly class SyncReferenceMediaAction
 {
     public function __construct(

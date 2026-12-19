@@ -45,6 +45,9 @@ class EventFactory extends PackageEventFactory
             }
         }
 
+        // Definition ends_at is random; a starts_at override can land after
+        // it, which the occurrence sync rejects. Coerce only the invalid
+        // combination so valid explicit windows pass through untouched.
         $startsAt = $schedule['starts_at'] ?? null;
         $endsAt = $schedule['ends_at'] ?? null;
 
@@ -66,6 +69,8 @@ class EventFactory extends PackageEventFactory
     }
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     #[\Override]
@@ -136,6 +141,7 @@ class EventFactory extends PackageEventFactory
         fake()->optional()->url();
         fake()->optional()->url();
 
+        // Determine event format: 60% physical, 25% online, 15% hybrid
         $defaultEventFormat = fake()->randomElement([
             EventFormat::InPerson,
             EventFormat::InPerson,
@@ -151,6 +157,7 @@ class EventFactory extends PackageEventFactory
             EventFormat::Hybrid,
         ]);
 
+        // Timing mix: 70% prayer-relative, 30% absolute
         $isPrayerRelative = fake()->boolean(70);
         $prayerReference = $isPrayerRelative ? fake()->randomElement(PrayerReference::cases()) : null;
         $prayerOffset = $isPrayerRelative ? fake()->randomElement([
@@ -183,11 +190,14 @@ class EventFactory extends PackageEventFactory
             'timing_mode' => $isPrayerRelative ? TimingMode::PrayerRelative->value : TimingMode::Absolute->value,
             'prayer_reference' => $prayerReference?->value,
             'prayer_offset' => $prayerOffset?->value,
+            // No lottery label: a generated label goes stale whenever the
+            // reference/offset are overridden, and the timing accessor falls
+            // back to the generic map when no explicit label is provided.
             'prayer_display_text' => null,
 
             'gender' => fake()->randomElement(EventGenderRestriction::cases()),
             'age_group' => [fake()->randomElement(EventAgeGroup::cases())],
-            'children_allowed' => fake()->boolean(80),
+            'children_allowed' => fake()->boolean(80), // 80% allow children
             'delivery_mode' => $defaultEventFormat instanceof EventFormat
                 ? $defaultEventFormat->value
                 : (string) $defaultEventFormat,
@@ -198,10 +208,13 @@ class EventFactory extends PackageEventFactory
             ]),
             'status' => $status,
             'published_at' => $publishedAt,
-            'is_muslim_only' => fake()->boolean(90),
+            'is_muslim_only' => fake()->boolean(90), // 90% are muslim only
         ];
     }
 
+    /**
+     * Configure the model factory.
+     */
     #[\Override]
     public function configure(): static
     {
@@ -268,6 +281,7 @@ class EventFactory extends PackageEventFactory
                     app(SyncEventClassificationsAction::class)->handle($event, ['event_category_ids' => $categoryIds]);
                 }
 
+                // Create EventLink rows for streaming/recording URLs
                 $this->ensureFactoryUrlLinks($event);
             });
 
@@ -291,6 +305,9 @@ class EventFactory extends PackageEventFactory
         });
     }
 
+    /**
+     * Indicate that the event is prayer-relative.
+     */
     public function prayerRelative(
         ?PrayerReference $prayer = null,
         ?PrayerOffset $offset = null
@@ -323,6 +340,9 @@ class EventFactory extends PackageEventFactory
         });
     }
 
+    /**
+     * Indicate a Kuliah Maghrib event.
+     */
     public function kuliahMaghrib(): static
     {
         return $this->prayerRelative(
@@ -337,6 +357,9 @@ class EventFactory extends PackageEventFactory
         ]);
     }
 
+    /**
+     * Indicate a Kuliah Isya event.
+     */
     public function kuliahIsya(): static
     {
         return $this->prayerRelative(
@@ -351,6 +374,9 @@ class EventFactory extends PackageEventFactory
         ]);
     }
 
+    /**
+     * Indicate a Tazkirah Subuh event.
+     */
     public function tazkirahSubuh(): static
     {
         return $this->prayerRelative(

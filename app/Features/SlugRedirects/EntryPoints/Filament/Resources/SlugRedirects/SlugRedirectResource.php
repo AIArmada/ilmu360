@@ -61,6 +61,7 @@ class SlugRedirectResource extends Resource
     public static function getRelations(): array
     {
         return [
+            //
         ];
     }
 

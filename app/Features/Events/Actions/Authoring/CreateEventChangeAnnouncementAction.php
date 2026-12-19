@@ -8,6 +8,8 @@ use AIArmada\Events\Features\Changes\Actions\CreateEventUpdateAction;
 use App\Features\Events\Api\EventAuthoring;
 
 /**
+ * Persist a published change announcement through the package EventUpdate model.
+ *
  * @phpstan-import-type EventChangeAnnouncementAttributes from EventAuthoring
  */
 final readonly class CreateEventChangeAnnouncementAction

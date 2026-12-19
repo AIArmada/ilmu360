@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Replace one prayer preference set for an account.
+ *
+ * Rows are linked by institution UUID only; no institution model is resolved
+ * here, so an account restoration relinks the same pivot rows by key.
+ */
 final readonly class SyncPrayerInstitutionsAction
 {
     private const string USER_PRAYER_INSTITUTIONS_TABLE = 'user_prayer_institutions';

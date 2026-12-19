@@ -18,6 +18,8 @@ class ReferenceFactory extends Factory
     protected $model = Reference::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -63,6 +65,9 @@ class ReferenceFactory extends Factory
         ]);
     }
 
+    /**
+     * Create a pending reference.
+     */
     public function pending(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -70,6 +75,9 @@ class ReferenceFactory extends Factory
         ]);
     }
 
+    /**
+     * Create a verified reference.
+     */
     public function verified(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -77,6 +85,9 @@ class ReferenceFactory extends Factory
         ]);
     }
 
+    /**
+     * Create an unpublished reference.
+     */
     public function unpublished(): static
     {
         return $this->state(fn (array $attributes) => [

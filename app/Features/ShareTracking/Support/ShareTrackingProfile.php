@@ -9,6 +9,16 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Models\User;
 
+/**
+ * Canonical share-profile identity.
+ *
+ * A share-tracking profile is an Affiliate row explicitly marked through
+ * metadata. The marker is the only adoption signal; profile codes, names and
+ * descriptions do not determine ownership.
+ *
+ * Internal marker/eligibility policy over the Affiliate package model.
+ * Do not expose the mutable model policy through a public feature API.
+ */
 final readonly class ShareTrackingProfile
 {
     public const string MARKER_KEY = 'share_tracking_profile';
@@ -93,6 +103,11 @@ final readonly class ShareTrackingProfile
             && $affiliate->getAttribute($config->ownerIdColumn) === null;
     }
 
+    /**
+     * Eligibility for NEW referral credit only. Historical source-linked
+     * facts keep their frozen provenance and are never re-gated here.
+     * Orphaned profiles kept for financial settlement cannot earn credit.
+     */
     public static function isEligibleForNewCredit(?Affiliate $affiliate): bool
     {
         if (! $affiliate instanceof Affiliate

@@ -25,6 +25,7 @@ return [
         ],
     ],
 
+    // Host application may subclass package models. Resolved through ModelResolver.
     'models' => [
         'person' => Person::class,
         'country' => AddressCountry::class,

@@ -334,6 +334,9 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
         return asset('images/placeholders/venue.png');
     }
 
+    /**
+     * Register media collections for Spatie Media Library.
+     */
     #[\Override]
     public function registerMediaCollections(): void
     {
@@ -357,6 +360,9 @@ class Venue extends PackageVenue implements AuditableContract, Followable, HasAd
             ->withResponsiveImages();
     }
 
+    /**
+     * Register media conversions for optimized image delivery.
+     */
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('ai_reference')

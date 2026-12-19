@@ -1,3 +1,7 @@
+{{-- ════════════════════════════════════════════════════════════════
+     SIDEBAR INSPIRATION — Random Islamic motivational content
+     Shared component for event, person, and institution sidebars
+     ════════════════════════════════════════════════════════════════ --}}
 @php
     $inspiration = app(\App\Features\Inspirations\Api\InspirationReader::class)->random();
 @endphp
@@ -25,6 +29,7 @@
     <div class="scroll-reveal reveal-right revealed" x-data="{ showComicModal: false, showMediaModal: false }" x-intersect.once="$el.classList.add('revealed')" style="--reveal-d: 120ms">
 
         <div class="rounded-3xl border {{ $colors['border'] }} {{ $colors['bg'] }} p-5 shadow-sm ring-1 {{ $colors['ring'] }}">
+            {{-- Category badge --}}
             <div class="flex items-center gap-2.5">
                 <div class="rounded-xl {{ $colors['icon_bg'] }} p-2">
                     <x-dynamic-component :component="$inspiration->categoryIcon" class="size-4.5 {{ $colors['icon_text'] }}" />
@@ -34,10 +39,12 @@
                 </span>
             </div>
 
+            {{-- Title --}}
             <h4 class="mt-3 text-sm font-bold leading-snug text-slate-900">
                 {{ $inspiration->title }}
             </h4>
 
+            {{-- Content --}}
             @if($hasMedia)
                 <button type="button" @click="showMediaModal = true"
                         class="group mt-3 block w-full overflow-hidden rounded-2xl border border-current/10 bg-white/70">
@@ -59,6 +66,7 @@
                 </div>
             @endif
 
+            {{-- Source attribution --}}
             @if($inspiration->source)
                 <p class="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium {{ $colors['source'] }}">
                     <svg class="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
@@ -67,6 +75,7 @@
             @endif
         </div>
 
+        {{-- Image modal --}}
         @if($hasMedia)
             <template x-teleport="body">
                 <div x-show="showMediaModal" x-cloak
@@ -100,6 +109,7 @@
             </template>
         @endif
 
+        {{-- Comic modal --}}
         @if(! $hasMedia && $isComic)
             <template x-teleport="body">
                 <div x-show="showComicModal" x-cloak
@@ -111,8 +121,10 @@
                      x-transition:leave-end="opacity-0"
                      class="fixed inset-0 z-50 flex items-center justify-center p-4"
                      @keydown.escape.window="showComicModal = false">
+                    {{-- Backdrop --}}
                     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" @click="showComicModal = false"></div>
 
+                    {{-- Modal content --}}
                     <div x-show="showComicModal"
                          x-transition:enter="transition ease-out duration-300 delay-100"
                          x-transition:enter-start="opacity-0 scale-95 translate-y-4"
@@ -122,6 +134,7 @@
                          x-transition:leave-end="opacity-0 scale-95"
                          class="relative w-full max-w-lg rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200/60">
 
+                        {{-- Header --}}
                         <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                             <div class="flex items-center gap-2.5">
                                 <div class="rounded-xl {{ $colors['icon_bg'] }} p-2">
@@ -134,6 +147,7 @@
                             </button>
                         </div>
 
+                        {{-- Body --}}
                         <div class="px-6 py-5">
                             <div class="prose prose-slate max-w-none text-sm leading-relaxed prose-p:my-0">
                                 {!! $contentHtml !!}
@@ -147,6 +161,7 @@
                             @endif
                         </div>
 
+                        {{-- Footer --}}
                         <div class="flex justify-end border-t border-slate-100 px-6 py-4">
                             <button @click="showComicModal = false"
                                     class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">

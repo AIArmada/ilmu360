@@ -50,6 +50,8 @@ final class ShareRedirectController extends Controller
 
         $tracked = OwnerContext::withOwner(null, static fn (): ?Link => app(ResolveLink::class)->findUnbrandedPublicSubject($slug, (new AffiliateLink)->getMorphClass()));
 
+        // Inactive rows resolve too: disabled credit still opens the public
+        // destination. Branded rows never resolve under the short entry.
         if (! $tracked instanceof Link || $tracked->slug_prefix !== null) {
             abort(404);
         }
@@ -72,6 +74,9 @@ final class ShareRedirectController extends Controller
         abort_unless(ShareTrackingProfile::isMarked($affiliate), 404);
 
         if (! $shareLink->isEnabled() || ! ShareTrackingProfile::isEligibleForNewCredit($affiliate)) {
+            // Disabled credit behaves like a plain URL: the public
+            // destination opens with no share token, so a dead token can
+            // never clear the visitor's unrelated valid selection.
             return $this->redirectToPublicDestination($shareLink->destination_url, []);
         }
 
@@ -101,6 +106,9 @@ final class ShareRedirectController extends Controller
             $forwarded[(string) config('share-tracking.provider_query_parameter', 'channel')] = $channel;
         }
 
+        // Only the canonical validated channel and allowlisted campaign
+        // slugs cross the hop. Arbitrary UTM spellings, ad click IDs, and
+        // anything resembling a secret are dropped, never forwarded.
         foreach ($this->shareTrackingUrlService->sanitizedCampaignParams($request) as $key => $value) {
             $forwarded[$key] = $value;
         }

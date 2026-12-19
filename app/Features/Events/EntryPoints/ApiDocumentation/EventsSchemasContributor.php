@@ -17,6 +17,9 @@ use Dedoc\Scramble\Support\Generator\Types\IntegerType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
+/**
+ * Documents event summaries, participations, and the event submission forms.
+ */
 final readonly class EventsSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

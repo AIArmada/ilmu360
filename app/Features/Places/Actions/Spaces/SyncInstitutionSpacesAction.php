@@ -12,6 +12,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Reconcile a space's institution links and per-institution capacity
+ * overrides.
+ *
+ * The space row is locked for the whole reconciliation. Institution list
+ * changes are recorded as the same custom `sync` audit shape the previous
+ * relationship sync emitted; capacity-only edits stay silent, matching the
+ * prior behavior.
+ */
 final readonly class SyncInstitutionSpacesAction
 {
     public function __construct(private AttachInstitutionSpaceAction $attachLink) {}

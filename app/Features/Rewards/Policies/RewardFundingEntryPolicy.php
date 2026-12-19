@@ -9,6 +9,10 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Support\Str;
 
+/**
+ * Funding entries are finance-staff only: members never read or write
+ * program budgets. Recording requires staff; entries are immutable after.
+ */
 class RewardFundingEntryPolicy
 {
     public function viewAny(AccountActor $user): bool

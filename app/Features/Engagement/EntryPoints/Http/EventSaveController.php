@@ -26,6 +26,9 @@ class EventSaveController extends Controller
         private readonly EventScheduleReads $events,
     ) {}
 
+    /**
+     * List all saved events for the authenticated user.
+     */
     #[Endpoint(
         title: 'List saved events',
         description: 'Returns the authenticated user\'s saved public events from the `/me/events/saved` collection.',
@@ -56,6 +59,9 @@ class EventSaveController extends Controller
         ]);
     }
 
+    /**
+     * Save an event (bookmark) idempotently.
+     */
     #[Endpoint(
         title: 'Save an event',
         description: 'Idempotently marks the target public event as saved for the authenticated user.',
@@ -98,6 +104,9 @@ class EventSaveController extends Controller
         ], $created ? 201 : 200);
     }
 
+    /**
+     * Remove a saved event (unbookmark) idempotently.
+     */
     #[Endpoint(
         title: 'Remove a saved event',
         description: 'Idempotently removes the authenticated user\'s saved state for the target event.',

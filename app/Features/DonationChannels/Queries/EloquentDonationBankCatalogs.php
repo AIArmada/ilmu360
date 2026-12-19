@@ -11,9 +11,21 @@ use App\Features\DonationChannels\Api\DonationBankCatalogs;
 use App\Features\DonationChannels\Api\Enums\DonationBankStatus;
 use App\Features\DonationChannels\Models\DonationBank;
 
+/**
+ * Bank catalogs read straight from the admin-managed `donation_banks` table.
+ *
+ * The database is the sole runtime source: there is no in-code fallback bank
+ * list, so an entry an administrator retired or deleted never reappears
+ * through a resolver. Countries without rows resolve to an empty catalog,
+ * except the territories in TERRITORY_FALLBACKS, which use their parent
+ * country's banking system.
+ */
 final readonly class EloquentDonationBankCatalogs implements DonationBankCatalogs
 {
     /**
+     * Territories that share another country's banking system but have no
+     * independent BIC records. The requested country code is preserved.
+     *
      * @var array<string, string>
      */
     private const array TERRITORY_FALLBACKS = [

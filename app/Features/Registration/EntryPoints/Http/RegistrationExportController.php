@@ -305,6 +305,9 @@ class RegistrationExportController
     }
 
     /**
+     * Search a user-provided term literally while retaining a contains match.
+     * `%` and `_` are data here, not operators for the export filter.
+     *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query

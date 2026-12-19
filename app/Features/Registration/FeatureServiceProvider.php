@@ -40,6 +40,12 @@ use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
+/**
+ * Registration owns event admission, attendance and check-in history.
+ * App-owned Actions control state writes and delegate package operations
+ * where required; the account lifecycle adapter preserves historical facts
+ * while an owning Action detaches/restores personal identity links.
+ */
 class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void

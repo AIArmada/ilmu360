@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Contributions\Api;
 
+/** Read-only update form context; model hydration remains in the transport. */
 interface ContributionUpdateContextReader
 {
     /**

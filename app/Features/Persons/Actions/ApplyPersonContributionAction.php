@@ -9,6 +9,9 @@ use App\Features\Persons\Models\Person;
 use App\Platform\Directory\EntityRelationSync;
 use RuntimeException;
 
+/**
+ * Apply an approved contribution update to an existing person.
+ */
 final readonly class ApplyPersonContributionAction
 {
     public function __construct(

@@ -7,6 +7,10 @@ namespace App\Platform\Api\Admin\Concerns;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
+/**
+ * Builds the generic workflow schema and workflow action descriptors that
+ * record action contributors return for schema-backed record flows.
+ */
 trait BuildsWorkflowActionDescriptors
 {
     /**

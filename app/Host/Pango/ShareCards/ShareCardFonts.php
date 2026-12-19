@@ -7,12 +7,24 @@ namespace App\Host\Pango\ShareCards;
 use App\Shared\Media\ShareCards\ShareCardRenderSpec;
 use InvalidArgumentException;
 
+/**
+ * Version-pinned font catalog for the share-card renderer leaf.
+ *
+ * Separates the runtime renderability check from the full asset integrity
+ * audit. Rendering checks its manifest and font files without rehashing large
+ * binaries; verify() hashes fonts and license files for asset verification.
+ */
 final readonly class ShareCardFonts
 {
     public const string MANIFEST_FILE = ShareCardRenderSpec::FONT_MANIFEST_FILE;
 
     public const array SUPPORTED_LOCALES = ShareCardRenderSpec::SUPPORTED_LOCALES;
 
+    /**
+     * Canonical fallback order. The per-locale primary family moves first;
+     * every other family follows so the shaper resolves mixed-script runs
+     * per character instead of assuming one script per locale.
+     */
     public const array ALL_FAMILIES = [
         'Noto Sans',
         'Noto Sans Arabic',
@@ -46,6 +58,10 @@ final readonly class ShareCardFonts
     }
 
     /**
+     * Pango font description with a primary-first fallback chain, e.g.
+     * "Noto Sans Arabic, Noto Sans, ... Bold 44". Weight and size apply to
+     * the whole description; Pango matches each fallback family per run.
+     *
      * @throws InvalidArgumentException When the locale is not supported.
      */
     public static function fontDescription(string $locale, int $sizePx, bool $bold): string
@@ -66,12 +82,19 @@ final readonly class ShareCardFonts
         return implode(', ', $families).($bold ? ' Bold ' : ' ').$sizePx;
     }
 
+    /**
+     * Cheap revision token over the manifest bytes. Callers use it after the
+     * relevant renderability or full-integrity check succeeds.
+     */
     public static function manifestRevision(string $manifestBytes): string
     {
         return 'fonts-'.substr(hash('sha256', $manifestBytes), 0, 16);
     }
 
     /**
+     * Full verification: manifest shape, file presence, byte sizes, sha256 of
+     * every font and license, and absence of unlisted font files.
+     *
      * @return array{ok: bool, revision: string, families: array<string, string>, missing: list<string>, notes: list<string>}
      */
     public function verify(): array
@@ -98,6 +121,8 @@ final readonly class ShareCardFonts
     }
 
     /**
+     * Checks the files the renderer consumes without hashing assets on every render.
+     *
      * @return array{ok: bool, revision: string, families: array<string, string>, missing: list<string>, notes: list<string>}
      */
     public function verifyRenderable(): array
@@ -188,6 +213,8 @@ final readonly class ShareCardFonts
     }
 
     /**
+     * Verifies present font files and all license files without requiring every font family.
+     *
      * @return array{ok: bool, revision: string, families: array<string, string>, missing: list<string>, notes: list<string>}
      */
     public function verifyIntegrity(): array

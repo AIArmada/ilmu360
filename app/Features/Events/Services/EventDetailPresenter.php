@@ -25,6 +25,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
+ * Resolves the event graph into presentation-friendly scopes.
+ *
+ * The events package deliberately keeps admission, seating, locations, links,
+ * and materials attachable at event, occurrence, and session level. Keeping
+ * that traversal here prevents the public view from accidentally showing only
+ * the event container's data.
+ *
  * @phpstan-type EventScope Event|EventOccurrence|EventSession
  */
 final readonly class EventDetailPresenter
@@ -50,6 +57,10 @@ final readonly class EventDetailPresenter
     }
 
     /**
+     * Event-level sessions are unusual, but supported by the package. The
+     * event relation can also contain occurrence sessions, so filter those out
+     * explicitly before presenting them as standalone programme segments.
+     *
      * @return Collection<int, EventSession>
      */
     public function directSessions(): Collection
@@ -157,6 +168,15 @@ final readonly class EventDetailPresenter
     }
 
     /**
+     * Public reference rows for a schedule scope, in display order.
+     *
+     * Occurrence/session rows are EventReference pivots: bound rows point at a
+     * catalog reference, unbound rows carry their own title/url/citation. Bound
+     * rows whose linked record is unavailable (private/unpublished) are
+     * dropped — the pivot never overrides the linked record's visibility.
+     * Event-level catalog references render from $event->references directly,
+     * so the event scope resolves to an empty collection here.
+     *
      * @return Collection<int, EventReference>
      */
     public function referencesFor(Event|EventOccurrence|EventSession $scope): Collection
@@ -172,6 +192,11 @@ final readonly class EventDetailPresenter
             ->values();
     }
 
+    /**
+     * An unbound row never pointed at a catalog record, so its own stored
+     * title/url/citation is the public content. A bound row with an
+     * unavailable target is a privacy hold, never public content.
+     */
     public function isUnboundReference(EventReference $row): bool
     {
         return $row->referenceable_type === null || $row->referenceable_id === null;
@@ -220,6 +245,8 @@ final readonly class EventDetailPresenter
     }
 
     /**
+     * Ticket entries whose ticketable scope is the given scope.
+     *
      * @return Collection<int, array{ticket: TicketType, scope: Event|EventOccurrence|EventSession, scope_type: string, scope_label: string, inventory_configured: bool, inventory_available: ?int}>
      */
     public function ticketEntriesForScope(Event|EventOccurrence|EventSession $scope): Collection
@@ -230,6 +257,10 @@ final readonly class EventDetailPresenter
             ->values();
     }
 
+    /**
+     * Whether the scope offers online registration at all: a required
+     * registration policy, an explicit registration mode, or any ticket.
+     */
     public function scopeHasRegistrationOffering(Event|EventOccurrence|EventSession $scope): bool
     {
         if ($this->policiesFor($scope)->contains(fn (EventAccessPolicy $policy): bool => $policy->registration_required)
@@ -240,6 +271,11 @@ final readonly class EventDetailPresenter
         return $this->ticketEntriesForScope($scope)->isNotEmpty();
     }
 
+    /**
+     * Whether online registration is currently open for the scope, derived
+     * from lifecycle status plus the scope's own policy/ticket windows. A
+     * scope with no registration offering is never "open".
+     */
     public function scopeRegistrationsOpen(Event|EventOccurrence|EventSession $scope): bool
     {
         if (! $this->scopeHasRegistrationOffering($scope) || $this->scopeActionsDisabled($scope)) {
@@ -272,6 +308,10 @@ final readonly class EventDetailPresenter
             && ($ticket->sales_ends_at === null || $ticket->sales_ends_at->greaterThan($now));
     }
 
+    /**
+     * Own-scope remaining seats, or null when the scope declares no capacity.
+     * Uses the loaded participant sums; never queries.
+     */
     public function scopeCapacityRemaining(Event|EventOccurrence|EventSession $scope): ?int
     {
         $capacity = $this->capacityFor($scope);
@@ -279,6 +319,11 @@ final readonly class EventDetailPresenter
         return $capacity === null ? null : $capacity - $this->participantCount($scope);
     }
 
+    /**
+     * Minimum remaining seats across the scope and its schedule parents, or
+     * null when nothing on the chain declares a capacity. A session with room
+     * still reads full when its parent date is exhausted.
+     */
     public function effectiveCapacityRemaining(Event|EventOccurrence|EventSession $scope): ?int
     {
         $candidates = [$this->scopeCapacityRemaining($scope)];
@@ -345,6 +390,10 @@ final readonly class EventDetailPresenter
         return $this->rawRegistrationMode($scope);
     }
 
+    /**
+     * Resolves a seat section name from the loaded seat maps without
+     * querying, for pages that load seating options without their section.
+     */
     public function sectionNameFor(?string $sectionId): ?string
     {
         if ($sectionId === null || $sectionId === '') {
@@ -538,6 +587,9 @@ final readonly class EventDetailPresenter
     public function primaryLocationFor(Event|EventOccurrence|EventSession $scope): ?EventLocation
     {
         if ($scope instanceof Event) {
+            // A loaded primaryLocation (including a loaded null) is already
+            // the canonical selection; never replace its absence with a
+            // different row from the unsorted locations collection.
             if ($scope->relationLoaded('primaryLocation')) {
                 $location = $scope->primaryLocation;
 
@@ -548,6 +600,9 @@ final readonly class EventDetailPresenter
                 return null;
             }
 
+            // Mirror the canonical event-level scope and ordering
+            // (sort_order, created_at, id); occurrence/session rows never
+            // stand in for the event-level primary.
             return $scope->locations
                 ->filter(static fn (EventLocation $location): bool => $location->location_role === 'primary'
                     && $location->event_occurrence_id === null

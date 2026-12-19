@@ -154,12 +154,23 @@ class ApproveContributionRequestAction
             /** @var array<string, mixed> $proposed */
             $proposed = $request->proposed_data ?? [];
 
+            // Serialize same-identity submits and approvals with the submit
+            // path's Maps identity lock (derived from the raw proposed
+            // address on purpose, for parity). Cross-identity races are
+            // backstopped by the request row lock below plus the pending-claim
+            // check, since the lock key cannot cover identities the proposal
+            // does not carry.
             $this->mapsIdentityLock->handle(
                 ['address' => $this->addressPayload($proposed)],
                 function () use ($approve, $request, $proposed): void {
                     $request->refresh();
 
                     if ($request->status === ContributionRequestStatus::Approved) {
+                        // A second approver got here on a stale Pending snapshot
+                        // after the first approval committed. Name the outcome
+                        // precisely; the API resolves a fresh model so it
+                        // practically never reaches this branch (direct callers
+                        // with stale snapshots do).
                         throw new ContributionRequestAlreadyReviewedException(__('This request has already been reviewed. Please refresh to see its current status.'));
                     }
 
@@ -176,6 +187,8 @@ class ApproveContributionRequestAction
             );
         };
 
+        // Owner-scoped models (for example Reference) must always resolve,
+        // even when an admin session has a different owner context set.
         OwnerContext::withOwner(null, $runApproval);
 
         $freshRequest = $request->fresh(['entity', 'proposer', 'reviewer']) ?? $request;
@@ -195,6 +208,16 @@ class ApproveContributionRequestAction
     }
 
     /**
+     * Probe states the approval re-check evaluates: the submitted identity,
+     * except that creates audit the staged entity's current name and
+     * addresses (an admin may have corrected them after submission), and
+     * name-only updates fall back to the target entity's current addresses
+     * for locality since the proposal carries none.
+     *
+     * Every probe address is pre-normalized with pure array reads: the guard
+     * must not re-run persistence normalization on them, which would throw on
+     * stale geography and could trigger remote Maps lookups per check.
+     *
      * @param  ContributionRequest  $request
      * @param  array<string, mixed>  $proposed
      * @return list<array{name: mixed, address: array<string, mixed>}>
@@ -226,6 +249,8 @@ class ApproveContributionRequestAction
         $name = $proposed['name'] ?? null;
 
         if ((! is_string($name) || trim($name) === '') && $hasProposedAddress && $entity instanceof Model && ContributionModel::isInstitution($entity)) {
+            // The update moves the institution without renaming it: check the
+            // current name against the new locality.
             $name = $entity->getAttribute('name');
         }
 
@@ -245,6 +270,9 @@ class ApproveContributionRequestAction
     }
 
     /**
+     * Raw stored-row address shapes; normalized by the caller with
+     * {@see InstitutionClaimGuard::normalizeAddress()}.
+     *
      * @return list<array<string, mixed>>
      */
     private function entityProbeAddresses(Institution $entity): array
@@ -271,6 +299,11 @@ class ApproveContributionRequestAction
     }
 
     /**
+     * Re-run the duplicate guard at approval time: the submit-time check may
+     * predate a conflicting submission, and two reviewers may approve
+     * conflicting requests concurrently. The request excludes its own staged
+     * or target entity and its own pending claim so clean approvals pass.
+     *
      * @param  ContributionRequest  $request
      * @param  array<string, mixed>  $state
      */
@@ -422,6 +455,8 @@ class ApproveContributionRequestAction
     }
 
     /**
+     * Apply media that a non-privileged contributor staged on the pending request.
+     *
      * @param  ContributionRequest  $request
      */
     private function applyStagedMedia(Model $request, Model $entity): void

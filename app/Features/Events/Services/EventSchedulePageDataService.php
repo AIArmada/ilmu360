@@ -24,6 +24,9 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
 
+/**
+ * Owner implementation of the upcoming/past event-page schedule split.
+ */
 final readonly class EventSchedulePageDataService implements EventSchedulePageData
 {
     use JoinsHierarchyAreaName;
@@ -34,6 +37,9 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
         private EventEngagement $engagement,
     ) {}
 
+    /**
+     * Institution schedule composition stays inside the Events owner.
+     */
     public function forInstitution(
         string $institutionId,
         int $upcomingLimit,
@@ -144,6 +150,8 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
     }
 
     /**
+     * Server-render inside Events so no mutable models cross feature boundaries.
+     *
      * @param  array{upcoming: Collection<int, PublicScheduleLeaf>, past: Collection<int, PublicScheduleLeaf>, upcoming_total: int, past_total: int, upcoming_overall_total: int, past_overall_total: int}  $page
      * @return array{upcoming: list<PublicScheduleRenderedCard>, past: list<PublicScheduleRenderedCard>, upcoming_total: int, past_total: int, upcoming_overall_total: int, past_overall_total: int}
      */

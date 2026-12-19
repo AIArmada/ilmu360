@@ -376,7 +376,10 @@
         }
     }"
 >
+    {{-- ── Hero ────────────────────────────────────────────────────── --}}
     <header class="event-detail-hero relative isolate overflow-hidden bg-[#07231f] text-[#f7f3e8]">
+        {{-- Ambient art: the room behind the majlis. A photograph carries
+             warmth into the panel; the emerald wash keeps the type legible. --}}
         <div class="pointer-events-none absolute inset-0" aria-hidden="true">
             @if($hasRamadanClosingMobileHero)
                 <div class="event-mobile-hero-rotation absolute inset-0 sm:hidden">
@@ -401,6 +404,8 @@
                 >
             @endif
             <div class="absolute inset-0 bg-[radial-gradient(95%_110%_at_8%_0%,rgba(242,200,103,0.18),transparent_58%)]"></div>
+            {{-- Mobile keeps the photo full-bleed under the copy, so it needs
+                 its own scrim; wider layouts rely on the dark right of frame. --}}
             <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,35,31,0.88)_0%,rgba(7,35,31,0.66)_42%,rgba(7,35,31,0.40)_100%)] sm:hidden"></div>
             <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#07231f] via-[#07231f]/60 to-transparent"></div>
         </div>
@@ -408,6 +413,7 @@
         <div class="relative mx-auto max-w-7xl px-4 pt-32 sm:px-8 sm:pt-36 lg:px-12 lg:pt-40">
             <div class="grid items-stretch gap-10">
                 <div class="flex min-w-0 flex-col justify-center">
+                    {{-- Eyebrow --}}
                     @if($classificationLabels->take(2)->isNotEmpty() || $occurrenceCancelled)
                         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                             @foreach($classificationLabels->take(2) as $classificationLabel)
@@ -446,6 +452,7 @@
                         </p>
                     @endif
 
+                    {{-- Actions: exactly one filled button, the rest quiet. --}}
                     @php
                         $heroPrimary = match (true) {
                             $occurrenceRegistrationCta => 'register',
@@ -474,6 +481,9 @@
                 </div>
             </div>
 
+            {{-- Fact band. Four answers before any prose: when, what time, where,
+                 how. On cream this would be another card; inside the hero it
+                 closes the invitation instead. --}}
             @if($heroFacts->isNotEmpty())
                 <dl class="mt-12 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-[#f7f3e8]/12 py-8 sm:mt-12 {{ $heroFactGridClass }}">
                     @foreach($heroFacts as $fact)
@@ -487,6 +497,7 @@
         </div>
     </header>
 
+    {{-- ── Action strip ────────────────────────────────────────────── --}}
     @include('livewire.pages.events.partials.event-action-strip', [
         'event' => $event,
         'eventActionsDisabled' => $eventActionsDisabled,
@@ -494,6 +505,7 @@
         'canEditEvent' => $canEditEvent,
     ])
 
+    {{-- ── Change notice ───────────────────────────────────────────── --}}
     @if($changeNotice)
         <div class="mx-auto max-w-7xl px-5 pt-8 sm:px-8 lg:px-12">
             <div class="flex gap-3.5 rounded-2xl border border-[#e6d3a3] bg-[#fdf7e7] p-5">
@@ -514,11 +526,14 @@
         </div>
     @endif
 
+    {{-- ── Body ────────────────────────────────────────────────────── --}}
     <div class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div class="grid gap-x-16 gap-y-16 pt-8 pb-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-10 lg:pb-8">
 
             <div class="min-w-0 space-y-16">
 
+                {{-- Cover plate: the page opens on the uploaded imagery before
+                     any section copy. --}}
                 @if($heroImageUrl)
                     <figure class="mi-plate relative {{ $occurrenceCoverUrl ? 'aspect-[16/9]' : 'aspect-[4/3]' }} overflow-hidden rounded-2xl ring-1 ring-[#e6dccb]" data-testid="event-hero-media">
                         <img
@@ -537,6 +552,7 @@
                     </figure>
                 @endif
 
+                {{-- Schedule --}}
                 @if($occurrenceSessions->isNotEmpty())
                     <section id="jadual" data-testid="event-schedule-section" class="scroll-mt-8" aria-labelledby="occurrence-schedule-title">
                         <div class="mb-7">
@@ -563,6 +579,7 @@
                     </section>
                 @endif
 
+                {{-- Line-up for this date --}}
                 @if($ownInvolvements->isNotEmpty())
                     <section id="barisan" class="scroll-mt-8" aria-labelledby="occurrence-lineup-title">
                         <div class="mb-7">
@@ -592,6 +609,7 @@
                     </section>
                 @endif
 
+                {{-- Participation --}}
                 @if($occurrenceHasParticipation)
                     <section id="penyertaan" data-testid="event-admission-section" class="scroll-mt-8" aria-labelledby="occurrence-participation-title">
                         <div class="mb-7">
@@ -828,7 +846,11 @@
 
             </div>
 
+            {{-- ── Sidebar ─────────────────────────────────────────────── --}}            <aside class="min-w-0 space-y-4 lg:sticky lg:top-8 lg:self-start">
 
+                {{-- One card for "who runs this and where it is". When the event
+                     names no venue the organiser's own address is the location, so
+                     splitting them would print the same name twice. --}}
                 @if($hasLocationContent)
                     <section data-testid="event-detail-location-section" class="mi-paper overflow-hidden rounded-2xl border border-[#e6dccb] bg-[#fffdf9]" aria-labelledby="occurrence-location-title">
                         @if(filled($locationImageUrl))
@@ -933,6 +955,7 @@
                         </div>
                     </section>
                 @elseif($organizer)
+                    {{-- No usable place data: the organiser still has to appear. --}}
                     <section class="mi-paper rounded-2xl border border-[#e6dccb] bg-[#fffdf9] p-6" aria-labelledby="occurrence-organizer-title">
                         @if(filled($institutionPlaceImageUrl))
                             <img src="{{ $institutionPlaceImageUrl }}" alt="" aria-hidden="true" loading="lazy" class="mb-5 aspect-[16/9] w-full rounded-xl object-cover">
@@ -979,6 +1002,8 @@
                     </section>
                 @endif
 
+                {{-- Ask the reader to fact-check, not just to share. Same two
+                     routes as the shared feedback panel, in the page palette. --}}
                 <section id="event-share-panel" aria-label="{{ __('Kongsi majlis') }}">
                     <x-share-panel :share-card-url="$shareCardOg['url'] ?? null" :share-data="[
                         'title' => $occurrenceDisplayTitle,
@@ -1017,6 +1042,7 @@
         </div>
     </div>
 
+    {{-- ── Sibling dates ───────────────────────────────────────────── --}}
     @if($siblingScheduleLeaves->isNotEmpty())
         <section class="mt-16 border-t border-[#e6dccb] bg-[#faf6ed]" aria-labelledby="occurrence-related-title">
             <div class="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:px-12">
@@ -1045,6 +1071,7 @@
         </section>
     @endif
 
+    {{-- ── Share dialog ────────────────────────────────────────────── --}}
     @include('livewire.pages.events.partials.share-dialog', [
         'shareUrl' => $occurrenceShareUrl,
         'shareTitle' => $occurrenceDisplayTitle,
@@ -1052,6 +1079,7 @@
         'shareProviders' => $shareProviders,
     ])
 
+    {{-- ── Poster dialog ───────────────────────────────────────────── --}}
     @if($occurrencePosterUrl)
         <div
             x-show="posterOpen"

@@ -15,6 +15,7 @@ use App\Features\Referrals\Support\Telemetry\ReferralsSignalSchemaContributor;
 use App\Platform\FeatureModule;
 use App\Platform\Telemetry\ProductSignalsClientContext;
 
+/** Referral business orchestration; package owns all programme, invite and reward tables. */
 final class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void

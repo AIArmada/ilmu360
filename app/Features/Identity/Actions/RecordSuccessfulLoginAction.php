@@ -9,6 +9,9 @@ use App\Models\User;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Http\Request;
 
+/**
+ * Records the authenticated login and claims eligible guest event submissions.
+ */
 final readonly class RecordSuccessfulLoginAction
 {
     public function __construct(

@@ -15,6 +15,13 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Response;
 use Throwable;
 
+/**
+ * Tertiary fallback via the Aladhan timings API (daily only).
+ *
+ * The calculation method comes from the per-country table and the timeout
+ * uses the shared short budget. Live HTTP only: queued jobs and preview
+ * endpoint.
+ */
 final readonly class AladhanPrayerProvider implements PrayerTimesProvider
 {
     public function __construct(
@@ -146,6 +153,9 @@ final readonly class AladhanPrayerProvider implements PrayerTimesProvider
         // before maghrib belongs to the next local day (overnight rows).
         $times['isha'] = PrayerClock::rollOvernightIsha($times['isha'], $times['maghrib'], $tz);
 
+        // A rolled isha can land on the next evening (malformed clocks):
+        // reject exactly as the cache readers would, so live preview
+        // falls through instead of serving an uncacheable row.
         if (! PrayerClock::isRowOnPrayerDay($times, $query->date, $tz)) {
             throw new ProviderUnavailable("Aladhan day {$query->date} has anchors outside the prayer day.");
         }

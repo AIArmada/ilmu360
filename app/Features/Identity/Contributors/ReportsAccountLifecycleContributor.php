@@ -7,6 +7,12 @@ namespace App\Features\Identity\Contributors;
 use App\Features\Reports\Api\ReportCommands;
 use App\Shared\Auth\AccountLifecycleContributor;
 
+/**
+ * Preserves the report attribution links owned by the account lifecycle.
+ *
+ * This replaces the report-specific steps that previously lived inline in
+ * HasUserRestoration without changing the Reports feature API.
+ */
 final readonly class ReportsAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(

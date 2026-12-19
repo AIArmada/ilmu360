@@ -10,6 +10,9 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
+/**
+ * Apply an explicit person status transition for review workflows.
+ */
 final readonly class ChangePersonStatusAction
 {
     private const array STATUSES = ['pending', 'verified', 'rejected', 'inactive'];

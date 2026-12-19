@@ -231,6 +231,8 @@ new
                 data-search-query="{{ is_string($search) ? trim($search) : '' }}"
                 data-search-total="{{ $references->total() }}"
             >
+                {{-- Searching indicator lives outside the dimmed content
+                    region so the status itself is never dimmed. --}}
                 <div
                     wire:loading.delay.short
                     wire:target="search"
@@ -415,6 +417,7 @@ new
             </div>
         @endisland
 
+        <!-- Reference Contribution CTA -->
         <section class="relative mt-16 sm:mt-20" data-testid="references-index-submit-cta">
             <div data-material="opaque-cta" class="living-majlis-cta relative overflow-hidden rounded-[1.5rem] border border-emerald-800/15 px-6 py-10 text-white sm:px-8 md:px-10 md:py-11">
                 <div class="absolute inset-0 opacity-[0.08]" style="background-image: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.70) 1px, transparent 0); background-size: 22px 22px;"></div>

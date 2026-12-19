@@ -64,6 +64,7 @@ final readonly class EventShareCardCacheStore implements EventShareCardCache
             try {
                 $disk->delete($temporaryPath);
             } catch (Throwable) {
+                // A stale temp file is eligible for pruning if cleanup fails.
             }
         }
     }

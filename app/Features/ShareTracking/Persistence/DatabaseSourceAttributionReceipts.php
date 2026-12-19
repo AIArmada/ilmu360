@@ -14,6 +14,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Freeze-once persistence for share source-attribution receipts.
+ *
+ * The nested transaction plus unique business key keeps the first committed
+ * decision authoritative: a concurrent or later freeze replays that row rather
+ * than overwriting its attribution.
+ */
 final class DatabaseSourceAttributionReceipts implements SourceAttributionReceipts
 {
     public function freezeAttributed(

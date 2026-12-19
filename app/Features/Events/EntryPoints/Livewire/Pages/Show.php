@@ -96,6 +96,10 @@ class Show extends Component
 
     public int $registrationsCount = 0;
 
+    /**
+     * The date this event URL presents when it has exactly one public date.
+     * Null for a multi-date event, which renders the listing instead.
+     */
     #[Locked]
     public ?EventOccurrence $singleOccurrence = null;
 
@@ -232,6 +236,9 @@ class Show extends Component
                     $query
                         ->withCount(['registrations' => $capacityRegistrationScope])
                         ->withSum(['registrations' => $capacityRegistrationScope], 'total_participants')
+                        // The listing and the "seterusnya" pointer both read the
+                        // schedule in chronological order, so ordering belongs in
+                        // the shared load rather than in each blade.
                         ->orderBy('starts_at')
                         ->orderBy('created_at')
                         ->orderBy('id');
@@ -341,6 +348,9 @@ class Show extends Component
         $this->event = $event;
         $this->syncEngagementStates();
 
+        // A majlis with exactly one public date has nothing to list, so the
+        // event URL renders the date page itself. With two or more dates the
+        // same component renders the listing below instead.
         $publicOccurrences = $event->occurrences;
 
         if ($publicOccurrences->count() === 1) {
@@ -353,11 +363,21 @@ class Show extends Component
         }
     }
 
+    /**
+     * Where engagement actions (save/going/check-in) return the reader after a
+     * login round-trip. The date page overrides this so the reader lands back
+     * on the date they were reading, not on the parent event.
+     */
     protected function engagementReturnUrl(): string
     {
         return route('events.show', $this->event);
     }
 
+    /**
+     * Canonical selected-scope presenter. Children override
+     * selectedOccurrence()/selectedSession() so the same boundary adapts to
+     * the date and session pages.
+     */
     #[Computed]
     public function detail(): EventDetailPresenter
     {
@@ -365,6 +385,9 @@ class Show extends Component
     }
 
     /**
+     * Own poster and gallery first, then the shared parent gallery, so a
+     * provided child visual is never hidden behind the parent-only set.
+     *
      * @return array<int, array{url: string, thumb: string, alt: string}>
      */
     #[Computed]
@@ -402,6 +425,11 @@ class Show extends Component
         return $images;
     }
 
+    /**
+     * Commerce and session detail for the selected date, plus its own people.
+     * Session pages override this to a no-op and load the selected session
+     * leaf (and its parent date commerce) instead.
+     */
     protected function loadSelectedCommerce(): void
     {
         $occurrence = $this->selectedOccurrence();
@@ -470,6 +498,9 @@ class Show extends Component
     }
 
     /**
+     * Owning-scope commerce for the selected leaf: tickets with seating and
+     * stock, seat maps, links, materials, access policy and references.
+     *
      * @return array<int|string, mixed>
      */
     protected function commerceRelations(): array
@@ -517,6 +548,9 @@ class Show extends Component
         return $notice instanceof EventChangeAnnouncement ? $notice : null;
     }
 
+    /**
+     * Resolve replacement chains to the latest event users should inspect.
+     */
     #[Computed]
     public function replacementEvent(): ?Event
     {
@@ -568,6 +602,8 @@ class Show extends Component
     #[Computed]
     public function languageLabels(): Collection
     {
+        // A date submitted on its own carries its own language selection; only
+        // fall back to the parent event when it has none of its own.
         $occurrence = $this->selectedOccurrence();
 
         if ($occurrence instanceof EventOccurrence && is_array($occurrence->metadata['public_submission'] ?? null)) {
@@ -623,10 +659,15 @@ class Show extends Component
             ->all());
     }
 
+    /**
+     * Determine the event's temporal status for display purposes.
+     */
     #[Computed]
     public function eventTimeStatus(): string
     {
         $now = UserDateTimeFormatter::userNow();
+        // The show page has no selected scope (both selectors return null),
+        // so the event window always applies.
         $startsAt = $this->event->starts_at;
         $endsAt = $this->effectiveEndsAt();
 
@@ -666,6 +707,10 @@ class Show extends Component
         return $this->scopedEndsAt($this->event->starts_at, $this->event->ends_at);
     }
 
+    /**
+     * Scope window end with the historical two-hour fallback, so open-ended
+     * schedules read as past once the fallback window has elapsed.
+     */
     private function scopedEndsAt(mixed $startsAt, mixed $endsAt): ?CarbonInterface
     {
         if ($endsAt instanceof CarbonInterface) {
@@ -679,6 +724,9 @@ class Show extends Component
         return $startsAt->copy()->addHours(2);
     }
 
+    /**
+     * Render the event description as safe HTML.
+     */
     #[Computed]
     public function descriptionHtml(): string
     {
@@ -705,6 +753,9 @@ class Show extends Component
     }
 
     /**
+     * Every public date on the event, shaped as the same schedule cards used
+     * by the public directory.
+     *
      * @return Collection<int, PublicScheduleLeaf>
      */
     #[Computed]
@@ -742,6 +793,8 @@ class Show extends Component
     }
 
     /**
+     * Other public dates of the selected occurrence's own event.
+     *
      * @return Collection<int, PublicScheduleLeaf>
      */
     #[Computed]
@@ -1019,6 +1072,11 @@ class Show extends Component
         ];
     }
 
+    /**
+     * Shared reachability gate for the event page and its schedule children:
+     * owners may always view their own events, everyone else needs a publicly
+     * reachable public or unlisted event.
+     */
     protected function authorizeEventView(Event $event): void
     {
         $isViewable = $event->isPubliclyReachable();
@@ -1168,6 +1226,10 @@ class Show extends Component
         return $status->equals(Cancelled::class);
     }
 
+    /**
+     * Determine whether the currently authenticated user submitted the event.
+     * Event ownership itself is resolved by the package owner policy.
+     */
     protected function isEventOwner(Event $event): bool
     {
         $user = auth()->user();

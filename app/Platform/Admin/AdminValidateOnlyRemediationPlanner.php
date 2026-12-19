@@ -172,6 +172,8 @@ final class AdminValidateOnlyRemediationPlanner
             return [];
         }
 
+        // MCP/API write schema option lists are currently exposed as string or integer identifiers,
+        // so non-scalar entries are ignored instead of being surfaced as retry suggestions.
         return array_values(array_filter(
             $allowedValues,
             static fn (mixed $value): bool => is_string($value) || is_int($value),
@@ -205,6 +207,7 @@ final class AdminValidateOnlyRemediationPlanner
         $normalizedPayload = [];
 
         foreach ($payload as $key => $value) {
+            // Retry previews are serialized back to JSON, so only standard string/int array keys are retained.
             if (! is_string($key)) {
                 continue;
             }

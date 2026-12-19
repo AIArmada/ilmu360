@@ -15,6 +15,9 @@ use App\Features\Places\Api\VenueWorkflow;
 use App\Features\Places\Models\Venue;
 use RuntimeException;
 
+/**
+ * Implements the venue workflow through named Directory actions.
+ */
 final readonly class VenueWorkflowService implements VenueWorkflow
 {
     public function __construct(

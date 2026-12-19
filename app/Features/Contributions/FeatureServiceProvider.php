@@ -61,6 +61,35 @@ use App\Platform\Telemetry\ProductSignalsClientContext;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
+/**
+ * Contributions owns contribution requests from C3 onward.
+ *
+ * The request lifecycle is five named actions plus the bulk delete:
+ * SubmitContributionCreateRequestAction, SubmitContributionUpdateRequestAction,
+ * ApproveContributionRequestAction, RejectContributionRequestAction,
+ * CancelContributionRequestAction and DeleteContributionRequestsAction.
+ * ContributionRequestLifecycle is the scalar public boundary for root
+ * transport, admin/MCP services and the Filament resource; callers keep their
+ * Resolve, Find and Ensure request checks before invoking it.
+ *
+ * ApproveContributionRequestAction keeps the existing approval orchestration
+ * untouched: the outer/row transaction, request-row lock, Maps identity lock,
+ * duplicate re-check, staged-entity verification, mutate-then-status order,
+ * post-transaction notification and staged-media ordering all stay identical.
+ * Directory and Events row mutations run through their public Api contracts;
+ * ContributionEntityStateService is a neutral dispatcher over owner-published
+ * contribution projections and holds no entity schema, model or write.
+ *
+ * ContributionsAccountLifecycleContributor delegates proposer/reviewer link
+ * writes to the owning ManageContributionAccountAttributionAction. It is tagged here with the unchanged
+ * `contributions` key and priority 60 so existing deleted-account snapshots
+ * stay readable.
+ *
+ * Reads stay conventional: the request reader Api, the Resolve, Find and
+ * Ensure query actions, and the notification service. Per-entity form
+ * contracts, current state and update rules are published by each owner and
+ * composed through each owner's ContributionProjection Api contract.
+ */
 class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void

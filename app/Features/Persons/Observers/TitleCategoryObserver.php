@@ -8,6 +8,7 @@ use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Persons\Actions\Projection\InvalidateTitleCategoryCacheAction;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
+/** Framework observer adapter; the feature Action owns the behavior. */
 final readonly class TitleCategoryObserver implements ShouldHandleEventsAfterCommit
 {
     public function __construct(private InvalidateTitleCategoryCacheAction $effects) {}

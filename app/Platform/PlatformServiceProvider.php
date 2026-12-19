@@ -193,6 +193,7 @@ final class PlatformServiceProvider extends ServiceProvider
             app(ManagedDiscoveryCache::class)->flushTransactionalGenerations($event->connection);
         });
 
+        // Canonical package and root morph types are infrastructure-owned.
         Relation::morphMap([
             'address' => Address::class,
             'contact' => ContactMethod::class,

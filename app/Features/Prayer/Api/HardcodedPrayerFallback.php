@@ -15,6 +15,9 @@ final readonly class HardcodedPrayerFallback
 {
     public const string SOURCE = 'hardcoded:v1';
 
+    /**
+     * Fallback clock when no mapping exists (matches the SelepasMaghrib estimate).
+     */
     public const string DEFAULT_CLOCK = '20:00';
 
     /**
@@ -33,6 +36,9 @@ final readonly class HardcodedPrayerFallback
         EventPrayerTime::SelepasTarawih->value => '22:30',
     ];
 
+    /**
+     * Estimate clock (H:i) for a prayer timing, or null when unmapped.
+     */
     public static function clockFor(EventPrayerTime|string $prayerTime): ?string
     {
         $key = $prayerTime instanceof EventPrayerTime ? $prayerTime->value : $prayerTime;

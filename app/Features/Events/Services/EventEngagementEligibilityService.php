@@ -7,6 +7,9 @@ namespace App\Features\Events\Services;
 use App\Features\Events\Api\EventEngagementEligibility;
 use App\Features\Events\Models\Event;
 
+/**
+ * Single owner of the active/engageable/window rules used by engagement.
+ */
 final readonly class EventEngagementEligibilityService implements EventEngagementEligibility
 {
     public function isGoingEligible(string $eventId): bool

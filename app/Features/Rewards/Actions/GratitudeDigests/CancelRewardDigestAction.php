@@ -16,6 +16,23 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
+/**
+ * Cancel or recalculate pending digest material.
+ *
+ * Corrections call this with force=false: planned slots recompute over
+ * their frozen window and categories — nothing left cancels, changed
+ * material recalculates in place. Sending slots whose transport is
+ * still pre-send are cancelled through the real communication cancel
+ * contract, then likewise cancel or requeue with a fresh payload.
+ * Sending slots with a delivered channel refuse (already delivered);
+ * sending slots with ambiguous in-flight work (sending/accepted)
+ * refuse (delivery in flight — reconcile first, never release
+ * ambiguity as success or silently re-send).
+ *
+ * Operators call with force=true to cancel pending material outright
+ * (still refusing delivered or ambiguous sends). Sent and cancelled
+ * slots always refuse: history is never rewritten.
+ */
 final readonly class CancelRewardDigestAction
 {
     use AsAction;
@@ -97,6 +114,9 @@ final readonly class CancelRewardDigestAction
                 return $locked->refresh();
             }
 
+            // Material remains: recalculate in place (planned) or requeue
+            // for redelivery with the fresh payload (sending transport
+            // was cancelled above). Delivery bookkeeping survives.
             $delivery = $slotPayload['delivery'] ?? null;
 
             if ($retiredTransport) {
@@ -119,6 +139,12 @@ final readonly class CancelRewardDigestAction
         });
     }
 
+    /**
+     * Cancel one recipient's pending digest material after a correction.
+     * Ambiguous or finished slots are left for reconcile; every other
+     * pending slot cancels or recalculates. Returns the cancelled-or-
+     * recalculated count.
+     */
     public static function cancelPendingForRecipient(
         string $recipientType,
         string $recipientId,
@@ -143,6 +169,8 @@ final readonly class CancelRewardDigestAction
                 self::run((string) $slot->getKey(), $reason, 'system', null, 'system', false, $decided);
                 $count++;
             } catch (InvalidArgumentException) {
+                // Delivered, ambiguous, or already finished: reconcile
+                // arbitrates; the correction itself never fails.
             }
         }
 

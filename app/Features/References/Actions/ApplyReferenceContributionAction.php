@@ -8,6 +8,9 @@ use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferencePayload;
 use RuntimeException;
 
+/**
+ * Apply an approved contribution payload to an existing reference.
+ */
 final readonly class ApplyReferenceContributionAction
 {
     public function __construct(

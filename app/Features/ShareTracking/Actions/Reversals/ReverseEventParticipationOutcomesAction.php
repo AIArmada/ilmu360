@@ -10,6 +10,10 @@ use App\Features\ShareTracking\Api\ParticipationOutcomeReversals;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeReversals;
 
+/**
+ * Cancel participation effects without deleting the historical source facts.
+ * Preserves lock order: registration rows, then check-in rows.
+ */
 final readonly class ReverseEventParticipationOutcomesAction implements ParticipationOutcomeReversals
 {
     public function __construct(
@@ -20,6 +24,8 @@ final readonly class ReverseEventParticipationOutcomesAction implements Particip
 
     public function reverse(string $scope, string $scopeId, ?string $actorId, string $reason): void
     {
+        // Source IDs are selected with FOR UPDATE by Registration while the
+        // invoking cancellation transaction is still open.
         foreach ($this->sources->registrationIds($scope, $scopeId) as $registrationId) {
             $this->affiliateReversals->reverse($registrationId, $reason);
             $this->outcomes->reverse(

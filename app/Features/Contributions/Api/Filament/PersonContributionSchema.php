@@ -6,6 +6,12 @@ namespace App\Features\Contributions\Api\Filament;
 
 use Filament\Schemas\Components\Component;
 
+/**
+ * Shared person contribution form boundary.
+ *
+ * Person entrypoints compose these contribution components without importing
+ * the Contributions Filament entrypoint that owns them.
+ */
 interface PersonContributionSchema
 {
     /**

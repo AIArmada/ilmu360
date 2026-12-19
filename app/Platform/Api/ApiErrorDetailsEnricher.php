@@ -6,6 +6,7 @@ namespace App\Platform\Api;
 
 use Illuminate\Http\Request;
 
+/** Adds generic error details for failed API requests without owning domain validation. */
 interface ApiErrorDetailsEnricher
 {
     /**

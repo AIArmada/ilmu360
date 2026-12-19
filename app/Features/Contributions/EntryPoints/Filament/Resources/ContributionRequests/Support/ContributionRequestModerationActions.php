@@ -22,6 +22,12 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use RuntimeException;
 
+/**
+ * Shared moderation actions for contribution requests.
+ *
+ * Used by both the admin table record actions and the view page header
+ * actions so review behavior, guards and failure handling stay identical.
+ */
 final class ContributionRequestModerationActions
 {
     public static function approveAction(bool $redirectToView = false): Action

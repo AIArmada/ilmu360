@@ -19,6 +19,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
+/**
+ * Create or update a space through the owning Places feature.
+ */
 final readonly class SaveSpaceAction
 {
     public function __construct(

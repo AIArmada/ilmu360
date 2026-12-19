@@ -17,6 +17,9 @@ use Illuminate\View\View;
 class EventJsonLd extends Component
 {
     /**
+     * Create a new component instance.
+     */
+    /**
      * @param  string|null  $url  Canonical URL when the schema describes a child
      *                            page (a specific date) rather than the event.
      * @param  string|null  $name  Title override for that date page.
@@ -34,12 +37,18 @@ class EventJsonLd extends Component
         public ?Address $address = null,
     ) {}
 
+    /**
+     * Get the view / contents that represent the component.
+     */
     public function render(): View
     {
         return view('components.event-json-ld');
     }
 
     /**
+     * Generate JSON-LD structured data for the event.
+     * Schema.org Event type per documentation B9b.
+     *
      * @return array<string, mixed>
      */
     public function jsonLd(): array
@@ -61,6 +70,8 @@ class EventJsonLd extends Component
         ];
 
         if ($venue instanceof Venue) {
+            // A date/session page can carry its own scoped venue, whose
+            // address (or absence) must win over the parent event's venue.
             $venueAddress = $this->venue instanceof Venue
                 ? $this->address
                 : $venue->primaryAddress();
@@ -148,11 +159,18 @@ class EventJsonLd extends Component
         return $jsonLd;
     }
 
+    /**
+     * Canonical URL for the described page: the date page when one was given,
+     * otherwise the event page.
+     */
     protected function canonicalUrl(): string
     {
         return $this->url ?? route('events.show', $this->event);
     }
 
+    /**
+     * Get Schema.org event status.
+     */
     protected function getEventStatus(): string
     {
         if (in_array((string) $this->event->status, ['rejected', 'cancelled'], true)) {
@@ -177,6 +195,9 @@ class EventJsonLd extends Component
         return 'https://schema.org/EventScheduled';
     }
 
+    /**
+     * Get Schema.org attendance mode.
+     */
     protected function getAttendanceMode(): string
     {
         if ($this->event->live_url) {
@@ -186,6 +207,9 @@ class EventJsonLd extends Component
         return 'https://schema.org/OfflineEventAttendanceMode';
     }
 
+    /**
+     * Get Schema.org availability.
+     */
     protected function getAvailability(): string
     {
         $event = $this->event;

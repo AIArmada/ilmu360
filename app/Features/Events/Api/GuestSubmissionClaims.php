@@ -13,5 +13,8 @@ namespace App\Features\Events\Api;
  */
 interface GuestSubmissionClaims
 {
+    /**
+     * Link matching guest submissions to the account and return the count.
+     */
     public function claimForAccount(string $accountId): int;
 }

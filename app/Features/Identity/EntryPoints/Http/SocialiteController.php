@@ -28,6 +28,9 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class SocialiteController extends Controller
 {
+    /**
+     * Redirect to the OAuth provider.
+     */
     public function redirect(
         string $provider,
         SignupAttributionContextResolver $attributionContext,
@@ -38,6 +41,11 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'unconfigured');
         }
 
+        // Reuse the in-flight verifier when the browser already holds one, so
+        // concurrent sign-in attempts (two tabs) stay bound to the same
+        // browser proof instead of the later attempt invalidating the
+        // earlier one. The verifier only proves browser identity, which is
+        // identical for both flows; single-use semantics live in the state.
         $existingVerifier = request()->cookie(OAuthTransactionStore::VERIFIER_COOKIE);
 
         $issued = OAuthTransactionStore::issueState(
@@ -64,12 +72,17 @@ class SocialiteController extends Controller
             ]));
         }
 
+        // Bind the flow to the initiating browser: the callback (same host)
+        // or the handoff redemption (bridge) must present this verifier back.
         $redirect = $socialiteProvider->redirect();
         $redirect->headers->setCookie(OAuthTransactionStore::verifierCookie($issued['verifier']));
 
         return $redirect;
     }
 
+    /**
+     * Handle the OAuth callback.
+     */
     public function callback(
         string $provider,
         ResolveSocialiteUserAction $resolveSocialiteUserAction,
@@ -89,6 +102,10 @@ class SocialiteController extends Controller
 
         $bridge = SocialiteProviderConfiguration::usesCrossDomainCallback($provider);
 
+        // Same host: the initiating browser must present its verifier cookie,
+        // otherwise anyone forwarded a callback URL could log the victim into
+        // the attacker's account (login CSRF). The bridge callback cannot see
+        // the cookie (different host), so the check moves to the handoff.
         if (! $bridge && ! OAuthTransactionStore::verifierMatches(
             request()->cookie(OAuthTransactionStore::VERIFIER_COOKIE),
             $transaction['verifier_hash']
@@ -110,6 +127,9 @@ class SocialiteController extends Controller
             ]);
         }
 
+        // The signup source and its attributed-or-unattributed receipt
+        // freeze in one transaction: a failure after user creation must
+        // never leave a receipt-less account open to late credit.
         try {
             $result = DB::transaction(function () use ($resolveSocialiteUserAction, $provider, $socialUser, $transaction, $signupAttribution, $signupRecorder): array {
                 $resolved = $resolveSocialiteUserAction->handle($provider, $socialUser);
@@ -131,6 +151,10 @@ class SocialiteController extends Controller
         $profile = $result['profile'];
         $createdAccount = $result['created_account'];
 
+        // Cross-domain bridge: the callback arrived on a host where the
+        // browser has no application session, so hand the authenticated user
+        // back to the canonical host with a one-time token instead of
+        // logging in on this host.
         if ($bridge) {
             $token = OAuthTransactionStore::issueHandoff(
                 $provider,
@@ -152,6 +176,12 @@ class SocialiteController extends Controller
         return $this->loginUser($profile, $provider, $createdAccount);
     }
 
+    /**
+     * Complete a cross-domain OAuth login on the canonical host.
+     *
+     * Consumes the one-time handoff token issued by the callback, establishes
+     * the normal application session, and redirects to the intended page.
+     */
     public function complete(string $provider, AccountDirectory $accounts): RedirectResponse
     {
         if (! SocialiteProviderConfiguration::isConfigured($provider)) {
@@ -165,6 +195,8 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'expired', ['reason' => 'handoff_invalid']);
         }
 
+        // Only the browser that started the flow holds the verifier cookie;
+        // a forwarded handoff URL alone must never complete the login.
         if (! OAuthTransactionStore::verifierMatches(
             request()->cookie(OAuthTransactionStore::VERIFIER_COOKIE),
             $handoff['verifier_hash']
@@ -183,6 +215,10 @@ class SocialiteController extends Controller
         return $this->loginUser($profile, $provider, $handoff['created_account']);
     }
 
+    /**
+     * Carry a bridge-mode error onto the canonical host, where the session
+     * exists to flash it, then continue to login.
+     */
     public function error(string $code): RedirectResponse
     {
         return redirect()->route('login')->with('toast', [
@@ -196,6 +232,8 @@ class SocialiteController extends Controller
      */
     private function loginErrorRedirect(string $provider, string $error, array $context = []): RedirectResponse
     {
+        // Single funnel for every OAuth failure: log the non-sensitive code
+        // so silent-looking sign-in failures stay diagnosable server-side.
         Log::warning('Socialite sign-in failed', [
             'provider' => $provider,
             'code' => $error,
@@ -205,6 +243,9 @@ class SocialiteController extends Controller
             ...$context,
         ]);
 
+        // Off-host bridge errors cannot flash into a session the browser will
+        // never send back (its cookies are rejected), so carry a non-sensitive
+        // error code to the canonical host instead.
         if ($this->needsErrorCarry($provider)) {
             $errorPath = route('socialite.error', ['code' => $error], absolute: false);
 

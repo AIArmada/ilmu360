@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
+/** Immutable event candidate ids and their eligible public schedule leaves. */
 final readonly class EventScheduleFactSet
 {
     /**

@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Changes;
 
 use App\Features\Events\Models\EventChangeAnnouncement;
 
+/** Provide canonical announcement fields when the event update is created. */
 final readonly class InitializeEventChangeAnnouncementAction
 {
     public function handle(EventChangeAnnouncement $announcement): void

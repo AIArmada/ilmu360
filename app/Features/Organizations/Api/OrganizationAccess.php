@@ -12,6 +12,9 @@ namespace App\Features\Organizations\Api;
  */
 interface OrganizationAccess
 {
+    /**
+     * Organization selected for the current request, if any.
+     */
     public function current(): ?OrganizationSummary;
 
     /**
@@ -33,6 +36,9 @@ interface OrganizationAccess
 
     public function can(string $accountId, string $organizationId, string $ability): bool;
 
+    /**
+     * Whether the account may create events owned by the organization.
+     */
     public function canCreateEvent(string $accountId, string $organizationId): bool;
 
     /**

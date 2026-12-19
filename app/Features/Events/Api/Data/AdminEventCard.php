@@ -6,6 +6,7 @@ namespace App\Features\Events\Api\Data;
 
 use Carbon\CarbonImmutable;
 
+/** Immutable Events-owned administrative account card. */
 final readonly class AdminEventCard
 {
     public function __construct(

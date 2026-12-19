@@ -234,7 +234,10 @@
         }
     }"
 >
+    {{-- ── Hero ────────────────────────────────────────────────────── --}}
     <header class="event-detail-hero relative isolate overflow-hidden bg-[#07231f] text-[#f7f3e8]">
+        {{-- Ambient art: the room behind the majlis. A photograph carries
+             warmth into the panel; the emerald wash keeps the type legible. --}}
         <div class="pointer-events-none absolute inset-0" aria-hidden="true">
             <img
                 src="{{ $heroBackdropUrl }}"
@@ -244,6 +247,8 @@
                 fetchpriority="low"
             >
             <div class="absolute inset-0 bg-[radial-gradient(95%_110%_at_8%_0%,rgba(242,200,103,0.18),transparent_58%)]"></div>
+            {{-- Mobile keeps the photo full-bleed under the copy, so it needs
+                 its own scrim; wider layouts rely on the dark right of frame. --}}
             <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,35,31,0.88)_0%,rgba(7,35,31,0.66)_42%,rgba(7,35,31,0.40)_100%)] sm:hidden"></div>
             <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#07231f] via-[#07231f]/60 to-transparent"></div>
         </div>
@@ -306,6 +311,7 @@
         </div>
     </header>
 
+    {{-- ── Action strip ────────────────────────────────────────────── --}}
     @include('livewire.pages.events.partials.event-action-strip', [
         'event' => $event,
         'eventActionsDisabled' => $eventActionsDisabled,
@@ -313,6 +319,7 @@
         'canEditEvent' => $canEditEvent,
     ])
 
+    {{-- ── Change notice ───────────────────────────────────────────── --}}
     @if($changeNotice)
         <div class="mx-auto max-w-7xl px-5 pt-8 sm:px-8 lg:px-12">
             <div class="flex gap-3.5 rounded-2xl border border-[#e6d3a3] bg-[#fdf7e7] p-5">
@@ -333,11 +340,15 @@
         </div>
     @endif
 
+    {{-- ── Body ────────────────────────────────────────────────────── --}}
     <div class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div class="grid gap-x-16 gap-y-16 pt-8 pb-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-10 lg:pb-8">
 
             <div class="min-w-0 space-y-16">
 
+                {{-- The listing. This is the reason the page exists: an event
+                     with several dates must let the reader pick one, not dump
+                     every date's detail onto a single page. --}}
                 <section id="tarikh" class="scroll-mt-8" aria-labelledby="event-dates-title">
                     <div class="mb-7">
                         <span class="block h-[2px] w-7 bg-[#c9962f]" aria-hidden="true"></span>
@@ -420,6 +431,7 @@
                     'galleryImages' => $galleryImages,
                 ])
 
+                {{-- Location --}}
                 @if($hasLocationContent)
                     <section id="lokasi" class="scroll-mt-8" aria-labelledby="event-location-title">
                         <div class="mb-7">
@@ -480,6 +492,7 @@
                     </section>
                 @endif
 
+                {{-- References --}}
                 @php
                     $eventReferences = $event->relationLoaded('references') ? $event->references : collect();
                 @endphp
@@ -525,6 +538,7 @@
                     </section>
                 @endif
 
+                {{-- Links and materials --}}
                 @php
                     $resourceRows = collect();
                     foreach ($detail->linkEntries() as $linkEntry) {
@@ -577,6 +591,7 @@
 
             </div>
 
+            {{-- ── Sidebar ─────────────────────────────────────────────── --}}
             <aside class="min-w-0 space-y-4 lg:sticky lg:top-8 lg:self-start">
                 @if($hasLocationContent || $organizer)
                     <section class="mi-paper overflow-hidden rounded-2xl border border-[#e6dccb] bg-[#fffdf9]" aria-labelledby="event-sidebar-place-title">
@@ -768,6 +783,7 @@
         </div>
     @endif
 
+    {{-- ── Share dialog ────────────────────────────────────────────── --}}
     @include('livewire.pages.events.partials.share-dialog', [
         'shareUrl' => $eventShareUrl,
         'shareTitle' => $event->title,

@@ -13,6 +13,13 @@ use App\Features\Events\Support\AdminEventTimeMapper;
 use App\Features\Prayer\Api\HardcodedPrayerFallback;
 use Carbon\CarbonInterface;
 
+/**
+ * Prayer-expression adapter over the generic primary-occurrence writer.
+ *
+ * Occurrence persistence, lifecycle transitions, and owner guards live in
+ * the events package; this action only maps the application prayer
+ * TimingMode onto the event-level time expression.
+ */
 final readonly class SyncEventScheduleAction
 {
     public function __construct(

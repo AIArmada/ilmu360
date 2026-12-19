@@ -11,6 +11,10 @@ use App\Models\User;
 use App\Platform\Api\Admin\Contracts\RecordActionContributor;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Contributes membership application review follow-up actions to the admin
+ * record action surface.
+ */
 final readonly class MembershipApplicationRecordActionContributor implements RecordActionContributor
 {
     public function __construct(

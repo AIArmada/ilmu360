@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api;
 
+/**
+ * Immutable projection of a recorded share-outcome correction.
+ *
+ * The correction row is the durable reversal evidence; callers receive this
+ * value so the feature boundary never exposes a mutable Eloquent model.
+ */
 final readonly class OutcomeCorrectionSnapshot
 {
     public function __construct(

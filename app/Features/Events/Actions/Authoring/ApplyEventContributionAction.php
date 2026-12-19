@@ -19,6 +19,14 @@ use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
+/**
+ * Apply a normalized contribution payload to an existing event.
+ *
+ * This is the contribution-update writer for the event aggregate: it keeps the
+ * persistence-state semantics (UTC schedule strings, explicit-null prayer
+ * anchor, event_date-driven end-date clearing) that the contribution transport
+ * already produces. It never re-derives state from the admin form contract.
+ */
 final readonly class ApplyEventContributionAction
 {
     public function __construct(
@@ -88,6 +96,10 @@ final readonly class ApplyEventContributionAction
             $scheduleTimezone = is_string($event->timezone) && $event->timezone !== ''
                 ? $event->timezone
                 : 'UTC';
+            // Persistence-state strings are UTC wall time: the contribution
+            // mapper stringifies UTC Carbons, and the package writer stores
+            // DateTime input as an absolute moment. Parsing them as schedule
+            // local time double-shifts by the UTC offset.
             $startsAt = array_key_exists('starts_at', $payload) ? $payload['starts_at'] : $currentOccurrence?->starts_at;
             $startsAt = $startsAt instanceof CarbonInterface
                 ? $startsAt
@@ -97,6 +109,8 @@ final readonly class ApplyEventContributionAction
                 ? $endsAt
                 : (is_string($endsAt) && $endsAt !== '' ? Carbon::parse($endsAt, 'UTC') : null);
 
+            // An explicit null reference is a real change (Tarawih stores a null
+            // anchor); only an omitted key falls back to the current anchor.
             $prayerReference = array_key_exists('prayer_reference', $payload)
                 ? $payload['prayer_reference']
                 : $currentExpression?->anchor_code;

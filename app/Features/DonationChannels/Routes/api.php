@@ -6,6 +6,8 @@ use App\Features\DonationChannels\EntryPoints\Api\Admin\DonationBankCatalogContr
 use App\Platform\Http\Middleware\EnsureAdminApiAccess;
 use Illuminate\Support\Facades\Route;
 
+// Admin donation bank catalog for schema-driven writes, scoped to the
+// resolved donation owner country.
 Route::middleware(['api', 'auth:sanctum', EnsureAdminApiAccess::class])
     ->prefix('api/v1/admin/catalogs')
     ->name('api.admin.catalogs.')

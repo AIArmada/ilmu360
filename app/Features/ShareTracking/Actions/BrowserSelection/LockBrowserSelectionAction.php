@@ -10,6 +10,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+/**
+ * Owns every mutation of the browser share selection. The persisted selection
+ * is attribution authority; the cookie only transports the browser key.
+ *
+ * Callers run these methods inside their surrounding transaction so the fixed
+ * lock order (selection, attribution, link, affiliate) and the expiry and
+ * eligibility checks that follow stay unchanged.
+ */
 final readonly class LockBrowserSelectionAction implements BrowserSelectionWriter
 {
     public function lockOrCreate(string $browserKey): string

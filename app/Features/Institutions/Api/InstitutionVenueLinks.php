@@ -6,9 +6,19 @@ namespace App\Features\Institutions\Api;
 
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 
+/**
+ * Institution↔venue bridge boundary.
+ *
+ * Root callers (models, Filament relation managers, seeders) use this instead
+ * of attaching, detaching or demoting institution_venue rows directly. Every
+ * operation preserves the one-primary-per-role invariant under the owning
+ * institution's row lock.
+ */
 interface InstitutionVenueLinks
 {
     /**
+     * Replace the institution's venue links with the given set.
+     *
      * @param  list<array{venue_id: string, role: InstitutionVenueRole|string, is_primary?: bool}>  $links
      */
     public function sync(string $institutionId, array $links): void;

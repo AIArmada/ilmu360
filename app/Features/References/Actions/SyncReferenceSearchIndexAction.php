@@ -8,6 +8,13 @@ use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferenceFamily;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Own reference search-index refreshes.
+ *
+ * Contributor changes on a work affect every inherited descendant, so the
+ * family is reindexed together. Visibility follows the public contract
+ * (published_at present and status verified/pending).
+ */
 final readonly class SyncReferenceSearchIndexAction
 {
     public function syncRecord(Model $reference): void

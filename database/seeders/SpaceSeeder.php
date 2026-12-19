@@ -10,10 +10,15 @@ use Illuminate\Support\Str;
 
 class SpaceSeeder extends Seeder
 {
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
         $this->call([VenueSpaceTypeSeeder::class]);
 
+        // Create common spaces that can be offered to all institutions
+        // Submitters will select which spaces are relevant when creating events
         $commonSpaces = [
             ['name' => 'Dewan Utama', 'capacity' => 500, 'space_type' => 'hall'],
             ['name' => 'Dewan Solat Lelaki', 'capacity' => 300, 'space_type' => 'prayer_hall'],

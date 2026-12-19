@@ -6,6 +6,9 @@ namespace App\Features\Persons\Api;
 
 use Closure;
 
+/**
+ * Cache boundary for guest person options used by event submission flows.
+ */
 interface PersonSubmissionOptionsCache
 {
     /**

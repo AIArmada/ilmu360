@@ -478,6 +478,8 @@ final class Participants extends Component
 
     public function printList(): void
     {
+        // The actual print action is intentionally browser-local; no participant
+        // data leaves the authenticated workspace.
         $this->dispatch('print-participant-list');
     }
 
@@ -631,6 +633,9 @@ final class Participants extends Component
     {
         $query->whereNull('cancelled_at');
 
+        // Event scope is an overall view. It includes an event-level manual
+        // decision and any occurrence/session evidence without rewriting that
+        // more detailed evidence into every parent scope.
         if ($this->scope === 'event') {
             return $query;
         }

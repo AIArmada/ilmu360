@@ -20,6 +20,12 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
 
+/**
+ * Shared moderation actions for reports.
+ *
+ * Used by both the reports table record actions and the edit page header
+ * actions so review behavior, guards and failure handling stay identical.
+ */
 final class ReportModerationActions
 {
     /**

@@ -18,6 +18,11 @@ use Illuminate\Support\Str;
 final readonly class DispatchShareEffectReceiptsAction implements PendingShareEffects
 {
     /**
+     * Effect types this dispatcher owns: downstream outcome projection
+     * effects (conversion/link payloads). Every other effect type
+     * belongs to its own named consumer and is never selected here —
+     * the generic dispatcher cannot steal foreign receipts.
+     *
      * @var list<string>
      */
     public const array OWNED_EFFECT_TYPES = ['projection', 'ticket_affiliate_reversal'];

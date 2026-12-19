@@ -7,6 +7,9 @@ namespace App\Features\Engagement\Contributors;
 use App\Features\Engagement\Actions\ManageEngagementAccountLifecycleAction;
 use App\Shared\Auth\AccountLifecycleContributor;
 
+/**
+ * Wires the account lifecycle coordinator to the Engagement-owned Action.
+ */
 final readonly class EngagementAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(private ManageEngagementAccountLifecycleAction $engagement) {}

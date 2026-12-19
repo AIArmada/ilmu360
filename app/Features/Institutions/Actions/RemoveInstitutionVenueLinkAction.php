@@ -8,6 +8,9 @@ use App\Features\Institutions\Models\Institution;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Remove one institution↔venue link without touching either side's row.
+ */
 final readonly class RemoveInstitutionVenueLinkAction
 {
     public function handle(string $institutionId, string $venueId): void

@@ -43,6 +43,14 @@ use RuntimeException;
 use Ysfkaya\FilamentPhoneInput\Forms\PhoneInput;
 use Ysfkaya\FilamentPhoneInput\PhoneInputNumberType;
 
+/**
+ * Wizard shell and step composition for the public event submission form.
+ *
+ * Every editable field comes from the canonical Events feature definition.
+ * This class supplies only create-only entrypoint concerns: wizard steps, the
+ * attached-occurrence selector, submission country placement, the verified
+ * Maps institution quick-add, and the review/submit step.
+ */
 final readonly class EventSubmissionFormSchema
 {
     public const string REVIEW_STEP_ID = 'form.semak-sebelum-hantar::data::wizard-step';
@@ -342,6 +350,9 @@ final readonly class EventSubmissionFormSchema
             return;
         }
 
+        // A valid explicit choice wins; otherwise the occurrence timezone is
+        // preserved as the choice when linked to the country (prefill plan),
+        // so a later choice cannot reinterpret a UTC-derived wall clock.
         $timing = app(SubmissionTimingPolicy::class);
         $countryId = $timing->resolveSubmissionCountryId($get('submission_country_id'), 'MY');
         $submittedTimezone = $get('submission_timezone');
@@ -460,6 +471,9 @@ final readonly class EventSubmissionFormSchema
     }
 
     /**
+     * One completion check per required field relevant to the current state.
+     * Conditional fields are added only while their validation rule is active.
+     *
      * @param  array<string, mixed>  $state
      * @return list<bool>
      */

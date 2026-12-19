@@ -6,6 +6,9 @@ namespace App\Features\References\Api;
 
 use App\Shared\Discovery\PublicDiscoveryAdapter;
 
+/**
+ * Public reference search boundary consumed by aggregate discovery.
+ */
 interface ReferenceSearch extends PublicDiscoveryAdapter
 {
     /**

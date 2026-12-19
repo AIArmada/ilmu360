@@ -31,6 +31,13 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * Surface-specific member adapter over one owner Filament resource.
+ *
+ * Owner features extend this class and only supply their member Filament
+ * resource and owner hook. Authorization, member scoping, metadata and
+ * serialization are composed from the generic Platform helpers.
+ */
 abstract class AbstractMemberResourceDefinition implements ResourceDefinition, ResourceReader, ResourceWriter
 {
     /** @param class-string<resource> $resourceClass */

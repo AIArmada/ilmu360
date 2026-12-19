@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * owner-scoped reference slug generation and redirect synchronization.
+ */
 class GenerateReferenceSlugAction
 {
     use AsAction;

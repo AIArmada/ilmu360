@@ -48,9 +48,19 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
             return null;
         }
 
+        // Storage keeps magnitude in offset_minutes and the sign in relation;
+        // reconstruct signed minutes so every offset case round-trips.
         $offsetMinutes = abs($expression->offsetMinutes ?? 0);
         $signedMinutes = $expression->relation === 'before' ? -$offsetMinutes : $offsetMinutes;
 
+        // Provenance-bearing expressions re-resolve through the provider
+        // contract on their own scoped prayer day and location: offsets can
+        // roll the parent start past midnight, and sessions carry dates
+        // independent of the parent event. Anything unresolvable — missing
+        // or invalid provenance, disabled providers, cold cache,
+        // unmappable country — keeps the persisted instant: the submit
+        // path already resolved it from provider data or the hardcoded
+        // estimates, and re-resolution must never invent another clock.
         $provenance = is_array($expression->metadata) ? ($expression->metadata['prayer'] ?? null) : null;
 
         if (is_array($provenance) && config('prayer.enabled')) {
@@ -80,6 +90,11 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
 
         $inputs = PrayerLocation::fromAddress($scope['address']);
 
+        // The calculation identity is pinned at submission: re-reading
+        // the country from the current address would mix a new country
+        // (an organizer address corrected since) with the original
+        // zone/coords. Provenance without a coherent country keeps the
+        // persisted instant — no identity is reconstructible.
         $countryCode = is_string($provenance['country'] ?? null) ? strtoupper(trim($provenance['country'])) : '';
 
         if (preg_match('/^[A-Z]{2}$/', $countryCode) !== 1) {
@@ -88,6 +103,12 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
 
         $resolver = $this->providers->zoneResolverFor($countryCode);
 
+        // The persisted zone produced the original clock, and the persisted
+        // coordinates are the exact cache inputs submission read (genuine
+        // GPS or zone representatives). Reusing both keeps re-resolution
+        // stable instead of re-running zone matching (whose GPS memo may
+        // have moved on). Only zone-less rows resolve fresh — and keep the
+        // returned coordinates, since those are what submission queried.
         $zone = $provenance['zone'] ?? null;
         $zone = is_string($zone) && trim($zone) !== '' ? trim($zone) : null;
 
@@ -109,6 +130,9 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
         $longitude ??= $inputs['longitude'];
 
         if (($latitude === null || $longitude === null) && $zone !== null) {
+            // Rows without pinned coordinates fall back to the persisted
+            // zone's representatives instead of querying the no-coords
+            // cell submission never read.
             $representatives = $resolver->coordsForZone($zone);
             $latitude ??= $representatives['lat'] ?? null;
             $longitude ??= $representatives['lng'] ?? null;
@@ -151,6 +175,9 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
     }
 
     /**
+     * Session expressions resolve in the session's own timezone and
+     * location; event-level expressions use the parent event.
+     *
      * @param  array{timezone: string, venue_id: string|null, institution_id: string|null, persisted_address_id: string|null}  $event
      * @param  array<string, mixed>  $provenance
      * @return array{timezone: string, address: ?Address}
@@ -171,6 +198,11 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
             ? $session->timezone
             : $eventTimezone;
 
+        // Submission targets first: the same institution-first + venue +
+        // owner-borrow selection submission used, so re-resolution reads
+        // the same address even for online sessions that persist no
+        // locations. Rows without pinned targets fall through to the
+        // persisted-location reads below.
         $targetAddress = PrayerLocation::forTargets(
             $this->provenanceId($provenance['venue_id'] ?? null),
             $this->provenanceId($provenance['institution_id'] ?? null),
@@ -202,6 +234,9 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
      */
     private function eventPersistedAddress(array $event): ?Address
     {
+        // Rows without pinned targets read the persisted location first,
+        // then the submission selector so a venue without its own
+        // address still borrows its owner's.
         $address = $event['persisted_address_id'] !== null
             ? Address::query()->find($event['persisted_address_id'])
             : null;
@@ -215,6 +250,10 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
     {
         $locationable = $location->locationable;
 
+        // Routed through the submission selector so a venue without its
+        // own address borrows its owner's — the same approximation
+        // submission resolved — instead of collapsing to the persisted
+        // instant.
         if ($locationable instanceof Institution) {
             return PrayerLocation::forTargets(null, (string) $locationable->getKey());
         }
@@ -239,6 +278,8 @@ readonly class PrayerTimeExpressionResolver implements ResolvesEventTimeExpressi
         $latitude = $provenance['lat'] ?? null;
         $longitude = $provenance['lng'] ?? null;
 
+        // Both-or-neither: a half-persisted pair must not mix submission
+        // coordinates with live address coordinates from another source.
         if (! is_numeric($latitude) || ! is_numeric($longitude)) {
             return [null, null];
         }

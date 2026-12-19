@@ -14,6 +14,9 @@ use Illuminate\Support\Str;
 
 class RegistrationSeeder extends Seeder
 {
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
         if (Registration::query()->exists()) {
@@ -60,6 +63,7 @@ class RegistrationSeeder extends Seeder
                             }
                             $usedEmails[] = $email;
 
+                            // Use the lifecycle initializer so seeded registrations get their timestamps.
                             $registration = new Registration([
                                 'registration_no' => 'REG-'.mb_strtoupper(Str::random(10)),
                                 'event_id' => $eventId,

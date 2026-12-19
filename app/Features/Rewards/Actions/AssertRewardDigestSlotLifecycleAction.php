@@ -7,6 +7,7 @@ namespace App\Features\Rewards\Actions;
 use App\Features\Rewards\Models\RewardDigestSlot;
 use LogicException;
 
+/** Enforce frozen plan fields and one-way reward digest transitions. */
 final readonly class AssertRewardDigestSlotLifecycleAction
 {
     public function updating(RewardDigestSlot $slot): void

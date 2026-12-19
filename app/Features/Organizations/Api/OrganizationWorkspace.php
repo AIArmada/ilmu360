@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\Api;
 
+/**
+ * Read composition for organization workspace surfaces.
+ */
 interface OrganizationWorkspace
 {
     /**

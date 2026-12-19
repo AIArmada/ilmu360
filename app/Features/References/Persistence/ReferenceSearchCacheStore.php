@@ -9,6 +9,9 @@ use App\Platform\Cache\PublicDirectorySearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
+/**
+ * Public reference-search cache store.
+ */
 final readonly class ReferenceSearchCacheStore implements ReferenceSearchCache
 {
     public function __construct(

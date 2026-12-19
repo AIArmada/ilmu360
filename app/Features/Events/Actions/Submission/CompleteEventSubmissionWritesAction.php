@@ -13,6 +13,14 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use RuntimeException;
 
+/**
+ * Persist the completion writes owned by Events.
+ *
+ * Guest submitter contacts are attached to the submission and a newly created
+ * parent event is normalised to open-door admission. Session submissions and
+ * grouped child submissions write no event state. Moderation, share tracking
+ * and notifications remain with the root completion orchestrator.
+ */
 final readonly class CompleteEventSubmissionWritesAction
 {
     /**
@@ -40,6 +48,9 @@ final readonly class CompleteEventSubmissionWritesAction
             $this->storeSubmitterContacts($submission, $state);
         }
 
+        // Session submissions attach to an existing container; grouped child
+        // submissions keep the parent's admission defaults and lifecycle
+        // state untouched.
         if ($sessionSubmission || ! $parentCreated) {
             return null;
         }

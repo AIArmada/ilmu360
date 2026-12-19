@@ -117,6 +117,10 @@ class SubmitPerson extends Component implements HasActions, HasForms
     }
 
     /**
+     * One completion check per required field currently relevant to the form.
+     * Mirrors the event submission progress: only genuinely required fields
+     * count, and repeater sub-fields are added only when a row exists.
+     *
      * @return list<bool>
      */
     protected function progressChecks(): array

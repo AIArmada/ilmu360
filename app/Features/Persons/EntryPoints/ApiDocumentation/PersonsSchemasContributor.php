@@ -17,6 +17,9 @@ use Dedoc\Scramble\Support\Generator\Types\IntegerType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
+/**
+ * Documents person directory items, details, media, gallery, and affiliation payloads.
+ */
 final readonly class PersonsSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

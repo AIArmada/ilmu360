@@ -12,6 +12,10 @@ use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Tag;
 
+/**
+ * Publishes the document-wide pieces not owned by a feature area: the bearer
+ * security scheme and the descriptive copy for cross-cutting API tags.
+ */
 final class GlobalDocumentMetadataContributor implements DocumentSchemaContributor
 {
     public function supports(OpenApi $document, OpenApiContext $context): bool

@@ -6,6 +6,9 @@ namespace App\Features\Places\Api;
 
 use Closure;
 
+/**
+ * Public venue-search cache boundary.
+ */
 interface VenueSearchCache
 {
     public function bumpPublicSearchVersion(): void;

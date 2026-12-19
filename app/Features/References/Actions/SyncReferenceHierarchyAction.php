@@ -8,6 +8,10 @@ use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferencePayload;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Keep reference hierarchy, slugs and search identities consistent after a
+ * record-kind, parent or bibliographic change.
+ */
 final readonly class SyncReferenceHierarchyAction
 {
     public function __construct(

@@ -6,6 +6,12 @@ namespace App\Features\ShareTracking\Api;
 
 use InvalidArgumentException;
 
+/**
+ * Canonical identity for actor-only reward facts.
+ *
+ * Source prefixes and UUID validation are shared with share outcome keys;
+ * the namespace remains distinct so each reader fails closed on the other.
+ */
 final readonly class ActivityRewardBusinessKey
 {
     public const string NAMESPACE = 'activity';

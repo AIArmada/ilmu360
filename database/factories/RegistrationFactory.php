@@ -17,6 +17,8 @@ class RegistrationFactory extends PackageEventRegistrationFactory
     protected $model = Registration::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     #[\Override]
@@ -59,6 +61,7 @@ class RegistrationFactory extends PackageEventRegistrationFactory
 
     private function persistPrimaryParticipant(Registration $registration, string $name, ?string $email, ?string $phone): void
     {
+        // ponytail: chained forRegistrant() + withPrimaryParticipant() must replace, not duplicate.
         $participant = $registration->participants()->where('is_primary', true)->first();
 
         $participant ??= $registration->participants()->create([

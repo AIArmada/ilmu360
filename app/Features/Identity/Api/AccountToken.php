@@ -6,6 +6,7 @@ namespace App\Features\Identity\Api;
 
 use DateTimeImmutable;
 
+/** Immutable API token summary for account administration screens. */
 final readonly class AccountToken
 {
     public function __construct(

@@ -7,6 +7,9 @@ namespace App\Platform\Api\Resources;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Keyed lookup for owner definitions without importing any concrete resource.
+ */
 final readonly class ResourceDefinitionDirectory
 {
     public function __construct(
@@ -35,6 +38,8 @@ final readonly class ResourceDefinitionDirectory
     }
 
     /**
+     * Mirrors the legacy registry's first-match model lookup.
+     *
      * @param  class-string<Model>  $modelClass
      * @return class-string<resource>|null
      */

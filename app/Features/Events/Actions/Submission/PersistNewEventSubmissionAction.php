@@ -31,6 +31,11 @@ final readonly class PersistNewEventSubmissionAction
     ) {}
 
     /**
+     * Persist one ordinary public submission as a date-free parent plus an
+     * immutable occurrence. Institutional prayer-slot matches append to the
+     * existing parent; explicit event-container submissions use the separate
+     * session action.
+     *
      * @return array{event: PackageEvent, session: null, occurrence: EventOccurrence, submission: PackageEventSubmission, grouped: bool, parent_created: bool, occurrence_pending_review: bool}
      */
     public function handle(ValidatedEventSubmission $submission): array

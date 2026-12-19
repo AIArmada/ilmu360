@@ -7,6 +7,14 @@ namespace App\Features\Moderation\Contributors;
 use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Shared\Auth\AccountLifecycleContributor;
 
+/**
+ * Preserves moderation review attribution across account deletion and
+ * restoration.
+ *
+ * Review records are retained; only the acting account link is detached and
+ * restored while still unassigned. The Moderation feature owns the persisted
+ * rows and rewrites the actor type as the morph alias.
+ */
 final readonly class ModerationAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(

@@ -20,6 +20,9 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Person names relation manager routed through the Directory workflow.
+ */
 final class NamesRelationManager extends RelationManager
 {
     use VerifiesRelationManagerOwnerContext;

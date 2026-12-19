@@ -190,16 +190,20 @@ new
     />
 
 
+    {{-- ═══ HERO ═══ --}}
     <div class="relative w-full overflow-hidden bg-slate-950 pt-20 lg:pt-0" @if($frontCover)
     x-data="{ posterModalOpen: false }" @endif>
+        {{-- ── ATMOSPHERE LAYER ── --}}
         <div class="absolute inset-0">
             @if($frontCover)
                 <img src="{{ $frontCover }}" alt="" class="size-full object-cover opacity-65" loading="eager"
                     aria-hidden="true">
             @else
+                {{-- Enriched fallback gradient --}}
                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900"
                     aria-hidden="true"></div>
 
+                {{-- Islamic hexagonal tessellation --}}
                 <div class="absolute inset-0 opacity-15" aria-hidden="true">
                     <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
                         <defs>
@@ -214,11 +218,13 @@ new
                     </svg>
                 </div>
 
+                {{-- Ambient glow orbs --}}
                 <div class="absolute -left-40 -top-40 size-[600px] rounded-full bg-indigo-500/40 blur-[120px]"
                     aria-hidden="true"></div>
                 <div class="absolute -bottom-20 right-20 size-[500px] rounded-full bg-emerald-400/30 blur-[100px]"
                     aria-hidden="true"></div>
 
+                {{-- Geometric glass accents to keep hero intentional even without media --}}
                 <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] lg:block" aria-hidden="true">
                     <div
                         class="absolute right-14 top-24 size-56 rotate-6 rounded-[2.25rem] border border-white/30 bg-white/10 backdrop-blur-sm">
@@ -240,9 +246,11 @@ new
                 style="background-image: url('{{ asset('images/pattern-bg.jpg') }}'); background-size: 200px;"></div>
         </div>
 
+        {{-- ── CONTENT ── --}}
         <div class="container relative mx-auto px-5 sm:px-8 lg:px-12">
             @if($frontCover)
                 <div class="relative z-10 grid items-end gap-8 pt-12 pb-10 lg:grid-cols-12 lg:gap-12 lg:pt-32 lg:pb-16">
+                    {{-- Left: Details --}}
                     <div class="order-2 flex flex-col lg:order-1 lg:col-span-7">
                         <span
                             class="mb-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-400/10 px-3 py-1 text-xs font-semibold tracking-wide text-indigo-300 backdrop-blur-md">
@@ -257,6 +265,7 @@ new
                             class="shimmer-line mt-4 h-0.5 w-20 rounded-full bg-gradient-to-r from-gold-400/80 via-gold-300/60 to-gold-600/30">
                         </div>
 
+                        {{-- Action buttons --}}
                         <div class="mt-8 flex flex-wrap items-center gap-3">
                             <button wire:click="toggleFollow" wire:loading.attr="disabled"
                                 class="inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 backdrop-blur-sm {{ $this->isFollowing ? 'border border-indigo-400/40 bg-indigo-500/20 text-indigo-300 hover:border-red-400/40 hover:bg-red-500/20 hover:text-red-300' : 'border border-white/15 bg-white/10 text-white hover:border-indigo-400/40 hover:bg-indigo-500/20 hover:text-indigo-300' }}"
@@ -313,6 +322,7 @@ new
 
                     </div>
 
+                    {{-- Right Poster --}}
                     <div class="order-1 flex justify-center lg:order-2 lg:col-span-5 lg:justify-end animate-fade-in-up">
                         <div class="relative w-full max-w-[260px] sm:max-w-[300px] lg:max-w-none">
                             <div class="absolute -inset-3 rounded-3xl bg-white/5 blur-xl" aria-hidden="true"></div>
@@ -332,6 +342,7 @@ new
                             </button>
                         </div>
 
+                        {{-- Modal --}}
                         <template x-teleport="body">
                             <div x-show="posterModalOpen" x-cloak x-transition.opacity
                                 @keydown.escape.window="posterModalOpen = false"
@@ -354,6 +365,7 @@ new
                     </div>
                 </div>
             @else
+                {{-- No Poster Layout --}}
                 <div class="relative z-10 flex flex-col justify-end pb-16 pt-12 lg:max-w-[70%] lg:pb-24 lg:pt-24">
                     <span
                         class="mb-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-400/10 px-3 py-1 text-xs font-semibold tracking-wide text-indigo-300 backdrop-blur-md">
@@ -422,6 +434,7 @@ new
         </div>
     </div>
 
+    {{-- ═══ MAIN CONTENT ═══ --}}
     <div class="relative">
         <div
             class="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-indigo-50/60 via-slate-50/40 to-transparent">
@@ -430,8 +443,10 @@ new
         <div class="container relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
             <div class="flex flex-col gap-8 lg:grid lg:grid-cols-[1fr_300px]">
 
+                {{-- LEFT — Events tabs --}}
                 <div class="space-y-8">
 
+                    {{-- Description --}}
                     @if($series->description)
                         <section
                             class="rounded-3xl border border-slate-200/60 bg-white/80 p-6 shadow-lg shadow-slate-200/40 backdrop-blur-xl sm:p-8">
@@ -453,9 +468,11 @@ new
                         </section>
                     @endif
 
+                    {{-- ═══ EVENTS SECTION (Tabs: Upcoming / Past) ═══ --}}
                     <section class="scroll-reveal reveal-up revealed" x-data="{ tab: 'upcoming' }"
                         x-intersect.once="$el.classList.add('revealed')">
 
+                        {{-- Section header --}}
                         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div class="flex items-center gap-3">
                                 <div
@@ -474,6 +491,7 @@ new
                                 </div>
                             </div>
 
+                            {{-- Tab toggle --}}
                             <div class="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
                                 <button @click="tab = 'upcoming'"
                                     :class="tab === 'upcoming' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'"
@@ -503,6 +521,7 @@ new
                             </div>
                         </div>
 
+                        {{-- ═══ UPCOMING TAB ═══ --}}
                         <div x-show="tab === 'upcoming'" x-transition:enter="transition ease-out duration-200"
                             x-transition:enter-start="opacity-0 translate-y-2"
                             x-transition:enter-end="opacity-100 translate-y-0">
@@ -536,6 +555,7 @@ new
                                         <a href="{{ $event->url }}" wire:navigate
                                             wire:key="upcoming-{{ $event->id }}"
                                             class="group relative flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm ring-1 ring-transparent transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-200/80 hover:ring-emerald-100 hover:shadow-xl hover:shadow-emerald-500/[0.08]">
+                                            {{-- Date accent sidebar --}}
                                             <div
                                                 class="flex w-[4.5rem] shrink-0 flex-col items-center justify-center bg-gradient-to-b {{ $isPendingEvent ? 'from-amber-600 to-amber-800' : ($isRemoteEvent ? 'from-sky-600 to-sky-800' : 'from-emerald-600 to-emerald-800') }} p-2.5 text-white sm:w-24 sm:p-3">
                                                 <span
@@ -545,6 +565,7 @@ new
                                                 <span
                                                     class="mt-0.5 text-[11px] font-bold tracking-wide {{ $isPendingEvent ? 'text-amber-200/80' : ($isRemoteEvent ? 'text-sky-200/80' : 'text-emerald-200/80') }} sm:text-[13px]">{{ \AIArmada\CommerceSupport\Support\UserDateTimeFormatter::translatedFormat($event->startsAt, 'F') }}</span>
                                             </div>
+                                            {{-- Event details --}}
                                             <div class="flex flex-1 flex-col justify-center gap-2 p-4 sm:p-5">
                                                 <div class="flex items-center gap-2">
                                                     <span
@@ -594,6 +615,7 @@ new
                                                     @endif
                                                 </div>
                                             </div>
+                                            {{-- Arrow --}}
                                             <div class="hidden items-center pr-5 sm:flex">
                                                 <div
                                                     class="flex size-8 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition-all duration-300 group-hover:bg-emerald-100 group-hover:text-emerald-600">
@@ -604,6 +626,7 @@ new
                                     @endforeach
                                 </div>
 
+                                {{-- Load more upcoming --}}
                                 @if($upcomingTotal > $upcomingEvents->count())
                                     <div class="mt-6 text-center">
                                         <button wire:click="loadMoreUpcoming" wire:loading.attr="disabled"
@@ -626,6 +649,7 @@ new
                             @endif
                         </div>
 
+                        {{-- ═══ PAST EVENTS TAB ═══ --}}
                         @if($pastEvents->isNotEmpty())
                             <div x-show="tab === 'past'" x-cloak x-transition:enter="transition ease-out duration-200"
                                 x-transition:enter-start="opacity-0 translate-y-2"
@@ -709,6 +733,7 @@ new
                                     @endforeach
                                 </div>
 
+                                {{-- Load more past --}}
                                 @if($pastTotal > $pastEvents->count())
                                     <div class="mt-6 text-center">
                                         <button wire:click="loadMorePast" wire:loading.attr="disabled"
@@ -733,9 +758,12 @@ new
                     </section>
                 </div>
 
+                {{-- RIGHT SIDEBAR — Book details --}}
                 <aside class="space-y-6">
+                    {{-- Islamic inspiration quote --}}
                     <x-sidebar-inspiration />
 
+                    {{-- Back cover --}}
                     @if($backCover)
                         <div class="overflow-hidden rounded-2xl shadow-md ring-1 ring-slate-200/60">
                             <img src="{{ $backCover }}" alt="{{ __('Back Cover') }}" class="w-full object-cover">
@@ -744,6 +772,7 @@ new
 
 
 
+                    {{-- Events count badge --}}
                     @php $totalEvents = $upcomingTotal + $pastTotal; @endphp
                     @if($totalEvents > 0)
                         <div class="flex items-center gap-3 rounded-2xl border border-emerald-200/60 bg-emerald-50/60 p-4">

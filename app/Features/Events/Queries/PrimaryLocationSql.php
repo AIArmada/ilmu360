@@ -75,6 +75,12 @@ final readonly class PrimaryLocationSql implements Expression
         return $table;
     }
 
+    /**
+     * Canonical event-level primary ordering shared by the Event::primaryLocation
+     * relation, the nearby scalar subquery, and the location filter constraints:
+     * sort_order, created_at, id. The selected row may carry a null venue id;
+     * callers must not skip it, matching the PHP resolver exactly.
+     */
     public static function table(): string
     {
         return self::identifier((string) config('events.database.tables.event_locations', 'event_locations'));

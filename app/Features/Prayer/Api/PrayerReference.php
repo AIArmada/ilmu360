@@ -30,6 +30,9 @@ enum PrayerReference: string
         };
     }
 
+    /**
+     * Normalized provider DTO key. Jumaat has no published table; it reads Dhuhr.
+     */
     public function dtoKey(): string
     {
         return match ($this) {
@@ -38,6 +41,9 @@ enum PrayerReference: string
         };
     }
 
+    /**
+     * Get the Aladhan API field name for this prayer.
+     */
     public function aladhanKey(): string
     {
         return match ($this) {

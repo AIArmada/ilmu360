@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Api;
 
+/**
+ * Submission eligibility for one institution.
+ */
 final readonly class InstitutionSubmissionEligibility
 {
     /**

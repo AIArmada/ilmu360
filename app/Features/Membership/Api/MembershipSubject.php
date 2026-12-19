@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Api;
 
+/**
+ * Display snapshot of one membership subject.
+ *
+ * Values only: no Eloquent model or relation crosses the membership boundary.
+ */
 final readonly class MembershipSubject
 {
     public function __construct(

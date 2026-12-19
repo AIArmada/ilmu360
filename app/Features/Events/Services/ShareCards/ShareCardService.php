@@ -38,6 +38,11 @@ use Throwable;
  */
 final readonly class ShareCardService implements EventShareCardPrewarm
 {
+    /**
+     * Pre-warm a public event card with the same locale, timezone, and
+     * occurrence selection as the former queue job. Rendering errors remain
+     * best-effort and are reported by the queue adapter.
+     */
     public function prewarmEvent(string $eventId): void
     {
         $event = Event::query()->whereKey($eventId)->first();
@@ -119,6 +124,11 @@ final readonly class ShareCardService implements EventShareCardPrewarm
         ];
     }
 
+    /**
+     * Localized alt text for a card: title plus schedule, venue, and
+     * status. The full title always survives here even when pixels fall
+     * back to cover art.
+     */
     public function cardAltText(Event $event, ?EventOccurrence $occurrence, string $locale, string $displayTimezone): string
     {
         $this->loadCardRelations($event, $occurrence);
@@ -173,6 +183,8 @@ final readonly class ShareCardService implements EventShareCardPrewarm
             return $event->primaryOccurrence;
         }
 
+        // Detail pages already load their public schedule set; resolving from
+        // it keeps share-card metadata from re-querying the same rows.
         if ($event->relationLoaded('occurrences')) {
             $loaded = $event->occurrences->first(
                 fn (EventOccurrence $candidate): bool => (string) $candidate->getKey() === $key
@@ -219,6 +231,14 @@ final readonly class ShareCardService implements EventShareCardPrewarm
         return $fallback !== '' && $this->isValidTimezone($fallback) ? $fallback : 'UTC';
     }
 
+    /**
+     * Content revision for cache keys and the revision URL pin. Covers
+     * every pixel input: event/occurrence identity and lifecycles,
+     * schedule and prayer facts, change announcements, venue labels with
+     * their live space/venue fallbacks, and artwork including the
+     * institution logo. Renderer, font, and brand revisions ride the key,
+     * never viewer state.
+     */
     public function contentRevision(Event $event, ?EventOccurrence $occurrence, string $locale, string $displayTimezone): string
     {
         $this->loadCardRelations($event, $occurrence);
@@ -254,7 +274,19 @@ final readonly class ShareCardService implements EventShareCardPrewarm
                 : 'none',
             $cover instanceof Media ? $cover->getKey().'/'.$this->instantKey($cover->updated_at) : 'none',
             $poster instanceof Media ? $poster->getKey().'/'.$this->instantKey($poster->updated_at) : 'none',
+            // Institution-logo identity through the same accessor the
+            // presenter reads: id and timestamp only, never raster bytes,
+            // so listing URL builds stay cheap while a logo replacement
+            // still settles the revision.
             'logo', $logo !== null ? $logo->getKey().'/'.$this->instantKey($logo->updated_at) : 'none',
+            // Venue, organizer, speaker, and timing-expression state feed
+            // pixels (and the prewarm observer fires on them), so their
+            // identity settles the revision too. Loaded state only, same
+            // as the presenter reads: revision and pixels stay coherent.
+            // Locations fingerprint at location level — label, snapshot,
+            // and the live venueSpace/venue fallbacks the presenter can
+            // read — so a space or venue rename without an EventLocation
+            // touch still settles the revision.
             'locations', $this->locationsFingerprint($event->relationLoaded('locations') ? $event->getRelation('locations') : null),
             'primaryLocation', $this->primaryLocationFingerprint($event),
             'institution', $this->relationFingerprint($event, 'institution'),
@@ -266,6 +298,10 @@ final readonly class ShareCardService implements EventShareCardPrewarm
                 : 'none',
             'locale', $locale,
             'tz', $displayTimezone,
+            // Brand rule: the printed brand line is the translated brand
+            // word in the card locale plus the configured application name.
+            // Both ride the key, so a rebrand or catalog change settles the
+            // revision instead of leaving stale immutable pixels.
             'brand', config('app.name').'@'.$this->runInLocale($locale, static fn (): string => (string) __('Majlis Ilmu')),
             'renderer', ShareCardRenderSpec::RENDERER_REVISION,
             'fonts', $this->fontManifestRevision(),
@@ -317,6 +353,12 @@ final readonly class ShareCardService implements EventShareCardPrewarm
                 $lock->release();
             }
         } catch (Throwable) {
+            // Bounded operational failure: cache, storage, presenter, and
+            // render faults resolve to the honest cover fallback at the
+            // controller — never a 500, never a false cache success, and
+            // never a stale partial publication. Source eligibility
+            // (reachability, occurrence resolution, revision) resolves
+            // above, outside this boundary, and still surfaces honestly.
             return ['bytes' => null, 'revision' => $revision, 'cached' => false];
         }
     }
@@ -397,6 +439,9 @@ final readonly class ShareCardService implements EventShareCardPrewarm
 
     private function fontManifestRevision(): string
     {
+        // Cheap portable pin: the manifest records every font's sha256, so
+        // any font change that keeps verification green also changes these
+        // bytes. Full verification stays in readiness(), never per render.
         $manifest = public_path('fonts/share-cards/'.ShareCardRenderSpec::FONT_MANIFEST_FILE);
         $bytes = is_file($manifest) ? file_get_contents($manifest) : false;
 
@@ -412,6 +457,12 @@ final readonly class ShareCardService implements EventShareCardPrewarm
         return 'none';
     }
 
+    /**
+     * Deterministic identity fingerprint for a loaded relation: sorted
+     * key/update pairs, so membership, order-independent identity, and
+     * edits all settle the revision. Unloaded relations fingerprint as
+     * unloaded rather than querying with different semantics.
+     */
     private function relationFingerprint(Model $model, string $relation): string
     {
         if (! $model->relationLoaded($relation)) {
@@ -421,6 +472,12 @@ final readonly class ShareCardService implements EventShareCardPrewarm
         return $this->fingerprintModels($model->getRelation($relation));
     }
 
+    /**
+     * Location-level fingerprint for every pixel input the presenter can
+     * read from a location: identity and lifecycle, the explicit label,
+     * the space snapshot, and the live venueSpace/venue fallbacks behind
+     * their foreign keys. Loaded state only, same as the presenter reads.
+     */
     private function locationsFingerprint(mixed $related): string
     {
         if ($related === null) {
@@ -527,6 +584,10 @@ final readonly class ShareCardService implements EventShareCardPrewarm
 
     private function loadCardRelations(Event $event, ?EventOccurrence $occurrence): void
     {
+        // The canonical relation set for BOTH revision and rendering: the
+        // same loaded state feeds the fingerprint and the presenter, so
+        // revision and pixels can never disagree. Venue fallbacks ride
+        // along because the venue label can read them live.
         $event->loadMissing([
             'institution',
             'keyPeople.person',

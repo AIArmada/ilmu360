@@ -252,6 +252,8 @@ class RewardMemberIndex extends Component
         $memberType = $user->actorType();
         $asOf = CarbonImmutable::now('UTC');
 
+        // Only the visible tab queries: the render sweep budgets every
+        // page, and idle tabs must cost nothing.
         $awards = null;
         $histories = [];
         $balances = [];
@@ -283,6 +285,8 @@ class RewardMemberIndex extends Component
                 static fn (RewardAward $award): array => RewardMemberPresenter::awardSummary($award, $families->get((string) $award->program_id)),
             );
 
+            // Balances derive from the member's point lots, never from the
+            // visible award page: paging through history must not move money.
             $balances = $this->balancesFor($memberId, $memberType, $asOf);
             $milestones = $this->milestoneProgressFor($user, $memberId, $memberType);
         } elseif ($this->tab === 'programs') {

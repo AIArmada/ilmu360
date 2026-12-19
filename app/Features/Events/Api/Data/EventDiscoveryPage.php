@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Data;
 
+/** Immutable search candidates and pagination metadata; no hydrated models. */
 final readonly class EventDiscoveryPage
 {
     /** @param list<EventDiscoveryHit> $items */

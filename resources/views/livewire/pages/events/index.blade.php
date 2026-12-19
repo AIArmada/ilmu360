@@ -656,6 +656,7 @@
                             </section>
         </form>
 
+        <!-- Add Event CTA -->
         <section class="relative mt-14 sm:mt-16" data-testid="events-index-submit-cta">
             <div data-material="opaque-cta" class="living-majlis-cta relative overflow-hidden rounded-[1.5rem] border border-emerald-800/15 px-6 py-10 text-white sm:px-8 md:px-10 md:py-11">
                 <div class="absolute inset-0 opacity-[0.08]" style="background-image: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.70) 1px, transparent 0); background-size: 22px 22px;"></div>

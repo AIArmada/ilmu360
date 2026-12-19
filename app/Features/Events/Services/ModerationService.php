@@ -32,6 +32,9 @@ class ModerationService
         private readonly SignalRecorder $signals,
     ) {}
 
+    /**
+     * Submit an event for moderation.
+     */
     public function submitForModeration(Event $event): void
     {
         $previousStatus = (string) $event->status;
@@ -43,6 +46,9 @@ class ModerationService
         $this->recordModerationSignal($event, 'submitted', previousStatus: $previousStatus);
     }
 
+    /**
+     * Approve an event.
+     */
     public function approve(
         Event $event,
         ?User $moderator = null,
@@ -57,6 +63,9 @@ class ModerationService
         $this->recordModerationSignal($event, 'approved', $moderator, $previousStatus, note: $note);
     }
 
+    /**
+     * Mark event as needing changes.
+     */
     public function requestChanges(
         Event $event,
         User $moderator,
@@ -131,6 +140,9 @@ class ModerationService
         $this->recordModerationSignal($event, 'cancelled', $moderator, $previousStatus, note: $note);
     }
 
+    /**
+     * Reconsider a rejected event (move back to pending).
+     */
     public function reconsider(
         Event $event,
         ?User $moderator = null,
@@ -145,6 +157,9 @@ class ModerationService
         $this->recordModerationSignal($event, 'reconsidered', $moderator, $previousStatus, note: $note);
     }
 
+    /**
+     * Revert an event to draft.
+     */
     public function revertToDraft(
         Event $event,
         ?User $moderator = null,
@@ -159,6 +174,9 @@ class ModerationService
         $this->recordModerationSignal($event, 'reverted_to_draft', $moderator, $previousStatus, note: $note);
     }
 
+    /**
+     * Send an approved event back for re-moderation.
+     */
     public function remoderate(
         Event $event,
         ?User $moderator = null,
@@ -175,6 +193,8 @@ class ModerationService
     }
 
     /**
+     * Run a status transition against the locked canonical row.
+     *
      * @param  callable(Event): void  $transition
      */
     private function transition(Event $event, callable $transition): void
@@ -219,6 +239,9 @@ class ModerationService
     }
 
     /**
+     * Handle sensitive change gating.
+     * Per documentation B4.
+     *
      * @param  array<string, mixed>  $changes
      */
     public function handleSensitiveChange(Event $event, array $changes): void
@@ -234,6 +257,8 @@ class ModerationService
     }
 
     /**
+     * Determine whether a change is considered sensitive.
+     *
      * @param  array<string, mixed>  $changes
      */
     protected function isSensitiveChange(array $changes): bool

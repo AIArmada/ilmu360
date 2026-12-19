@@ -7,6 +7,13 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
+/**
+ * Stable public Livewire component aliases for feature-owned components.
+ *
+ * Component classes live with their owning feature; the externally used
+ * component names stay registered here so views and tests keep resolving the
+ * same public alias.
+ */
 final class LivewireComponentAliasServiceProvider extends ServiceProvider
 {
     /** @var array<string, class-string> */

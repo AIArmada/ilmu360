@@ -41,6 +41,8 @@ class MemberServer extends Ilmu360Server
             $this->addMethod($method, $handler);
         }
 
+        // Platform-owned generic tools stay with the server; feature owners
+        // contribute their tooling through the surface registry in boot order.
         $this->tools = [
             ...$this->surfaces->memberTools(),
             ...$this->platformTools(),

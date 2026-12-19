@@ -15,6 +15,8 @@ class SpaceFactory extends Factory
     protected $model = Space::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     public function definition(): array

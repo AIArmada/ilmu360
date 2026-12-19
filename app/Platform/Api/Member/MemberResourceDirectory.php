@@ -9,6 +9,12 @@ use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\Api\Resources\ResourceSurface;
 use Filament\Resources\Resource;
 
+/**
+ * Keyed lookup over the member definitions registered in the shared registry.
+ *
+ * Mirrors {@see \App\Platform\Api\Resources\ResourceDefinitionDirectory} while
+ * keeping the member surface separate from the admin resource class map.
+ */
 final readonly class MemberResourceDirectory
 {
     public function __construct(

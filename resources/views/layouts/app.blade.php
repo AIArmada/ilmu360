@@ -37,6 +37,7 @@
     <meta name="twitter:image" content="{{ $pageOgImage }}">
     <meta name="twitter:image:alt" content="{{ $pageOgImageAlt }}">
 
+    <!-- Favicon -->
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('images/favicon-16x16.png') }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('images/favicon.ico') }}">
@@ -116,6 +117,7 @@
 <body
     class="saved-searches-field min-h-screen text-text-main font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-900">
     <div class="relative min-h-screen overflow-clip">
+        <!-- Background Texture -->
         <div class="pointer-events-none absolute inset-0 z-0">
             <div class="absolute inset-0 opacity-[0.03]"
                 style="background-image: url('{{ asset('images/pattern-bg.jpg') }}'); background-size: 400px;">
@@ -231,6 +233,7 @@
                 $languagePillClass = 'inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3b537]';
             @endphp
 
+            <!-- Premium Header -->
             <header
                 class="jp-shell-header {{ $headerClass }}"
                 x-data="{ mobileMenuOpen: false }"
@@ -271,6 +274,7 @@
                         </picture>
                     </a>
 
+                    <!-- Desktop Menu -->
                     <div class="{{ $desktopMenuClass }}">
                         <a href="{{ route('events.index') }}" wire:navigate
                             class="{{ $eventsNavClass }}">{{ __('Events') }}</a>
@@ -281,6 +285,7 @@
                     </div>
 
                     <div class="ml-auto flex items-center gap-3">
+                        <!-- Language Switcher -->
                         <div class="relative group z-50 hidden sm:block" data-language-switcher-case="title">
                             <button
                                 data-language-switcher-trigger="desktop"
@@ -334,6 +339,7 @@
                                 @livewire(\App\Features\Communications\EntryPoints\Livewire\NotificationBell::class, ['variant' => $useHomeHeader ? 'glass' : 'light'])
                             </div>
 
+                            <!-- User Menu -->
                             <div class="relative group z-50 order-1 hidden sm:block lg:order-none">
                                 <button
                                     type="button"
@@ -431,6 +437,7 @@
                             </div>
                         @endauth
 
+                        <!-- Mobile Menu Button -->
                         <button type="button"
                             @click="mobileMenuOpen = !mobileMenuOpen; if (mobileMenuOpen) { $dispatch('notification-bell-close') }"
                             :aria-expanded="mobileMenuOpen"
@@ -453,6 +460,7 @@
                     </div>
                 </nav>
 
+                <!-- Mobile Menu Dropdown -->
                 <div id="mobile-menu" x-show="mobileMenuOpen" x-collapse x-cloak class="{{ $mobileMenuClass }}">
                     <nav aria-label="{{ __('Mobile navigation') }}" class="p-3">
                         <div class="flex flex-col gap-0.5">
@@ -577,6 +585,7 @@
                                 </div>
                             @endguest
                         </div>
+                        <!-- Mobile Language Switcher -->
                         <div class="mt-3 border-t pt-3 {{ $mobileMenuDividerClass }}" data-language-switcher-case="title">
                             <p class="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] {{ $mobileMenuSectionLabelClass }}">
                                 {{ __('Language') }}
@@ -614,6 +623,7 @@
             {{-- Tag invocation: @include renders Blaze-compiled components empty. --}}
             <x-ui.toast-stack />
 
+            <!-- Living Majlis Footer -->
             <footer class="jp-shell-footer living-majlis-footer relative mt-20 overflow-hidden text-emerald-50">
                 <div class="living-majlis-footer-scene pointer-events-none absolute inset-0">
                     <picture>

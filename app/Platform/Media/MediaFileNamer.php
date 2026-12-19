@@ -6,8 +6,24 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\Conversions\Conversion;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\Support\FileNamer\FileNamer;
 
+/**
+ * Custom file namer for Spatie Media Library.
+ *
+ * Handles naming of conversion and responsive image files.
+ * Original file naming is handled globally via SpatieMediaLibraryFileUpload::configureUsing()
+ * in AppServiceProvider, which calls resolveBaseNameFromModel().
+ *
+ * Examples:
+ *   Original:   forum-makan-01jxab3k.webp
+ *   Conversion: forum-makan-01jxab3k-thumb.webp
+ *   Responsive: forum-makan-01jxab3k___thumb_400_300.webp
+ *
+ * For models without a slug (e.g. Report), falls back to the collection name:
+ *   evidence-01jxab3k.jpg
+ */
 class MediaFileNamer extends FileNamer
 {
     #[\Override]
@@ -28,6 +44,9 @@ class MediaFileNamer extends FileNamer
         return pathinfo($fileName, PATHINFO_FILENAME);
     }
 
+    /**
+     * Generate the canonical immutable storage filename: {base}-{8-char-ulid}.{ext}.
+     */
     public static function generateStorageFileName(?Model $model, ?string $extension, ?string $baseName = null): string
     {
         $base = filled($baseName)
@@ -42,12 +61,19 @@ class MediaFileNamer extends FileNamer
             : "{$base}-{$suffix}";
     }
 
+    /**
+     * Resolve a human-readable, slug-safe base name from a model.
+     *
+     * Used by AppServiceProvider, EloquentMediaCollectionSync, and media workflows
+     * to generate slug-based filenames for all media uploads.
+     */
     public static function resolveBaseNameFromModel(?Model $model): string
     {
         if (! $model instanceof Model) {
             return 'media';
         }
 
+        // Priority: slug -> name -> title -> label
         foreach (['slug', 'name', 'title', 'label'] as $attribute) {
             if (! isset($model->{$attribute})) {
                 continue;
@@ -60,6 +86,7 @@ class MediaFileNamer extends FileNamer
             }
         }
 
+        // Fallback: use slugified morph alias or class basename
         $morphMap = array_flip(Relation::morphMap());
         $fallback = $morphMap[$model::class] ?? class_basename($model);
 
@@ -77,6 +104,9 @@ class MediaFileNamer extends FileNamer
         return $slugged !== '' ? $slugged : null;
     }
 
+    /**
+     * Resolve a readable media name for the Media model's "name" column.
+     */
     public static function resolveDisplayNameFromModel(
         ?Model $model,
         string $collection,

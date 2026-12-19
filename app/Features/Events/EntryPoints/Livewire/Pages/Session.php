@@ -86,6 +86,9 @@ class Session extends Occurrence
                 ...$this->commerceRelations(),
             ]);
 
+            // The selected session's own locations load after the first
+            // hydration pass, so their venues need the same application-side
+            // hydration as the rest of the schedule graph.
             app(PublicScheduleDiscoveryService::class)->primeOccurrencePageVenueAddresses($this->event);
         });
 
@@ -97,7 +100,15 @@ class Session extends Occurrence
         return $this->session ?? null;
     }
 
-    protected function loadSelectedCommerce(): void {}
+    /**
+     * Session pages pay for the session leaf plus its parent date commerce;
+     * sibling sessions never widen the budget.
+     */
+    protected function loadSelectedCommerce(): void
+    {
+        // Intentionally empty: commerce loads for the selected session and its
+        // parent date in mount().
+    }
 
     public function render(): View
     {
@@ -115,6 +126,8 @@ class Session extends Occurrence
     }
 
     /**
+     * Own poster and gallery first, then the parent date and event visuals.
+     *
      * @return array<int, array{url: string, thumb: string, alt: string}>
      */
     #[Computed]

@@ -7,6 +7,12 @@ trait SyncsCurrentAndPreviousValues
     use NormalizesComparableStrings;
 
     /**
+     * Sync the current comparable string first, then sync the previous value if
+     * it was non-empty and differs after normalization.
+     *
+     * This lets observers fan out slug recalculation for both the new canonical
+     * value and any peers that may need to reclaim an older sequence slot.
+     *
      * @param  callable(string): mixed  ...$syncers
      */
     protected function syncCurrentAndPreviousString(mixed $currentValue, mixed $previousValue, callable ...$syncers): void

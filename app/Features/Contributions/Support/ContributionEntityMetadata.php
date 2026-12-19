@@ -8,6 +8,12 @@ use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
+/**
+ * Resolve the contribution subject/entity metadata for a model.
+ *
+ * Shared by the Contributions submit and update-context actions so both
+ * resolve the subject through the canonical subject enum.
+ */
 final class ContributionEntityMetadata
 {
     /**

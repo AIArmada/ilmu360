@@ -488,6 +488,8 @@ class Index extends Component
     }
 
     /**
+     * Latest activity across all six contribution families.
+     *
      * @return list<array{
      *     key: string,
      *     inspect_key: string,
@@ -694,6 +696,9 @@ class Index extends Component
     }
 
     /**
+     * Structured submission receipt for the contribution selected through
+     * `?lihat=`, resolved strictly from the viewer's own records.
+     *
      * @return array<string, mixed>|null
      */
     #[Computed]
@@ -936,6 +941,8 @@ class Index extends Component
     }
 
     /**
+     * New directory records proposed by the viewer.
+     *
      * @return LengthAwarePaginator<int, ContributionRequest>
      */
     #[Computed]
@@ -949,6 +956,8 @@ class Index extends Component
     }
 
     /**
+     * Update suggestions proposed by the viewer.
+     *
      * @return LengthAwarePaginator<int, ContributionRequest>
      */
     #[Computed]
@@ -1009,6 +1018,8 @@ class Index extends Component
     }
 
     /**
+     * Application feedback tickets reported by the viewer.
+     *
      * @return LengthAwarePaginator<int, AppFeedbackSnapshot>
      */
     #[Computed]
@@ -1039,6 +1050,8 @@ class Index extends Component
     }
 
     /**
+     * Records matching the record-finder query for the chosen mode.
+     *
      * @return list<array{title: string, subtitle: ?string, url: string}>
      */
     #[Computed]
@@ -1069,6 +1082,8 @@ class Index extends Component
     }
 
     /**
+     * Institution or speaker options for the inline membership claim search.
+     *
      * @return list<array{identifier: string, label: string, subtitle: ?string}>
      */
     #[Computed]

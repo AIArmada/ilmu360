@@ -81,6 +81,11 @@ class ResolveGpsZone implements ShouldQueue
         $rawZone = $response->json('zone');
 
         if (! is_string($rawZone)) {
+            // A successful response with a non-string zone (e.g. {"zone":[]})
+            // is unusable. Stop deterministically like an unknown zone: the
+            // next lookup re-triggers resolution anyway, and throwing here
+            // would abort the prayer warmers queued behind this job in the
+            // after-response termination loop.
             Log::warning('GPS zone lookup returned a malformed zone.', ['zone_type' => get_debug_type($rawZone)]);
 
             return;
@@ -89,6 +94,8 @@ class ResolveGpsZone implements ShouldQueue
         $zone = strtoupper($rawZone);
 
         if ($zone === '' || ! $zones->isKnownZone($zone)) {
+            // Deterministic: retrying a well-formed unknown zone cannot
+            // help, and the next lookup re-triggers resolution anyway.
             Log::warning('GPS zone lookup returned an unknown zone.', []);
 
             return;
@@ -110,6 +117,10 @@ class ResolveGpsZone implements ShouldQueue
 
         Log::info($message, $context + ['attempt' => $this->attempt]);
 
+        // The retry dispatch must never abort the termination loop: this
+        // job runs before the prayer warmers in the after-response queue,
+        // and a down retry transport would otherwise cancel them. The next
+        // lookup re-triggers resolution anyway.
         try {
             self::dispatch($this->latitude, $this->longitude, $this->attempt + 1)
                 ->delay(now()->addMinutes(self::RETRY_DELAY_MINUTES));

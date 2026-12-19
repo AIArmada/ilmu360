@@ -7,6 +7,10 @@ namespace App\Platform\Api\Resources;
 use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 
+/**
+ * Resolves the authenticated identity carried by a {@see ResourceActor} into
+ * the concrete application user used for gate and policy checks.
+ */
 final class ResourceActorResolver
 {
     public function current(ResourceSurface $surface = ResourceSurface::Admin): ResourceActor

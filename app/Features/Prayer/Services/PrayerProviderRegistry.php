@@ -11,6 +11,13 @@ use App\Features\Prayer\Api\PrayerZoneResolver;
 use App\Features\Prayer\Persistence\PrayerMappingMetrics;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Orders providers per country from configuration.
+ *
+ * New countries enter by adding a mapping row (and optionally a provider),
+ * never by branching callers. Unmapped countries use the global default
+ * chain and emit a missing-mapping warning that drives future providers.
+ */
 final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerProviderRegistry
 {
     /**
@@ -52,6 +59,12 @@ final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerPro
     }
 
     /**
+     * Every mapped provider instance, regardless of country chain. Used
+     * for source-currency vetoes: a provider dropped from a country's
+     * chain must still veto its own stale rows. Emits no warnings and
+     * records no missing-mapping metrics — this is local validation,
+     * not resolution.
+     *
      * @return list<PrayerTimesProvider>
      */
     public function allProviders(): array
@@ -78,6 +91,11 @@ final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerPro
         return $providers;
     }
 
+    /**
+     * Zone resolver for a country. Unmapped countries are coordinate-only
+     * and silently receive the null adapter — most countries need no zone
+     * machinery, so unlike provider mappings this emits no warning.
+     */
     public function zoneResolverFor(string $countryCode): PrayerZoneResolver
     {
         $countryCode = strtoupper(trim($countryCode));
@@ -106,6 +124,10 @@ final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerPro
     }
 
     /**
+     * Resolved calculation settings for coordinate providers. Both submit
+     * and preview build their queries through here so daily cache cells
+     * share one identity per country.
+     *
      * @return array{ummah: string|null, madhab: string|null}
      */
     public function methodsFor(string $countryCode): array
@@ -126,6 +148,10 @@ final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerPro
         ];
     }
 
+    /**
+     * Display timezone for a country (preview endpoint, prefetch month
+     * boundaries, job payload defaults). Unmapped countries use UTC.
+     */
     public function timezoneFor(string $countryCode): string
     {
         return (string) config(
@@ -134,6 +160,12 @@ final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerPro
         );
     }
 
+    /**
+     * Canonical inputs for a shared zone month: representative coords,
+     * country timezone, config-default methods. The refresh job, live
+     * preview, and the cache's fingerprint validator all build through
+     * here so warming and validation can never drift apart.
+     */
     public function canonicalZoneQuery(string $countryCode, string $zone, string $date): PrayerQuery
     {
         $countryCode = strtoupper(trim($countryCode));
@@ -150,6 +182,10 @@ final class PrayerProviderRegistry implements \App\Features\Prayer\Api\PrayerPro
         );
     }
 
+    /**
+     * Key of the first monthly-capable provider for a country, or null
+     * when the country warms through daily cells only.
+     */
     public function primaryMonthlyKey(string $countryCode): ?string
     {
         foreach ($this->orderedFor($countryCode) as $provider) {

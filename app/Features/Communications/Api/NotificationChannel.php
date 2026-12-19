@@ -18,6 +18,9 @@ enum NotificationChannel: string
     }
 
     /**
+     * Channels a user may opt into. In-app delivery is implicit for every
+     * enabled group, so it is not a user-selectable switch.
+     *
      * @return list<self>
      */
     public static function userSelectable(): array

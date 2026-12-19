@@ -13,6 +13,9 @@ use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Generic Eloquent read mechanics for a Filament resource definition.
+ */
 final readonly class EloquentResourceQuery
 {
     public function __construct(

@@ -107,6 +107,13 @@ final readonly class AdminShareAnalyticsService
     ) {}
 
     /**
+     * Staff dashboard over marked share profiles only. The summary uses
+     * the SAME bounded definitions as ShareMetricReader (frozen
+     * outbound shares, frozen visitor_key browser union, valid-only
+     * outcomes, canonical reporting start); detail sections are bounded
+     * aggregates plus limit-bounded recent rows — never lifetime
+     * collections. Commercial facts never enter this report.
+     *
      * @return ShareAnalyticsDashboard
      */
     public function dashboard(
@@ -208,6 +215,9 @@ final readonly class AdminShareAnalyticsService
             $byOutcome = [];
             $valid = 0;
         } else {
+            // The same definitions as every other read surface: global
+            // marked scope over the full certified window, no daily
+            // buckets at this scale.
             $report = $this->metricReader->summarize('UTC', $startedAt, $now, null, [], 36500, false);
             $totals = $report['totals'];
             $byOutcome = $report['by_outcome'];

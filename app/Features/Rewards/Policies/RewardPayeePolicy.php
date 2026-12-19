@@ -7,6 +7,11 @@ namespace App\Features\Rewards\Policies;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use App\Shared\Auth\AccountActor;
 
+/**
+ * Payee authorization: staff verify and read; members read only their own
+ * masked destinations. Verification itself additionally requires a
+ * verifier independent of the recipient (enforced in the action).
+ */
 class RewardPayeePolicy
 {
     public function viewAny(AccountActor $user): bool

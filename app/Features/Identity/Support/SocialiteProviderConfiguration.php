@@ -24,6 +24,14 @@ final class SocialiteProviderConfiguration
         return self::hasRequiredConfiguration(self::serviceConfig($provider));
     }
 
+    /**
+     * Whether the provider callback arrives on a different hostname than the
+     * canonical application URL (e.g. the dev.ilmu360.com tunnel bridge).
+     *
+     * In that case the browser carries no application session on the callback
+     * host, so the callback must hand the authenticated user back to the
+     * canonical host with a one-time token instead of logging in directly.
+     */
     public static function usesCrossDomainCallback(string $provider): bool
     {
         $redirectHost = parse_url((string) (self::serviceConfig($provider)['redirect'] ?? ''), PHP_URL_HOST);

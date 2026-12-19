@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
+/**
+ * Internal hydrator for public schedule events and card relation graphs.
+ */
 final readonly class EventScheduleHydrator
 {
     public function __construct(
@@ -224,6 +227,8 @@ final readonly class EventScheduleHydrator
                 ->where('status', 'active')
                 ->where('visibility', 'public'),
             'occurrences.sessions.involvements.involveable' => function (MorphTo $relation): void {
+                // Cards render formatted_name per involveable; preload the full
+                // title graph so the accessor never falls back to per-person queries.
                 $relation->morphWith([
                     MorphModelResolver::resolve('person') => [
                         'titleAssignments' => fn (Relation $query) => $query
@@ -236,6 +241,8 @@ final readonly class EventScheduleHydrator
     }
 
     /**
+     * Hydrate current public parent events for selected public schedule ids.
+     *
      * @param  list<string>  $eventIds
      * @param  array<int|string, mixed>  $relations
      * @param  list<string>|null  $occurrenceIds

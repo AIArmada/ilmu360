@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Data;
 
+/** Immutable page metadata for submission cards; UI owns its paginator. */
 final readonly class EventSubmissionPage
 {
     /** @param list<EventSubmissionCard> $items */

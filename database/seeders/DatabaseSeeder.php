@@ -16,6 +16,9 @@ class DatabaseSeeder extends Seeder
 {
     private const int DEMO_USER_TARGET = 60;
 
+    /**
+     * Seed the application's database.
+     */
     public function run(): void
     {
         OwnerContext::withOwner(null, function (): void {
@@ -45,6 +48,7 @@ class DatabaseSeeder extends Seeder
             ScopedMemberRolesSeeder::class,
             LanguageSeeder::class,
 
+            // AIArmada foundation data (EventRole, EventTaxonomy)
             FoundationSeeder::class,
 
             UserSeeder::class,
@@ -55,8 +59,10 @@ class DatabaseSeeder extends Seeder
 
     private function seedPrimaryEntities(): void
     {
+        // Shared entities used by institution/event forms.
         $this->call([FacilityTypeSeeder::class, VenueSpaceTypeSeeder::class, SpaceSeeder::class]);
 
+        // Guard non-idempotent seeders.
         $this->seedWhenEmpty(Institution::class, InstitutionSeeder::class);
         $this->seedWhenEmpty(Venue::class, VenueSeeder::class);
         $this->call([TitleCategorySeeder::class, TitleSeeder::class]);
@@ -76,6 +82,7 @@ class DatabaseSeeder extends Seeder
 
     private function seedActivityAndModeration(): void
     {
+        // Dependent records that illustrate moderation + engagement workflows.
         $this->call([
             EventSubmissionSeeder::class,
             ModerationReviewSeeder::class,

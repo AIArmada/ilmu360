@@ -30,6 +30,14 @@ trait HasUserRestoration
                     $user->captureDeletedRelationsSnapshot();
                 }
 
+                // Contributors are ordered by priority. They cover social
+                // accounts (300), reports (200), saved searches (100),
+                // membership pivots and scoped roles (90), Directory verifier
+                // links (80), event ownership/submission/attendance links (70),
+                // contribution attribution (60), moderation attribution (50),
+                // engagement (40), AI usage (30), and communications (20).
+                // Authentication and global authorization remain in Identity.
+                // Feature-specific cleanup is delegated to lifecycle contributors.
                 app(AccountLifecycle::class)->detach((string) $user->getKey());
                 app(ManageGlobalRoleLifecycleAction::class)->detach(new RecordReference($user->getMorphClass(), (string) $user->getKey()));
                 $user->deleteAuthenticationState();

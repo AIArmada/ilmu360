@@ -6,6 +6,12 @@ namespace App\Features\Events\Queries;
 
 use AIArmada\Addressing\Data\AddressLocationData;
 
+/**
+ * The product-specific representation of public event discovery filters.
+ *
+ * Location is deliberately kept as package data so each search engine derives
+ * its own predicate from the same canonical criteria.
+ */
 final class EventDiscoveryFilterSet
 {
     /**

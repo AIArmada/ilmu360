@@ -1,6 +1,15 @@
+{{-- Personal actions a reader takes after deciding to come: attend, save,
+     check in, plus the admin shortcut. Kept out of the hero so the hero still
+     carries exactly one filled button. Shared by the date page and the
+     multi-date listing. Sharing lives in the hero and the closing band, so it
+     is not repeated here.
+
+     Expects: $event, $eventActionsDisabled, $checkInOffered, $canEditEvent. --}}
 <div class="border-b border-[#e6dccb] bg-[#fffdf9]">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 gap-y-2.5 px-5 py-3 sm:justify-between sm:px-8 lg:px-12">
         <div class="flex w-full min-w-0 items-center justify-center gap-1.5 sm:w-auto sm:flex-wrap sm:gap-2">
+            {{-- "Akan Hadir" is a promise to turn up; offering it for a majlis
+                 that has already finished would be a lie. --}}
             @if(! $eventActionsDisabled && $this->eventTimeStatus !== 'past')
                 <button
                     type="button"

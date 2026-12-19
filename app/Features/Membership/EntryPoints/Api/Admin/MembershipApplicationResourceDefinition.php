@@ -8,6 +8,10 @@ use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplication
 use App\Platform\Api\Resources\FilamentResourceDefinition;
 use App\Platform\Api\Resources\ResourceDefinitionContext;
 
+/**
+ * Read-only admin adapter for membership applications; review flows stay in
+ * the Membership workflow endpoints.
+ */
 final class MembershipApplicationResourceDefinition extends FilamentResourceDefinition
 {
     public function __construct(ResourceDefinitionContext $context)

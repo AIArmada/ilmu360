@@ -15,6 +15,7 @@ final class PrayerZoneMemo
         try {
             $zone = $this->cache()->get($this->memoKey($latitude, $longitude));
         } catch (Throwable) {
+            // A down cache store degrades to state/country defaults.
             return null;
         }
 
@@ -26,6 +27,7 @@ final class PrayerZoneMemo
         try {
             $this->cache()->put($this->memoKey($latitude, $longitude), strtoupper($zone), now()->addDays(30));
         } catch (Throwable) {
+            // Best-effort memo; the GPS lookup simply reruns next time.
         }
     }
 
@@ -34,6 +36,7 @@ final class PrayerZoneMemo
         try {
             $this->cache()->forget($this->memoKey($latitude, $longitude));
         } catch (Throwable) {
+            // Best-effort invalidation.
         }
     }
 
@@ -41,6 +44,8 @@ final class PrayerZoneMemo
     {
         $prefix = (string) config('prayer.cache.prefix', 'prayer:v3');
 
+        // Exact-value memo at address-column precision (decimal 10,7); the
+        // live lookup itself always runs on full-precision inputs.
         return sprintf('%s:gps-memo:%.7F:%.7F', $prefix, $latitude, $longitude);
     }
 

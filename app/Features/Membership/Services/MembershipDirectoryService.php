@@ -10,6 +10,12 @@ use App\Features\Membership\Api\MemberSubjectType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Membership read adapter over the current member pivots.
+ *
+ * The Membership feature owns these pivots and this adapter is their shared
+ * read surface; it must not become a second write path.
+ */
 final readonly class MembershipDirectoryService implements MembershipDirectory
 {
     /**

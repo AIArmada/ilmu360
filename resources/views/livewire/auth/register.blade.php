@@ -13,6 +13,7 @@
             <p class="mx-auto max-w-[18rem] text-sm font-medium leading-5 text-[#6b7d8f]">{{ __('Join our community of knowledge seekers') }}</p>
         </div>
 
+        <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
         @if ($googleOauthConfigured)

@@ -139,35 +139,45 @@
 
 <body class="h-full font-sans antialiased text-slate-900 overflow-x-hidden">
 
+    {{-- Main Background Container --}}
     <div class="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-x-hidden overflow-y-auto select-none"
         style="background: radial-gradient(circle at top center, oklch(0.25 0.1 165), oklch(0.18 0.08 165), oklch(0.12 0.05 165));">
 
+        {{-- Background Layers --}}
         <div class="absolute inset-0 block bg-noise opacity-30 mix-blend-overlay pointer-events-none"></div>
         <div class="absolute inset-0 auth-pattern pointer-events-none"></div>
 
+        {{-- Ambient Light Orb (Top) --}}
         <div class="absolute top-[-20%] left-1/2 -translate-x-1/2 w-[800px] h-[800px] rounded-full blur-3xl pointer-events-none opacity-40 animate-pulse-glow"
             style="background: radial-gradient(circle, oklch(0.65 0.18 85 / 0.4), transparent 70%);"></div>
 
+        {{-- Floating Geometric Shapes (Background Decor) --}}
         <div class="absolute top-10 left-10 md:top-20 md:left-20 w-32 h-32 border border-white/5 rounded-full blur-sm animate-float pointer-events-none"
             style="animation-delay: 0s;"></div>
         <div class="absolute bottom-10 right-10 md:bottom-20 md:right-20 w-48 h-48 border border-white/5 rounded-full blur-sm animate-float pointer-events-none"
             style="animation-delay: 2s;"></div>
 
+        {{-- Main Card --}}
         <div class="relative w-full max-w-[460px] entry-1">
 
+            {{-- Card Glow Effect --}}
             <div
                 class="absolute -inset-1 bg-gradient-to-b from-amber-400/30 to-emerald-600/30 rounded-[2rem] blur-md opacity-75">
             </div>
 
+            {{-- Card Actual --}}
             <div
                 class="relative bg-white/95 backdrop-blur-xl rounded-[1.75rem] shadow-2xl overflow-hidden ring-1 ring-white/50">
 
+                {{-- Decorative Top Arch/Pattern --}}
                 <div
                     class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-600 via-amber-400 to-emerald-600">
                 </div>
 
+                {{-- Content Container --}}
                 <div class="px-8 py-10 sm:px-10 sm:py-12">
 
+                    {{-- Header --}}
                     <div class="text-center mb-8 entry-2">
                         <a href="{{ route('home') }}" wire:navigate class="inline-block">
                             <img src="{{ asset('images/logo-ilmu360.png') }}" alt="{{ config('app.name') }}"
@@ -183,6 +193,7 @@
                         </div>
                     </div>
 
+                    {{-- Main Content (Form) --}}
                     <div class="entry-3">
                         {{ $slot }}
                     </div>
@@ -194,6 +205,7 @@
 
                 </div>
 
+                {{-- Footer / Bottom Decor --}}
                 <div class="bg-slate-50 px-8 py-4 text-center border-t border-slate-100 entry-4">
                     <p class="text-xs text-slate-400 font-medium">
                         &copy; {{ date('Y') }} {{ config('app.name') }}. {{ __('All rights reserved.') }}

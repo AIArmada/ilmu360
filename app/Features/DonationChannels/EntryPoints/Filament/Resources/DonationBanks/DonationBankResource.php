@@ -21,6 +21,12 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
+ * Global-admin-only management of the country-scoped donation bank catalog.
+ *
+ * The catalog is deliberately excluded from the admin API/MCP surface: it is
+ * platform reference data edited in Filament, and the bank option endpoints
+ * continue to serve resolved catalogs to schema-driven writers.
+ *
  * @extends FilamentResource<DonationBank>
  */
 class DonationBankResource extends FilamentResource implements ExcludedFromAdminApi

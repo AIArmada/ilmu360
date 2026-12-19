@@ -16,6 +16,9 @@ use App\Features\Events\Api\EventTaxonomyCode;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * ilmu360 taxonomy vocabulary adapter for the generic package synchronizer.
+ */
 class SyncEventClassificationsAction
 {
     use AsAction;
@@ -124,6 +127,8 @@ class SyncEventClassificationsAction
         $query = EventClassification::query()->where('event_classifications.event_id', $scope instanceof EventOccurrence || $scope instanceof EventSession ? $scope->event_id : $scope->getKey());
 
         if ($scope instanceof EventSession) {
+            // Session occurrence is canonically nullable; a null occurrence
+            // must constrain with whereNull, never `= null`.
             if ($scope->event_occurrence_id === null) {
                 $query->whereNull('event_classifications.event_occurrence_id');
             } else {
@@ -165,6 +170,9 @@ class SyncEventClassificationsAction
     }
 
     /**
+     * Normalize a taxonomy value into a list. Single-select fields submit a
+     * scalar; multi-select fields submit a list. Both are valid inputs.
+     *
      * @return list<mixed>
      */
     private function toList(mixed $value): array

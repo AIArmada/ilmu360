@@ -6,6 +6,10 @@ namespace App\Features\ShareTracking\Api;
 
 use App\Shared\Auth\AccountActor;
 
+/**
+ * Public account-dashboard metrics as scalar values.
+ * Accepts an identity contract instead of an Eloquent model.
+ */
 interface ShareTrackingAnalytics
 {
     /**

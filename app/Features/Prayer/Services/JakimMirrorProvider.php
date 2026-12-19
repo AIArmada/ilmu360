@@ -59,6 +59,7 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
 
     public function cacheIdentitySegment(PrayerQuery $query): string
     {
+        // Zone-bound: daily cells never fill from this provider.
         return 'jakim';
     }
 
@@ -71,6 +72,7 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
 
     public function calcFingerprint(PrayerQuery $query): ?string
     {
+        // Authority data: coordinate and setting edits never obsolete it.
         return null;
     }
 
@@ -118,6 +120,8 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
 
             $day = $this->integer($row['day']);
 
+            // Provider day numbers are untrusted: an invalid day must not
+            // mint an outside-month key that inflates coverage counts.
             if ($day === null || ! checkdate($month, $day, $year)) {
                 continue;
             }
@@ -225,12 +229,18 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
             $times['imsak'] = CarbonImmutable::createFromTimestampUTC((int) $row['imsak']);
         }
 
+        // Absolute stamps are only trustworthy on the row's own prayer
+        // day: a correct zone/month echo must not smuggle in a
+        // previous-day anchor. Local-date comparison keeps legitimate
+        // UTC crossover; post-midnight isha is allowed.
         foreach ($times as $key => $instant) {
             if (! PrayerClock::isOnPrayerDay($instant, $date, self::TIMEZONE, $key === 'isha')) {
                 throw new ProviderUnavailable("JAKIM V2 row for {$date} has a [{$key}] stamp outside the prayer day.");
             }
         }
 
+        // Same-day isha that precedes maghrib is the previous night's
+        // anchor wearing today's date: reject the row, not just the stamp.
         if (! PrayerClock::isIshaAfterMaghrib($times)) {
             throw new ProviderUnavailable("JAKIM V2 row for {$date} has an isha stamp preceding maghrib.");
         }
@@ -267,6 +277,10 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
             $times[$key] = $time;
         }
 
+        // Same-day isha preceding maghrib is the previous night's anchor
+        // wearing today's date: reject exactly as the cache readers
+        // would, so live preview falls through instead of serving an
+        // uncacheable row.
         if (! PrayerClock::isRowOnPrayerDay($times, $date, self::TIMEZONE)) {
             throw new ProviderUnavailable("JAKIM V1 row for {$date} has anchors outside the prayer day.");
         }

@@ -9,6 +9,12 @@ use App\Features\Prayer\Api\PrayerTimesDTO;
 use App\Features\Prayer\Api\PrayerTimesProvider;
 use App\Shared\Exceptions\ProviderUnavailable;
 
+/**
+ * Null-object provider for tests and disabled-provider environments.
+ *
+ * Never supports a country, so the registry skips it; direct calls fail
+ * loudly instead of returning fabricated times.
+ */
 final class NullPrayerTimesProvider implements PrayerTimesProvider
 {
     public function key(): string

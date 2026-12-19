@@ -7,6 +7,10 @@ namespace App\Features\Places\Actions\Venues;
 use App\Platform\Directory\EntityRelationSync;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Synchronize a venue's address, contact methods and social profiles from an
+ * admin or quick-add payload.
+ */
 final readonly class SyncVenueRelationsAction
 {
     public function __construct(

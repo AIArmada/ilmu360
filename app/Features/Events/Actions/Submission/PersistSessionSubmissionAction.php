@@ -42,6 +42,10 @@ final readonly class PersistSessionSubmissionAction
     ) {}
 
     /**
+     * The container keeps its organizer, people, languages,
+     * classifications, references, media, admission, and status
+     * untouched; every relation below is scoped to the new session.
+     *
      * @return array{event: PackageEvent, session: EventSession, submission: PackageEventSubmission}
      */
     public function handle(ValidatedEventSubmission $submission): array
@@ -178,6 +182,10 @@ final readonly class PersistSessionSubmissionAction
         $this->locations->syncScope($session, $selections, $institution);
     }
 
+    /**
+     * Re-resolve the container from storage; a deleted container fails
+     * closed instead of silently becoming a new event.
+     */
     private function resolvePersistedContainer(ValidatedEventSubmission $submission): PackageEvent
     {
         $containerId = $submission->eventContainer?->getKey();
@@ -195,6 +203,11 @@ final readonly class PersistSessionSubmissionAction
         return $event;
     }
 
+    /**
+     * The selected occurrence wins; otherwise the primary occurrence is the
+     * default for single-date events. Terminal occurrences never accept
+     * new sessions.
+     */
     private function resolveTargetOccurrence(PackageEvent $event, ?string $occurrenceId, string $validationKeyPrefix = ''): EventOccurrence
     {
         if (is_string($occurrenceId) && $occurrenceId !== '') {
@@ -269,6 +282,9 @@ final readonly class PersistSessionSubmissionAction
     }
 
     /**
+     * The full localized map survives on the array-cast metadata column; the
+     * string-only summary/description fields carry just the resolved scalar.
+     *
      * @return array{description_localized: array<string, string|null>}|null
      */
     private function localizedDescriptionMetadata(mixed $description): ?array
@@ -280,6 +296,10 @@ final readonly class PersistSessionSubmissionAction
         return ['description_localized' => $description];
     }
 
+    /**
+     * Model-attribute unwrap only: backed enums become their values, anything
+     * else (including null) passes through untouched.
+     */
     private function enumValue(mixed $value): mixed
     {
         return $value instanceof BackedEnum ? $value->value : $value;

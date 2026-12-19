@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
+/** Create an advanced event and configure canonical registration/ticketing. */
 interface AdmissionEventCreator
 {
     /**

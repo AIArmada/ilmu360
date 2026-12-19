@@ -20,6 +20,9 @@ use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
+/**
+ * Create or update a reference from admin and quick-create forms.
+ */
 final readonly class SaveReferenceAction
 {
     use AsAction;

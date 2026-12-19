@@ -62,6 +62,9 @@ final readonly class ShareCardRenderResult
         );
     }
 
+    /**
+     * Stable revision token for future cache keys (renderer + font assets).
+     */
     public function cacheRevision(): string
     {
         return $this->rendererRevision.':'.$this->fontRevision;

@@ -7,6 +7,7 @@ namespace App\Features\Events\Actions\Authoring;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
 
+/** Preserve the original creator attribution when Events are first persisted. */
 final readonly class AssignEventCreatorAction
 {
     public function handle(Event $event): void

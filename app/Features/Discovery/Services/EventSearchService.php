@@ -33,6 +33,8 @@ class EventSearchService implements EventSearchReader
     ) {}
 
     /**
+     * Search events using Typesense if available, otherwise fallback to database.
+     *
      * @param  array<string, mixed>  $filters
      */
     public function search(
@@ -77,6 +79,8 @@ class EventSearchService implements EventSearchReader
     }
 
     /**
+     * Search event IDs without hydrating event cards.
+     *
      * @param  array<string, mixed>  $filters
      */
     public function searchIds(
@@ -156,6 +160,8 @@ class EventSearchService implements EventSearchReader
     }
 
     /**
+     * Geo search for "near me" functionality.
+     *
      * @param  array<string, mixed>  $filters
      */
     public function searchNearby(
@@ -169,6 +175,8 @@ class EventSearchService implements EventSearchReader
     }
 
     /**
+     * Geo search returning IDs and distances without hydrating event cards.
+     *
      * @param  array<string, mixed>  $filters
      */
     public function searchNearbyIds(
@@ -199,6 +207,8 @@ class EventSearchService implements EventSearchReader
     }
 
     /**
+     * Geo search constrained by a text query.
+     *
      * @param  array<string, mixed>  $filters
      */
     public function searchNearbyWithQuery(

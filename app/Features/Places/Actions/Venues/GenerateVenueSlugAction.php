@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * owner-scoped venue slug generation and redirect synchronization.
+ */
 class GenerateVenueSlugAction
 {
     use AsAction;

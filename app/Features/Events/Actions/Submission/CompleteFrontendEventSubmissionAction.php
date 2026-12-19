@@ -8,6 +8,7 @@ use App\Features\Events\Api\EventModeration;
 use App\Features\Events\Api\EventSubmissionCompletion;
 use App\Features\Events\Api\EventSubmissions;
 
+/** Owner of completion writes and parent moderation decisions. */
 final readonly class CompleteFrontendEventSubmissionAction implements EventSubmissionCompletion
 {
     public function __construct(
@@ -34,6 +35,8 @@ final readonly class CompleteFrontendEventSubmissionAction implements EventSubmi
             autoApproved: $autoApproved,
         );
 
+        // Session and grouped-occurrence submissions do not change the
+        // existing parent lifecycle, including its admission defaults.
         if ($sessionSubmission || ! $parentCreated) {
             return;
         }

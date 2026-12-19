@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\Api;
 
 use AIArmada\Affiliates\Features\Attribution\Data\CreateLandingAttributionData as PackageData;
 
+/** Scalar facts for creating a landing attribution. */
 final readonly class CreateLandingAttributionData
 {
     /**

@@ -40,6 +40,10 @@ class EditUser extends EditRecord
     }
 
     /**
+     * Verification timestamps are deliberately excluded from User::$fillable.
+     * This authorized admin surface may still change them, but only through an
+     * explicit force fill after the ordinary user attributes are persisted.
+     *
      * @param  array<string, mixed>  $data
      */
     #[\Override]

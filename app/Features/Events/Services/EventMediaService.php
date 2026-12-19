@@ -12,6 +12,12 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * Default implementation of the Events staged-media boundary.
+ *
+ * The Platform media sync owns the generic single/multi collection chain;
+ * only donation-QR rows are routed to DonationChannels.
+ */
 final readonly class EventMediaService implements EventMedia
 {
     public function __construct(

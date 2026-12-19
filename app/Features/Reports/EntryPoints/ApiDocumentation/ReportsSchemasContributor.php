@@ -13,6 +13,9 @@ use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 
+/**
+ * Documents the report submission field contract.
+ */
 final readonly class ReportsSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

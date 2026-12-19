@@ -9,14 +9,25 @@ use Illuminate\Support\ServiceProvider;
 
 class RateLimitServiceProvider extends ServiceProvider
 {
+    /**
+     * Register services.
+     */
     #[\Override]
-    public function register(): void {}
+    public function register(): void
+    {
+        //
+    }
 
+    /**
+     * Bootstrap services.
+     * Configures rate limits per documentation B9e.
+     */
     public function boot(): void
     {
         RateLimiter::for('mcp-admin', fn (Request $request): array => $this->mcpLimits($request, 'admin'));
         RateLimiter::for('mcp-member', fn (Request $request): array => $this->mcpLimits($request, 'member'));
 
+        // Public search: 30 per minute per IP
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
         RateLimiter::for('discovery-catalog', function (Request $request): Limit {
@@ -45,12 +56,17 @@ class RateLimitServiceProvider extends ServiceProvider
 
         RateLimiter::for('event-media-extraction', fn (Request $request): Limit => Limit::perHour(5)->by($request->ip()));
 
+        // Registration: 10 per hour per IP
         RateLimiter::for('registration', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
 
+        // Report submission: 3 per hour per user/IP
         RateLimiter::for('reports', fn (Request $request) => Limit::perHour(3)->by($request->user()?->id ?: $request->ip()));
 
+        // Share tracking payloads can create guest-scoped affiliate records.
         RateLimiter::for('share-tracking', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
 
+        // Guest-share claims prove ownership with a bearer capability: tight
+        // ceiling keyed by both account and network address.
         RateLimiter::for('share-claim', fn (Request $request) => Limit::perMinute(10)->by(($request->user()?->id ?: 'guest').'|'.$request->ip()));
     }
 

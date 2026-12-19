@@ -63,6 +63,22 @@ use Illuminate\Support\Js;
 use Illuminate\Support\Str;
 use Throwable;
 
+/**
+ * Canonical public event form definition shared by the submit-event wizard and
+ * the contribution update tabs.
+ *
+ * Field set, order, copy, options and requirements live here only. Entrypoints
+ * keep their own shell (wizard steps, tabs, review step, guest contact,
+ * CAPTCHA, submit transport) and pass lifecycle differences through the
+ * context and the injected create-only dependencies:
+ *
+ * - create supplies the attached-occurrence selector and the verified Maps
+ *   institution quick-add, and owns submission country/timezone, the
+ *   past-time guards, published-title prefill and country-mismatch clearing;
+ * - update keeps its persisted projection state keys and resolves option
+ *   scope from the existing record, keeping selected existing records
+ *   selectable even when they are outside the public option set.
+ */
 final class EventContributionFormSchemaService implements EventContributionFormSchema
 {
     /** @var array<string, Event|null> */

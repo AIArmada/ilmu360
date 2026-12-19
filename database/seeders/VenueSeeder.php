@@ -11,6 +11,9 @@ class VenueSeeder extends Seeder
 {
     use SeedsPackageAddresses;
 
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
         if (Venue::query()->exists()) {

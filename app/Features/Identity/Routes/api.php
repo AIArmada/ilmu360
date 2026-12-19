@@ -7,6 +7,7 @@ use App\Features\Identity\EntryPoints\Http\AuthController;
 use App\Features\Identity\EntryPoints\Http\CurrentUserController;
 use Illuminate\Support\Facades\Route;
 
+// Public authentication endpoints (preserve throttle middleware and names).
 Route::middleware('api')->prefix('api/v1')->group(function (): void {
     Route::post('/auth/register', [AuthController::class, 'register'])
         ->middleware('throttle:api-auth-register')
@@ -25,6 +26,7 @@ Route::middleware('api')->prefix('api/v1')->group(function (): void {
         ->name('api.auth.reset-password');
 });
 
+// Authenticated account transport endpoints.
 Route::middleware(['api', 'auth:sanctum'])->prefix('api/v1')->group(function (): void {
     Route::name('api.client.')->group(function (): void {
         Route::get('/account-settings', [AccountSettingsController::class, 'show'])->name('account-settings.show');

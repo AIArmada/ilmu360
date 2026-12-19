@@ -6,6 +6,13 @@ namespace App\Features\Prayer\Api;
 
 use InvalidArgumentException;
 
+/**
+ * One day's prayer-times lookup.
+ *
+ * Location carries BOTH zone and coordinates (V2.2): zone-keyed providers
+ * (JAKIM) consume `zone`, coordinate providers (Ummah, Aladhan) consume
+ * `latitude`/`longitude`. Timezone is always explicit, never server-default.
+ */
 final readonly class PrayerQuery
 {
     public string $countryCode;

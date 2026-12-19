@@ -9,6 +9,10 @@ use App\Platform\Directory\EntityRelationSync;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Synchronize an institution's address, contacts, social profiles and
+ * donation channels from a contribution or admin payload.
+ */
 final readonly class SyncInstitutionRelationsAction
 {
     public function __construct(

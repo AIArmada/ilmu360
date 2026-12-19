@@ -7,6 +7,9 @@ namespace App\Platform\Addressing;
 use AIArmada\Addressing\Contracts\CountryAddressProfile;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
 
+/**
+ * Country-profile area roles exposed to public location pickers.
+ */
 final class AddressAreaRoles
 {
     /** @var list<string>|null */

@@ -10,6 +10,9 @@ use Illuminate\Support\Str;
 
 class SeriesSeeder extends Seeder
 {
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
         if (Series::query()->exists()) {
@@ -20,8 +23,10 @@ class SeriesSeeder extends Seeder
 
         try {
             DB::transaction(function (): void {
+                // Pre-load language IDs
                 $languageIds = Language::query()->pluck('id')->toArray();
 
+                // Create a batch of series
                 $seriesToCreate = [];
                 $count = 10;
 
@@ -31,6 +36,7 @@ class SeriesSeeder extends Seeder
                     ])->attributesToArray();
                 }
 
+                // Insert series in chunks
                 foreach (array_chunk($seriesToCreate, 100) as $chunk) {
                     Series::insert(array_map(function ($series): array {
                         if (is_array($series['metadata'] ?? null)) {
@@ -49,6 +55,7 @@ class SeriesSeeder extends Seeder
                     }, $chunk));
                 }
 
+                // Get created series IDs and attach languages
                 $seriesIds = Series::query()->pluck('id')->toArray();
                 $languageAttachments = [];
 
@@ -66,6 +73,7 @@ class SeriesSeeder extends Seeder
                     }
                 }
 
+                // Bulk insert language attachments
                 foreach (array_chunk($languageAttachments, 500) as $chunk) {
                     DB::table('languageables')->insert($chunk);
                 }

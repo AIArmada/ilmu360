@@ -12,6 +12,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Add or update one institution↔venue link.
+ *
+ * The owning institution and target venue rows are locked before the demote
+ * and upsert, so concurrent primary swaps serialize and a failed insert rolls
+ * the demote back inside the same transaction.
+ */
 final readonly class AddInstitutionVenueLinkAction
 {
     public function __construct(private DemoteInstitutionVenuePrimaryAction $demotePrimary) {}

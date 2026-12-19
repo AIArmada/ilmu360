@@ -9,6 +9,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use LogicException;
 
+/**
+ * Read model for an institution↔venue bridge row.
+ *
+ * Directory owns bridge mutations. Direct pivot model saves are rejected;
+ * read relations remain available to callers.
+ */
 class InstitutionVenue extends Pivot
 {
     use HasUuids;

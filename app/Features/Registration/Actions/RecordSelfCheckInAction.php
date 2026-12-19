@@ -17,6 +17,17 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * Implements the application's attendance command boundary.
+ *
+ * Self check-in is implemented here. The vendor EventCheckInService remains
+ * the canonical external attendance writer (event_attendances and
+ * event_attendance_logs); this action is the app-side aggregate entry point
+ * that resolves caller identities through morph aliases, keeps the check-in
+ * and share-attribution write in one transaction, and notifies only when this
+ * call created the attendance row. Staff-assisted check-in and attendance
+ * corrections delegate to their owning staff actions.
+ */
 final readonly class RecordSelfCheckInAction implements AttendanceCommands
 {
     use AsAction;

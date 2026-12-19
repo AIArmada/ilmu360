@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api\Data;
 
+/**
+ * Ownership-neutral identity of the subject a share outcome is recorded against.
+ */
 final readonly class ShareSubject
 {
     public function __construct(

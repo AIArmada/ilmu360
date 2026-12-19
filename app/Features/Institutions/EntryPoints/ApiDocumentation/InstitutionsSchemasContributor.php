@@ -19,6 +19,10 @@ use Dedoc\Scramble\Support\Generator\Types\NumberType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
+/**
+ * Documents institution directory items, details, media, and the institution
+ * workspace field contract.
+ */
 final readonly class InstitutionsSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

@@ -6,6 +6,10 @@ namespace App\Features\Places\Api;
 
 use App\Shared\Submission\SpaceSelectionEligibility;
 
+/**
+ * Scalar space-selection contract used by submission and authoring workflows.
+ * Places owns the implementation; callers receive options, never queries.
+ */
 interface SpaceEligibility extends SpaceSelectionEligibility
 {
     /** @return array<string, string> */

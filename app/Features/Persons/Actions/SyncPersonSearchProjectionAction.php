@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Owns the person_search_terms projection and the persons.searchable_name
+ * denormalization.
+ */
 final readonly class SyncPersonSearchProjectionAction
 {
     public function __construct(

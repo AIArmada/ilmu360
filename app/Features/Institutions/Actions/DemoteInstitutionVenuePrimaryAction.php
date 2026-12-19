@@ -8,6 +8,13 @@ use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
+/**
+ * Demote the current primary venue link for one institution role.
+ *
+ * Callers must already hold the owning institution row lock and transaction;
+ * this action deliberately opens neither so it can run inside a pivot save or
+ * a larger bridge sync without widening the lock scope.
+ */
 final readonly class DemoteInstitutionVenuePrimaryAction
 {
     public function handle(

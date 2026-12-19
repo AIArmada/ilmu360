@@ -7,6 +7,10 @@ namespace App\Features\Identity\Actions;
 use App\Features\Identity\Api\SignupAttributionSourceType;
 use App\Features\Identity\Models\SignupAttribution;
 
+/**
+ * Reassign guest-source signup receipts to the account that claimed the
+ * underlying share profile.
+ */
 final class LinkGuestSignupAttributionsAction
 {
     public function handle(string $affiliateId, string $referrerAccountId): int

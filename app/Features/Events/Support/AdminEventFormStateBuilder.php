@@ -68,6 +68,8 @@ final readonly class AdminEventFormStateBuilder
             'series:id,title',
             'classifications',
             'keyPeople.person',
+            // Full accessor columns: the languages attribute override reads
+            // occurrence/session scope plus the code off this same instance.
             'languages:id,event_id,event_occurrence_id,event_session_id,language_code',
             'accessPolicy',
             'primaryLocation.venueSpace',

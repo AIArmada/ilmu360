@@ -19,6 +19,15 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * Owns the application's free-admission write path.
+ *
+ * The vendor RegisterForFreeAction remains the canonical registration writer
+ * (registrations, participants, answers and items); this action is the
+ * app-side aggregate entry point that resolves caller identities through
+ * morph aliases, keeps the admission transaction, and freezes share
+ * attribution only for rows created by this call.
+ */
 final readonly class RegisterFreeAdmissionAction implements AdmissionRegistration
 {
     use AsAction;

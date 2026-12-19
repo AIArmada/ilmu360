@@ -15,6 +15,11 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * Owns the app Registration morph-resolution seam and delegates paid admission
+ * refund orchestration to the canonical events package action. The provider
+ * result is reported through the authoritative order refund record state.
+ */
 final readonly class ProcessAdmissionRefundAction implements AdmissionRefunds
 {
     use AsAction;

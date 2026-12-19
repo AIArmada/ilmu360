@@ -18,6 +18,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * Engagement-owned save writer for the package-canonical bookmark rows.
+ *
+ * The package owns bookmark storage; the Engagement feature owns the manager write and
+ * records the event-save share outcome through the EngagementShareOutcomes
+ * contract; no caller should reproduce either.
+ */
 final readonly class SaveEventAction
 {
     use AsAction;

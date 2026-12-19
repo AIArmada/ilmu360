@@ -18,6 +18,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
+/**
+ * Membership command adapter over the canonical package actions.
+ *
+ * Package lifecycle actions remain canonical external writers for the member
+ * pivots. Invitation lifecycle writes live in MembershipInvitations.
+ */
 final readonly class MembershipCommandsService implements MembershipCommands
 {
     public function __construct(

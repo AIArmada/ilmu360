@@ -8,6 +8,9 @@ use App\Features\Places\Models\Space;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Remove institution↔space bridge rows without touching either side's row.
+ */
 final readonly class DetachInstitutionSpaceAction
 {
     public function handle(string $institutionId, string $spaceId): void
@@ -39,6 +42,9 @@ final readonly class DetachInstitutionSpaceAction
         });
     }
 
+    /**
+     * Remove every institution link for a space that is being deleted.
+     */
     public function forSpace(string $spaceId): void
     {
         if (! Str::isUuid($spaceId)) {
@@ -50,6 +56,9 @@ final readonly class DetachInstitutionSpaceAction
             ->delete();
     }
 
+    /**
+     * Remove every space link for an institution that is being deleted.
+     */
     public function forInstitution(string $institutionId): void
     {
         if (! Str::isUuid($institutionId)) {

@@ -38,6 +38,8 @@ class VenueFormSchema implements VenueQuickAdd
     }
 
     /**
+     * Shared createOptionForm for Venue selects.
+     *
      * @return array<int, Component>
      */
     public static function createOptionForm(bool $includeLocationPicker = false): array
@@ -99,6 +101,8 @@ class VenueFormSchema implements VenueQuickAdd
     }
 
     /**
+     * Shared createOptionUsing callback for Venue selects.
+     *
      * @param  array<string, mixed>  $data
      */
     public static function createOptionUsing(array $data, ?Schema $schema = null): string
@@ -107,6 +111,8 @@ class VenueFormSchema implements VenueQuickAdd
             $venueId = app(VenueWorkflow::class)->createFromForm($data);
             $venue = Venue::query()->findOrFail($venueId);
 
+            // Save media uploads (main, cover, gallery) via Filament's
+            // relationship-saving mechanism.
             $schema?->model($venue)->saveRelationships();
 
             return $venueId;

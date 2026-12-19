@@ -142,6 +142,7 @@ class NotificationsIndex extends Component
             try {
                 return CarbonImmutable::parse($occurredAt);
             } catch (Throwable) {
+                // Fall back to the inbox row timestamp below.
             }
         }
 

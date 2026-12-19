@@ -16,6 +16,9 @@ class InstitutionSeeder extends Seeder
 {
     use SeedsPackageAddresses;
 
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
         DB::transaction(fn () => $this->seedInstitutions());
@@ -68,6 +71,7 @@ class InstitutionSeeder extends Seeder
 
         $this->command?->info('Seeding featured institutions with coordinates...');
 
+        // 1. Seed Real Institutions with coordinates (skip mosques that are already in CSV)
         foreach ($realInstitutions as $data) {
             $state = $this->malaysiaPackageStateByName($data['state_name'])
                 ?? ($states->isNotEmpty() ? $states->random() : null);
@@ -94,6 +98,7 @@ class InstitutionSeeder extends Seeder
                 ]
             );
 
+            // Create contacts
             $inst->contactMethods()->firstOrCreate(
                 ['type' => ContactMethodType::Email->value],
                 ['value' => Str::slug($data['name']).'@example.com', 'purpose' => ContactPurpose::General->value]
@@ -104,6 +109,7 @@ class InstitutionSeeder extends Seeder
                 ['value' => '03-'.fake()->numberBetween(1000000, 9999999), 'purpose' => ContactPurpose::General->value]
             );
 
+            // Create or update address
             $this->seedPrimaryPackageAddress($inst, $this->packageAddressAttributes([
                 'line1' => $data['line1'],
                 'city' => $data['city'],
@@ -113,6 +119,16 @@ class InstitutionSeeder extends Seeder
                 'longitude' => $data['lng'],
             ], $state, $district, $subdistrict, $postalLocality, $division));
 
+            // Skip authorization for speed
+            // $inst->ensureAuthzScope();
+            // $this->seedInstitutionRoles($inst);
+
+            // Attach random owner
+            // if ($users->isNotEmpty()) {
+            //     $owner = $users->random();
+            //     $inst->members()->syncWithoutDetaching([$owner->id]);
+            //     $this->syncMemberRoles($inst, $owner, ['owner']);
+            // }
         }
 
         $this->command?->info('Completed seeding featured institutions.');
@@ -121,6 +137,8 @@ class InstitutionSeeder extends Seeder
             return;
         }
 
+        // 2. Seed Additional Fake Institutions (surau, educational centers, etc.)
+        // Add variety to complement the real mosque data
         $additionalTypes = [
             'surau' => 30,
             'madrasah' => 15,
@@ -151,6 +169,15 @@ class InstitutionSeeder extends Seeder
                     ], $state, $district, $subdistrict, $postalLocality, $division));
                 }
 
+                // Skip authorization setup for speed - will be set up on first access
+                // $institution->ensureAuthzScope();
+                // $this->seedInstitutionRoles($institution);
+
+                // if ($users->isNotEmpty()) {
+                //     $owner = $users->random();
+                //     $institution->members()->syncWithoutDetaching([$owner->id]);
+                //     $this->syncMemberRoles($institution, $owner, ['owner']);
+                // }
             });
         }
 

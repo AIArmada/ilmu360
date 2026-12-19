@@ -7,6 +7,7 @@ namespace App\Features\Institutions\Observers;
 use App\Features\Institutions\Actions\RecordInstitutionImportExclusionAction;
 use App\Features\Institutions\Models\Institution;
 
+/** Synchronous deletion hook; the Action participates in the caller transaction. */
 final readonly class InstitutionImportExclusionObserver
 {
     public function __construct(private RecordInstitutionImportExclusionAction $exclusions) {}

@@ -69,6 +69,8 @@ class InstitutionFormSchema implements InstitutionQuickAdd
     }
 
     /**
+     * Shared createOptionForm for Institution selects.
+     *
      * @return array<int, Component>
      */
     public static function createOptionForm(
@@ -185,6 +187,8 @@ class InstitutionFormSchema implements InstitutionQuickAdd
     }
 
     /**
+     * Shared createOptionUsing callback for Institution selects.
+     *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>|null  $verifiedMapsSelection
      */
@@ -259,6 +263,7 @@ class InstitutionFormSchema implements InstitutionQuickAdd
             );
             $institution = Institution::query()->findOrFail($institutionId);
 
+            // Save media uploads (cover, gallery) via Filament's relationship-saving mechanism
             $schema?->model($institution)->saveRelationships();
 
             return $institutionId;

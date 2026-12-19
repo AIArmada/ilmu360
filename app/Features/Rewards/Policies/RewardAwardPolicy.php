@@ -7,6 +7,16 @@ namespace App\Features\Rewards\Policies;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use App\Shared\Auth\AccountActor;
 
+/**
+ * Award authorization: staff decide, members read their own.
+ *
+ * - Staff (`super_admin`, `admin`) read every award; members read only
+ *   awards where they are the recipient. List endpoints must scope
+ *   member queries to the recipient — this policy is the second lock,
+ *   not the only one.
+ * - Every deciding action (review, approve, reverse, fraud dismissal)
+ *   requires staff AND denies self-decisions on recipient-owned awards.
+ */
 class RewardAwardPolicy
 {
     public function viewAny(AccountActor $user): bool

@@ -16,6 +16,10 @@ use Dedoc\Scramble\Support\Generator\Types\BooleanType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
+/**
+ * Documents institution and person contribution forms plus the editable
+ * contribution suggest-context payload.
+ */
 final readonly class ContributionsSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

@@ -1,3 +1,6 @@
+{{-- Seating for the majlis: the seat map(s) attached to the scope the reader
+     is on. Expects $detail plus $scopeId so the section id stays unique when a
+     page renders more than one scope. --}}
 @php
     $seatMapEntries = $detail->seatMapEntries();
     $requiresSeating = $detail->requiresSeating();

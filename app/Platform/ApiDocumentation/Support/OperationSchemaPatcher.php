@@ -13,6 +13,9 @@ use Dedoc\Scramble\Support\Generator\Response as OpenApiResponse;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Types\NumberType;
 
+/**
+ * Applies generated-operation patches shared by owner document contributors.
+ */
 final class OperationSchemaPatcher
 {
     public function replaceJsonResponseSchema(

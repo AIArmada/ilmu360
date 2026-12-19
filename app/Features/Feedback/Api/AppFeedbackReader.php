@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Feedback\Api;
 
+/**
+ * Public reporter-scoped feedback read boundary.
+ *
+ * Consumers: Feedback/FeatureServiceProvider.php, Contributions/EntryPoints
+ */
 interface AppFeedbackReader
 {
     public function pageForReporter(

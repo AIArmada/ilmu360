@@ -20,6 +20,8 @@ use Illuminate\Support\Arr;
 class McpEventSearchService implements AdminEventSearch
 {
     /**
+     * MCP-only scope toggles that are not part of the shared discovery vocabulary.
+     *
      * @var list<string>
      */
     private const array SEARCH_SCOPE_KEYS = [
@@ -431,6 +433,7 @@ class McpEventSearchService implements AdminEventSearch
         $filters['bbox'] = $this->spatialAddressQuery->parseBoundingBox($filters['bbox'] ?? null);
         $filters['polygon'] = $this->spatialAddressQuery->normalizePolygonWkt($filters['polygon'] ?? null);
 
+        // Scope toggles: default to true when absent; must survive array_filter as they can be false.
         $includeInstitutions = isset($filters['search_include_institutions'])
             ? (bool) $filters['search_include_institutions']
             : true;
@@ -468,6 +471,7 @@ class McpEventSearchService implements AdminEventSearch
             return true;
         });
 
+        // Boolean scope toggles must be preserved even when false.
         $filtered['search_include_institutions'] = $includeInstitutions;
         $filtered['search_include_persons'] = $includePersons;
         $filtered['search_include_references'] = $includeReferences;

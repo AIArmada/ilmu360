@@ -12,6 +12,7 @@ use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 
+/** Construct immutable Registration-owned source facts, never expose its models. */
 final readonly class RegistrationSnapshotProjector
 {
     public function registration(Registration $registration, bool $includeParticipant = false): RegistrationSnapshot

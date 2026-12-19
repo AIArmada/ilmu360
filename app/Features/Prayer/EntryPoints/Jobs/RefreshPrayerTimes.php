@@ -36,6 +36,10 @@ class RefreshPrayerTimes implements ShouldQueue
     public int $tries = 3;
 
     /**
+     * Zone-month scopes ignore any requester timezone: the job derives the
+     * canonical country timezone itself. Daily scopes carry their full
+     * calculation identity (cell + coords + methods).
+     *
      * @param  array{zone: string, year_month: string, country: string}|array{provider: string, cell: string, date: string, country: string, lat: float, lng: float, timezone: string, method?: string|null, madhab?: string|null}  $scope
      */
     public function __construct(
@@ -55,6 +59,9 @@ class RefreshPrayerTimes implements ShouldQueue
         PrayerProviderRegistry $registry,
         PrayerTimesCache $cache,
     ): void {
+        // Best-effort warming: a dead cache store (or any other infra
+        // failure) drops the refresh instead of throwing onto the request
+        // that deferred it. The next cache miss re-dispatches.
         try {
             if ($this->kind === 'zone-month') {
                 $this->refreshZoneMonth($registry, $cache);
@@ -98,6 +105,11 @@ class RefreshPrayerTimes implements ShouldQueue
             return;
         }
 
+        // Canonical shared-month inputs (country timezone, representative
+        // coords, default methods) — identical to preview and the cache's
+        // fingerprint validator. A scope/requester timezone (e.g. a MY
+        // submission viewed from abroad) would poison the shared month
+        // through fallback providers that consume it.
         $query = $registry->canonicalZoneQuery($country, $zone, $yearMonth.'-01');
 
         $lock = $cache->lock("prayer:lock:zone:{$country}:{$zone}:{$yearMonth}", 60);
@@ -110,6 +122,8 @@ class RefreshPrayerTimes implements ShouldQueue
             $stored = $cache->getMonthly($zone, $yearMonth, $country);
             $expectedDates = PrayerTimesCache::monthDates($yearMonth);
 
+            // A fallback-filled or partial month is retried so the key
+            // self-heals to complete primary coverage.
             if ($cache->isFullySourced($stored, $providers[0]->key().':', $yearMonth)) {
                 return;
             }
@@ -136,9 +150,13 @@ class RefreshPrayerTimes implements ShouldQueue
 
                 $filled = true;
 
+                // Priority-aware merge: higher-priority stored days survive
+                // across runs while gaps fill from lower providers.
                 $cache->putMonthly($zone, $yearMonth, $days, $country, $providerKeys);
                 $have = array_unique(array_merge($have, array_keys($days)));
 
+                // Set-based: every expected calendar day must be covered,
+                // since row counts can hide outside-month junk rows.
                 if (array_diff($expectedDates, $have) === []) {
                     return;
                 }
@@ -185,6 +203,14 @@ class RefreshPrayerTimes implements ShouldQueue
             madhab: $this->scope['madhab'] ?? null,
         );
 
+        // Config-drift guard: the dispatched cell encodes dispatch-time
+        // effective settings, but providers like Aladhan read their
+        // numeric method from execution-time config. A settings change
+        // between dispatch and execution would otherwise write
+        // new-config results into the old-config cell, which a rollback
+        // or an older worker could then serve. Discard the stale job
+        // before any fetch; current-config reads dispatch their own
+        // correctly-scoped refresh.
         if ($cache->dailyCell($query, $provider) !== $cell) {
             Log::info('Prayer day refresh discarded on calculation drift.', [
                 'provider' => $providerKey,
@@ -199,6 +225,8 @@ class RefreshPrayerTimes implements ShouldQueue
             return;
         }
 
+        // Non-blocking: a duplicate warming job simply drops instead of
+        // queueing provider HTTP behind the in-flight refresh.
         $lock = $cache->lock("prayer:lock:daily:{$country}:{$providerKey}:{$cell}:{$date}", 60);
 
         if (! $lock->get()) {

@@ -67,6 +67,7 @@ class InstitutionsRelationManager extends RelationManager
                     ->sortable(),
             ])
             ->filters([
+                //
             ])
             ->headerActions([
                 AttachAction::make()

@@ -11,6 +11,13 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Scalar gratitude digest boundary.
+ *
+ * Converts the feature's date-time and model surfaces into the immutable
+ * `GratitudeDigest` contract while the three named writers keep their existing
+ * transactions, locks, retries, merge/replay rules and payload shape.
+ */
 final readonly class GratitudeDigestAction implements GratitudeDigest
 {
     public function __construct(

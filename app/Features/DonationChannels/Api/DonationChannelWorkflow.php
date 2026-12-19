@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\DonationChannels\Api;
 
+/**
+ * Donation-channel lifecycle boundary for model hooks.
+ */
 interface DonationChannelWorkflow
 {
     /**
@@ -37,6 +40,8 @@ interface DonationChannelWorkflow
     public function restoreVerifier(string $accountId, array $channelIds): void;
 
     /**
+     * Delete donation channels through the owning feature; returns the deleted count.
+     *
      * @param  list<string>  $channelIds
      */
     public function delete(array $channelIds): int;

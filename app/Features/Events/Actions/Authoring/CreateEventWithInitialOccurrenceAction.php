@@ -21,6 +21,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
+/**
+ * Creates the event container and its first scheduled occurrence.
+ *
+ * Sessions are deliberately created beneath that occurrence; this action never
+ * models an event as the child of another event.
+ */
 final readonly class CreateEventWithInitialOccurrenceAction implements AdvancedEventCreator
 {
     public function __construct(

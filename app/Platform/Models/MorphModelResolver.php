@@ -8,6 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use RuntimeException;
 
+/**
+ * Resolves a feature-owned model through its stable morph alias.
+ *
+ * Cross-feature read paths and relations use this instead of importing another
+ * feature's private model class. Writes still belong to the owning feature.
+ */
 final class MorphModelResolver
 {
     /**

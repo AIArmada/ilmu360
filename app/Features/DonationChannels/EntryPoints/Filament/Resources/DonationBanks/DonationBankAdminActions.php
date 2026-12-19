@@ -15,6 +15,13 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Lifecycle actions shared by the donation bank table and edit page.
+ *
+ * Retirement keeps stored donation channel references untouched and only
+ * removes the entry from new selection; deletion is offered for unreferenced
+ * entries alone.
+ */
 class DonationBankAdminActions
 {
     public static function retire(): Action

@@ -10,6 +10,9 @@ use App\Platform\Api\Resources\EloquentResourceWriterSupport;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * Thin admin write dispatcher over the owner-registered resource writers.
+ */
 class AdminResourceMutationService
 {
     public function __construct(

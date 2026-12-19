@@ -7,6 +7,8 @@ namespace App\Features\Persons\Support;
 final class PersonBioContent
 {
     /**
+     * Return the canonical person biography document for the rich editor.
+     *
      * @return array<string, mixed>
      */
     public static function toRichContent(mixed $bio): array

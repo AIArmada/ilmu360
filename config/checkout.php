@@ -5,6 +5,15 @@ use AIArmada\Checkout\Transformers\NullSessionDataTransformer;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Orders\Models\Order;
 
+/*
+ * Application policy for the package-owned checkout pipeline.
+ *
+ * The package remains responsible for cart, pricing, promotion, voucher,
+ * inventory, tax and payment orchestration. This file only fixes the
+ * application defaults so a future gateway can be selected through config
+ * without changing event code.
+ */
+
 return [
     'database' => [
         'table_prefix' => env('CHECKOUT_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
@@ -79,6 +88,8 @@ return [
             'release_on_failure' => true,
             'reservation_ttl' => (int) env('CHECKOUT_INVENTORY_RESERVATION_TTL', 900),
         ],
+        // Events do not ship anything in v1. The package step stays installed
+        // so another product can enable shipping independently later.
         'shipping' => [
             'enabled' => false,
             'require_selection' => false,
@@ -104,6 +115,8 @@ return [
     ],
 
     'payment' => [
+        // This is a platform setting, never a buyer choice. It can be changed
+        // to another registered processor without changing event checkout.
         'default_gateway' => env('CHECKOUT_DEFAULT_GATEWAY', 'cashier-chip'),
         'gateway_priority' => ['cashier-chip', 'chip', 'cashier'],
         'prefer_actor' => true,
@@ -113,6 +126,8 @@ return [
             'max_attempts' => 10,
             'decay_seconds' => 60,
         ],
+        // Optional provider packages register their processors through the
+        // checkout.payment_processors container tag.
         'gateways' => [
             'cashier' => ['enabled' => true],
             'cashier-chip' => ['enabled' => true],

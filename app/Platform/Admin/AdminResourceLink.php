@@ -7,6 +7,10 @@ namespace App\Platform\Admin;
 use App\Platform\Models\MorphModelResolver;
 use Filament\Resources\Resource;
 
+/**
+ * Resolves registered admin resource classes and record URLs without importing
+ * concrete feature Filament resources.
+ */
 final class AdminResourceLink
 {
     /**

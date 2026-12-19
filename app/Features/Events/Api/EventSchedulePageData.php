@@ -20,6 +20,8 @@ interface EventSchedulePageData
     ): array;
 
     /**
+     * Speaker-specific public schedule, filtered to visible involvements.
+     *
      * @return array{upcoming: list<PublicScheduleRenderedCard>, past: list<PublicScheduleRenderedCard>, upcoming_total: int, past_total: int, upcoming_overall_total: int, past_overall_total: int}
      */
     public function forPerson(

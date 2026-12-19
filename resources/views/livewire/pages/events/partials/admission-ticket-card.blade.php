@@ -1,3 +1,4 @@
+{{-- Shared ticket card for the event, date and session pages. Expects $ticketEntry, $ticketScopeCount, $detail, $event, $eventActionsDisabled. --}}
 @php
     $ticket = $ticketEntry['ticket'];
     $ticketIsRegistration = $detail->admissionKind($ticket) === 'registration';

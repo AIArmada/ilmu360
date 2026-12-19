@@ -10,6 +10,15 @@ use App\Features\Events\States\EventStatus\Approved;
 use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Models\User;
 
+/**
+ * Root adapter for the Events moderation boundary.
+ *
+ * Resolves scalar identifiers back to the conventional Event/User models and
+ * delegates every transition to ModerationService so state transitions,
+ * notifications, share reversals and signals remain untouched. Event lookup
+ * keeps the model's owner scope, matching the admin resource registry and
+ * moderation queue callers this adapter replaces.
+ */
 final readonly class EventModerationAdapter implements EventModeration
 {
     public function __construct(

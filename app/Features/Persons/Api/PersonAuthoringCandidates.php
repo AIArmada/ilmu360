@@ -32,6 +32,8 @@ interface PersonAuthoringCandidates
     public function canUse(?AccountActor $submitter, string $personId): bool;
 
     /**
+     * The subset of ids the submitter is not allowed to use.
+     *
      * @param  list<string>  $personIds
      * @return list<string>
      */

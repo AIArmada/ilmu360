@@ -6,6 +6,11 @@ namespace App\Features\Rewards\Support;
 
 use Illuminate\Support\Str;
 
+/**
+ * Member-facing payout method options, derived from the configured manual
+ * rail. Admin surfaces keep their own labels; this is the public contract
+ * for what a member can actually register.
+ */
 final class RewardPayoutMethods
 {
     /**

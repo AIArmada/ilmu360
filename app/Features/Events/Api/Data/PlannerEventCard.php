@@ -6,6 +6,7 @@ namespace App\Features\Events\Api\Data;
 
 use Carbon\CarbonImmutable;
 
+/** Immutable planner card from the owning Events read model. */
 final readonly class PlannerEventCard
 {
     public function __construct(

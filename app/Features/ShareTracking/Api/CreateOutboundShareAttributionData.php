@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\Api;
 
 use AIArmada\Affiliates\Features\Attribution\Data\CreateOutboundShareAttributionData as PackageData;
 
+/** Scalar facts for creating or reusing an outbound-share attribution. */
 final readonly class CreateOutboundShareAttributionData
 {
     public function __construct(

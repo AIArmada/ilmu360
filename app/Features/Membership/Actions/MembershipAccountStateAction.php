@@ -12,6 +12,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
+/**
+ * Snapshot, detach and restore membership-owned account state.
+ *
+ * Member pivot rows keep their role (plus joined and audit timestamps) across
+ * deletion/restoration. Membership-application attribution is detached and
+ * restored only while the column is still null, so an application reviewed or
+ * reassigned by someone else in the meantime is never overwritten.
+ */
 final readonly class MembershipAccountStateAction
 {
     /**

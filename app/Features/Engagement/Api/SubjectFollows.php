@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Api;
 
+/**
+ * Read-only follow state for account cards and directory surfaces.
+ *
+ * Implementations may query the package engagement tables, but callers receive
+ * only immutable scalar state.
+ */
 interface SubjectFollows
 {
     public function followStateFor(

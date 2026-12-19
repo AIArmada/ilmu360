@@ -18,6 +18,14 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
+/**
+ * Redacted member-facing presenters for reward reads.
+ *
+ * Members see their own accounting (amounts, balances, own timestamps,
+ * decision reasons) but never counterpart identity: no actor/sharer ids,
+ * no raw business keys, no staff actor ids, no exact sensitive source
+ * time (source dates are day-precision), and no unbounded metadata.
+ */
 final class RewardMemberPresenter
 {
     /**
@@ -179,6 +187,12 @@ final class RewardMemberPresenter
     }
 
     /**
+     * Member-facing cash funds state. Only a confirmed payout is paid
+     * money: submitted means sent-but-unverified, unknown means the
+     * provider has not answered yet, and requested/approved mean the
+     * payment is still being prepared. No consumer may present pending
+     * funds as received.
+     *
      * @return array{state: string, label: string, paid_at: ?string}
      */
     public static function payoutFundsState(string $status, ?string $confirmedAt): array
@@ -223,6 +237,9 @@ final class RewardMemberPresenter
     }
 
     /**
+     * Member-facing payee summary. Only the masked display value leaves
+     * the boundary; the operator account handle never renders.
+     *
      * @return array<string, mixed>
      */
     public static function payeeSummary(RewardPayee $payee): array

@@ -371,6 +371,7 @@ final readonly class PublicScheduleDiscoveryService
         return $this->hydrateSelectedOccurrences(array_values($rows), withOccurrenceReferences: true);
     }
 
+    /** Prime scoped venue address projections; do not mutate Eloquent relations. */
     public function primeOccurrencePageVenueAddresses(Event $event): void
     {
         $this->primeVenueAddresses(new EloquentCollection([$event]));
@@ -458,6 +459,9 @@ final readonly class PublicScheduleDiscoveryService
     }
 
     /**
+     * Hydrate exactly the selected occurrence rows, constraining both the
+     * parent ids and the occurrence ids loaded per event.
+     *
      * @param  list<array{event_id: string, occurrence_id: string, distance_km?: float}>  $rows
      * @return Collection<int, PublicScheduleLeafValue>
      */

@@ -45,6 +45,9 @@ use InvalidArgumentException;
 final class ShareMetricReader
 {
     /**
+     * Stored conversion statuses are short state names (pending,
+     * qualified, approved, rejected, reversed, paid).
+     *
      * @var list<string>
      */
     public const array VALID_STATUSES = CommittedShareSignal::VALID_CONVERSION_STATUSES;

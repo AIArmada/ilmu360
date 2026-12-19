@@ -15,6 +15,10 @@ use App\Features\ShareTracking\Api\ShareOutcomeReversals;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Owns the atomic occurrence review and the post-transaction signals and
+ * notification. Package submission transitions remain in EventSubmissions.
+ */
 final readonly class ModerateEventOccurrenceSubmissionAction implements OccurrenceSubmissionReviews
 {
     public function __construct(

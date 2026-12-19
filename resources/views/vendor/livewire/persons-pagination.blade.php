@@ -57,6 +57,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
         <nav role="navigation" aria-label="Pagination Navigation">
             <div class="flex flex-col items-center gap-3 sm:relative sm:block">
                 <div class="flex items-center justify-center gap-2">
+                    {{-- Previous Page Link --}}
                     @if ($paginator->onFirstPage())
                         <span
                             aria-disabled="true"
@@ -86,6 +87,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                         </button>
                     @endif
 
+                    {{-- Pagination Elements --}}
                     @foreach ($elements as $element)
                         @if (is_string($element))
                             <span aria-disabled="true" class="inline-flex h-8 min-w-8 items-center justify-center rounded-xl border border-white/90 bg-white px-2 text-xs font-medium text-slate-400 shadow-[0_8px_20px_-16px_rgba(15,23,42,0.5)]">{{ $element }}</span>
@@ -116,6 +118,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                         @endif
                     @endforeach
 
+                    {{-- Next Page Link --}}
                     @if ($paginator->currentPage() < $accessibleLastPage)
                         <button
                             type="button"

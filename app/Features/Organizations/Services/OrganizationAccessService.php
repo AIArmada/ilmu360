@@ -18,6 +18,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+/**
+ * Organization access adapter over the canonical package aggregate.
+ *
+ * Package models, actions and authorization stay canonical; this service owns
+ * the feature's scalar read and authorization boundary.
+ */
 final readonly class OrganizationAccessService implements OrganizationAccess
 {
     public function __construct(

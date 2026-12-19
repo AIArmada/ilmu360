@@ -15,12 +15,16 @@ use Illuminate\Support\Str;
 
 trait SeedsPackageAddresses
 {
+    // ── Generic (country-agnostic) helpers ───────────────────────────
+
     protected function countryByIso(string $iso2): ?AddressCountry
     {
         return AddressCountry::query()->where('iso2', strtoupper($iso2))->first();
     }
 
     /**
+     * Package State rows for a country.
+     *
      * @return Collection<int, State>
      */
     protected function packageStatesByCountryId(string $countryId): Collection
@@ -51,6 +55,9 @@ trait SeedsPackageAddresses
             });
     }
 
+    /**
+     * AddressArea level-1 tree node matching a package State.
+     */
     protected function areaStateForPackageState(State $state): ?AddressArea
     {
         $areaId = AddressAreaStateBridge::areaIdForState($state, 'administrative');
@@ -84,6 +91,8 @@ trait SeedsPackageAddresses
                 return Str::contains($haystack, $needle) || Str::contains($needle, $haystack);
             });
     }
+
+    // ── Malaysia convenience wrappers ────────────────────────────────
 
     protected function malaysiaCountry(): ?AddressCountry
     {
@@ -242,6 +251,8 @@ trait SeedsPackageAddresses
     }
 
     /**
+     * Build package-native address attributes.
+     *
      * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
      */
@@ -354,6 +365,7 @@ trait SeedsPackageAddresses
             ? AddressArea::query()->find($subdistrictId)
             : null;
 
+        // Recover package state_id when only division/district/subdistrict were provided.
         if (! $state instanceof State && $adminArea0 instanceof AddressArea) {
             $stateId = AddressAreaStateBridge::stateIdForArea($adminArea0);
             if ($stateId !== null) {

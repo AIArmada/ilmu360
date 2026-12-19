@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
+/**
+ * Transport-neutral event schedule payload.
+ */
 final readonly class EventScheduleInput
 {
     public function __construct(

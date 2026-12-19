@@ -10,6 +10,22 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
+ * Atomic recipient-local-day gratitude digest slot.
+ *
+ * One slot per recipient per local day across all categories and
+ * channels (unique recipient + local_day): planning the same day twice
+ * merges new categories into the stored slot and returns it, so the
+ * single daily send covers every planned section. The plan_key is
+ * stable (`gratitude:{recipient_id}:{local_day}`). Each retired transport
+ * advances the delivery generation; the plan key and generation together
+ * identify one communication, so crash recovery adopts rather than duplicates. Payloads are coarse (section counts +
+ * window), recomputed before dispatch; corrections cancel or recalculate
+ * pending material instead of sending stale thanks.
+ *
+ * Lifecycle: planned → sending → sent, or → cancelled; sending may
+ * return to planned when a failed send or a correction must redeliver
+ * with a recalculated payload. Sent and cancelled are terminal.
+ *
  * @property array<int, string> $categories
  * @property array<string, mixed> $payload
  * @property CarbonImmutable|null $due_at

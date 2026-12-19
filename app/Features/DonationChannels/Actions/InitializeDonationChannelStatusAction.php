@@ -9,6 +9,7 @@ use App\Features\DonationChannels\Models\DonationChannel;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
+/** Normalize initial status and its lifecycle audit fields before persistence. */
 final readonly class InitializeDonationChannelStatusAction
 {
     public function handle(DonationChannel $channel): void

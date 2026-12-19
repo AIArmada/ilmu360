@@ -13,6 +13,10 @@ use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
+/**
+ * Publishes the shared value schemas used across owner payloads: the public
+ * form field contract and conditional rule, plus address and country values.
+ */
 final readonly class SharedSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

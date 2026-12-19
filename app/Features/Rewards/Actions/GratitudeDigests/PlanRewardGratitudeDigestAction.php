@@ -25,6 +25,25 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
+/**
+ * Plan a calm delayed gratitude digest for one recipient.
+ *
+ * Eligibility is own-slot-aware and preference-gated: the trigger must
+ * be enabled with a daily/weekly cadence. The slot is the shared
+ * ceiling record — unique per recipient-local day across every digest
+ * category and channel — so planning the same day twice merges the new
+ * categories into the stored slot (extending its window and recomputing
+ * the combined payload) and returns it: one daily send covers every
+ * planned section. Terminal or mid-send slots return untouched.
+ *
+ * Categories are a fixed set, each backed by a real committed-state
+ * section: awards (approvals/fulfillments in the window, corrected
+ * awards excluded by status), badges (live grants), milestones (live
+ * achievements). The slot lands DELAYED — tomorrow at the configured
+ * global digest delivery time for daily cadence, the next configured
+ * weekly day for weekly cadence — never immediate, never per-visit. Dispatch recomputes and
+ * cancels/recalculates when corrections moved the material.
+ */
 final readonly class PlanRewardGratitudeDigestAction
 {
     use AsAction;
@@ -105,6 +124,7 @@ final readonly class PlanRewardGratitudeDigestAction
 
         $dueAt = $dueLocal->setTime($hour, $minute, min($second, 59))->setTimezone('UTC');
 
+        // Calmness floor: gratitude never lands sooner than 20 hours out.
         if ($dueAt->lessThan($decided->addHours(20))) {
             $dueAt = $decided->addHours(20);
         }
@@ -207,6 +227,12 @@ final readonly class PlanRewardGratitudeDigestAction
     }
 
     /**
+     * Own-slot-aware merge: planned slots absorb new categories, extend
+     * their window to the latest event, and recompute the combined
+     * payload — the single daily send covers every planned section.
+     * Mid-send and terminal slots return untouched: their content is
+     * already fixed or finished, never silently rewritten.
+     *
      * @param  list<string>  $categories
      */
     /**
@@ -248,6 +274,12 @@ final readonly class PlanRewardGratitudeDigestAction
     }
 
     /**
+     * Combined payload over the slot's real categories. Every section
+     * reads committed state through real lifecycle columns — awards by
+     * approval/fulfillment time with corrected awards excluded by
+     * status, badges by live grants, milestones by live achievements —
+     * so corrections naturally drop out on recompute.
+     *
      * @param  list<string>  $categories
      * @return array<string, mixed>
      */

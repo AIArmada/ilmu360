@@ -22,6 +22,36 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
+/**
+ * Canonical cohort authority: landing → signup → first COMMITTED
+ * outbound share → accepted participation, with a fixed 30-day
+ * per-signup maturation.
+ *
+ * Cohorts are UTC calendar weeks of user signup. Every funnel event is
+ * bounded by the signup's own window [signup_at, signup_at + 30 days]
+ * intersected with (-∞, asOf]: post-window and future events never
+ * count, and a signup near the week end matures on its own clock. A
+ * week is mature only once its last day matured (week_end + 30 days);
+ * immature weeks report pending counts, never rates.
+ *
+ * - denominator: all signups in the week;
+ * - attributed: signups with frozen attributed signup evidence
+ *   (attributed signup conversion naming them as actor);
+ * - first_shares: members with a first committed outbound_share touchpoint
+ *   inside their window, independently of recorded signup attribution;
+ * - participations: first-sharers with accepted (qualified/approved/
+ *   paid) downstream conversions inside their window;
+ * - fraud_excluded: members with CONFIRMED fraud signals on their own
+ *   funnel facts — excluded from participations and listed, never
+ *   silently dropped;
+ * - reversed_excluded: members with reversed (corrected) conversions
+ *   but no confirmed fraud — corrections are not fraud.
+ *
+ * Ownership is primary member facts (frozen sharer_user_id) plus
+ * actively claimed guest history, matching ShareProfileScope. Until
+ * the operator declares a canonical reporting start, cohorts are
+ * withheld as not_configured. Reads are bounded PostgreSQL per-day aggregates; no subject-level rows leave.
+ */
 final class ShareCohortAuthority
 {
     public const int MATURITY_DAYS = 30;
@@ -163,6 +193,10 @@ final class ShareCohortAuthority
         ];
     }
 
+    /**
+     * Claimant morph discriminator for package identity claims. Host
+     * claimants are always users; the package itself stays polymorphic.
+     */
     private static function hostClaimantType(): string
     {
         return (new User)->getMorphClass();

@@ -16,6 +16,13 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
+/**
+ * Root recorder for the bookmark, response and follow share outcomes.
+ *
+ * Only explicit user transitions call this recorder. Account restore and
+ * event-delete cleanup continue to delete the package engagement rows without
+ * reversing the original outcome fact.
+ */
 final readonly class EngagementOutcomeRecorder implements EngagementShareOutcomes
 {
     /**

@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
+/**
+ * Create a person from a contribution, quick-add or author payload.
+ */
 final readonly class CreatePersonAction
 {
     public function __construct(
@@ -33,6 +36,7 @@ final readonly class CreatePersonAction
         bool $defaultGender = true,
     ): Person {
         return DB::transaction(function () use ($payload, $actor, $verified, $assignOwner, $syncRelations, $defaultGender): Person {
+            // Root-level country from quick-create is also an address relation.
             if (! array_key_exists('address', $payload)
                 && is_string($payload['country_id'] ?? null)
                 && trim($payload['country_id']) !== '') {

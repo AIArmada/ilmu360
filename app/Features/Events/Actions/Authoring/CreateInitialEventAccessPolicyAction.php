@@ -7,6 +7,9 @@ namespace App\Features\Events\Actions\Authoring;
 use App\Features\Events\Models\Event;
 use RuntimeException;
 
+/**
+ * Creates the event-level admission policy for a newly created Event.
+ */
 final readonly class CreateInitialEventAccessPolicyAction
 {
     public function handle(string $eventId, bool $registrationRequired): void

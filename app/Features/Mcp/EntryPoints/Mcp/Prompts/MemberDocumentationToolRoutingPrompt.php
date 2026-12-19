@@ -25,7 +25,9 @@ class MemberDocumentationToolRoutingPrompt extends Prompt implements Completable
 {
     public function __construct(
         private readonly MemberVerifiedDocumentationCatalog $documentationCatalog,
-    ) {}
+    ) {
+        //
+    }
 
     public function handle(Request $request): Response
     {

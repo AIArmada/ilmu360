@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Api;
 
+/** Profile fields accepted from account-settings surfaces. */
 final readonly class AccountProfileUpdate
 {
     public function __construct(

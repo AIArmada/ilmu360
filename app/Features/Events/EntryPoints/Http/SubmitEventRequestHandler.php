@@ -80,6 +80,8 @@ final readonly class SubmitEventRequestHandler
 
                 $submissionId = $persisted['submission_id'];
 
+                // The boundary returns scalar identifiers; reload the root
+                // models that completion, notifications and the caller use.
                 $event = Event::query()->findOrFail($persisted['event_id']);
                 $submission = EventSubmission::query()->findOrFail($submissionId);
                 $occurrence = is_string($persisted['occurrence_id'])
@@ -134,10 +136,15 @@ final readonly class SubmitEventRequestHandler
         $occurrence = $persisted['occurrence'];
         $occurrence = $occurrence instanceof EventOccurrence ? $occurrence->fresh() ?? $occurrence : null;
 
+        // Session and occurrence submissions own their visibility; the
+        // confirmation follows the submitted date rather than its parent.
         $subjectVisibility = $session instanceof EventSession
             ? $session->visibility
             : ($occurrence instanceof EventOccurrence ? $occurrence->visibility : $event->visibility);
 
+        // Session submissions schedule immediately (package status: scheduled)
+        // without event moderation; parent auto_approved must not claim the new
+        // session was published.
         $effectiveAutoApproved = $session instanceof EventSession || $persisted['occurrence_pending_review']
             ? false
             : $autoApproved;
@@ -156,6 +163,9 @@ final readonly class SubmitEventRequestHandler
     }
 
     /**
+     * Complete the submission, then record its request-bound share outcome.
+     * Both calls run inside the original submission transaction.
+     *
      * @param  array<string, mixed>  $state
      */
     private function completeAndRecordSubmissionOutcome(

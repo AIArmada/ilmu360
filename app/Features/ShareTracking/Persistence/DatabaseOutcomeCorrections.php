@@ -12,6 +12,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Idempotent persistence for share-outcome corrections.
+ *
+ * The nested transaction plus unique business key keeps the first committed
+ * correction authoritative: a duplicate or concurrent insert replays that row
+ * rather than rewriting its conversion, reason, actor or occurrence time.
+ * Creation stays Eloquent so the correction observer dispatches its jobs.
+ */
 final class DatabaseOutcomeCorrections implements OutcomeCorrections
 {
     public function findByBusinessKey(string $businessKey): ?OutcomeCorrectionSnapshot

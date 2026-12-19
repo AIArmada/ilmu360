@@ -82,6 +82,9 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
     }
 
     /**
+     * Selects the oldest eligible parent matching its canonical institution,
+     * category and prayer-slot data.
+     *
      * @param  array{key: string, institution_id: string, category_ids: list<string>, prayer_slot: string, title: string, slug_title: string}  $identity
      */
     public function findExisting(array $identity): ?PackageEvent

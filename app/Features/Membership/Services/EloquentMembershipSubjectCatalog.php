@@ -17,6 +17,14 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+/**
+ * Membership subject catalog root adapter.
+ *
+ * Owner lookup contracts resolve institution, person and reference records; organizations
+ * through the Organizations access boundary and events through their registered
+ * morph alias. The catalog contract stays in Shared while this implementation
+ * stays at the root adapter, so it intentionally imports no App\Models classes.
+ */
 final readonly class EloquentMembershipSubjectCatalog implements MembershipSubjectCatalog
 {
     public function __construct(

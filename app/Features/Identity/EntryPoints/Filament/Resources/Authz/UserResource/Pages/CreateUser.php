@@ -28,6 +28,9 @@ class CreateUser extends CreateRecord
     }
 
     /**
+     * Verification timestamps are not mass assignable. They are applied only
+     * after the authorized admin create operation has persisted the user.
+     *
      * @param  array<string, mixed>  $data
      */
     #[\Override]

@@ -44,6 +44,11 @@ trait BuildsEventImagePrompt
     }
 
     /**
+     * Build the array of MCP prompt messages for the given event and target collection.
+     *
+     * Returns the prompt text as a user message followed by reference images as individual
+     * user messages, so ChatGPT can use them as input when generating the event image.
+     *
      * @param  array<string, mixed>  $arguments
      * @return array<int, Response>
      */

@@ -18,6 +18,8 @@ class SavedSearchFactory extends Factory
     protected $model = SavedSearch::class;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     public function definition(): array

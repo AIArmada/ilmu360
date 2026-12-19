@@ -10,6 +10,10 @@ use App\Platform\Api\Admin\Concerns\BuildsWorkflowActionDescriptors;
 use App\Platform\Api\Admin\Contracts\RecordActionContributor;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Contributes contribution request review follow-up actions to the admin
+ * record action surface.
+ */
 final readonly class ContributionRequestRecordActionContributor implements RecordActionContributor
 {
     use BuildsWorkflowActionDescriptors;

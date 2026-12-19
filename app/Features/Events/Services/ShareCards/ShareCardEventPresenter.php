@@ -19,6 +19,23 @@ use App\Shared\Media\ShareCards\ShareCardRenderInput;
 use Carbon\CarbonInterface;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * Canonical event facts for share-card rendering.
+ *
+ * Assembles the leaf renderer's explicit input from current public event
+ * state: verbatim title, occurrence-aware schedule in the published
+ * display timezone, venue/speaker labels, verified organizer/speaker
+ * state, and cancellation/change labels. No translation lookup happens
+ * for user content (titles render verbatim in any supported script);
+ * chrome copy uses the card locale through the standard translator.
+ *
+ * Relations are read from loaded state only and degrade to omission,
+ * never to a second query path with different semantics: the service
+ * eager-loads the canonical relation set before calling here.
+ *
+ * Non-final so the card fallback boundary can be proven with a throwing
+ * test double; production wiring always uses this class.
+ */
 readonly class ShareCardEventPresenter
 {
     public function toRenderInput(
@@ -54,6 +71,10 @@ readonly class ShareCardEventPresenter
             return $prayerLabel ?? __('Time to be confirmed');
         }
 
+        // Compact single-strip composition: the weekday is dropped so the
+        // printed display-timezone abbreviation always survives. The middle
+        // (clock time or prayer label) yields to a fixed tail budget
+        // instead of pushing the zone off the strip.
         $date = UserDateTimeFormatter::translatedFormat($start, 'j M Y', null, $displayTimezone);
         $abbreviation = $start->copy()->timezone($displayTimezone)->format('T');
         $tail = "({$abbreviation})";
@@ -73,6 +94,11 @@ readonly class ShareCardEventPresenter
 
     private function prayerLabel(Event $event): ?string
     {
+        // Canonical prayer presentation, mirroring the event timing
+        // display: explicit custom text wins, else the generic
+        // reference/offset label. Unlike the screen display, this never
+        // falls back to a viewer-timezone clock time: an unresolvable
+        // prayer configuration yields no prayer label.
         if (! $event->isPrayerRelative()) {
             return null;
         }
@@ -105,6 +131,8 @@ readonly class ShareCardEventPresenter
             return "{$startTime} — {$endDate}";
         }
 
+        // Shared meridiem collapses: 8:00–10:00 PM. Split halves keep
+        // both markers so the range never misreads.
         $startMeridiem = UserDateTimeFormatter::format($start, 'A', null, $displayTimezone);
         $endMeridiem = UserDateTimeFormatter::format($end, 'A', null, $displayTimezone);
 
@@ -122,6 +150,8 @@ readonly class ShareCardEventPresenter
 
     private function fitMiddle(string $middle, string $date, string $tail): string
     {
+        // Strip budget in characters: date + separators + middle + zone.
+        // Only the middle yields; date and zone are never cut.
         $budget = 40 - mb_strlen($date) - mb_strlen($tail) - 4;
 
         if ($budget < 8) {
@@ -207,6 +237,9 @@ readonly class ShareCardEventPresenter
 
     private function coverImageBytes(Event $event): ?string
     {
+        // Mirror the canonical card-image priority (cover, poster,
+        // institution logo) using converted renditions. Oversized art is
+        // omitted so the raster budget can never sink the whole card.
         $candidates = [
             [$event->getFirstMedia('cover'), 'card'],
             [$event->getFirstMedia('poster'), 'poster_thumb'],

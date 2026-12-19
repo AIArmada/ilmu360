@@ -15,9 +15,14 @@ class UserFactory extends Factory
     #[\Override]
     protected $model = User::class;
 
+    /**
+     * The current password being used by the factory.
+     */
     protected static ?string $password;
 
     /**
+     * Define the model's default state.
+     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -36,6 +41,9 @@ class UserFactory extends Factory
         ];
     }
 
+    /**
+     * Indicate that the user only has a phone number (no email).
+     */
     public function phoneOnly(): static
     {
         return $this->state(fn (array $attributes): array => [
@@ -46,6 +54,9 @@ class UserFactory extends Factory
         ]);
     }
 
+    /**
+     * Indicate that the user only has an email (no phone).
+     */
     public function emailOnly(): static
     {
         return $this->state(fn (array $attributes): array => [
@@ -54,12 +65,20 @@ class UserFactory extends Factory
         ]);
     }
 
+    /**
+     * Configure the model factory.
+     */
     #[\Override]
     public function configure(): static
     {
-        return $this->afterCreating(function ($user) {});
+        return $this->afterCreating(function ($user) {
+            //
+        });
     }
 
+    /**
+     * Indicate that the model's email address should be unverified.
+     */
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -67,6 +86,9 @@ class UserFactory extends Factory
         ]);
     }
 
+    /**
+     * Indicate that the model has two-factor authentication configured.
+     */
     public function withTwoFactor(): static
     {
         return $this->state(fn (array $attributes) => [

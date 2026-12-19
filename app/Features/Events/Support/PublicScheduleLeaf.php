@@ -16,6 +16,9 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
+/**
+ * One public majlis: an occurrence with its meaningful sessions attached.
+ */
 final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\PublicScheduleLeaf
 {
     /**

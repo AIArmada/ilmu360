@@ -223,6 +223,9 @@ class SuggestUpdate extends Component implements HasActions, HasForms
             ]);
         }
 
+        // Seed untouched tracking with the stored values so a reselect fills
+        // name/type the contributor has not modified, mirroring blank-fill
+        // on the create form. User-edited values are preserved instead.
         $previousSelection = $this->verifiedMapsSelection() ?? [
             'autofilled_name' => data_get($this->originalData, 'name'),
             'autofilled_type' => data_get($this->originalData, 'type'),
@@ -788,6 +791,11 @@ class SuggestUpdate extends Component implements HasActions, HasForms
     }
 
     /**
+     * Persist visitor donation QR uploads onto the pending request keyed by
+     * channel identity, so approval can attach each QR to its channel.
+     * Temporary uploads would not survive until review, so contents are read
+     * immediately while the files still exist.
+     *
      * @param  array<int|string, array<string, mixed>>  $submittedRows
      * @param  array<int|string, TemporaryUploadedFile>  $uploads
      */
@@ -872,6 +880,8 @@ class SuggestUpdate extends Component implements HasActions, HasForms
         $originalPlaceId = data_get($this->originalData, 'address.google_place_id');
 
         if (! is_string($submittedPlaceId) || trim($submittedPlaceId) === '') {
+            // When Places is disabled the picker (and its field error block)
+            // is not rendered, so also surface the failure as a form error.
             $message = __('Select and verify the institution on Google Maps before submitting.');
             $messages = ['data.address.google_place_id' => $message];
 
@@ -883,6 +893,9 @@ class SuggestUpdate extends Component implements HasActions, HasForms
         }
 
         if ($submittedPlaceId === $originalPlaceId) {
+            // The place is unchanged, so the verified Google identity block is
+            // authoritative from the stored record: hidden form fields are
+            // client-writable and must not be able to rewrite it.
             $formState['address'] = $this->restoreStoredMapsIdentity(
                 is_array($formState['address'] ?? null) ? $formState['address'] : []
             );
@@ -947,6 +960,10 @@ class SuggestUpdate extends Component implements HasActions, HasForms
     }
 
     /**
+     * Overwrite the client-submitted Google identity block with the stored
+     * values. Only keys present on the stored address are restored, so a
+     * record without a resolved place never gains fabricated values.
+     *
      * @param  array<string, mixed>  $formAddress
      * @return array<string, mixed>
      */
@@ -1014,6 +1031,10 @@ class SuggestUpdate extends Component implements HasActions, HasForms
         $this->verifiedMapsSelectionToken = null;
     }
 
+    /**
+     * Rate-limit paid Google Maps calls per contributor. Human selection pace
+     * stays far below the cap; only abusive automation trips it.
+     */
     private function hitMapsThrottle(string $action): void
     {
         $key = 'maps-'.$action.':'.(auth()->id() ?? session()->getId());

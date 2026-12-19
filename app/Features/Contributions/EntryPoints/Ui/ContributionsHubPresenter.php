@@ -22,11 +22,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * Presentation helpers for the contributions hub across every contribution
+ * family. Read-only: it never queries or mutates a foreign feature.
+ */
 class ContributionsHubPresenter
 {
     /** @var list<string> */
     private const array INTERNAL_PAYLOAD_KEYS = ['submission_key', '_token'];
 
+    /**
+     * Public URL of the request entity, or null when the record is not public.
+     */
     public function requestPublicUrl(ContributionRequest $request): ?string
     {
         $entity = $request->entity;

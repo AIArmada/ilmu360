@@ -7,6 +7,13 @@ namespace App\Features\Membership\Services;
 use App\Features\Membership\Api\OrganizationEventAccessContract;
 use App\Features\Organizations\Api\OrganizationAccess;
 
+/**
+ * Package-model adapter for organization event creation access.
+ *
+ * Organization access behaviour lives behind the Organizations feature's
+ * scalar OrganizationAccess API; this boundary translates account and
+ * organization ids for workspace entrypoints.
+ */
 final readonly class OrganizationEventAccess implements OrganizationEventAccessContract
 {
     public function __construct(

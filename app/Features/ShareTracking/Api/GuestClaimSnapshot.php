@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\Api;
 
 use DateTimeImmutable;
 
+/** Immutable guest-affiliate claim facts needed by Identity attribution. */
 final readonly class GuestClaimSnapshot
 {
     public function __construct(

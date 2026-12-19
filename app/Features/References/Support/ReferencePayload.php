@@ -8,6 +8,12 @@ use AIArmada\References\Enums\ReferenceType;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Normalization helpers for reference payloads shared by Directory actions.
+ *
+ * Feature actions accept plain Eloquent models, so virtual part values are read
+ * from the stored reference_parts payload instead of app-model methods.
+ */
 final class ReferencePayload
 {
     public static function optionalString(mixed $value): ?string

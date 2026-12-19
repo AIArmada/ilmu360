@@ -812,6 +812,7 @@ new
 @endphp
 
 <div data-art-direction="living-majlis" class="living-majlis-field relative min-h-screen overflow-x-clip text-slate-800">
+        <!-- Hero Section -->
         <div class="relative isolate overflow-hidden border-b border-emerald-900/[0.06]">
             <div data-material="hero-field" class="absolute inset-0 overflow-hidden bg-[#f7f3e8]">
                 <picture class="absolute inset-0">
@@ -849,6 +850,7 @@ new
                     {{ __('Connect with the mosques, suraus, and educational centers nurturing our community.') }}
                 </p>
                 
+                 <!-- Search and filter controls -->
                  @island(name: 'institution-directory', always: true)
                  <div class="mt-9 max-w-3xl">
                     <x-ui.search-bar

@@ -6,6 +6,9 @@ namespace App\Features\ShareTracking\Api;
 
 use Carbon\CarbonImmutable;
 
+/**
+ * Scalar attribution facts consumed by browser selection, cookies, and visits.
+ */
 final readonly class LandingAttributionReceipt
 {
     public function __construct(

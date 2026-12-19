@@ -17,6 +17,9 @@ use DateTimeInterface;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * Apply the event-side mutations represented by a published change announcement.
+ */
 final readonly class ApplyChangeAnnouncementMutationsAction
 {
     public function __construct(
@@ -102,6 +105,8 @@ final readonly class ApplyChangeAnnouncementMutationsAction
     }
 
     /**
+     * Apply current venue and space selections through the Events location API.
+     *
      * @param  array<string, mixed>  $changes
      * @return list<string>
      */
@@ -142,6 +147,7 @@ final readonly class ApplyChangeAnnouncementMutationsAction
         $event->institution_id = $institutionId;
         $event->default_venue_id = $venueId;
 
+        // Sync before save so the default-venue observer keeps explicit spaces.
         $event->syncLocation($venueId, $spaceIds);
 
         $changedFields = [];

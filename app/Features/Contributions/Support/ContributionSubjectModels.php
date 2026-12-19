@@ -10,6 +10,11 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 
+/**
+ * Maps a contribution subject type to its Eloquent model class.
+ *
+ * Kept out of the public enum so the Api value stays free of feature models.
+ */
 final class ContributionSubjectModels
 {
     /**

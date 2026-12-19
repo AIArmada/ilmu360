@@ -46,6 +46,8 @@ class ReconsiderEvent extends Transition implements HasColor, HasIcon, HasLabel
             $note = $this->note;
             $moderatorId = $this->moderator?->id;
 
+            // External effects only run once the surrounding transaction commits,
+            // so a rolled-back reconsideration never notifies or logs.
             DB::afterCommit(function () use ($event, $note, $moderatorId): void {
                 try {
                     app(EventNotificationService::class)->notifySubmissionRemoderated($event, $note);

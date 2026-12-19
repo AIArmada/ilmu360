@@ -8,6 +8,9 @@ use App\Platform\Auditing\AuditRecord;
 use App\Platform\Auditing\AuditRecorder;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * Writes the export audit with the already-authenticated actor and morph aliases.
+ */
 final readonly class RecordRegistrationExportAuditAction
 {
     use AsAction;

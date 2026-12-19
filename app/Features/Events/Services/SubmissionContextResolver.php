@@ -20,6 +20,13 @@ use App\Shared\Submission\SpaceSelectionEligibility;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Fail-closed context resolution for the event-submission pipeline.
+ *
+ * Owns scoped-institution/container authorization, scoped state
+ * normalization, and model/country/target/occurrence resolution. The
+ * orchestrator calls these in phase order; this class never writes.
+ */
 final readonly class SubmissionContextResolver
 {
     public function __construct(
@@ -297,6 +304,9 @@ final readonly class SubmissionContextResolver
     }
 
     /**
+     * Validate space ownership before any write or captcha check. The shared
+     * resolver throws unprefixed keys, so remap them to this form's prefix.
+     *
      * @param  array<string, mixed>  $validated
      */
     public function assertSpaceSelectionIsEligible(

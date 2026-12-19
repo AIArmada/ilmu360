@@ -8,6 +8,7 @@ use App\Features\Ai\Actions\ManageAiUsageAccountLifecycleAction;
 use App\Features\Ai\Models\AiUsageLog;
 use App\Shared\Auth\AccountLifecycleContributor;
 
+/** Preserves account AI usage history across deletion and restoration. */
 final readonly class AiAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(private ManageAiUsageAccountLifecycleAction $usage) {}

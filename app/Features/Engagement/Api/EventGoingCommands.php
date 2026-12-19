@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Api;
 
+/** Authoritative event-going commands, returning transport-neutral scalar state. */
 interface EventGoingCommands
 {
     /** @return array{status: 'created'|'existing', going_count: int, response_created: bool} */

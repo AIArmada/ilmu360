@@ -62,8 +62,12 @@ class CancelEvent extends Transition implements HasColor, HasIcon, HasLabel
             $note = $this->note;
             $moderatorId = $moderator->id;
 
+            // External effects only run once the surrounding transaction commits,
+            // so a rolled-back cancellation never indexes, notifies, or logs. Each
+            // effect is contained individually so one failure cannot mask others.
             DB::afterCommit(function () use ($event, $note, $moderatorId): void {
                 try {
+                    // Cancelled events remain searchable so users can still discover status updates.
                     $event->searchable();
                 } catch (Throwable $exception) {
                     Log::warning('Search index update failed after cancellation.', [

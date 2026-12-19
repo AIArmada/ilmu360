@@ -11,6 +11,14 @@ use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonInterface;
 use Lorisleiva\Actions\Concerns\AsAction;
 
+/**
+ * Resolves self-check-in availability for the Registration feature.
+ *
+ * Event and user identities resolve through morph aliases so the query does
+ * not depend on the root namespace while those models are still being moved.
+ * The decision matrix, messages and returned shape are unchanged from the
+ * original root action.
+ */
 final readonly class ResolveAttendanceState implements AttendanceState
 {
     use AsAction;

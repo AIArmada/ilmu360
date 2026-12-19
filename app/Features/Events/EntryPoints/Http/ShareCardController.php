@@ -15,6 +15,17 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
+/**
+ * Public share-card delivery.
+ *
+ * Serves the deterministic 1200x630 generated card for a publicly
+ * reachable event, selected occurrence, locale, and published display
+ * timezone. Revision-pinned responses are immutable; stale pins redirect
+ * to the canonical current URL. Any render failure — including an
+ * unsupported title script — redirects to the existing cover image as
+ * the honest fallback, never a dead image URL and never a card that
+ * silently drops the required title.
+ */
 #[Group('Share', 'Public generated share cards for events.')]
 final class ShareCardController extends Controller
 {
@@ -74,11 +85,17 @@ final class ShareCardController extends Controller
         try {
             $rendered = $this->shareCards->renderForRequest($event, $occurrence, $locale, $displayTimezone);
         } catch (Throwable) {
+            // Reachable public boundary: any operational failure below
+            // (storage, cache, presenter, render) falls back to cover art
+            // with no-store, never a 500. The eligibility 404s above are
+            // outside this boundary and are never caught here.
             return redirect()->to($this->shareCards->coverFallbackUrl($event), 302)
                 ->header('Cache-Control', 'no-store');
         }
 
         if (! is_string($rendered['bytes'] ?? null) || $rendered['bytes'] === '') {
+            // Honest fallback, never cached as a card: the next request
+            // retries the render while crawlers keep a working image.
             return redirect()->to($this->shareCards->coverFallbackUrl($event), 302)
                 ->header('Cache-Control', 'no-store');
         }

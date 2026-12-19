@@ -49,6 +49,9 @@ class RemoderateEvent extends Transition implements HasColor, HasIcon, HasLabel
             $note = $this->note;
             $moderatorId = $this->moderator?->id;
 
+            // External effects only run once the surrounding transaction commits,
+            // so a rolled-back transition never indexes, notifies, or logs. Each
+            // effect is contained individually so one failure cannot mask others.
             DB::afterCommit(function () use ($event, $note, $moderatorId): void {
                 try {
                     app(EventNotificationService::class)->notifySubmissionRemoderated($event, $note);

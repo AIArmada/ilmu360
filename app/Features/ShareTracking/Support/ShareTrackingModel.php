@@ -8,6 +8,11 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Runtime model access for ShareTracking models kept in the app model
+ * namespace. Resolution uses registered morph aliases so the feature does not
+ * import those model classes directly.
+ */
 final class ShareTrackingModel
 {
     /**
@@ -67,6 +72,11 @@ final class ShareTrackingModel
     }
 
     /**
+     * Resolves a model query from its canonical morph alias.
+     *
+     * Owning writers pass literal aliases so their table target stays explicit
+     * while the model classes remain in the application root namespace.
+     *
      * @return Builder<Model>
      */
     public static function query(string $alias): Builder

@@ -98,6 +98,18 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | AI Usage Tracking
+    |--------------------------------------------------------------------------
+    |
+    | This section controls the token/cost ledger stored in ai_usage_logs.
+    | Primary pricing resolution is database-driven via ai_model_pricings for
+    | model/tier/operation-specific rules. The "pricing" config map below is
+    | kept as a fallback layer and supports wildcard keys.
+    |
+    */
+
     'usage_tracking' => [
         'enabled' => (bool) env('AI_USAGE_TRACKING_ENABLED', true),
         'pricing' => [

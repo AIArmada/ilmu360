@@ -4,6 +4,12 @@ namespace App\Features\Institutions\Support;
 
 use InvalidArgumentException;
 
+/**
+ * Validated own-facilities flag map for an institution.
+ *
+ * Stored as a JSON object of facility code => bool. Allowed codes mirror the
+ * shared FacilityType catalog seeded by FacilityTypeSeeder.
+ */
 final readonly class InstitutionFacilities
 {
     /**
@@ -40,6 +46,12 @@ final readonly class InstitutionFacilities
     }
 
     /**
+     * Normalize database/form input into a validated flag map.
+     *
+     * Accepts a code => bool map, a flat list of enabled codes, or null.
+     * List items are validated before array_fill_keys so malformed entries
+     * raise an exception instead of a PHP warning or TypeError.
+     *
      * @return array<string, bool>|null
      */
     public static function normalize(mixed $value): ?array

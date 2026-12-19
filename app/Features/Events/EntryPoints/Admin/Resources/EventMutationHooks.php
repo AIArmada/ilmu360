@@ -185,6 +185,7 @@ final readonly class EventMutationHooks implements AdminMutationHooks
     }
 
     /**
+     /**
      * @return array<int, array<string, mixed>>
      */
     private function eventFields(bool $updating): array

@@ -8,6 +8,13 @@ use App\Features\Events\Api\EventTicketing;
 use App\Features\Events\Models\Event;
 use Illuminate\Support\Str;
 
+/**
+ * Resolves whether an event admission must identify a concrete ticket.
+ *
+ * Ticket types may belong to the event, an occurrence, or a session. The
+ * public registration paths must use the same answer so a ticketless request
+ * cannot bypass a scoped ticket catalog or an explicit ticket-required policy.
+ */
 final readonly class EventTicketingPolicy implements EventTicketing
 {
     public function registrationIsAvailable(string $eventId): bool

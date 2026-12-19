@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Ui;
 
+/**
+ * Permanent ambient art for event hero headers.
+ *
+ * The backdrop is deliberately independent of the event's own cover: a single
+ * calm photograph is rotated between page loads so every majlis shares the
+ * same atmosphere without borrowing imagery it does not own. Each image keeps
+ * its subject in the right third so the headline sits on quiet space.
+ */
 final class HeroBackdrop
 {
     /**

@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Authoring;
 
 use App\Features\Events\Models\EventReferencePivot;
 
+/** Canonical event-reference pivot fields for newly attached references. */
 final readonly class InitializeEventReferencePivotAction
 {
     public function handle(EventReferencePivot $pivot): void

@@ -22,6 +22,19 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
+/**
+ * Member enrollment, leave and reacceptance.
+ *
+ * The package `EnrollRewardMemberAction`, `LeaveRewardProgramAction` and
+ * `ReacceptRewardTermsAction` stay the canonical writers and keep their
+ * argument order. This action resolves the member through
+ * `Shared\Auth\AccountDirectory`, authorizes with `Gate::forUser()` against
+ * the existing `enroll`/`leave` policies, resolves the published version
+ * through `Shared\Rewards\PublishedProgramVersions`, then evaluates eligible
+ * prior outcomes after the package write. The first-active
+ * `rewards.program_enrolled` signal is recorded only when the caller asks for
+ * it, preserving the API-vs-web telemetry asymmetry.
+ */
 final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
 {
     public function __construct(

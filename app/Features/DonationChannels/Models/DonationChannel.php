@@ -94,6 +94,9 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
         ];
     }
 
+    /**
+     * Transition the donation channel and record the matching lifecycle timestamp.
+     */
     public function transitionStatus(DonationChannelStatus $status): static
     {
         app(DonationChannelWorkflow::class)->transition((string) $this->getKey(), $status->value);
@@ -101,6 +104,9 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
         return $this->refresh();
     }
 
+    /**
+     * Verify the donation channel and record the verifying actor when available.
+     */
     public function verify(?Model $verifier = null): static
     {
         app(DonationChannelWorkflow::class)->transition(
@@ -112,11 +118,17 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
         return $this->refresh();
     }
 
+    /**
+     * Reject the donation channel.
+     */
     public function reject(): static
     {
         return $this->transitionStatus(DonationChannelStatus::Rejected);
     }
 
+    /**
+     * Deactivate the donation channel and record the deactivation timestamp.
+     */
     public function deactivate(): static
     {
         return $this->transitionStatus(DonationChannelStatus::Inactive);
@@ -154,11 +166,17 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
         return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
+    /**
+     * Get the account name (alias for recipient).
+     */
     public function getAccountNameAttribute(): string
     {
         return $this->recipient;
     }
 
+    /**
+     * Get display name for the payment method.
+     */
     public function getMethodDisplayAttribute(): string
     {
         return match ($this->method) {
@@ -169,6 +187,9 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
         };
     }
 
+    /**
+     * Get the payment details based on method.
+     */
     public function getPaymentDetailsAttribute(): string
     {
         return match ($this->method) {
@@ -179,6 +200,9 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
         };
     }
 
+    /**
+     * Register media collections for Spatie Media Library.
+     */
     #[\Override]
     public function getTable(): string
     {
@@ -193,6 +217,9 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
             ->singleFile();
     }
 
+    /**
+     * Register media conversions for optimized image delivery.
+     */
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('thumb')

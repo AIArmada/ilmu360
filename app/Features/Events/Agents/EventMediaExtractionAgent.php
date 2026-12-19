@@ -22,6 +22,9 @@ class EventMediaExtractionAgent implements Agent, HasStructuredOutput
         protected array $context = [],
     ) {}
 
+    /**
+     * Get the instructions that the agent should follow.
+     */
     public function instructions(): Stringable|string
     {
         $context = json_encode(
@@ -49,6 +52,8 @@ TXT;
     }
 
     /**
+     * Get the agent's structured output schema definition.
+     *
      * @return array<string, mixed>
      */
     public function schema(JsonSchema $schema): array

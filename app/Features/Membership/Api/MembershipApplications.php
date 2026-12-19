@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Api;
 
+/**
+ * Public read and write boundary for membership applications.
+ */
 interface MembershipApplications
 {
     /** @return array{items: list<MembershipApplicationDetail>, has_more: bool} */
@@ -22,6 +25,9 @@ interface MembershipApplications
      */
     public function submit(SubmitMembershipApplicationInput $input): MembershipApplicationDetail;
 
+    /**
+     * Remove an application that could not be completed with its evidence.
+     */
     public function discard(string $applicationId): void;
 
     /**
@@ -47,6 +53,12 @@ interface MembershipApplications
         ?string $note = null,
     ): MembershipApplicationDetail;
 
+    /**
+     * Reject a pending application on behalf of a reviewer.
+     *
+     * Delegates the transition and applicant notification to the canonical
+     * package action and returns the committed review snapshot.
+     */
     public function reject(
         string $applicationId,
         string $reviewerAccountId,
