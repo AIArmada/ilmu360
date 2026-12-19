@@ -17,8 +17,6 @@ class DonationChannelFactory extends Factory
     protected $model = DonationChannel::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -65,7 +63,6 @@ class DonationChannelFactory extends Factory
             'account_number' => fake()->numerify('############'),
             'iban' => null,
             'swift_bic' => null,
-            // Ensure other method fields are null
             'duitnow_type' => null,
             'duitnow_value' => null,
             'ewallet_provider' => null,
@@ -88,7 +85,6 @@ class DonationChannelFactory extends Factory
                 'mobile' => fake()->numerify('01#-#######'),
                 default => fake()->numerify('########'),
             },
-            // Ensure other method fields are null
             'bank_code' => null,
             'bank_name' => null,
             'account_number' => null,
@@ -113,7 +109,6 @@ class DonationChannelFactory extends Factory
             'ewallet_provider' => $provider,
             'ewallet_handle' => fake()->numerify('01#-#######'),
             'ewallet_qr_payload' => null,
-            // Ensure other method fields are null
             'bank_code' => null,
             'bank_name' => null,
             'account_number' => null,
@@ -125,9 +120,6 @@ class DonationChannelFactory extends Factory
         ];
     }
 
-    /**
-     * State for bank account method.
-     */
     public function bankAccount(): static
     {
         return $this->state(fn (array $attributes) => array_merge(
@@ -136,9 +128,6 @@ class DonationChannelFactory extends Factory
         ));
     }
 
-    /**
-     * State for DuitNow method.
-     */
     public function duitnow(): static
     {
         return $this->state(fn (array $attributes) => array_merge(
@@ -147,9 +136,6 @@ class DonationChannelFactory extends Factory
         ));
     }
 
-    /**
-     * State for e-wallet method.
-     */
     public function ewallet(): static
     {
         return $this->state(fn (array $attributes) => array_merge(
@@ -158,9 +144,6 @@ class DonationChannelFactory extends Factory
         ));
     }
 
-    /**
-     * State for verified status.
-     */
     public function verified(): static
     {
         return $this->state(fn (array $attributes) => [
@@ -169,9 +152,6 @@ class DonationChannelFactory extends Factory
         ]);
     }
 
-    /**
-     * State for default channel.
-     */
     public function default(): static
     {
         return $this->state(fn (array $attributes) => [

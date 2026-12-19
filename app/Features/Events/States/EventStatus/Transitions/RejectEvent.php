@@ -53,7 +53,6 @@ class RejectEvent extends Transition implements HasColor, HasIcon, HasLabel
                 'notes' => $this->note,
             ]);
 
-            // Update status
             app(EventStatusWriter::class)->apply($this->event, Rejected::class, [
                 'last_state_change_at' => now(),
             ]);
@@ -63,9 +62,6 @@ class RejectEvent extends Transition implements HasColor, HasIcon, HasLabel
             $reviewNotes = $review->notes;
             $moderatorId = $moderator->id;
 
-            // External effects only run once the surrounding transaction commits,
-            // so a rolled-back rejection never indexes, notifies, or logs. Each
-            // effect is contained individually so one failure cannot mask others.
             DB::afterCommit(function () use ($event, $reviewNotes, $moderatorId, $reasonCode): void {
                 try {
                     $event->unsearchable();

@@ -11,10 +11,6 @@ use App\Platform\Api\Admin\Concerns\BuildsWorkflowActionDescriptors;
 use App\Platform\Api\Admin\Contracts\RecordActionContributor;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Contributes report triage follow-up actions to the admin record action
- * surface.
- */
 final readonly class ReportRecordActionContributor implements RecordActionContributor
 {
     use BuildsWorkflowActionDescriptors;

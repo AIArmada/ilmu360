@@ -114,7 +114,6 @@ class DonationChannelForm
 
         $components[] = Section::make('Payment Info')
             ->schema([
-                // Bank Account Fields
                 Select::make('currency')
                     ->label('Currency')
                     ->options(fn (): array => app(DonationChannelCountryProfiles::class)->currencyOptions())
@@ -148,7 +147,6 @@ class DonationChannelForm
                         && self::supportsRoutingCodes($get, $record, $livewire))
                     ->helperText('Local clearing or branch code used by some international banks, for example an Indonesian bank code or a Singapore branch code.'),
 
-                // DuitNow Fields
                 Select::make('duitnow_type')
                     ->label(__('DuitNow ID Type'))
                     ->options(DonationChannelOptions::duitNowIdTypes())
@@ -160,7 +158,6 @@ class DonationChannelForm
                     ->visible(fn (Get $get) => $get('method') === 'duitnow')
                     ->required(fn (Get $get) => $get('method') === 'duitnow'),
 
-                // E-Wallet Fields
                 Select::make('ewallet_provider')
                     ->label(__('E-Wallet Provider'))
                     ->options(DonationChannelOptions::EWALLET_PROVIDERS)

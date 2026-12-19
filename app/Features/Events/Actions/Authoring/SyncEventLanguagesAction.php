@@ -17,10 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Owns the event-level event_languages rows while Language/languageables stay
- * a shared catalog outside feature ownership.
- */
 final readonly class SyncEventLanguagesAction
 {
     public function __construct(

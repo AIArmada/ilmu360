@@ -9,11 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-/**
- * Runtime model access for Events actions while the models remain in the
- * application root namespace. Resolution goes through the registered morph aliases
- * so the feature never imports another capability's private model class.
- */
 final class EventModel
 {
     public static function event(): string
@@ -77,8 +72,6 @@ final class EventModel
     }
 
     /**
-     * Resolve commerce language IDs to codes in input order.
-     *
      * @param  list<mixed>  $ids
      * @return list<string>
      */
@@ -92,8 +85,6 @@ final class EventModel
     }
 
     /**
-     * Public schedule statuses declared by the application event model.
-     *
      * @return list<string>
      */
     public static function publicScheduleStatuses(): array
@@ -102,8 +93,6 @@ final class EventModel
     }
 
     /**
-     * Public schedule visibilities declared by the application event model.
-     *
      * @return list<string>
      */
     public static function publicScheduleVisibilities(): array

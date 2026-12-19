@@ -13,12 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Key-person vocabulary adapter over the package involvement synchronizer.
- *
- * Identity dedupe lives in SyncEventInvolvementsAction; this action owns the
- * app vocabulary mapping (speaker shortcut, role filtering, visibility).
- */
 final readonly class SyncEventKeyPeopleAction
 {
     public function __construct(

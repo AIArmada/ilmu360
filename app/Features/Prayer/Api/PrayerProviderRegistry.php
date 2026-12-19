@@ -14,10 +14,6 @@ interface PrayerProviderRegistry
     public function zoneResolverFor(string $countryCode): PrayerZoneResolver;
 
     /**
-     * Resolved calculation settings for coordinate providers. Both submit
-     * and preview build their queries through here so daily cache cells
-     * share one identity per country.
-     *
      * @return array{ummah: string|null, madhab: string|null}
      */
     public function methodsFor(string $countryCode): array;

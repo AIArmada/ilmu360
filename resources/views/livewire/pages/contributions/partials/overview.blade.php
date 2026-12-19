@@ -13,7 +13,6 @@
     </div>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {{-- Events --}}
         <article class="{{ $cardClass }} flex flex-col p-6">
             <span class="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-[#065f46]" aria-hidden="true">
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -47,7 +46,6 @@
             </div>
         </article>
 
-        {{-- Directory records --}}
         <article class="{{ $cardClass }} flex flex-col p-6">
             <span class="flex size-11 items-center justify-center rounded-2xl bg-[#f4f1ec] text-[#6b645e]" aria-hidden="true">
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -78,7 +76,6 @@
             </div>
         </article>
 
-        {{-- Update suggestions --}}
         <article class="{{ $cardClass }} flex flex-col p-6">
             <span class="flex size-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-800" aria-hidden="true">
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -99,7 +96,6 @@
             </div>
         </article>
 
-        {{-- Reports --}}
         <article class="{{ $cardClass }} flex flex-col p-6">
             <span class="flex size-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-700" aria-hidden="true">
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -120,7 +116,6 @@
             </div>
         </article>
 
-        {{-- Membership claims --}}
         <article class="{{ $cardClass }} flex flex-col p-6">
             <span class="flex size-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-800" aria-hidden="true">
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -143,7 +138,6 @@
             </div>
         </article>
 
-        {{-- App feedback --}}
         <article class="{{ $cardClass }} flex flex-col p-6">
             <span class="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-[#065f46]" aria-hidden="true">
                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">

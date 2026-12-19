@@ -8,10 +8,7 @@ use Livewire\Blaze\Config as BlazeConfig;
 class BlazeServiceProvider extends ServiceProvider
 {
     #[\Override]
-    public function register(): void
-    {
-        //
-    }
+    public function register(): void {}
 
     public function boot(): void
     {

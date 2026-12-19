@@ -14,9 +14,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-/**
- * Create an institution from a contribution or quick-add payload.
- */
 final readonly class CreateInstitutionAction
 {
     public function __construct(

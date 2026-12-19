@@ -65,8 +65,6 @@ interface EventCollections
     ): array;
 
     /**
-     * Public non-speaker key-person participations for a person.
-     *
      * @return array{items: list<array<string, mixed>>, total: int}
      */
     public function personParticipations(

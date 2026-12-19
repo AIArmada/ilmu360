@@ -26,8 +26,6 @@ class SpaceResource extends VenueSpaceResource
     protected static ?string $recordTitleAttribute = 'name';
 
     /**
-     * The standalone resource is the shared catalog; venue-owned spaces are managed from a venue.
-     *
      * @return Builder<Space>
      */
     #[\Override]

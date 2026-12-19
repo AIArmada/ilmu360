@@ -6,9 +6,6 @@ namespace App\Features\Events\Services;
 
 use App\Features\Events\Api\OrganizerLookup;
 
-/**
- * Boundary adapter over the static organizer-kind resolver.
- */
 final readonly class OrganizerLookupService implements OrganizerLookup
 {
     public function kindForId(?string $id): ?string

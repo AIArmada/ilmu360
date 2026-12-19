@@ -18,9 +18,6 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
-/**
- * Request-scoped, read-first versioned discovery cache backed by a configurable store.
- */
 final class ManagedDiscoveryCache implements DiscoveryCache
 {
     public function version(string $versionKey): string

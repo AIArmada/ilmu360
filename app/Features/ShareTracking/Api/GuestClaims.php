@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api;
 
-/** Read/claim boundary over guest share profiles for Identity workflows. */
 interface GuestClaims
 {
     /**
@@ -13,9 +12,6 @@ interface GuestClaims
      */
     public function activeClaimantId(string $affiliateId, bool $lockAffiliate = false): ?string;
 
-    /**
-     * Lock and read one guest claim by its primary key.
-     */
     public function lockClaim(string $claimId): ?GuestClaimSnapshot;
 
     /**
@@ -38,8 +34,5 @@ interface GuestClaims
      */
     public function claimForAffiliate(string $affiliateId, bool $lock = false): ?GuestClaimSnapshot;
 
-    /**
-     * Read the guest claim carrying the presented capability's verifier hash.
-     */
     public function findClaimByVerifier(string $verifier): ?GuestClaimSnapshot;
 }

@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Api;
 
-/**
- * Identity-owned signup attribution workflow for conventional auth entry
- * points (Fortify registration, model verification hooks, share claims).
- */
 interface SignupAttributionWorkflow
 {
     public function recordForNewAccount(

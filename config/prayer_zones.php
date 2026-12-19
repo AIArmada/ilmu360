@@ -256,11 +256,6 @@ return [
             'districts' => 'Labuan',
         ],
     ],
-    // Zone state names (as spelled in the `zones` entries above) to the
-    // `state_defaults` key whose capital coords represent the zone. Used for
-    // coordinate-provider fall-through in monthly refresh jobs. WLY02
-    // (Labuan) is exempt: it shares the Wilayah Persekutuan name but sits
-    // 1500km from KL, so it maps to state key 15 explicitly in code.
     'zone_state_keys' => [
         'Johor' => '01',
         'Kedah' => '02',
@@ -296,69 +291,52 @@ return [
         '16' => ['zone' => 'WLY01', 'lat' => 2.9264, 'lng' => 101.6964],
     ],
     'country_default' => ['zone' => 'WLY01', 'lat' => 3.1390, 'lng' => 101.6869],
-    // Per-zone representative coordinates (main town of the zone) for
-    // coordinate-provider fall-through. State-capital coords serve zones
-    // without a row; every zone far from its capital MUST have one, or a
-    // mirror outage caches the capital's clocks under the zone's key.
-    // Accuracy target ~0.1deg (sub-minute prayer error). Rows marked
-    // approx use the nearest confident town.
     'zone_coords' => [
-        // Johor (capital Johor Bahru serves JHR02).
-        'JHR01' => ['lat' => 2.4490, 'lng' => 104.5190], // Pulau Aur
-        'JHR03' => ['lat' => 2.0300, 'lng' => 103.3200], // Kluang
-        'JHR04' => ['lat' => 1.8500, 'lng' => 102.9300], // Batu Pahat
-        // Kedah (capital Alor Setar serves KDH01).
-        'KDH02' => ['lat' => 5.6500, 'lng' => 100.4900], // Sungai Petani
-        'KDH03' => ['lat' => 6.2500, 'lng' => 100.6800], // Kuala Nerang
-        'KDH04' => ['lat' => 5.6800, 'lng' => 100.9300], // Baling
-        'KDH05' => ['lat' => 5.3700, 'lng' => 100.5600], // Kulim
-        'KDH06' => ['lat' => 6.3100, 'lng' => 99.8500], // Kuah, Langkawi
-        'KDH07' => ['lat' => 5.7900, 'lng' => 100.4300], // Gunung Jerai
-        // Kelantan (capital Kota Bharu serves KTN01).
-        'KTN02' => ['lat' => 4.8800, 'lng' => 101.9700], // Gua Musang
-        // Pahang (capital Kuantan serves PHG02).
-        'PHG01' => ['lat' => 2.8200, 'lng' => 104.1700], // Pulau Tioman
-        'PHG03' => ['lat' => 3.4500, 'lng' => 102.4200], // Temerloh
-        'PHG04' => ['lat' => 3.5200, 'lng' => 101.9100], // Bentong
-        'PHG05' => ['lat' => 3.3500, 'lng' => 101.8000], // Genting Sempah
-        'PHG06' => ['lat' => 4.4700, 'lng' => 101.3800], // Tanah Rata
-        'PHG07' => ['lat' => 2.9000, 'lng' => 103.4900], // Kuala Rompin
-        // Perak (capital Ipoh serves PRK02).
-        'PRK01' => ['lat' => 4.2000, 'lng' => 101.2600], // Tapah
-        'PRK03' => ['lat' => 5.4300, 'lng' => 101.1300], // Grik
-        'PRK04' => ['lat' => 5.6000, 'lng' => 101.3800], // Belum (approx)
-        'PRK05' => ['lat' => 4.0200, 'lng' => 101.0200], // Teluk Intan
-        'PRK06' => ['lat' => 4.8500, 'lng' => 100.7400], // Taiping
-        'PRK07' => ['lat' => 4.8600, 'lng' => 100.7900], // Bukit Larut
-        // Sabah (capital Kota Kinabalu serves SBH07).
-        'SBH01' => ['lat' => 5.8400, 'lng' => 118.1200], // Sandakan
-        'SBH02' => ['lat' => 5.8800, 'lng' => 117.5700], // Beluran
-        'SBH03' => ['lat' => 5.0300, 'lng' => 118.3400], // Lahad Datu
-        'SBH04' => ['lat' => 4.2400, 'lng' => 117.8900], // Tawau
-        'SBH05' => ['lat' => 6.8800, 'lng' => 116.8400], // Kudat
-        'SBH06' => ['lat' => 6.0100, 'lng' => 116.5500], // Kinabalu Park HQ
-        'SBH08' => ['lat' => 5.3400, 'lng' => 116.1600], // Keningau
-        'SBH09' => ['lat' => 5.3500, 'lng' => 115.7500], // Beaufort
-        // Sarawak (capital Kuching serves SWK08).
-        'SWK01' => ['lat' => 4.7500, 'lng' => 115.0100], // Limbang
-        'SWK02' => ['lat' => 4.4000, 'lng' => 113.9900], // Miri
-        'SWK03' => ['lat' => 3.1700, 'lng' => 113.0400], // Bintulu
-        'SWK04' => ['lat' => 2.2900, 'lng' => 111.8300], // Sibu
-        'SWK05' => ['lat' => 2.1300, 'lng' => 111.5200], // Sarikei
-        'SWK06' => ['lat' => 1.2400, 'lng' => 111.4600], // Sri Aman
-        'SWK07' => ['lat' => 1.4600, 'lng' => 110.4900], // Samarahan
-        'SWK09' => ['lat' => 4.8600, 'lng' => 115.4000], // Lawas area (approx)
-        // Selangor (capital Shah Alam serves SGR01).
-        'SGR02' => ['lat' => 3.3400, 'lng' => 101.2500], // Kuala Selangor
-        'SGR03' => ['lat' => 3.0400, 'lng' => 101.4500], // Klang
-        // Terengganu (capital Kuala Terengganu serves TRG01).
-        'TRG02' => ['lat' => 5.7400, 'lng' => 102.4900], // Jerteh
-        'TRG03' => ['lat' => 5.0700, 'lng' => 103.0200], // Kuala Berang
-        'TRG04' => ['lat' => 4.7600, 'lng' => 103.4200], // Dungun
-        // Negeri Sembilan (capital Seremban serves NGS03).
-        'NGS01' => ['lat' => 2.4700, 'lng' => 102.2300], // Tampin
-        'NGS02' => ['lat' => 2.7400, 'lng' => 102.2500], // Kuala Pilah
-        // Labuan town (replaces the WLY02 special case below when present).
-        'WLY02' => ['lat' => 5.2800, 'lng' => 115.2400], // Labuan
+        'JHR01' => ['lat' => 2.4490, 'lng' => 104.5190],
+        'JHR03' => ['lat' => 2.0300, 'lng' => 103.3200],
+        'JHR04' => ['lat' => 1.8500, 'lng' => 102.9300],
+        'KDH02' => ['lat' => 5.6500, 'lng' => 100.4900],
+        'KDH03' => ['lat' => 6.2500, 'lng' => 100.6800],
+        'KDH04' => ['lat' => 5.6800, 'lng' => 100.9300],
+        'KDH05' => ['lat' => 5.3700, 'lng' => 100.5600],
+        'KDH06' => ['lat' => 6.3100, 'lng' => 99.8500],
+        'KDH07' => ['lat' => 5.7900, 'lng' => 100.4300],
+        'KTN02' => ['lat' => 4.8800, 'lng' => 101.9700],
+        'PHG01' => ['lat' => 2.8200, 'lng' => 104.1700],
+        'PHG03' => ['lat' => 3.4500, 'lng' => 102.4200],
+        'PHG04' => ['lat' => 3.5200, 'lng' => 101.9100],
+        'PHG05' => ['lat' => 3.3500, 'lng' => 101.8000],
+        'PHG06' => ['lat' => 4.4700, 'lng' => 101.3800],
+        'PHG07' => ['lat' => 2.9000, 'lng' => 103.4900],
+        'PRK01' => ['lat' => 4.2000, 'lng' => 101.2600],
+        'PRK03' => ['lat' => 5.4300, 'lng' => 101.1300],
+        'PRK04' => ['lat' => 5.6000, 'lng' => 101.3800],
+        'PRK05' => ['lat' => 4.0200, 'lng' => 101.0200],
+        'PRK06' => ['lat' => 4.8500, 'lng' => 100.7400],
+        'PRK07' => ['lat' => 4.8600, 'lng' => 100.7900],
+        'SBH01' => ['lat' => 5.8400, 'lng' => 118.1200],
+        'SBH02' => ['lat' => 5.8800, 'lng' => 117.5700],
+        'SBH03' => ['lat' => 5.0300, 'lng' => 118.3400],
+        'SBH04' => ['lat' => 4.2400, 'lng' => 117.8900],
+        'SBH05' => ['lat' => 6.8800, 'lng' => 116.8400],
+        'SBH06' => ['lat' => 6.0100, 'lng' => 116.5500],
+        'SBH08' => ['lat' => 5.3400, 'lng' => 116.1600],
+        'SBH09' => ['lat' => 5.3500, 'lng' => 115.7500],
+        'SWK01' => ['lat' => 4.7500, 'lng' => 115.0100],
+        'SWK02' => ['lat' => 4.4000, 'lng' => 113.9900],
+        'SWK03' => ['lat' => 3.1700, 'lng' => 113.0400],
+        'SWK04' => ['lat' => 2.2900, 'lng' => 111.8300],
+        'SWK05' => ['lat' => 2.1300, 'lng' => 111.5200],
+        'SWK06' => ['lat' => 1.2400, 'lng' => 111.4600],
+        'SWK07' => ['lat' => 1.4600, 'lng' => 110.4900],
+        'SWK09' => ['lat' => 4.8600, 'lng' => 115.4000],
+        'SGR02' => ['lat' => 3.3400, 'lng' => 101.2500],
+        'SGR03' => ['lat' => 3.0400, 'lng' => 101.4500],
+        'TRG02' => ['lat' => 5.7400, 'lng' => 102.4900],
+        'TRG03' => ['lat' => 5.0700, 'lng' => 103.0200],
+        'TRG04' => ['lat' => 4.7600, 'lng' => 103.4200],
+        'NGS01' => ['lat' => 2.4700, 'lng' => 102.2300],
+        'NGS02' => ['lat' => 2.7400, 'lng' => 102.2500],
+        'WLY02' => ['lat' => 5.2800, 'lng' => 115.2400],
     ],
 ];

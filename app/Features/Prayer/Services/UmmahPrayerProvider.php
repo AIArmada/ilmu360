@@ -15,15 +15,6 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Response;
 use Throwable;
 
-/**
- * Global prayer times via UmmahAPI (adhan engine, lat/lng-only).
- *
- * MY-secondary behind the JAKIM mirror and global primary. Ships both
- * daily and month-bulk endpoints; the month payload is the prefetch unit.
- * The API normalizes method echoes (`malaysia` → `JAKIM`), so the source
- * tag uses the REQUESTED method/madhab and stays stable for tests.
- * Live HTTP only: called from queued jobs and the preview endpoint.
- */
 final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
 {
     public function __construct(
@@ -57,9 +48,6 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
             return true;
         }
 
-        // The probe reuses the exact effective chain (explicit query
-        // methods are always null for shared monthly warming): stored
-        // `ummah:{method}/{madhab}` must match today's effective pair.
         $probe = new PrayerQuery(strtoupper(trim($countryCode)), '2000-01-01', 'UTC');
 
         return $source === "ummah:{$this->methodFor($probe)}/{$this->madhabFor($probe)}";
@@ -151,8 +139,6 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
                 continue;
             }
 
-            // Day rows are untrusted: only well-formed dates inside the
-            // queried month count toward coverage.
             if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $row['date'], $matches) !== 1
                 || (int) $matches[1] !== $year
                 || (int) $matches[2] !== $month
@@ -187,11 +173,6 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
         foreach (['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha', 'imsak'] as $key) {
             $iso = is_array($datetimes) ? ($datetimes[$key] ?? null) : null;
 
-            // Strict absolute syntax on the row's prayer day; relative or
-            // wrong-day text falls through to the wall-clock table below.
-            // A same-day absolute isha that precedes maghrib is the
-            // previous night's anchor: discard it so the clock table
-            // supplies tonight's isha (rolled past midnight when needed).
             $absolute = PrayerClock::parseAbsoluteDatetime($iso, $date, $query->timezone, $key === 'isha');
 
             if ($absolute instanceof CarbonImmutable
@@ -218,17 +199,10 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
             }
         }
 
-        // Overnight rows (e.g. polar summers) attach isha before maghrib;
-        // chronology alone decides it belongs to the next local day. The
-        // roll applies to clock-attached isha only — day-validated
-        // absolute stamps keep whatever date they carry.
         if ($ishaFromClock) {
             $times['isha'] = PrayerClock::rollOvernightIsha($times['isha'], $times['maghrib'], $query->timezone);
         }
 
-        // A rolled isha can land on the next evening (malformed clocks):
-        // reject the day exactly as the cache readers would, so live
-        // preview falls through instead of serving an uncacheable row.
         if (! PrayerClock::isRowOnPrayerDay($times, $date, $query->timezone)) {
             throw new ProviderUnavailable("Ummah day {$date} has anchors outside the prayer day.");
         }

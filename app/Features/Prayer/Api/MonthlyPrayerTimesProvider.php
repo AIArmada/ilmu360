@@ -6,11 +6,6 @@ namespace App\Features\Prayer\Api;
 
 use App\Shared\Exceptions\ProviderUnavailable;
 
-/**
- * Providers that can fetch a whole month in one call (bulk prefetch).
- *
- * Branch on `instanceof MonthlyPrayerTimesProvider`; there is no boolean flag.
- */
 interface MonthlyPrayerTimesProvider extends PrayerTimesProvider
 {
     /**

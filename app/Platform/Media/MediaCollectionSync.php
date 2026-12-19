@@ -33,8 +33,6 @@ interface MediaCollectionSync
     public function syncSingle(HasMedia $model, ?UploadedFile $file, string $collection): void;
 
     /**
-     * Replace a single-file collection and return the stored media item.
-     *
      * @param  array<string, mixed>  $customProperties
      */
     public function storeSingle(

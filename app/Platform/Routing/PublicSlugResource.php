@@ -6,10 +6,6 @@ namespace App\Platform\Routing;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Describes one public slug surface: the route parameter and name that expose
- * it, the model that owns the slug, and the optional admin search/label hints.
- */
 final readonly class PublicSlugResource
 {
     /**

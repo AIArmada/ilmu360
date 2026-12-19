@@ -6,9 +6,6 @@ namespace App\Features\References\Api;
 
 use Closure;
 
-/**
- * Public reference-search cache boundary.
- */
 interface ReferenceSearchCache
 {
     /**

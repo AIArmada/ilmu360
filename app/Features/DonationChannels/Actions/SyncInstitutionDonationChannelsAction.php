@@ -16,13 +16,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Reconcile the institution's donation channels with a submitted row set.
- *
- * The country policy is resolved from the owner's canonical primary address,
- * never from the caller, and the final channel set is validated atomically so
- * a country change cannot leave incompatible channels behind.
- */
 final readonly class SyncInstitutionDonationChannelsAction
 {
     public function __construct(
@@ -70,9 +63,6 @@ final readonly class SyncInstitutionDonationChannelsAction
             ->filter()
             ->values();
 
-        // Every submitted row must normalize: a partially filled row is a
-        // caller error, not an empty row, and dropping it silently would lose
-        // data the contributor believes was saved.
         if ($submittedRows->count() !== $rows->count()) {
             throw ValidationException::withMessages([
                 'data.donation_channels' => __('Every donation channel must be complete before submitting.'),
@@ -118,13 +108,6 @@ final readonly class SyncInstitutionDonationChannelsAction
     }
 
     /**
-     * Validate the owner's stored channels against the resolved profile.
-     *
-     * Retired catalog entries still count: a stored reference stays valid for
-     * the same country so an edit never forces a payout change, while a
-     * country change still fails because the new country's catalog does not
-     * hold the code.
-     *
      * @param  Collection<int, DonationChannel>  $existing
      */
     private function assertExistingChannelsAllowedForProfile(Collection $existing, DonationChannelCountryProfile $profile, string $message): void
@@ -145,12 +128,6 @@ final readonly class SyncInstitutionDonationChannelsAction
     }
 
     /**
-     * Validate submitted rows against the resolved profile.
-     *
-     * A row that still matches one of the owner's stored payout identities may
-     * keep a retired catalog reference; every other row must select an active
-     * bank of the resolved country.
-     *
      * @param  iterable<array<string, mixed>>  $rows
      * @param  Collection<int, DonationChannel>  $existing
      */

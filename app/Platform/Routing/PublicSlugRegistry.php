@@ -7,10 +7,6 @@ namespace App\Platform\Routing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-/**
- * Canonical registry of public slug surfaces. Each owning feature registers its
- * own resource, so Platform never imports a feature-owned model.
- */
 final class PublicSlugRegistry
 {
     /** @var list<PublicSlugResource> */
@@ -74,10 +70,6 @@ final class PublicSlugRegistry
         return $this->byModelClass[$model::class] ?? null;
     }
 
-    /**
-     * Resolve either the route parameter, the model class, or a registered morph
-     * alias to its public slug resource.
-     */
     public function resourceForType(string $type): ?PublicSlugResource
     {
         $type = ltrim(trim($type), '\\');

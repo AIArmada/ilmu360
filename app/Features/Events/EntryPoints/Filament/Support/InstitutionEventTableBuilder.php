@@ -21,12 +21,6 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
-/**
- * Event-owned Filament table composition.
- *
- * Institutions passes only scalar scope and presentation state; Eloquent
- * builders and event models never cross the feature API.
- */
 final readonly class InstitutionEventTableBuilder implements InstitutionEventTable
 {
     public function configure(
@@ -240,8 +234,6 @@ final readonly class InstitutionEventTableBuilder implements InstitutionEventTab
     }
 
     /**
-     * Apply dashboard event sort when Filament column sort is not active.
-     *
      * @param  Builder<Event>  $query
      * @return Builder<Event>|string|null
      */

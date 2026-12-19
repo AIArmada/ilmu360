@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Shared\Auditing;
 
-/**
- * Capability boundary for models that persist explicit custom audit events.
- */
 interface RecordsCustomAuditEvents
 {
     /**

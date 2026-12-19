@@ -10,9 +10,6 @@ use Illuminate\Http\UploadedFile;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 
-/**
- * Synchronize venue media collections from admin payloads.
- */
 final readonly class SyncVenueMediaAction
 {
     public function __construct(

@@ -6,7 +6,6 @@ namespace App\Features\Community\Actions;
 
 use LogicException;
 
-/** Reject modifications to published, privacy-thresholded community releases. */
 final readonly class AssertCommunityReleaseImmutabilityAction
 {
     public function updating(): never

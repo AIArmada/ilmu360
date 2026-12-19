@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Registration\Api\Data;
 
-/** Stable Registration-owned check-in snapshot for account and reward readers. */
 final readonly class CheckInSnapshot
 {
     /** @param array<string, mixed> $metadata */

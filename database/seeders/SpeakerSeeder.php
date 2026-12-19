@@ -23,18 +23,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Seeds the production speakers (and their names, titles, addresses, social
- * profiles, search terms, and avatar media metadata) from
- * data embedded in this file. No connection to the production database is
- * required.
- *
- * Avatar media rows are imported as metadata only; the files themselves stay
- * on the production S3 bucket, so set the S3 credentials in `.env` for the
- * images to resolve.
- *
- * Usage: php artisan db:seed --class=SpeakerSeeder
- */
 class SpeakerSeeder extends Seeder
 {
     private const array TITLE_ALIASES = [
@@ -4908,10 +4896,6 @@ class SpeakerSeeder extends Seeder
         }
     }
 
-    /**
-     * Finds the person's `primary`-type address even when its pivot lost the
-     * `is_primary` flag, so reruns repair the link instead of duplicating it.
-     */
     private function existingPrimaryTypeAddress(Person $person): ?Address
     {
         $addressId = DB::table(AddressingTableResolver::resolve('addressables'))
@@ -5099,9 +5083,6 @@ class SpeakerSeeder extends Seeder
     }
 
     /**
-     * Import the avatar media row as metadata only; the file itself stays on
-     * the production S3 bucket.
-     *
      * @param  array<string, mixed>  $speaker
      */
     private function importAvatar(array $speaker, Person $person): void

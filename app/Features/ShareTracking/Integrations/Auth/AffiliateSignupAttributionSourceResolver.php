@@ -126,8 +126,6 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
             return null;
         }
 
-        // The private browser cookie identifies a source across account owner scopes.
-        // Re-enter its verified owner before the package applies its normal lookup policy.
         $candidate = OwnerContext::withOwner(null, static fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findGlobalActiveCookie($cookie));
 
         if (! $candidate instanceof AffiliateAttribution) {

@@ -25,7 +25,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/** Reads referral fulfilment facts from the package lifecycle and its source transition. */
 final readonly class ReferralRewardSourceFactReader implements RewardSourceFactReader
 {
     public function __construct(private ActivityRewardSourceFactReader $activityReader) {}

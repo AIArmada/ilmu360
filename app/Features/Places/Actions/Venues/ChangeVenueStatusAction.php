@@ -10,9 +10,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Apply an explicit venue lifecycle transition.
- */
 final readonly class ChangeVenueStatusAction
 {
     public function handle(string $venueId, string $status): void

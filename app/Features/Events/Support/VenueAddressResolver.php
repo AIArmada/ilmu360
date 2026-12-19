@@ -10,12 +10,6 @@ use App\Features\Places\Api\PlaceCatalog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
-/**
- * Request-scoped, owner-isolated scalar venue projections.
- *
- * Places owns venue lookups and returns immutable names/address IDs.
- * Events resolves package Address records only inside its rendering boundary.
- */
 final class VenueAddressResolver
 {
     /** @var array<string, array<string, Address|null>> */

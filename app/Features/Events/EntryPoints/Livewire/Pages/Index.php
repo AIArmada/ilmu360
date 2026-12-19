@@ -56,12 +56,6 @@ class Index extends Component
 {
     use WithPagination;
 
-    /**
-     * Area roles with fixed filter selects. Form state always carries these
-     * keys (null-filled) so nested bindings resolve; search criteria stay
-     * sparse. The district/subdivision cascade slots resolve per country and
-     * are merged in by {@see areaAssignmentRoles()}.
-     */
     private const array FIXED_AREA_ASSIGNMENT_ROLES = [
         'administrative_division',
         'postal_locality',
@@ -151,12 +145,6 @@ class Index extends Component
     #[Url]
     public ?string $person_in_charge_search = null;
 
-    /**
-     * Free-text person name match across speakers and every key-person role.
-     *
-     * Still honoured when present in a saved search or a shared URL; the
-     * sidebar now filters speakers through the `person_ids` multi-select.
-     */
     #[Url]
     public ?string $person_name_search = null;
 
@@ -214,14 +202,6 @@ class Index extends Component
     #[Url]
     public ?string $starts_before = null;
 
-    /**
-     * Single-select date shortcut (Semua | Hari ini | Esok | … | Tentukan tarikh).
-     *
-     * Form-only state (kept out of the URL on purpose): the canonical date range
-     * travels as `starts_after`/`starts_before`, so saved searches and shared URLs
-     * keep working. A named shortcut is resolved into `starts_after`/`starts_before`
-     * by {@see normalizedUrlState()}; `custom` defers to the two date pickers.
-     */
     public ?string $date_shortcut = null;
 
     #[Url]
@@ -278,12 +258,6 @@ class Index extends Component
 
     public bool $filtersPanelOpen = false;
 
-    /**
-     * Landing preference for the filter panel. Links that already carry a
-     * complete, ready-to-read result set (for example an institution's past
-     * events) pass `filters_panel=closed` so results appear immediately;
-     * active filters stay visible as chips and the panel can still be opened.
-     */
     #[Url]
     public ?string $filters_panel = null;
 
@@ -323,16 +297,6 @@ class Index extends Component
             || ($this->filters_panel !== 'closed' && $this->hasActiveFilters());
     }
 
-    /**
-     * Scope address filters to the visitor's country when the visitor has not
-     * chosen one.
-     *
-     * The country carries no implicit meaning on its own — it only widens the
-     * address cascade. The state, cascade-slot, division and locality fields
-     * follow the resolved country's provider profile and are revealed by
-     * their `visible()` guards. Countries without a provider simply leave
-     * those levels empty.
-     */
     private function applyDefaultCountryScope(): void
     {
         if (filled($this->country_id)) {
@@ -342,22 +306,11 @@ class Index extends Component
         $this->country_id = app(VisitorCountryResolving::class)->resolve();
     }
 
-    /**
-     * The country the page falls back to when the visitor has not filtered.
-     *
-     * Used to keep the automatic scope out of the active-filter count so the
-     * page does not look pre-filtered.
-     */
     public function defaultCountryId(): ?string
     {
         return app(VisitorCountryResolving::class)->resolve();
     }
 
-    /**
-     * Count of active filters for the /majlis results page. Every narrowing
-     * selection counts; the automatic visitor-country scope does not. The
-     * homepage component overrides this to also exclude its defaults.
-     */
     public function activeFilterCount(): int
     {
         $areaAssignments = $this->area_assignments;
@@ -523,8 +476,6 @@ class Index extends Component
         } elseif ($key === 'state_id') {
             $this->filterData['area_assignments'] = $this->withAreaAssignmentDefaults([]);
         } elseif ($key === 'area_assignments.administrative_division') {
-            // A slot colliding with the fixed division field defers to it
-            // (see areaSlotSelects) and is never cleared here.
             if ($slot0 !== null && $slot0 !== 'administrative_division') {
                 $this->filterData['area_assignments'][$slot0] = null;
             }
@@ -560,9 +511,6 @@ class Index extends Component
 
         $normalized = EventListingFilterState::fromControls($this->filterData);
 
-        // A location change re-scopes the institution options. The selected
-        // institution survives when it is still inside the new scope and is
-        // reset only when it falls outside of it.
         if ($this->isLocationFilterKey($key) && ! $this->institutionWithinScope(
             $normalized['institution_id'] ?? null,
             $normalized['country_id'],
@@ -621,8 +569,6 @@ class Index extends Component
         $this->fillPublicPropertiesFromFilters($defaults);
         $this->filterData = $defaults;
 
-        // Restore the visitor's country so "clear" returns to how the page
-        // loaded rather than silently widening the search to every country.
         $this->applyDefaultCountryScope();
 
         $normalized = $this->normalizedUrlState();
@@ -870,9 +816,6 @@ class Index extends Component
     }
 
     /**
-     * Area roles with filter selects: the fixed division/locality roles plus
-     * the country's resolved cascade-slot roles.
-     *
      * @return list<string>
      */
     private function areaAssignmentRoles(): array
@@ -884,10 +827,6 @@ class Index extends Component
     }
 
     /**
-     * Cascade-slot roles for the selected country. The slots show the two
-     * deepest area levels of the country's provider profile; a null slot
-     * renders no field.
-     *
      * @return array{?string, ?string}
      */
     private function slotRoles(): array
@@ -1118,9 +1057,6 @@ class Index extends Component
     }
 
     /**
-     * Whether the selected institution falls inside the selected location
-     * scope, using the same constraints as the institution options.
-     *
      * @param  array<string, string>  $areaAssignments
      */
     private function institutionWithinScope(
@@ -1233,9 +1169,6 @@ class Index extends Component
             return true;
         });
 
-        // The /majlis keyword search is event-focused: it matches event titles
-        // only. Institution, person, and reference discovery live on their
-        // dedicated pages (/institusi, /penceramah, /rujukan).
         $searchFilters['search_include_institutions'] = false;
         $searchFilters['search_include_persons'] = false;
         $searchFilters['search_include_references'] = false;

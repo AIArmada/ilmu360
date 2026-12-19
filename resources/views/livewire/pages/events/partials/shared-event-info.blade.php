@@ -1,4 +1,3 @@
-{{-- Shared parent-event info for the date and session pages. Expects $event, $detail, $languageLabels, $audienceLabels, $muslimOnly, $keyPeopleByRole, $organizer, $organizerHref, $galleryImages. --}}
 @php
     $occurrenceDescription = $occurrence?->metadata['description_localized'] ?? null;
     $occurrenceDescriptionText = null;
@@ -126,10 +125,6 @@
             <h2 id="shared-event-about-title" class="font-heading text-[1.75rem] leading-[1.15] tracking-[-0.01em] text-balance">{{ __('Tentang majlis') }}</h2>
         </div>
 
-        {{-- Prose sits on the page, not in a card: a bordered box around one
-             short paragraph reads as an empty container, not as composition.
-             Short copy is set as a lead line; only a paragraph long enough to
-             wrap gets the drop cap. --}}
         <div>
             @if($sharedSummary !== '')
                 <p class="max-w-[50ch] font-heading text-[1.625rem] leading-[1.45] tracking-[-0.015em] text-balance text-[#14342e]">{{ $sharedSummary }}</p>
@@ -169,8 +164,6 @@
                 @endforeach
             </ul>
 
-            {{-- Child-friendliness is the room's atmosphere, not a gate on
-                 who may attend, so it sits apart from the attendance pills. --}}
             @if($sharedChildFriendly)
                 <div class="mt-4 flex items-start gap-3 rounded-2xl border border-[#ecd9a9]/70 bg-[#fcf7ea] px-4 py-3">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#f2c867]/25 text-[#a3730f]">
@@ -309,8 +302,6 @@
             </div>
         </div>
 
-        {{-- A lone image gets the full measure at 16:9; two or more fall into a
-             steady 4:3 grid. Nothing here assumes a particular count. --}}
         <div class="grid gap-3 {{ $galleryCount === 1 ? 'grid-cols-1' : 'grid-cols-2' }}">
             @foreach($galleryImages as $galleryImage)
                 <a

@@ -32,10 +32,6 @@ class SubmitForModeration extends Transition implements HasColor, HasIcon, HasLa
 
         $event = $this->event;
 
-        // External effects only run once the surrounding transaction commits,
-        // so a rolled-back submission never notifies or logs. Each effect is
-        // contained individually so the committed Pending state is returned
-        // accurately even when a notification channel fails.
         DB::afterCommit(function () use ($event): void {
             try {
                 app(EventNotificationService::class)->notifySubmissionReceived($event);
@@ -46,7 +42,6 @@ class SubmitForModeration extends Transition implements HasColor, HasIcon, HasLa
                 ]);
             }
 
-            // Notify moderators
             try {
                 $moderators = User::query()->whereHas('globalRoles', fn ($query) => $query->whereIn('name', ['moderator', 'admin', 'super_admin']))->get();
                 if ($moderators->isNotEmpty()) {

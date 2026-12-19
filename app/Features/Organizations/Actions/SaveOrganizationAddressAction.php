@@ -21,12 +21,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Authorized write of the organization's canonical primary address.
- *
- * The package primary-address lifecycle handles persistence and attachment guards.
- * A null payload clears the stored address.
- */
 final readonly class SaveOrganizationAddressAction
 {
     public function __construct(private OrganizationProfileService $profiles) {}

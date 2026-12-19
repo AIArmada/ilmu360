@@ -7,8 +7,6 @@ namespace App\Features\Membership\Api;
 interface MembershipDirectory
 {
     /**
-     * Membership subject identifiers owned by the account.
-     *
      * @return list<string>
      */
     public function subjectIdsFor(
@@ -18,8 +16,6 @@ interface MembershipDirectory
     ): array;
 
     /**
-     * Membership rows for the account, optionally narrowed to one subject type.
-     *
      * @return list<MembershipRecord>
      */
     public function membershipsFor(
@@ -28,8 +24,6 @@ interface MembershipDirectory
     ): array;
 
     /**
-     * Current members of one subject.
-     *
      * @return list<MembershipRecord>
      */
     public function members(MemberSubjectType $subjectType, string $subjectId): array;
@@ -54,9 +48,6 @@ interface MembershipDirectory
     ): bool;
 
     /**
-     * Whether the account holds any membership of this subject type with one
-     * of the supplied roles, without naming a subject.
-     *
      * @param  list<string>  $roles
      */
     public function hasAnyMembershipRole(

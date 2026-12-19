@@ -12,13 +12,6 @@ use App\Features\Registration\Api\RegistrationLookup;
 use App\Models\User;
 use Illuminate\Support\Str;
 
-/**
- * Root account-scoped Events fact reader used by account and reward projections.
- *
- * Events will expose this boundary from its own feature once the authoring
- * slice is extracted. Until then this adapter replaces the removed User
- * reverse relations without adding a second write path.
- */
 final readonly class EloquentAccountEventFacts implements AccountEventFacts
 {
     public function __construct(

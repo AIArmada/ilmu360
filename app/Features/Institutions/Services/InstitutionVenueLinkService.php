@@ -16,9 +16,6 @@ use App\Features\Institutions\Models\Institution;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-/**
- * Implements the institution↔venue bridge boundary through named actions.
- */
 final readonly class InstitutionVenueLinkService implements InstitutionVenueLinks
 {
     public function __construct(

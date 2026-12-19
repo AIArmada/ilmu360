@@ -10,12 +10,6 @@ use App\Features\Events\Api\EventScheduleInput;
 use App\Features\Events\Models\Event;
 use Illuminate\Support\Carbon;
 
-/**
- * Resolve an event by identifier and apply a schedule input value.
- *
- * Keeps the contribution and admin transport adapters on one schedule
- * translation instead of duplicating the enum/date mapping.
- */
 final readonly class SyncEventScheduleFromInputAction
 {
     public function __construct(

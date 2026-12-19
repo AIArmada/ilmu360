@@ -11,12 +11,6 @@ use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Owns event-level event_locations rows behind Event::syncLocation and the
- * default-venue selection observer. Listing invalidation for every scope
- * (event, occurrence, session) is owned by EventLocationObserver so the
- * generation bump commits or rolls back with the location write itself.
- */
 final readonly class SyncEventLocationsAction implements EventLocations
 {
     public function __construct(private PackageWriter $writer) {}
@@ -72,8 +66,6 @@ final readonly class SyncEventLocationsAction implements EventLocations
             ->first();
 
         if ($venueId === null) {
-            // Only clear a stale venue-backed primary row. A null-venue row
-            // can still carry an institution/space selection and must survive.
             if (
                 $primaryLocation instanceof EventLocation
                 && $primaryLocation->getAttribute('venue_id') !== null

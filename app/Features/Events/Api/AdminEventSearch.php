@@ -13,8 +13,6 @@ namespace App\Features\Events\Api;
 interface AdminEventSearch
 {
     /**
-     * Comma-separated filter keys normalized before validation.
-     *
      * @var list<string>
      */
     public const array ARRAY_FILTER_KEYS = [

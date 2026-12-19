@@ -7,16 +7,6 @@ namespace App\Features\Prayer\Api;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/**
- * Parses provider clock strings into UTC anchors.
- *
- * Shared by the Jakim (V1), Ummah, and Aladhan providers so clock shape
- * and hour/minute ranges validate in exactly one place. Returns null for
- * anything unparseable; callers map that to their missing-field error.
- * Absolute timestamps (Jakim V2 epochs arrive as instants; Ummah ISO
- * text parses here) additionally validate against the row's prayer day
- * so a correct date echo can never smuggle in a wrong-day anchor.
- */
 final readonly class PrayerClock
 {
     public static function parseWallClock(mixed $clock, string $date, string $timezone): ?CarbonImmutable
@@ -82,12 +72,6 @@ final readonly class PrayerClock
             : null;
     }
 
-    /**
-     * True when the instant's LOCAL calendar date is the prayer day, so
-     * legitimate UTC crossover passes while wrong-day stamps fail. Isha
-     * alone may spill into the next local day's pre-dawn hours — a D+1
-     * evening stamp belongs to the following prayer day, not this row.
-     */
     public static function isOnPrayerDay(CarbonImmutable $instant, string $date, string $timezone, bool $allowNextDay = false): bool
     {
         try {
@@ -106,13 +90,6 @@ final readonly class PrayerClock
     }
 
     /**
-     * Row-level chronology: isha never precedes its own maghrib. An
-     * absolute stamp from the previous night (D00:30 against a D19:00
-     * maghrib) passes same-day validation but belongs to the previous
-     * prayer day. Clock-derived rows roll overnight isha before caching,
-     * so a preceding isha is always corrupt. Missing anchors pass —
-     * per-anchor presence validates separately.
-     *
      * @param  array<string, CarbonImmutable>  $timesUtc
      */
     public static function isIshaAfterMaghrib(array $timesUtc): bool
@@ -128,11 +105,6 @@ final readonly class PrayerClock
     }
 
     /**
-     * Final row gate mirroring the cache readers: every anchor on the
-     * prayer day (isha alone may spill pre-dawn into D+1) and isha never
-     * preceding its own maghrib. Providers apply this after rollover so
-     * live preview can never serve a row cache-only submission rejects.
-     *
      * @param  array<string, CarbonImmutable>  $timesUtc
      */
     public static function isRowOnPrayerDay(array $timesUtc, string $date, string $timezone): bool

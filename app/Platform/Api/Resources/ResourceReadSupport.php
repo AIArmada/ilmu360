@@ -9,12 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 
-/**
- * Read helpers shared by the admin and member resource services.
- *
- * Surface-specific authorization, metadata composition and manifest shapes stay
- * in the owning service; only the reader mechanics live here.
- */
 final class ResourceReadSupport
 {
     /**

@@ -865,8 +865,6 @@ class ContributionController extends FrontendController
     }
 
     /**
-     * Shared donation channel field rules for institution submissions.
-     *
      * @return array<string, mixed>
      */
     private function donationChannelValidationRules(): array
@@ -893,11 +891,6 @@ class ContributionController extends FrontendController
     }
 
     /**
-     * Require per-method donation identity fields that the base
-     * `sometimes`/`nullable` rules cannot express per item: a submitted
-     * channel must carry enough identity to sync. Mirrors
-     * SyncInstitutionDonationChannelsAction::normalizeRow().
-     *
      * @param  array<string, mixed>  $payload
      */
     private function addDonationChannelIdentityRules(Validator $validator, array $payload): void

@@ -38,8 +38,6 @@ interface MembershipPermissionEvaluator
     ): bool;
 
     /**
-     * Account identifiers holding a permission on the subject.
-     *
      * @return list<string>
      */
     public function memberAccountIdsWithPermission(

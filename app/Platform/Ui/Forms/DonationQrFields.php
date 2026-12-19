@@ -10,9 +10,6 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 class DonationQrFields
 {
     /**
-     * Project submitted donation rows onto the canonical persisted shape so
-     * unchanged channel lists compare equal against the stored state.
-     *
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
@@ -22,13 +19,6 @@ class DonationQrFields
     }
 
     /**
-     * Collect donation QR uploads from submitted form state. The field uses
-     * `storeFiles(false)`, so submitted values are temporary upload objects
-     * — only those are accepted, and string paths are never trusted. Filament
-     * stores single uploads under a generated file key
-     * (`['<fileKey>' => TemporaryUploadedFile]`), so the first entry wins
-     * regardless of numeric or string keys.
-     *
      * @return array<int|string, TemporaryUploadedFile>
      */
     public static function collectDonationQrUploads(mixed $donationRows): array
@@ -37,9 +27,6 @@ class DonationQrFields
     }
 
     /**
-     * Strip QR upload values from dehydrated state so comparisons and stored
-     * payloads only see channel data — files travel separately.
-     *
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
      */

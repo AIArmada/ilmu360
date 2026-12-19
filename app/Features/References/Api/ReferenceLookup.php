@@ -7,7 +7,6 @@ namespace App\Features\References\Api;
 use App\Features\Reports\Api\ReportSubject;
 use App\Shared\Directory\FollowableSubject;
 
-/** Immutable reference identity and directory lookup boundary. */
 interface ReferenceLookup
 {
     /**
@@ -15,9 +14,6 @@ interface ReferenceLookup
      */
     public function findFollowableSubject(string $identifier): ?FollowableSubject;
 
-    /**
-     * Resolve a reference only when it is eligible for a directory card.
-     */
     public function findDirectoryFollowableSubject(string $identifier): ?FollowableSubject;
 
     public function referenceMorphType(): string;
@@ -25,8 +21,6 @@ interface ReferenceLookup
     public function exists(string $referenceId): bool;
 
     /**
-     * Immutable reference identity for share URL construction.
-     *
      * @return array{id: string, slug: string, title: string}|null
      */
     public function shareIdentityByIdentifier(string $identifier): ?array;
@@ -49,8 +43,6 @@ interface ReferenceLookup
     public function activeTitles(): array;
 
     /**
-     * Active references a contributor may target for updates or reports.
-     *
      * @return list<array{id: string, slug: string, title: string, subtitle: ?string}>
      */
     public function searchPublicContributionTargets(string $search = '', int $limit = 12): array;

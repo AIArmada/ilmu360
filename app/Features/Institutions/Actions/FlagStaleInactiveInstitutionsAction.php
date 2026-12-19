@@ -8,9 +8,6 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use Carbon\CarbonImmutable;
 
-/**
- * Flag long-inactive institutions for manual review.
- */
 final readonly class FlagStaleInactiveInstitutionsAction
 {
     /**

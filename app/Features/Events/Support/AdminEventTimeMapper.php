@@ -37,9 +37,6 @@ class AdminEventTimeMapper
 
         $data['prayer_time'] = self::resolvePrayerTimeForFill($data)->value;
 
-        // Offsets can roll the start past midnight; the form must show the
-        // original prayer day (whose times were resolved), not the rolled
-        // start day, so later edits re-resolve the same anchor.
         $prayerDate = self::normalizePrayerDateString($data['prayer_date'] ?? null);
 
         if ($prayerDate !== null && $data['prayer_time'] !== EventPrayerTime::LainWaktu->value) {
@@ -96,7 +93,6 @@ class AdminEventTimeMapper
         $data['starts_at'] = $startsAt;
         $data['ends_at'] = $endsAt;
         $data['timing_mode'] = $prayerTime->isCustomTime() ? TimingMode::Absolute->value : TimingMode::PrayerRelative->value;
-        // Tarawih is label-only: a null anchor like frontend storage.
         $data['prayer_reference'] = $prayerTime === EventPrayerTime::SelepasTarawih
             ? null
             : $prayerTime->toPrayerReference()?->value;
@@ -137,7 +133,6 @@ class AdminEventTimeMapper
             return EventPrayerTime::LainWaktu;
         }
 
-        // Only Tarawih stores a null anchor (label-only).
         if (! $reference) {
             return EventPrayerTime::SelepasTarawih;
         }
@@ -162,7 +157,6 @@ class AdminEventTimeMapper
             try {
                 return Carbon::parse($resolvedInstant, 'UTC')->utc();
             } catch (Throwable) {
-                // Fall through to the clock path below.
             }
         }
 
@@ -170,12 +164,8 @@ class AdminEventTimeMapper
 
         try {
             $time = self::parseClockTime($timeString);
-            // Provider offsets can roll past midnight; the resolved local
-            // date travels with the clock.
             $day = $resolvedDate !== null ? self::parseResolvedDate($resolvedDate, $eventDate->getTimezone()) : $eventDate;
         } catch (ValidationException) {
-            // A corrupt provider clock degrades to the label's
-            // hardcoded estimate; our data must never break persistence.
             $time = self::parseClockTime(self::defaultPrayerTimes()[$prayerTime->value] ?? HardcodedPrayerFallback::DEFAULT_CLOCK);
             $day = $eventDate;
         }

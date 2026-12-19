@@ -1,4 +1,3 @@
-{{-- Shared capacity meters for the event, date and session pages. Expects $capacityEntries. --}}
 @if($capacityEntries->isNotEmpty())
     <div class="mt-5 border-t border-slate-100 pt-5">
         <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('Kapasiti') }}</p>

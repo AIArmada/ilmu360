@@ -12,12 +12,6 @@ use Illuminate\Support\Str;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use UnitEnum;
 
-/**
- * Generic Filament/Eloquent introspection shared by every resource definition.
- *
- * Nothing here selects a concrete owner model or resource: callers pass the
- * Filament resource class they own.
- */
 final class ResourceIntrospection
 {
     private const array COMMUNICATIONS_PRIVATE_ATTRIBUTES = [
@@ -197,9 +191,6 @@ final class ResourceIntrospection
     }
 
     /**
-     * Recursively strip the `responsive_images` key from any nested array in the serialized payload.
-     * This prevents base64 SVG placeholders and large responsive-image URL lists from bloating MCP responses.
-     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */

@@ -9,9 +9,6 @@ use App\Features\Persons\Models\Person;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Reorder curated featured people with the existing admin-only guard.
- */
 final readonly class ReorderFeaturedPersonsAction
 {
     public function __construct(private PackageReorder $packageReorder) {}

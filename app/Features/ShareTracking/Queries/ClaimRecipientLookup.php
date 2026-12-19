@@ -11,13 +11,6 @@ use App\Models\User;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Root adapter over the affiliate share-tracking service for guest claims.
- *
- * The feature passes a scalar claimant id, so this adapter loads the account
- * and keeps the service's owner-context, uniqueness and eligibility rules
- * authoritative.
- */
 final readonly class ClaimRecipientLookup implements ClaimRecipients
 {
     public function __construct(

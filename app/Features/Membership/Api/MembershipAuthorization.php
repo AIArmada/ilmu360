@@ -25,8 +25,6 @@ interface MembershipAuthorization
     ): bool;
 
     /**
-     * Account identifiers holding a permission on the subject.
-     *
      * @return list<string>
      */
     public function membersWithPermission(

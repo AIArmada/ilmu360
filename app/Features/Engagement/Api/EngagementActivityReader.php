@@ -6,9 +6,6 @@ namespace App\Features\Engagement\Api;
 
 use Carbon\CarbonImmutable;
 
-/**
- * Immutable engagement activity facts used by rewards and notifications.
- */
 interface EngagementActivityReader
 {
     public function bookmarkActivity(string $bookmarkId): ?EngagementActivity;

@@ -6,7 +6,6 @@ namespace App\Features\References\Support;
 
 use BackedEnum;
 
-/** Strict scalar decoding shared by reference reads and pre-save normalization. */
 final readonly class ReferenceInputValues
 {
     /** @param array<string, mixed> $attributes */

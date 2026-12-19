@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
-/** Atomic advanced event shell, first occurrence, associations and media. */
 interface AdvancedEventCreator
 {
     /** @param array<string, mixed> $form */

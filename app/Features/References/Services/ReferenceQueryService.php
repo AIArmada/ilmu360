@@ -10,9 +10,6 @@ use App\Features\References\Support\ReferenceFamily;
 use App\Shared\Discovery\PublicSearchIdsSql;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Implements the reference query boundary over the current Eloquent models.
- */
 final readonly class ReferenceQueryService implements ReferenceQueries
 {
     public function __construct(private ReferenceSearchService $search) {}

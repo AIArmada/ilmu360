@@ -68,8 +68,6 @@ interface EventAuthoring
     public function eventPersonIds(string $eventId): array;
 
     /**
-     * Event facts required to re-resolve a prayer anchor.
-     *
      * @return array{
      *     timezone: string,
      *     venue_id: string|null,
@@ -85,28 +83,19 @@ interface EventAuthoring
     public function saveAdminEvent(array $data, ?string $eventId = null): AdminEventSaveResult;
 
     /**
-     * Create an event shell using the configured Event model and return its ID.
-     *
      * @param  EventShellAttributes  $attributes
      */
     public function createEventShell(array $attributes): string;
 
-    /**
-     * Create the initial event-level admission policy.
-     */
     public function createInitialAccessPolicy(string $eventId, bool $registrationRequired): void;
 
     /**
-     * Apply the event and occurrence mutations included in a published change announcement.
-     *
      * @param  array<string, mixed>  $changes
      * @return list<string> Changed fields.
      */
     public function applyChangeAnnouncementMutations(string $eventId, string $type, array $changes): array;
 
     /**
-     * Persist a published change announcement through the package EventUpdate model.
-     *
      * @param  EventChangeAnnouncementAttributes  $attributes
      */
     public function createChangeAnnouncement(array $attributes): string;
@@ -175,15 +164,9 @@ interface EventAuthoring
      */
     public function syncEventClassifications(string $scopeAlias, string $scopeId, array $state): int;
 
-    /**
-     * Resolve or create an active package taxonomy term for the contribution
-     * create-option flow.
-     */
     public function ensureTaxonomyTerm(string $eventTaxonomyCode, string $name): string;
 
     /**
-     * Replace the event-level reference selection.
-     *
      * @param  list<string>  $referenceIds
      */
     public function syncEventReferences(string $eventId, array $referenceIds): void;

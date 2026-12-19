@@ -191,8 +191,6 @@ new class extends Component
         </p>
     </div>
 
-    {{-- Old results stay visible and dimmed while the new snapshot
-        resolves; only the latest snapshot morphs thanks to the guard. --}}
     <div
         class="transition-opacity"
         wire:loading.class="opacity-60"

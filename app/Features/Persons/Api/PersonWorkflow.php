@@ -13,45 +13,31 @@ namespace App\Features\Persons\Api;
 interface PersonWorkflow
 {
     /**
-     * Create a pending person submitted by an account.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createFromContribution(array $payload, string $proposerId): string;
 
     /**
-     * Create a person from a quick-add form; the actor is optional for
-     * unowned author records.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createFromForm(array $payload, ?string $actorId = null, bool $assignOwner = true): string;
 
     /**
-     * Create an unowned reference-author person without inventing identity
-     * fields.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createAuthor(array $payload): string;
 
     /**
-     * Create an approved person directly in the verified state.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createVerifiedFromContribution(array $payload): string;
 
     /**
-     * Create or update a person from the admin form.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function saveFromAdmin(array $payload, string $actorId, ?string $personId = null, bool $assignOwner = true): string;
 
     /**
-     * Apply an approved contribution update.
-     *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed> Changed attributes.
      */
@@ -142,8 +128,6 @@ interface PersonWorkflow
     public function reindexSearch(int $chunkSize = 100): int;
 
     /**
-     * Delete people through the owning feature; returns the deleted count.
-     *
      * @param  list<string>  $personIds
      */
     public function delete(array $personIds): int;

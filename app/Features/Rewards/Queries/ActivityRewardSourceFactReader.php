@@ -29,13 +29,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Spatie\ModelStates\State;
 use Throwable;
 
-/**
- * Reads actor-only facts from their authoritative source records.
- *
- * This adapter deliberately does not consult share receipts or affiliate
- * conversions. Those records determine attribution and are read only by the
- * share-outcome adapter.
- */
 final class ActivityRewardSourceFactReader implements RewardSourceFactReader
 {
     /**

@@ -11,8 +11,6 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 trait HasLanguages
 {
     /**
-     * Get all of the languages for the model.
-     *
      * @return MorphToMany<Language, $this>
      */
     public function languages(): MorphToMany
@@ -21,8 +19,6 @@ trait HasLanguages
     }
 
     /**
-     * Sync the languages for the model.
-     *
      * @param  array<int, string>|string  $languages
      */
     public function syncLanguages(array|string $languages): void

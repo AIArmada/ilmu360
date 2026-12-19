@@ -38,15 +38,11 @@ interface EventScheduleReads
     ): array;
 
     /**
-     * Featured public occurrences for the homepage.
-     *
      * @return array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}
      */
     public function homepageFeaturedOccurrences(int $limit = 9): array;
 
     /**
-     * Upcoming public occurrences for events followed by the supplied ids.
-     *
      * @param  list<string>  $personIds
      * @param  list<string>  $institutionIds
      * @param  list<string>  $referenceIds
@@ -77,17 +73,11 @@ interface EventScheduleReads
     ): EventScheduleFactSet;
 
     /**
-     * Schedule facts for page-owned event ids. Discovery uses only ids from
-     * its input models; Events owns the query and eligibility policy.
-     *
      * @param  list<string>  $eventIds
      */
     public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet;
 
     /**
-     * Event ids matched by the homepage follow predicates, used to order the
-     * non-featured homepage selection.
-     *
      * @param  list<string>  $personIds
      * @param  list<string>  $institutionIds
      * @param  list<string>  $referenceIds
@@ -100,8 +90,6 @@ interface EventScheduleReads
     ): array;
 
     /**
-     * Immutable event identity for share URL construction.
-     *
      * @return array{id: string, slug: string, title: string}|null
      */
     public function shareIdentityBySlug(string $slug): ?array;
@@ -117,8 +105,6 @@ interface EventScheduleReads
     public function recentInstitutionEventCards(string $institutionId, int $limit): array;
 
     /**
-     * Pending institution events matching dashboard filters.
-     *
      * @return list<InstitutionDashboardEventCard>
      */
     public function pendingInstitutionEventCards(
@@ -239,32 +225,24 @@ interface EventScheduleReads
     public function institutionSpeakerCount(string $institutionId): int;
 
     /**
-     * Institution event counts by category, keyed by institution id.
-     *
      * @param  list<string>  $institutionIds
      * @return array<string, array{total: int, public: int, upcoming: int, draft: int, pending: int}>
      */
     public function institutionEventStats(array $institutionIds): array;
 
     /**
-     * Public event counts for reference directory families.
-     *
      * @param  array<string, list<string>>  $referenceFamilies  Family reference ids keyed by directory root id.
      * @return array<string, int>
      */
     public function publicEventCountsForReferenceFamilies(array $referenceFamilies): array;
 
     /**
-     * Next upcoming event identity and upcoming-occurrence count per reference family.
-     *
      * @param  array<string, list<string>>  $referenceFamilies  Family reference ids keyed by directory root id.
      * @return array<string, array{next_event_id: ?string, next_event_slug: ?string, next_event_title: ?string, next_event_starts_at: ?string, upcoming_events_count: int}>
      */
     public function referenceDirectoryFacts(array $referenceFamilies): array;
 
     /**
-     * Upcoming event counts and next speaker event per person id.
-     *
      * @param  list<string>  $personIds
      * @return array<string, array{
      *     events_count: int,
@@ -278,8 +256,6 @@ interface EventScheduleReads
     public function upcomingSpeakerPredicate(): EventDirectorySqlColumn;
 
     /**
-     * Active public event counts keyed by default venue id.
-     *
      * @param  list<string>  $venueIds
      * @return array<string, int>
      */

@@ -30,11 +30,6 @@ return [
 
         'enabled' => env('LOCATION_GEOIP_ENABLED', true),
 
-        /*
-         * Request header carrying an ISO-3166-1 alpha-2 country code.
-         * Cloudflare also sends CF-IPCity / CF-IPContinent / CF-IPLatitude /
-         * CF-IPLongitude when IP Geolocation is enabled for the zone.
-         */
         'header' => env('LOCATION_GEOIP_HEADER', 'CF-IPCountry'),
 
         /*
@@ -45,10 +40,6 @@ return [
 
     ],
 
-    /*
-     * Fallback used when no visitor signal is available (local development,
-     * header disabled, unknown country). Resolved against the countries table.
-     */
     'default_country_code' => env('LOCATION_DEFAULT_COUNTRY_CODE', env('CONTACTING_DEFAULT_COUNTRY_CODE', 'MY')),
 
 ];

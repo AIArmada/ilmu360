@@ -15,11 +15,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Events report-subject provider implementation.
- *
- * Reports composes this implementation with Directory's provider. The
- * resolver returns immutable report values and keeps Event queries internal.
- *
  * @internal
  */
 final readonly class EventReportSubjectResolver implements EventReportSubjectProvider

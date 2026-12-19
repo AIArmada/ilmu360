@@ -36,10 +36,6 @@ use Filament\Facades\Filament;
 use Filament\Tables\Table;
 use Illuminate\Support\ServiceProvider;
 
-/**
- * Binds the platform admin registry before feature providers register, so
- * features can contribute Filament resources ahead of panel construction.
- */
 class AdminRegistryServiceProvider extends ServiceProvider
 {
     public function register(): void
@@ -95,7 +91,6 @@ class AdminRegistryServiceProvider extends ServiceProvider
         $registry = $this->app->make(ResourceDefinitionRegistry::class);
         $context = $this->app->make(ResourceDefinitionContext::class);
 
-        // Platform/package-owned definitions that are not feature resources.
         $this->registerDefinition($registry, $this->app->make(AuditResourceDefinition::class));
         $this->registerDefinition($registry, $this->app->make(AddressAreaResourceDefinition::class));
 
@@ -105,9 +100,6 @@ class AdminRegistryServiceProvider extends ServiceProvider
             static fn (string $resource): bool => ! is_subclass_of($resource, ExcludedFromAdminApi::class),
         ));
 
-        // Feature providers have already registered their owner adapters; this
-        // discovery list is the single public ordering and the only source of
-        // generic package definitions. No static resource list is maintained.
         $registry->orderBy($resources);
 
         foreach ($resources as $resourceClass) {

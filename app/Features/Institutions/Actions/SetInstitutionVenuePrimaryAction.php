@@ -9,12 +9,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Promote one institution↔venue link to primary for its role.
- *
- * The previous primary for the same role is demoted in the same transaction
- * under the owning institution's row lock.
- */
 final readonly class SetInstitutionVenuePrimaryAction
 {
     public function __construct(private DemoteInstitutionVenuePrimaryAction $demotePrimary) {}

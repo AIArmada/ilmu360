@@ -16,9 +16,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Create or update a venue through the owning Directory feature.
- */
 final readonly class SaveVenueAction
 {
     use AsAction;
@@ -92,8 +89,6 @@ final readonly class SaveVenueAction
                 $this->syncVenueMedia->handle($venue, $data);
             }
 
-            // Slug was calculated before the address was linked; re-sync now that
-            // the address exists.
             if ($creating) {
                 $venue = $venue->fresh(['addresses']) ?? $venue;
                 $venue->setAttribute('slug', $this->generateVenueSlugAction->forVenue($venue));

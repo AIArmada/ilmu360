@@ -11,12 +11,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Delete a bank catalog entry that no donation channel references.
- *
- * Referenced entries cannot be deleted: existing channels would lose the
- * catalog row behind their stored code, so retirement is the supported path.
- */
 final readonly class DeleteDonationBankAction
 {
     public function __construct(private DonationBankReferences $references) {}

@@ -10,10 +10,6 @@ use App\Platform\Directory\EntityRelationSync;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Synchronize all person-owned and person-related relations from a
- * contribution or admin payload.
- */
 final readonly class SyncPersonRelationsAction
 {
     public function __construct(

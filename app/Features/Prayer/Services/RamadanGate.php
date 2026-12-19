@@ -23,10 +23,6 @@ use Carbon\CarbonInterface;
  */
 final class RamadanGate implements RamadanGateContract
 {
-    /**
-     * Days from an announced window inside which official data governs.
-     * Ramadan seasons sit ~354 days apart, so 150 days cannot straddle two.
-     */
     private const int ANNOUNCED_SEASON_RADIUS_DAYS = 150;
 
     public function isRamadan(CarbonInterface|string $date, ?string $timezone = null, ?string $countryCode = null): bool
@@ -49,9 +45,6 @@ final class RamadanGate implements RamadanGateContract
         }
 
         foreach ($windows as [$start, $end]) {
-            // Official data governs its own season exactly; a day far from
-            // every announced window (e.g. a December straddler whose year
-            // entry describes the January Ramadan) falls to the estimate.
             if ($day->diffInDays($start, true) <= self::ANNOUNCED_SEASON_RADIUS_DAYS
                 || $day->diffInDays($end, true) <= self::ANNOUNCED_SEASON_RADIUS_DAYS) {
                 return false;
@@ -88,12 +81,6 @@ final class RamadanGate implements RamadanGateContract
         ];
     }
 
-    /**
-     * ±1-day fasting tolerance by construction, answered in evenings: the
-     * evening of D precedes fasting day D+1, so the candidate shifts one
-     * day ahead before the yesterday/today/tomorrow probe. Fasting F..E
-     * therefore admits evenings F-2..E — never E+1, whose fast is over.
-     */
     private function isTabularRamadan(CarbonImmutable $day): bool
     {
         foreach ([0, 1, 2] as $offset) {
@@ -109,11 +96,6 @@ final class RamadanGate implements RamadanGateContract
     }
 
     /**
-     * Declarations are scoped by country (or authority): a country without
-     * an applicable declaration — and calls without a country identity —
-     * fall through to the tabular estimate rather than borrowing another
-     * country's exact boundaries.
-     *
      * @return list<array{0: CarbonImmutable, 1: CarbonImmutable}>
      */
     private function announcedWindows(string $timezone, ?string $countryCode): array
@@ -145,8 +127,6 @@ final class RamadanGate implements RamadanGateContract
             $windowEnd = CarbonImmutable::parse("{$year}-{$end}", $timezone)->endOfDay();
 
             if ($windowEnd->lessThan($windowStart)) {
-                // December-straddling Ramadan (e.g. 2030): the end belongs
-                // to the following year rather than silently never matching.
                 $windowEnd = $windowEnd->addYear();
             }
 

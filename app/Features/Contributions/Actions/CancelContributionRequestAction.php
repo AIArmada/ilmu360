@@ -72,10 +72,6 @@ class CancelContributionRequestAction
         return $request->fresh(['entity', 'proposer', 'reviewer']) ?? $request;
     }
 
-    /**
-     * Deactivate a staged create entity so the contributor can re-submit it
-     * cleanly. Verified or rejected entities are left untouched.
-     */
     private function deactivateStagedEntity(?Model $entity): void
     {
         if (! $entity instanceof Model) {

@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Api;
 
-/**
- * Public institution-card payload boundary.
- *
- * Ordinary callers pass scalar ids and receive immutable card payloads; the
- * owner performs the hydration and follow-state lookup.
- */
 interface InstitutionCards
 {
     /**
@@ -26,8 +20,6 @@ interface InstitutionCards
     public function forId(string $institutionId, ?string $accountId = null): ?array;
 
     /**
-     * Institution cards for a person's primary affiliations, primary first.
-     *
      * @return list<array{
      *     id: string,
      *     name: string,
@@ -43,9 +35,6 @@ interface InstitutionCards
     public function personAffiliations(string $personId, int $limit = 3): array;
 
     /**
-     * Aggregate-search institution cards with the owner's public visibility,
-     * nearby radius and follow-independent card rules.
-     *
      * @return array{items: list<array<string, mixed>>, total: int}
      */
     public function forSearch(

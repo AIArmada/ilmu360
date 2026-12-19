@@ -89,8 +89,6 @@ class DonationBankCatalogSeeder extends Seeder
     ];
 
     /**
-     * BI-FAST participant BIC => display name.
-     *
      * @var array<string, string>
      */
     private const array INDONESIA_BANKS = [
@@ -220,8 +218,6 @@ class DonationBankCatalogSeeder extends Seeder
     ];
 
     /**
-     * FAST / GIRO bank code => display name.
-     *
      * @var array<int, string>
      */
     private const array SINGAPORE_BANKS = [

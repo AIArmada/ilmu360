@@ -8,11 +8,6 @@ use App\Features\DonationChannels\Api\DonationChannelOwnerCountry;
 use App\Features\Organizations\Services\OrganizationProfileService;
 use App\Platform\Models\MorphModelResolver;
 
-/**
- * Resolves the donation country for organization owners from the canonical
- * organization primary address; organizations without an address stay
- * country-less instead of defaulting.
- */
 final readonly class OrganizationDonationOwnerCountry implements DonationChannelOwnerCountry
 {
     public function __construct(private OrganizationProfileService $profiles) {}

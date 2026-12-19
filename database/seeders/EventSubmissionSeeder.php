@@ -13,9 +13,6 @@ use Illuminate\Support\Str;
 
 class EventSubmissionSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (EventSubmission::query()->exists()) {
@@ -61,7 +58,6 @@ class EventSubmissionSeeder extends Seeder
                         'updated_at' => now(),
                     ];
 
-                    // Add contact for public submissions (no user)
                     if (! $submitterId) {
                         $contactsToInsert[] = [
                             'id' => (string) Str::uuid(),
@@ -78,12 +74,10 @@ class EventSubmissionSeeder extends Seeder
                     }
                 }
 
-                // Bulk insert submissions
                 foreach (array_chunk($submissionsToInsert, 200) as $chunk) {
                     EventSubmission::insert($chunk);
                 }
 
-                // Bulk insert contacts
                 if ($contactsToInsert !== []) {
                     foreach (array_chunk($contactsToInsert, 200) as $chunk) {
                         DB::table(config('contacting.database.tables.contact_methods', 'contact_methods'))->insert($chunk);

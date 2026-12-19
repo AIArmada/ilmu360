@@ -27,9 +27,7 @@ class AdminEventCoverImagePrompt extends Prompt
 
     public function __construct(
         private readonly AdminResourceRegistry $registry,
-    ) {
-        //
-    }
+    ) {}
 
     /**
      * @return array<int, Response>

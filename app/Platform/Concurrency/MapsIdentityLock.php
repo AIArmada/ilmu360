@@ -9,14 +9,9 @@ use AIArmada\Addressing\GooglePlaces\GooglePlaceIdentity;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
-/**
- * Serializes operations that resolve the same canonical Google Maps identity.
- */
 final class MapsIdentityLock
 {
     /**
-     * Serialize an operation against the same canonical Maps identity.
-     *
      * @template TResult
      *
      * @param  array<string, mixed>  $state

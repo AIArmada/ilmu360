@@ -25,7 +25,6 @@ use LogicException;
 use RuntimeException;
 use Throwable;
 
-/** Qualifies accepted invitees from the authoritative registration/check-in outcome path. */
 final readonly class QualifyReferralFromShareOutcomeAction
 {
     private const string QUALIFIER_OUTCOME = 'first_accepted_registration_or_staff_verified_checkin';

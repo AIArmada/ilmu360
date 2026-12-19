@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api;
 
-/**
- * Immutable projection of a frozen share source-attribution receipt.
- *
- * The receipt row is the attribution authority; this value carries the
- * committed decision across the feature boundary without exposing a mutable
- * Eloquent model.
- */
 final readonly class SourceAttributionReceiptSnapshot
 {
     public function __construct(

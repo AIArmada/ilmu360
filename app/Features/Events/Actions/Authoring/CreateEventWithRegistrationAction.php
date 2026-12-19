@@ -100,11 +100,6 @@ final readonly class CreateEventWithRegistrationAction implements AdmissionEvent
     }
 
     /**
-     * The package supports assigned seating, but the application deliberately
-     * keeps that capability out of the v1 event-creation workflow. Keeping the
-     * guard here makes every application entry point obey the same policy while
-     * leaving the reusable package API ready for a later release.
-     *
      * @param  array<int, array<string, mixed>>  $tickets
      * @return array<int, array<string, mixed>>
      */

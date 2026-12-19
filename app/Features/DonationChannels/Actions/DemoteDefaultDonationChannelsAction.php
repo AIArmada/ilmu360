@@ -7,9 +7,6 @@ namespace App\Features\DonationChannels\Actions;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Platform\Models\MorphModelResolver;
 
-/**
- * Demote every other default channel for the same owner.
- */
 final readonly class DemoteDefaultDonationChannelsAction
 {
     public function handle(DonationChannel $channel): void

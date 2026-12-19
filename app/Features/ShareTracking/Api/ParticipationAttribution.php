@@ -63,10 +63,6 @@ interface ParticipationAttribution
         string $registrationId,
     ): void;
 
-    /**
-     * Reverses a previously recorded check-in outcome without exposing the
-     * tracking service or its business-key vocabulary to the caller.
-     */
     public function reverseCheckIn(
         string $checkinId,
         string $reason,

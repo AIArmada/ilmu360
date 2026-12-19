@@ -148,9 +148,6 @@ class Series extends PackageEventSeries implements AuditableContract, Followable
             ->orderByPivot('sort_order');
     }
 
-    /**
-     * Register media collections for Spatie Media Library.
-     */
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('cover')
@@ -165,9 +162,6 @@ class Series extends PackageEventSeries implements AuditableContract, Followable
             ->withResponsiveImages();
     }
 
-    /**
-     * Register media conversions for optimized image delivery.
-     */
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('ai_reference')

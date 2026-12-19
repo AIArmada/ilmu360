@@ -37,13 +37,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Spatie\ModelStates\State;
 
-/**
- * Submission persistence boundary implementation.
- *
- * Delegates validation to the structural guard and persistence to the named
- * submission actions, then reduces their model results to scalar identifiers
- * and flags so no Eloquent model crosses the Events public boundary.
- */
 final readonly class EventSubmissionsService implements EventSubmissions
 {
     public function __construct(

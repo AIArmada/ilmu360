@@ -26,9 +26,6 @@ use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-/**
- * Implements the person workflow through named Directory actions.
- */
 final readonly class PersonWorkflowService implements PersonWorkflow
 {
     public function __construct(
@@ -219,7 +216,6 @@ final readonly class PersonWorkflowService implements PersonWorkflow
 
     public function purgeSearchProjection(string $personId, bool $bustCache = true): void
     {
-        // Purging can run from the model's deleted observer, after the row is gone.
         $this->syncPersonSearchProjection->purge($personId, $bustCache);
     }
 

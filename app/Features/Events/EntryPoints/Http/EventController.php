@@ -65,8 +65,6 @@ class EventController extends Controller
      * @var list<string>
      */
     /**
-     * Statuses visible on public listings and detail pages.
-     *
      * @var list<string>
      */
     private const array PUBLIC_STATUSES = ['approved', 'pending', 'cancelled'];
@@ -105,19 +103,6 @@ class EventController extends Controller
         'persons',
     ];
 
-    /**
-     * List events with filtering, sorting, and includes.
-     *
-     * Example API calls:
-     * /api/v1/events?filter[status]=approved
-     * /api/v1/events?filter[delivery_mode]=online
-     * /api/v1/events?filter[starts_after]=2026-02-01
-     * /api/v1/events?filter[starts_at_after]=2026-02-01T08:00:00Z
-     * /api/v1/events?filter[starts_on_local_date]=2026-02-01
-     * /api/v1/events?include=venue,persons
-     * /api/v1/events?sort=-starts_at
-     * /api/v1/events?filter[search]=kuliah
-     */
     #[QueryParameter('fields', 'Optional comma-separated top-level list fields to return. Supported fields include event_categories.', required: false, type: 'string', infer: false, example: 'id,title,starts_at,starts_at_local,location,card_image_url')]
     public function index(Request $request): JsonResponse
     {
@@ -531,9 +516,6 @@ class EventController extends Controller
         return response()->json($payload);
     }
 
-    /**
-     * Show a single event by ID or slug.
-     */
     #[Endpoint(
         title: 'Get an event detail payload',
         description: 'Returns the event detail payload by slug or UUID for active public events, plus active unlisted events when the client already has the direct identifier.',
@@ -812,8 +794,6 @@ class EventController extends Controller
      * @param  Builder<Model>  $query
      */
     /**
-     * Free-text person name match across attached speakers and every key-person role.
-     *
      * @param  Builder<Model>  $query
      */
     private function applyPersonNameSearchFilter(Builder $query, string $searchTerm): void
@@ -889,10 +869,6 @@ class EventController extends Controller
         $parentStartsAtUserTimeSql = PrimaryOccurrenceSql::forUserTime($offsetMinutes);
         $occurrenceStartsAtUserTimeSql = PrimaryOccurrenceSql::forOccurrenceUserTime($offsetMinutes);
 
-        // An explicit prayer anchor defines the schedule bucket even when its
-        // resolved clock time falls in the Dhuha morning window. In particular,
-        // an occurrence must not cause a Subuh, Jumaat or Zuhur event to be
-        // included through the absolute-time fallback.
         $excludedPrayerAnchors = [
             PrayerReference::Fajr->value,
             PrayerReference::Dhuhr->value,
@@ -1028,13 +1004,6 @@ class EventController extends Controller
     }
 
     /**
-     * Apply all location criteria to the event's one selected primary place
-     * address: the default venue's primary address, otherwise the primary
-     * package venue's primary address when no default is set, otherwise the
-     * institution's primary address when no explicit venue marker exists. An
-     * explicit venue marker that is missing (or has no matching address)
-     * never falls back to the institution.
-     *
      * @param  Builder<Model>  $query
      */
     private function applyEventAddressFilterFromRequest(Builder $query, Request $request): void

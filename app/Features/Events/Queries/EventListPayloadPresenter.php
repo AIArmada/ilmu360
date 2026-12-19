@@ -23,9 +23,6 @@ use Filament\Support\Contracts\HasLabel;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-/**
- * Builds the public event-card payload from a hydrated event model.
- */
 final readonly class EventListPayloadPresenter
 {
     public function __construct(

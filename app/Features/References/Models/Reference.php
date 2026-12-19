@@ -147,7 +147,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         'slug',
         'parent_id',
         'type',
-        // Virtual part inputs consumed by PrepareReferencePersistenceAction into reference_parts.
         'part_type',
         'part_number',
         'part_label',
@@ -206,8 +205,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Scope a query to only include active references.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -239,8 +236,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Scope a query to root references and standalone references.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -250,8 +245,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Scope a query to child part references.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -261,13 +254,9 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Match part designations stored in the reference_parts JSON payload.
-     *
      * @param  Builder<self>  $query
      */
     /**
-     * Match author person names, including authors inherited from the root work.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -312,8 +301,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Match part text stored on the record.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -550,8 +537,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Author links stored directly on this record (works only, by convention).
-     *
      * @return HasMany<ReferenceContributor, $this>
      */
     public function authorLinks(): HasMany
@@ -560,11 +545,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Author persons linked directly to this record, stable by contributor ID.
-     *
-     * The pivot morph columns point at the related contributor (not at this
-     * reference), so this is a morphed-by-many from the parent side.
-     *
      * @return MorphToMany<Person, $this>
      */
     public function authors(): MorphToMany
@@ -581,9 +561,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Eager-load everything effective-author resolution needs (own links plus
-     * the two-level parent chain), so lists never query per row.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -630,9 +607,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         }
     }
 
-    /**
-     * The work that owns this record's authorship (itself for works).
-     */
     public function contributorOwner(): self
     {
         if ($this->isRootReference()) {
@@ -661,9 +635,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Effective author persons: own links for works, inherited from the root
-     * work for editions and parts.
-     *
      * @return EloquentCollection<int, Person>
      */
     public function effectiveAuthorPersons(): EloquentCollection
@@ -676,8 +647,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             return $authors instanceof EloquentCollection ? $authors : new EloquentCollection;
         }
 
-        // An unsaved reference cannot have persisted contributor links.
-        // Do not query the pivot with a provisional (possibly non-UUID) ID.
         if (! $owner->exists) {
             return new EloquentCollection;
         }
@@ -720,8 +689,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * Author person IDs stored directly on this record, stable by contributor ID.
-     *
      * @return list<string>
      */
     public function authorIdsValue(): array
@@ -868,8 +835,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     /**
-     * A child reference designates exactly one part of its parent book.
-     *
      * @return array{type?: mixed, value?: mixed, label?: mixed}
      */
     private function primaryPartEntry(): array
@@ -968,9 +933,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
-    /**
-     * Register media collections for Spatie Media Library.
-     */
     #[\Override]
     public function registerMediaCollections(): void
     {
@@ -992,9 +954,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             ->withResponsiveImages();
     }
 
-    /**
-     * Register media conversions for optimized image delivery.
-     */
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('ai_reference')

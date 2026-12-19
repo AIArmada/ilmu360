@@ -23,52 +23,38 @@ use Filament\Schemas\Components\Component;
 interface EventContributionFormSchema
 {
     /**
-     * Topic components in canonical order.
-     *
      * @return array<int, Component>
      */
     public function topicComponents(EventContributionFormContext $context): array;
 
     /**
-     * Schedule components in canonical order.
-     *
      * @return array<int, Component>
      */
     public function scheduleComponents(EventContributionFormContext $context, ?Component $occurrenceSelector = null): array;
 
     /**
-     * Attendance components in canonical order.
-     *
      * @return array<int, Component>
      */
     public function attendanceComponents(EventContributionFormContext $context): array;
 
     /**
-     * Submission country components; create-only, empty for update.
-     *
      * @return array<int, Component>
      */
     public function countryComponents(EventContributionFormContext $context): array;
 
     /**
-     * Format, links and organizer components in canonical order.
-     *
      * @param  (Closure(Select): Select)|null  $configureInstitutionSelect
      * @return array<int, Component>
      */
     public function organizerComponents(EventContributionFormContext $context, ?Closure $configureInstitutionSelect = null): array;
 
     /**
-     * Location components in canonical order.
-     *
      * @param  (Closure(Select): Select)|null  $configureInstitutionSelect
      * @return array<int, Component>
      */
     public function locationComponents(EventContributionFormContext $context, ?Closure $configureInstitutionSelect = null): array;
 
     /**
-     * Speaker and role components in canonical order.
-     *
      * @return array<int, Component>
      */
     public function speakerComponents(EventContributionFormContext $context): array;

@@ -29,9 +29,6 @@ class SavedSearchController extends Controller
 {
     use AuthorizesRequests;
 
-    /**
-     * List all saved searches for the authenticated user.
-     */
     #[Endpoint(
         title: 'List saved searches',
         description: 'Returns the authenticated user\'s saved search definitions for event discovery.',
@@ -51,9 +48,6 @@ class SavedSearchController extends Controller
         ]);
     }
 
-    /**
-     * Create a new saved search.
-     */
     #[BodyParameter('name', 'Human-readable label for the saved search.', type: 'string', infer: false, example: 'Kuliah Maghrib Kuala Lumpur')]
     #[BodyParameter('query', 'Free-text event discovery query.', required: false, type: 'string', infer: false, example: 'muamalat')]
     #[BodyParameter('filters', 'Canonical saved-search filters keyed by event discovery fields.', required: false, type: 'object', infer: false, example: [
@@ -101,9 +95,6 @@ class SavedSearchController extends Controller
         ], 201);
     }
 
-    /**
-     * Get a specific saved search.
-     */
     #[Endpoint(
         title: 'Get a saved search',
         description: 'Returns one saved search definition owned by the current authenticated user.',
@@ -118,9 +109,6 @@ class SavedSearchController extends Controller
         ]);
     }
 
-    /**
-     * Update a saved search.
-     */
     #[BodyParameter('name', 'Updated human-readable label for the saved search.', required: false, type: 'string', infer: false, example: 'Kuliah Maghrib KL')]
     #[BodyParameter('query', 'Updated free-text event discovery query.', required: false, type: 'string', infer: false, example: 'forum')]
     #[BodyParameter('filters', 'Updated canonical saved-search filters keyed by event discovery fields.', required: false, type: 'object', infer: false, example: [
@@ -156,9 +144,6 @@ class SavedSearchController extends Controller
         ]);
     }
 
-    /**
-     * Delete a saved search.
-     */
     #[Endpoint(
         title: 'Delete a saved search',
         description: 'Deletes one saved search definition owned by the current authenticated user.',
@@ -173,9 +158,6 @@ class SavedSearchController extends Controller
         return response()->noContent();
     }
 
-    /**
-     * Execute a saved search and return results.
-     */
     #[Endpoint(
         title: 'Execute a saved search',
         description: 'Executes a stored saved-search definition and returns the current matching event results.',

@@ -15,12 +15,6 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use App\Features\ShareTracking\Api\OutcomeCorrections;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Tainted source keys from both correction channels: explicit
- * ShareOutcomeCorrection rows, and conversions carrying a confirmed
- * fraud signal (linked back to the business key through the
- * conversion idempotency key).
- */
 final readonly class ShareCorrectionKeySource implements RewardCorrectionKeySource
 {
     public function __construct(

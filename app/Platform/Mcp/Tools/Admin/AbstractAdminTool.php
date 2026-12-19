@@ -49,9 +49,6 @@ abstract class AbstractAdminTool extends Tool
     }
 
     /**
-     * Returns the default toolInvocation progress messages for ChatGPT.
-     * Individual tools override this by calling setMeta() in their constructor.
-     *
      * @return array{'openai/toolInvocation/invoking': string, 'openai/toolInvocation/invoked': string}
      */
     protected function defaultToolInvocationMessages(): array

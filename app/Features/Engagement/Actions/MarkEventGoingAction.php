@@ -22,14 +22,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Engagement-owned going writer for package-canonical response rows.
- *
- * The package owns response storage; this feature owns the application orchestration. It owns the response write,
- * going-triggered free admission, counter recalculation and records the
- * event-going share outcome through the EngagementShareOutcomes contract; no
- * caller should reproduce that orchestration.
- */
 final readonly class MarkEventGoingAction
 {
     use AsAction;
@@ -60,10 +52,6 @@ final readonly class MarkEventGoingAction
             $result = $this->engagement->responseResult($user, $event, 'going');
             $response = $result->record;
 
-            // Reactivations reuse the response row: only rows created by this
-            // call freeze an outcome decision. The public status keeps its
-            // action-level meaning (the user newly expressed going) while
-            // response_created carries the row-level truth for provenance.
             $responseCreated = $result->created;
 
             $pricingMode = $event->getAttribute('pricing_mode') instanceof PricingMode
@@ -72,11 +60,6 @@ final readonly class MarkEventGoingAction
 
             if (($pricingMode === PricingMode::Free->value || $pricingMode === null) && config('events.features.auto_issue_passes', true)) {
                 if (! $this->admissions->hasActiveForUser((string) $event->getKey(), (string) $user->getKey())) {
-                    // Going-triggered admissions are canonical registrations and
-                    // persist provenance in the caller's transaction like every
-                    // other free/admission path. The admission boundary records
-                    // only rows created by this call, so idempotent replays never
-                    // late-credit through a new cookie.
                     $this->admissions->registerFree(
                         eventId: (string) $event->getKey(),
                         participants: [[

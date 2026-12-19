@@ -10,9 +10,6 @@ use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-/**
- * Resolve public occurrence and session page identity inside the Events owner.
- */
 final readonly class PublicScheduleDetailResolver
 {
     public function occurrence(Event $event, string $slug): ?EventOccurrence

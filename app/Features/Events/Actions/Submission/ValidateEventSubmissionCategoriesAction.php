@@ -11,7 +11,6 @@ use App\Features\Events\Api\SubmissionValues;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
-/** Semantic public event submission category rules. */
 final readonly class ValidateEventSubmissionCategoriesAction
 {
     public function __construct(

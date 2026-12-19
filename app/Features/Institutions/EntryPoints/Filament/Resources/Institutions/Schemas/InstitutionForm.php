@@ -340,10 +340,6 @@ class InstitutionForm
     }
 
     /**
-     * Merge the enabled/disabled checkbox lists back into the canonical flag
-     * map. Disabled wins on overlap (the UI prevents overlap); an empty
-     * selection clears the map entirely.
-     *
      * @return array<string, bool>|null
      */
     private static function mergeFacilityLists(mixed $enabled, mixed $disabled): ?array

@@ -176,7 +176,6 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::delete('/events/{event}/going', [EventGoingController::class, 'destroy'])
         ->name('api.events.going.destroy');
 
-    // Event Saves / Bookmarks (per documentation B5)
     Route::put('/events/{event}/saved', [EventSaveController::class, 'store'])->name('api.events.saved.update');
     Route::delete('/events/{event}/saved', [EventSaveController::class, 'destroy'])->name('api.events.saved.destroy');
 

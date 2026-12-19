@@ -15,11 +15,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Generic admin resource definition for a Filament resource class.
- *
- * Owner features extend this class (or register it directly for package-owned
- * resources) and only add behaviour that is genuinely theirs.
- *
  * @phpstan-import-type AdminResourceMeta from AdminResourceMetadataBuilder
  */
 class FilamentResourceDefinition implements FilamentBackedResourceDefinition

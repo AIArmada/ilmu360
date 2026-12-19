@@ -4,14 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Prayer\Services;
 
-/**
- * Maps a district (or mukim/city) name to a prayer zone offline.
- *
- * Pure snapshot-driven matching — no HTTP, no cache. Defaults carry the
- * Malaysian snapshot, vocabulary, and scope map; other zone-based
- * countries slot in by injecting their own snapshot rows through the
- * constructor, with no subclassing unless their matching rules differ.
- */
 final class DistrictZoneMatcher
 {
     /** @var array<string, array{state: string, districts: string}> */
@@ -45,11 +37,8 @@ final class DistrictZoneMatcher
     ) {
         $this->zones = $this->zoneRows($zones ?? $this->configArray('prayer_zones.zones'));
         $this->stateKeys = $this->stringMap($stateKeys ?? $this->configArray('prayer_zones.zone_state_keys'));
-        // Federal-territory codes share one snapshot state bucket.
         $this->scopeMap = $this->stringMap($scopeMap ?? ['14' => '14', '15' => '14', '16' => '14']);
         $this->qualifiers = $this->stringList($qualifiers ?? ['daerah', 'jajahan', 'mukim', 'bandar', 'pekan', 'kecil', 'bahagian']);
-        // Common Malay toponym abbreviations, applied to both sides so
-        // area data and zone text meet regardless of which abbreviates.
         $this->aliases = $this->stringMap($aliases ?? ['sg' => 'sungai', 'kg' => 'kampung', 'tmn' => 'taman', 'jln' => 'jalan', 'bt' => 'batu']);
     }
 
@@ -146,9 +135,6 @@ final class DistrictZoneMatcher
             return null;
         }
 
-        // Ambiguity is never guessed: a candidate matching several zones
-        // cannot identify one, scoped or not. Callers fall through to
-        // broader defaults (state, then country) instead.
         if (count($matches) > 1) {
             return null;
         }
@@ -163,10 +149,6 @@ final class DistrictZoneMatcher
         }
 
         $value = mb_strtolower($value, 'UTF-8');
-        // Parentheticals first. Single qualifiers stay part of the name
-        // (`Bahagian Sandakan (Barat)` differs from `(Timur)`); locality
-        // lists are stripped here because the zone side exposes each
-        // locality as its own entry.
         $value = (string) preg_replace_callback('/\(([^)]*)\)/u',
             // Group 1 always participates: even `()` captures an empty string.
             fn (array $matches): string => $this->hasListSeparator($matches[1]) ? ' ' : ' '.$matches[1].' ', $value);
@@ -206,7 +188,6 @@ final class DistrictZoneMatcher
     {
         $entries = [];
 
-        // Split on commas outside parentheses so locality lists stay whole.
         foreach (preg_split('/,(?![^(]*\))/', $districts) ?: [] as $chunk) {
             $chunk = trim((string) $chunk);
 
@@ -226,8 +207,6 @@ final class DistrictZoneMatcher
                 }
 
                 if ($this->hasListSeparator($inner)) {
-                    // Locality list: every item belongs to the zone
-                    // (`Mukim Rompin, Mukim Endau, ...`).
                     foreach (preg_split('/\s+dan\s+|,/iu', $inner) ?: [] as $locality) {
                         $locality = trim((string) $locality);
 
@@ -240,7 +219,6 @@ final class DistrictZoneMatcher
                 }
 
                 $qualifiers[] = $inner;
-                // Standalone locality (`Zon Khas (Kampung Patarikan)`).
                 $entries[] = $inner;
             }
 
@@ -248,7 +226,6 @@ final class DistrictZoneMatcher
                 continue;
             }
 
-            // Island pairs share one zone: `Pulau Aur dan Pulau Pemanggil`.
             $parts = preg_split('/\s+dan\s+/iu', $base) ?: [];
 
             foreach ($parts as $part) {
@@ -264,10 +241,6 @@ final class DistrictZoneMatcher
                     continue;
                 }
 
-                // Qualified division (`Bahagian Sandakan (Barat)`): the
-                // qualifier attaches to the base, and the bare base is
-                // deliberately NOT added — a qualified name alone cannot
-                // identify one zone.
                 foreach ($qualifiers as $qualifier) {
                     $entries[] = "{$part} {$qualifier}";
                 }

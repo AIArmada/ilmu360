@@ -20,10 +20,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Resolves scalar identities to accounts, morph entities and contribution
- * requests, then delegates every lifecycle transition to its named action.
- */
 final readonly class ContributionRequestLifecycleService implements ContributionRequestLifecycle
 {
     public function __construct(

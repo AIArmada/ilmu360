@@ -8,9 +8,6 @@ use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use App\Features\ShareTracking\Api\ActiveGuestClaimants;
 use App\Models\User;
 
-/**
- * Boundary adapter over the member/guest share-profile scope.
- */
 final readonly class GuestClaimScopeService implements ActiveGuestClaimants
 {
     public function activeClaimantIdForAffiliate(string $affiliateId): ?string

@@ -10,9 +10,6 @@ use App\Platform\Directory\EntityRelationSync;
 use BackedEnum;
 use RuntimeException;
 
-/**
- * Apply an approved contribution update to an existing institution.
- */
 final readonly class ApplyInstitutionContributionAction
 {
     public function __construct(

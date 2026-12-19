@@ -25,10 +25,6 @@ class ReportController extends Controller
 {
     use AuthorizesRequests;
 
-    /**
-     * Store a newly created report.
-     * Per documentation B5b - POST /reports
-     */
     #[Endpoint(
         title: 'Submit a report',
         description: 'Creates a content or data report against a supported entity when the authenticated user passes report authorization and duplicate checks.',

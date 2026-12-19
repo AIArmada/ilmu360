@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
-/** Advanced multi-session program validation without mutable models. */
 interface AdvancedProgramPreparation
 {
     /**

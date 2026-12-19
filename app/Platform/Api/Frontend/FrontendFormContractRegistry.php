@@ -9,13 +9,6 @@ use App\Platform\Api\Frontend\Contracts\FrontendFormContractContributor;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Registry of frontend form-contract contributors.
- *
- * Contributors are registered as class strings and resolved when a contract
- * is requested, so config-sensitive owner dependencies are built at request
- * time rather than during provider boot.
- */
 final class FrontendFormContractRegistry
 {
     /** @var list<class-string<FrontendFormContractContributor>> */

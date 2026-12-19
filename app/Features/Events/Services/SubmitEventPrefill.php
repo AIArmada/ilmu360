@@ -22,12 +22,6 @@ use App\Features\Prayer\Api\EventPrayerTime;
 use App\Models\User;
 use Carbon\CarbonInterface;
 
-/**
- * Mount-time prefill defaults for the public event submission form.
- *
- * Pure functions of explicit arguments (source event, actor, country):
- * container/duplicate/scoped overlays for the initial form state.
- */
 final class SubmitEventPrefill
 {
     /**
@@ -199,8 +193,6 @@ final class SubmitEventPrefill
             $startsAt = $duplicateEvent->starts_at->copy()->timezone($conversionTimezone);
             $prayerTime = self::duplicatePrayerTime($duplicateEvent);
 
-            // Offsets can roll the start past midnight; prayer labels
-            // re-resolve the original prayer day, never the rolled date.
             $defaults['event_date'] = $prayerTime->isCustomTime()
                 ? $startsAt->toDateString()
                 : (self::duplicatePrayerDate($duplicateEvent) ?? $startsAt->toDateString());

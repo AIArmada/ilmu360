@@ -9,13 +9,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Social login link for an application account.
- *
- * The account association stays the conventional `user_id` column. Identity
- * intentionally does not declare a User relationship: conventional account
- * facts cross this boundary through AccountDirectory and the Identity API.
- */
 #[\Illuminate\Database\Eloquent\Attributes\UseFactory(SocialAccountFactory::class)]
 class SocialAccount extends Model
 {

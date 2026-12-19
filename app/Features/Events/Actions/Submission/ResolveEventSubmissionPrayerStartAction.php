@@ -8,7 +8,6 @@ use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerLocationResolver;
 use App\Features\Prayer\Api\ResolvePrayerStartClockAction;
 
-/** Resolve a public submission's prayer clock from its selected location. */
 final readonly class ResolveEventSubmissionPrayerStartAction
 {
     public function __construct(

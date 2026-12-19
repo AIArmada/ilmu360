@@ -101,16 +101,10 @@ class AppServiceProvider extends ServiceProvider
     protected static bool $publicSlugBindingsRegistered = false;
 
     /**
-     * Route parameters whose bindings must exist before any feature registers routes.
-     * The registry itself is resolved lazily inside each binding callback.
-     *
      * @var list<string>
      */
     private const array PUBLIC_SLUG_PARAMETERS = ['event', 'institution', 'person', 'venue', 'reference'];
 
-    /**
-     * Register any application services.
-     */
     #[\Override]
     public function register(): void
     {
@@ -168,13 +162,6 @@ class AppServiceProvider extends ServiceProvider
         }
     }
 
-    /**
-     * Ensure all installed AIArmada package migrations are loaded.
-     *
-     * Some packages use spatie/laravel-package-tools runsMigrations() which
-     * doesn't reliably register in the PostgreSQL test environment. This
-     * explicitly loads migrations from every installed package directory.
-     */
     private function registerPackageMigrations(): void
     {
         foreach (glob(base_path('vendor/aiarmada/*')) ?: [] as $packagePath) {
@@ -186,9 +173,6 @@ class AppServiceProvider extends ServiceProvider
         }
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         $this->app->make(RequestExampleRegistry::class)->register(new MobileTelemetryRequestExampleContributor);
@@ -208,7 +192,6 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('api-auth-password', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s', $request->ip(), $request->path(), \App\Shared\Auth\AuthenticationThrottleIdentity::normalize($request->input('email')))));
 
-        // Register custom scripts
         FilamentAsset::register([
             Js::make('close-on-select', __DIR__.'/../../resources/js/filament/close-on-select.js'),
             Js::make('user-timezone', __DIR__.'/../../resources/js/filament/user-timezone.js'),
@@ -276,8 +259,6 @@ class AppServiceProvider extends ServiceProvider
                     ->disableToolbarButtons(['attachFiles']),
             );
 
-            // Configure SpatieMediaLibraryFileUpload to use slug-based filenames globally.
-            // This runs after the model is saved so $record always has a slug/name.
             SpatieMediaLibraryFileUpload::configureUsing(function (SpatieMediaLibraryFileUpload $upload): void {
                 $maxUploadSizeKb = (int) ceil(((int) config('media-library.max_file_size', 10 * 1024 * 1024)) / 1024);
 
@@ -363,9 +344,6 @@ class AppServiceProvider extends ServiceProvider
                 $value = trim($value);
                 $resource = app(PublicSlugRegistry::class)->resourceForParameter($publicSlugParameter);
 
-                // A current canonical slug is already resolved by this model
-                // lookup. Reuse that hydrated model for route binding instead
-                // of resolving it to a scalar ID and querying it again.
                 if ($resource instanceof PublicSlugResource) {
                     $prototype = new $resource->modelClass;
                     $currentModel = app(SlugOrUuidResolver::class)->first(
@@ -385,7 +363,6 @@ class AppServiceProvider extends ServiceProvider
                     }
                 }
 
-                // Only unresolved identifiers need the SlugRedirects lookup.
                 $resolved = app(PublicSlugLookup::class)->resolve($publicSlugParameter, $value);
                 $resource = app(PublicSlugRegistry::class)->resourceForType($resolved->modelType);
 

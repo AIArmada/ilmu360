@@ -9,10 +9,6 @@ use App\Features\ShareTracking\Api\CreateLandingAttributionData;
 use App\Features\ShareTracking\Api\LandingAttributionReceipt;
 use App\Features\ShareTracking\Api\LandingAttributionWriter;
 
-/**
- * Creates package-owned landing attribution rows without exposing the model.
- * The caller owns the surrounding transaction and browser-selection ordering.
- */
 final readonly class CreateLandingAttributionAction implements LandingAttributionWriter
 {
     public function __construct(private CreateLandingAttribution $writer) {}

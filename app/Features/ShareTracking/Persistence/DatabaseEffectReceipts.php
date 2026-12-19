@@ -16,13 +16,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Persistence and lease boundary for share effect receipts.
- *
- * The effect row is a durable outbox entry. Creation is freeze-once per
- * effect key, claiming is a five-minute worker lease with fencing, and every
- * terminal write clears the lease it settles.
- */
 final class DatabaseEffectReceipts implements EffectReceipts
 {
     private const int LEASE_MINUTES = 5;

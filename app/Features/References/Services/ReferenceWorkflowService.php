@@ -23,9 +23,6 @@ use App\Features\References\Models\Reference;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Implements the reference workflow through named Directory actions.
- */
 final readonly class ReferenceWorkflowService implements ReferenceWorkflow
 {
     public function __construct(

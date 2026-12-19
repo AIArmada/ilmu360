@@ -298,9 +298,6 @@ final readonly class InstitutionDirectoryQuery
     }
 
     /**
-     * Hydrate the next-event card fields and upcoming occurrence count for one
-     * page of institutions through the Events owner's batched read.
-     *
      * @param  array<int, Institution>  $institutions
      */
     private function attachNextPublicEvents(array $institutions): void

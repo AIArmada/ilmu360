@@ -94,7 +94,6 @@ class RewardAppealController extends FrontendController
         $record = RewardAppeal::query()->whereKey($appeal)->firstOrFail();
         $this->authorize('view', $record);
 
-        // Belt-and-suspenders: members reach only appeals on their own awards.
         $award = RewardAward::query()->whereKey((string) $record->award_id)->first();
 
         if (! $award instanceof RewardAward

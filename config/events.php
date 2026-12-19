@@ -22,16 +22,6 @@ return [
         'registration_question' => EventRegistrationQuestion::class,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Moderation boundary adapter
-    |--------------------------------------------------------------------------
-    |
-    | Events code depends on App\Features\Events\Api\EventModeration and reads
-    | this class string at runtime, so the root implementation can be swapped
-    | without feature code importing root support classes.
-    |
-    */
     'moderation' => [
         'adapter' => App\Features\Events\Services\EventModerationAdapter::class,
     ],
@@ -71,26 +61,16 @@ return [
             'open_door_mode' => env('EVENTS_OPEN_DOOR_MODE', 'block'),
         ],
         'commerce' => [
-            /** Public paid checkout UI/API. Schema/ticket types stay available either way. */
             'public_paid_checkout_enabled' => (bool) env('EVENTS_PUBLIC_PAID_CHECKOUT_ENABLED', false),
-            /** Refund controls stay hidden until an organizer explicitly enables them per event. */
             'refunds_enabled_by_default' => (bool) env('EVENTS_REFUNDS_ENABLED_BY_DEFAULT', false),
-            /** The default policy is full refund until 48 hours before admission. */
             'refund_self_service_hours' => (int) env('EVENTS_REFUND_SELF_SERVICE_HOURS', 48),
-            /**
-             * Ticket seating remains a package capability, but is intentionally
-             * not part of the v1 organizer workflow.
-             */
             'ticket_seating_enabled' => (bool) env('EVENTS_TICKET_SEATING_ENABLED', false),
             'supported_currencies' => array_values(array_filter(array_map(
                 static fn (string $currency): string => mb_strtoupper(mb_trim($currency)),
                 explode(',', (string) env('EVENTS_SUPPORTED_CURRENCIES', 'MYR')),
             ))),
-            /** When true, mixed/paid pricing modes are accepted on write contracts. */
             'accept_paid_pricing_modes' => (bool) env('EVENTS_ACCEPT_PAID_PRICING_MODES', true),
-            /** Default pricing mode for newly created events without ticket types. */
             'default_pricing_mode' => env('EVENTS_DEFAULT_PRICING_MODE', 'free'),
-            /** Account-first buyer workflow; attendees may still be accountless. */
             'checkout' => [
                 'enabled' => (bool) env('EVENTS_CHECKOUT_ENABLED', true),
                 'require_verified_account' => true,

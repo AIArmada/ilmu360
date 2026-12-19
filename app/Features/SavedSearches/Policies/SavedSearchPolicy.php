@@ -10,41 +10,26 @@ use App\Shared\Auth\ResourceOwner;
 
 class SavedSearchPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(ResourceOwner $user): bool
     {
         return true;
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(ResourceOwner $user, SavedSearch|SavedSearchSnapshot $savedSearch): bool
     {
         return $this->isOwner($user, $savedSearch);
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
     public function create(ResourceOwner $user): bool
     {
         return true;
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(ResourceOwner $user, SavedSearch|SavedSearchSnapshot $savedSearch): bool
     {
         return $this->isOwner($user, $savedSearch);
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
     public function delete(ResourceOwner $user, SavedSearch|SavedSearchSnapshot $savedSearch): bool
     {
         return $this->isOwner($user, $savedSearch);

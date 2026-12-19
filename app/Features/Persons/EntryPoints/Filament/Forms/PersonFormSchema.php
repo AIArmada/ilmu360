@@ -32,8 +32,6 @@ class PersonFormSchema implements PersonQuickAdd
     }
 
     /**
-     * Shared createOptionForm for Person selects.
-     *
      * @return array<int, Component>
      */
     public static function createOptionForm(): array
@@ -46,8 +44,6 @@ class PersonFormSchema implements PersonQuickAdd
     }
 
     /**
-     * Shared createOptionUsing callback for Person selects.
-     *
      * @param  array<string, mixed>  $data
      */
     public static function createOptionUsing(array $data, ?Schema $schema = null): string
@@ -70,7 +66,6 @@ class PersonFormSchema implements PersonQuickAdd
 
             $person = Person::query()->findOrFail($personId);
 
-            // Save media uploads (avatar/cover) via Filament's relationship-saving mechanism
             $schema?->model($person)->saveRelationships();
 
             return $personId;

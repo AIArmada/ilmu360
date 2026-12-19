@@ -128,10 +128,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
             ->contains(fn (Model $institution): bool => $this->normalizeComparableString($institution->name) === $name);
     }
 
-    /**
-     * Check whether another institution already claims a Google Maps identity,
-     * so updates cannot move an institution onto an existing place.
-     */
     public function institutionMapsIdentityTakenByOther(?string $cid, ?string $placeId, string $excludeInstitutionId): bool
     {
         return $this->institutionMapsDuplicateExists($cid, $placeId, $excludeInstitutionId)
@@ -139,12 +135,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
     }
 
     /**
-     * Check whether a pending create or update request already claims the
-     * submitted Maps identity or name and locality. Staged creates persist a
-     * pending institution row, so those are already covered by the record
-     * check above; this covers pending updates that move an institution onto
-     * a new identity plus any request whose entity row is missing.
-     *
      * @param  array<string, mixed>  $state
      */
     public function pendingInstitutionClaimExists(array $state, ?string $excludeRequestId = null, bool $preNormalizedAddress = false): bool
@@ -232,10 +222,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
     }
 
     /**
-     * The moderation queue is small (at most one pending request per entity
-     * for updates), so exact matching runs in PHP over a narrow column set
-     * instead of JSON queries that cannot canonicalize Maps identities.
-     *
      * @return list<ContributionRequest>
      */
     private function pendingInstitutionClaims(?string $excludeInstitutionId = null, ?string $excludeRequestId = null): array
@@ -278,11 +264,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
     }
 
     /**
-     * Read a stored claim's address with pure array operations. Claims are
-     * already normalized at submission, so re-running persistence
-     * normalization here would be wrong: it throws on stale geography and
-     * can trigger remote Maps lookups for every claim on every check.
-     *
      * @param  array<string, mixed>  $rawAddress
      * @return array<string, mixed>
      */
@@ -302,10 +283,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
     }
 
     /**
-     * Every canonical cid a stored address speaks for: the direct cid, the
-     * feature-id derivation, and all cids parsed from its Maps URL. This
-     * mirrors the record check, which matches any parsed URL cid.
-     *
      * @param  array<string, mixed>  $address
      * @return list<string>
      */
@@ -336,10 +313,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
     }
 
     /**
-     * Localities a pending claim speaks for: its proposed address when the
-     * request touches the address, otherwise the target institution's current
-     * addresses for name-only updates.
-     *
      * @param  array<string, list<array{country_id: ?string, state_id: ?string, city_id: ?string, assignments: array<string, string>}>>  $targetLocalities
      * @return list<array{country_id: ?string, state_id: ?string, city_id: ?string, assignments: array<string, string>}>
      */
@@ -416,10 +389,6 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
     }
 
     /**
-     * Mirror the record name query: country always compares (null included),
-     * while state, city, and area assignments only constrain when the
-     * incoming submission provides them.
-     *
      * @param  array{country_id: ?string, state_id: ?string, city_id: ?string, assignments: array<string, string>}  $locality
      * @param  array<string, string>  $assignments
      */

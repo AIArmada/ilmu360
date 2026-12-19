@@ -211,10 +211,6 @@ class SubmitInstitution extends Component implements HasActions, HasForms
         }
     }
 
-    /**
-     * Rate-limit paid Google Maps calls per contributor. Human selection pace
-     * stays far below the cap; only abusive automation trips it.
-     */
     private function hitMapsThrottle(string $action): void
     {
         $key = 'maps-'.$action.':'.(auth()->id() ?? session()->getId());

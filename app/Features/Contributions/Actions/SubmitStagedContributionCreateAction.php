@@ -16,7 +16,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/** Owns staged contribution orchestration; subject features own entity writes. */
 final readonly class SubmitStagedContributionCreateAction implements StagedContributionCreates
 {
     public function __construct(
@@ -48,8 +47,6 @@ final readonly class SubmitStagedContributionCreateAction implements StagedContr
                 default => throw new InvalidArgumentException("Unsupported contribution subject type [{$subjectType->value}]"),
             };
 
-            // Relationship and media writes must roll back if the request
-            // cannot be submitted. Never move this outside the transaction.
             if ($persistRelationships !== null) {
                 $persistRelationships($entityId);
             }

@@ -13,7 +13,6 @@
 >
     @if($item !== null)
         <div class="space-y-5">
-            {{-- Header --}}
             <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0 space-y-2">
                     <div class="flex flex-wrap items-center gap-2">
@@ -36,7 +35,6 @@
                 </button>
             </div>
 
-            {{-- Timeline --}}
             <section class="rounded-2xl border border-[#e5ded8] bg-white p-4">
                 <h3 class="text-sm font-semibold text-[#17191c]">{{ __('Timeline') }}</h3>
                 <dl class="mt-3 space-y-2 text-sm">
@@ -74,7 +72,6 @@
                 @endif
             </section>
 
-            {{-- What you contributed: update request --}}
             @if($isUpdateRequest)
                 @if($item['changes'] !== [])
                     <section class="space-y-3">
@@ -100,7 +97,6 @@
                 @endif
             @endif
 
-            {{-- What you contributed: new submission --}}
             @if($isCreateRequest)
                 <section class="rounded-2xl border border-[#e5ded8] bg-white p-4">
                     <h3 class="text-sm font-semibold text-[#17191c]">{{ __('Submitted Information') }}</h3>
@@ -119,7 +115,6 @@
                 </section>
             @endif
 
-            {{-- Uploaded media --}}
             @if($isRequest && $item['media'] !== [])
                 <section class="space-y-3">
                     <h3 class="text-sm font-semibold text-[#17191c]">{{ __('Uploaded Media') }}</h3>
@@ -150,7 +145,6 @@
                 </p>
             @endif
 
-            {{-- What you contributed: event submission --}}
             @if($item['kind'] === 'event')
                 <section class="space-y-3 rounded-2xl border border-[#e5ded8] bg-white p-4">
                     @if(filled($item['parent_title'] ?? null))
@@ -174,7 +168,6 @@
                 </section>
             @endif
 
-            {{-- What you contributed: report --}}
             @if($item['kind'] === 'report')
                 <section class="space-y-3 rounded-2xl border border-[#e5ded8] bg-white p-4">
                     <p class="inline-flex w-fit rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">{{ $item['category_label'] }}</p>
@@ -190,7 +183,6 @@
                 </section>
             @endif
 
-            {{-- What you contributed: membership claim --}}
             @if($item['kind'] === 'claim')
                 <section class="space-y-3 rounded-2xl border border-[#e5ded8] bg-white p-4">
                     <dl class="space-y-2 text-sm">
@@ -229,7 +221,6 @@
                 </section>
             @endif
 
-            {{-- What you contributed: app feedback --}}
             @if($item['kind'] === 'feedback')
                 <section class="space-y-3 rounded-2xl border border-[#e5ded8] bg-white p-4">
                     <p class="text-sm leading-6 text-[#3f3b37]">{{ $item['description'] }}</p>
@@ -250,7 +241,6 @@
                 </section>
             @endif
 
-            {{-- Notes --}}
             @if(filled($item['proposer_note'] ?? null) || filled($item['reviewer_note'] ?? null))
                 <div class="space-y-3">
                     @if(filled($item['proposer_note'] ?? null))
@@ -268,7 +258,6 @@
                 </div>
             @endif
 
-            {{-- Footer actions --}}
             <div class="flex flex-wrap items-center gap-2 border-t border-[#e5ded8] pt-4">
                 @if($item['can_cancel'] ?? false)
                     <button type="button"

@@ -23,7 +23,6 @@
             </button>
         </div>
 
-        {{-- Subject switcher --}}
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('Record type') }}">
             @foreach($this->finderSubjectOptions as $subjectValue => $subjectLabel)
                 <button type="button" wire:key="finder-type-{{ $subjectValue }}"
@@ -45,7 +44,6 @@
             @endforeach
         </div>
 
-        {{-- Live search --}}
         <label class="relative block">
             <span class="sr-only">{{ __('Search records') }}</span>
             <svg class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#8c867e]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">

@@ -8,9 +8,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionImportExclusion;
 use RuntimeException;
 
-/**
- * Record the durable import exclusion for a deleted source-backed institution.
- */
 final readonly class RecordInstitutionImportExclusionAction
 {
     public function handleDeletion(Institution $institution): void
