@@ -8,14 +8,6 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use App\Shared\Auth\AccountActor;
 
-/**
- * Appeal authorization: members open and read their own, staff decide.
- *
- * - Staff (`super_admin`, `admin`) read and decide every appeal, except
- *   appeals on recipient-owned awards (no self-decisions).
- * - Members open appeals only on their own awards and read only appeals
- *   they opened or that concern their awards.
- */
 class RewardAppealPolicy
 {
     public function viewAny(AccountActor $user): bool

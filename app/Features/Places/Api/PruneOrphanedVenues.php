@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Api;
 
-/**
- * Maintenance boundary for anonymous venue records that never completed.
- */
 interface PruneOrphanedVenues
 {
     /**

@@ -10,10 +10,6 @@ use App\Platform\Api\Admin\Concerns\BuildsWorkflowActionDescriptors;
 use App\Platform\Api\Admin\Contracts\RecordActionContributor;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Contributes event image upload and moderation follow-up actions to the
- * admin and member record action surfaces.
- */
 final readonly class EventRecordActionContributor implements RecordActionContributor
 {
     use BuildsWorkflowActionDescriptors;

@@ -6,10 +6,6 @@ namespace App\Features\Membership\EntryPoints\Admin\Member;
 
 use App\Platform\Api\Member\Contracts\MemberWorkflowToolContributor;
 
-/**
- * Publishes the member membership-application workflow tools to the member
- * manifest.
- */
 final readonly class MembershipApplicationMemberWorkflowToolContributor implements MemberWorkflowToolContributor
 {
     public function priority(): int

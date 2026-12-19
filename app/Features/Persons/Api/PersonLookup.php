@@ -8,9 +8,6 @@ use App\Features\Reports\Api\ReportSubject;
 use App\Shared\Directory\FollowableSubject;
 use App\Shared\Discovery\PublicSearchIdsSql;
 
-/**
- * Consumers: Persons/FeatureServiceProvider.php, Engagement/Queries, Engagement/Services, Engagement/EntryPoints, References/Models, References/Services
- */
 interface PersonLookup
 {
     /**
@@ -18,9 +15,6 @@ interface PersonLookup
      */
     public function findFollowableSubject(string $identifier): ?FollowableSubject;
 
-    /**
-     * Resolve a person only when they are eligible for a directory card.
-     */
     public function findDirectoryFollowableSubject(string $identifier): ?FollowableSubject;
 
     /**
@@ -37,15 +31,11 @@ interface PersonLookup
     public function authorLabels(array $personIds): array;
 
     /**
-     * Immutable person identity for share URL construction.
-     *
      * @return array{id: string, slug: string, title: string}|null
      */
     public function shareIdentityBySlug(string $slug): ?array;
 
     /**
-     * Immutable person identity for the created-contribution response.
-     *
      * @return array{id: string, slug: string, name: string, status: string}|null
      */
     public function contributionResponseById(string $personId): ?array;
@@ -74,9 +64,6 @@ interface PersonLookup
      */
     public function membershipApplicationOptions(string $search = ''): array;
 
-    /**
-     * Membership-application label for one person slug.
-     */
     public function membershipApplicationLabel(string $slug): ?string;
 
     /**

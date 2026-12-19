@@ -8,7 +8,6 @@ use App\Features\Identity\Api\NewAccountAttribution;
 use App\Features\Identity\Api\SignupAttributionContext;
 use App\Features\Identity\Api\SignupAttributionWorkflow;
 
-/** Consume Identity's canonical signup workflow from a generic auth transport. */
 final readonly class RecordNewAccountAttributionAction implements NewAccountAttribution
 {
     public function __construct(private SignupAttributionWorkflow $workflow) {}

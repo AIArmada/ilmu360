@@ -17,7 +17,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/** Resolve active morph identities without importing another feature's private models. */
 final class EngagementModels
 {
     public static function actor(string $actorId): Model&CanInteract&Authenticatable&AccountActor

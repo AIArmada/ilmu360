@@ -6,13 +6,6 @@ namespace App\Features\Events\Persistence;
 
 use App\Features\Events\Models\Event;
 
-/**
- * Owns the event status-row write used by the moderation transitions.
- *
- * The state-machine transitions keep their validation, side effects,
- * notifications and after-commit work; this writer only applies the new
- * status and lifecycle timestamps and persists the row in one place.
- */
 final readonly class EventStatusWriter
 {
     /**

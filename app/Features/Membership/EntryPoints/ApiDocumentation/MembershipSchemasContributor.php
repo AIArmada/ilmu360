@@ -16,9 +16,6 @@ use Dedoc\Scramble\Support\Generator\Types\BooleanType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
-/**
- * Documents the membership-application field contract.
- */
 final readonly class MembershipSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

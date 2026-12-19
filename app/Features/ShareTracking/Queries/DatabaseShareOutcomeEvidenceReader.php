@@ -21,16 +21,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Reads only aggregate evidence from affiliate source facts. Participant
- * identifiers and mutable source records never leave this query boundary.
- */
 final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeEvidenceReader
 {
     /**
-     * Admin-panel roles whose holders act staff-side and do not count as
-     * community participants.
-     *
      * @var list<string>
      */
     private const array STAFF_ROLES = ['super_admin', 'admin', 'moderator', 'editor', 'viewer'];
@@ -59,11 +52,6 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
         );
     }
 
-    /**
-     * The qualified share-outcome set excludes commercial affiliates, invalid
-     * statuses, non-share conversions, ghost identities and fraud-tainted
-     * users before any counts or cells are calculated.
-     */
     private function evidenceQuery(CarbonImmutable $start, CarbonImmutable $endExclusive): Builder
     {
         $conversions = (new AffiliateConversion)->getTable();
@@ -106,10 +94,6 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
     }
 
     /**
-     * Resolve the paid-registration exclusions through Registration's public
-     * API, using only the registration keys already present in candidate
-     * event-registration evidence.
-     *
      * @return list<string>
      */
     private function paidRegistrationIds(Builder $evidence): array
@@ -131,9 +115,6 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
     }
 
     /**
-     * Apply the purchaser exclusion without excluding conversions that lack
-     * a registration link or point to a registration that is not paid.
-     *
      * @param  list<string>  $paidRegistrationIds
      */
     private function excludePaidPurchasers(Builder $query, array $paidRegistrationIds): Builder
@@ -171,11 +152,6 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
             ->all();
     }
 
-    /**
-     * Exclude users with confirmed fraud on their own funnel facts: a
-     * conversion they shared or acted on, or an outbound share touchpoint
-     * attributed to their shares.
-     */
     private function whereUserFraudClean(Builder $query, string $outerUserColumn): void
     {
         $conversions = (new AffiliateConversion)->getTable();

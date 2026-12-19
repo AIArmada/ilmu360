@@ -200,8 +200,6 @@ class SavedSearchesIndex extends Component
             is_array($savedSearch->filters) ? $savedSearch->filters : []
         );
 
-        // Saved searches already carry a complete result set; land on the
-        // listings with the advanced filter panel collapsed.
         $params['filters_panel'] = 'closed';
 
         if ($savedSearch->lat !== null && $savedSearch->lng !== null) {

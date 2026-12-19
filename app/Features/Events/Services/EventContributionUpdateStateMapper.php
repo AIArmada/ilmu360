@@ -19,11 +19,6 @@ use Illuminate\Support\Carbon as IlluminateCarbon;
 class EventContributionUpdateStateMapper
 {
     /**
-     * Normalized-state key => prayer metadata key. The event form state
-     * carries no provenance keys, so these travel in normalized
-     * contribution state (and in the diff originals below) to keep fresh
-     * provenance flowing on timing changes.
-     *
      * @var array<string, string>
      */
     private const array PRAYER_PROVENANCE_META_KEYS = [
@@ -90,8 +85,6 @@ class EventContributionUpdateStateMapper
     }
 
     /**
-     * Provenance side of contribution change detection.
-     *
      * @return array<string, mixed>
      */
     public static function provenanceOriginals(?Event $entity): array
@@ -107,12 +100,6 @@ class EventContributionUpdateStateMapper
     }
 
     /**
-     * Resolves contribution prayer timing the way admin saves do: unchanged
-     * timing/location inputs keep the persisted instant and provenance,
-     * changed inputs re-resolve through the shared cache-only path. The
-     * shared Friday/Ramadan calendar policy applies to the effective
-     * merged state in both cases.
-     *
      * @param  array<string, mixed>  $state
      * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: array<string, mixed>|null}
      */
@@ -142,9 +129,6 @@ class EventContributionUpdateStateMapper
                 $provenance[$stateKey] = $currentMeta[$metaKey] ?? null;
             }
 
-            // Normalization replaces the stored offset/display with preset
-            // defaults; unchanged timing keeps the expression's exact
-            // anchor, offset, and label instead.
             return [$state, $provenance, [
                 'prayer_reference' => $event->prayer_reference,
                 'prayer_offset' => $event->prayer_offset,
@@ -189,12 +173,6 @@ class EventContributionUpdateStateMapper
     }
 
     /**
-     * Effective prayer targets shared by persistence and the contribution
-     * options UI: physical-target address country first, then the event's
-     * pinned provenance country, then MY. $state must already be
-     * organizer/location-normalized (see effectiveOptionsCountry for raw
-     * form state).
-     *
      * @param  array<string, mixed>  $state
      * @return array{0: string, 1: string|null, 2: string|null}
      */
@@ -218,10 +196,6 @@ class EventContributionUpdateStateMapper
     }
 
     /**
-     * Options-UI entry: normalizes raw form state before resolving, so
-     * reactive option gating uses exactly the persistence selection and
-     * pinned-country fallback.
-     *
      * @param  array<string, mixed>  $formState
      */
     public static function effectiveOptionsCountry(array $formState, ?Event $event): string
@@ -256,10 +230,6 @@ class EventContributionUpdateStateMapper
     }
 
     /**
-     * Only keys present in the submission state participate: hidden form
-     * fields (a prayer event's custom_time, for example) dehydrate absent
-     * and must not read as changes against the record's derived values.
-     *
      * @param  array<string, mixed>  $state
      */
     private static function contributionTimingUnchanged(array $state, Event $event, string $timezone): bool

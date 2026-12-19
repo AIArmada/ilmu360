@@ -7,10 +7,6 @@ namespace App\Platform\Admin;
 use Filament\Resources\Resource;
 use InvalidArgumentException;
 
-/**
- * Collects Filament resources registered by feature providers so panel
- * composition never imports concrete feature entrypoints.
- */
 final class FilamentResourceRegistry
 {
     public const string PANEL_ADMIN = 'admin';

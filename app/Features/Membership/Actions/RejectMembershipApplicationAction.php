@@ -14,13 +14,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Reject a pending membership application under the global owner scope.
- *
- * The package RejectMembershipApplicationAction remains the canonical
- * membership_applications lifecycle writer; this action owns the app-side
- * owner-context and identifier resolution around it.
- */
 final readonly class RejectMembershipApplicationAction
 {
     use AsAction;

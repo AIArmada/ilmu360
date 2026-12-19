@@ -14,7 +14,6 @@ use App\Features\References\Support\ReferenceInputValues;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Prepare reference hierarchy, part fields, language and status before persistence. */
 final readonly class PrepareReferencePersistenceAction
 {
     public function __construct(private ReferenceWorkflow $workflow) {}

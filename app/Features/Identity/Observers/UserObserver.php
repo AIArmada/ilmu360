@@ -7,7 +7,6 @@ namespace App\Features\Identity\Observers;
 use App\Features\Identity\Actions\SyncAccountVerificationEffectsAction;
 use App\Models\User;
 
-/** Eloquent notification adapter; the Identity Action owns verification effects. */
 final readonly class UserObserver
 {
     public function __construct(private SyncAccountVerificationEffectsAction $effects) {}

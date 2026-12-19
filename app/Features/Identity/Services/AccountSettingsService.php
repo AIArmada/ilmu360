@@ -30,9 +30,6 @@ final readonly class AccountSettingsService
     }
 
     /**
-     * Persist profile fields and prayer preferences, then run the existing
-     * notification sync and verification-email side effects.
-     *
      * @param  list<string>  $dailyPrayerInstitutionIds
      * @param  list<string>  $fridayPrayerInstitutionIds
      */

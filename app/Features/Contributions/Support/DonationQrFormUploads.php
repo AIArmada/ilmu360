@@ -10,7 +10,6 @@ use App\Platform\Ui\Forms\DonationQrUploads;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
-/** Extract temporary Livewire files before entering the DonationChannels boundary. */
 final class DonationQrFormUploads
 {
     public static function assertFresh(mixed $donationRows): void

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\Api;
 
-/**
- * Scalar snapshot of one organization for cross-feature readers.
- */
 final readonly class OrganizationSummary
 {
     public function __construct(

@@ -102,13 +102,6 @@ class Create extends Component implements HasActions, HasForms
         $this->refreshPrayerPreview($key);
     }
 
-    /**
-     * Prayer-clock hints for the end-time validation. Cache-only and
-     * flag-gated like submit: form keystrokes must never perform live
-     * HTTP, and hints must never disagree with persisted timing.
-     * Best-effort: any failure leaves the previous hint (or none) so
-     * hints never break input.
-     */
     private function refreshPrayerPreview(?string $key): void
     {
         if (! in_array($key, ['event_date', 'submission_country_id', 'submission_timezone', 'event_format', 'location_type', 'location_institution_id', 'location_venue_id', 'location_same_as_institution', 'primary_organizer_id'], true)) {
@@ -142,8 +135,6 @@ class Create extends Component implements HasActions, HasForms
      */
     private function buildPrayerPreviewFromState(array $state): ?array
     {
-        // Shared with end-time validation so hints and the comparison
-        // read the same clocks from the same state mapping.
         return app(SubmissionTimingPolicy::class)->freshPrayerPreview($state);
     }
 
@@ -313,10 +304,6 @@ class Create extends Component implements HasActions, HasForms
             return null;
         }
 
-        // Re-authorize on every request: mount-time membership must not
-        // survive revocation, deletion, or a forged Livewire update. The memo
-        // is keyed by actor + institution so test actor swaps never reuse a
-        // stale authorization.
         $user = $this->submitterUser();
 
         if (! $user instanceof User) {
@@ -492,8 +479,6 @@ class Create extends Component implements HasActions, HasForms
 
     public function form(Schema $schema): Schema
     {
-        // Context is resolved fresh on every request via the component
-        // guards; the schema never retains the component instance.
         $context = new SubmitEventFormContext(
             scopedInstitutionId: $this->scopedInstitutionId,
             eventContainer: $this->selectedEventContainer(),
@@ -574,8 +559,6 @@ class Create extends Component implements HasActions, HasForms
             $this->rejectInstitutionQuickAddMapsSelection($context['address_path']);
         }
 
-        // Count only attempts that reach the paid Place lookup: the address
-        // path is caller-supplied until the guards above accept it.
         $this->hitQuickAddMapsThrottle('select', $context['address_path']);
 
         $previousSelection = is_array($record['selection'] ?? null)
@@ -830,11 +813,6 @@ class Create extends Component implements HasActions, HasForms
         ]);
     }
 
-    /**
-     * Mirror the contribution Maps throttle so quick-add shares the same
-     * per-user budget and one visitor cannot fan paid Place lookups out
-     * across entry points. Guests fall back to their session id.
-     */
     private function hitQuickAddMapsThrottle(string $action, string $addressStatePath): void
     {
         $key = 'maps-'.$action.':'.(auth()->id() ?? session()->getId());
@@ -899,8 +877,6 @@ class Create extends Component implements HasActions, HasForms
                         throw new RuntimeException('Submit-event media persistence requires an Eloquent model, '.$model::class.' given.');
                     }
 
-                    // References are owned once in the persist action for both
-                    // events and sessions; only media uploads persist here.
                     $schema = $this->eventForm()->model($model);
 
                     foreach (['cover', 'poster', 'gallery'] as $field) {
@@ -984,8 +960,6 @@ class Create extends Component implements HasActions, HasForms
             return $this->resolvedEventContainer;
         }
 
-        // A requested container that is malformed, deleted, or unauthorized
-        // fails closed instead of silently becoming a new event.
         if (! Str::isUuid($eventId)) {
             abort(404);
         }
@@ -1019,8 +993,6 @@ class Create extends Component implements HasActions, HasForms
 
     protected function eventMatchesScopedInstitution(Event $event, string $institutionId): bool
     {
-        // The location institution is not ownership; only the primary
-        // organizer establishes the institutional scope.
         return OrganizerResolver::involvementMatchesInstitution(
             $event->primaryOrganizerInvolvement?->involveable_type,
             $event->primaryOrganizerInvolvement?->involveable_id,

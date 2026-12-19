@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Api;
 
-/**
- * Scalar snapshot of one membership invitation.
- */
 final readonly class MembershipInvitationDetail
 {
     public function __construct(

@@ -11,10 +11,6 @@ use App\Features\Membership\Api\MemberSubjectType;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Authoring options are constrained by the actor's actual memberships and
- * the current visibility of their institution/person records.
- */
 final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements AdvancedBuilderMembershipOptions
 {
     public function __construct(private MembershipDirectory $memberships) {}

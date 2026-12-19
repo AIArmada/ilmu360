@@ -13,8 +13,6 @@ class SetFilamentTimezone
     public const string RESOLUTION_ATTRIBUTE = 'app.presentation_timezone';
 
     /**
-     * Handle an incoming request.
-     *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response

@@ -7,12 +7,6 @@ namespace App\Features\ShareTracking\Support;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/**
- * Canonical share-measurement contract.
- *
- * Until the operator declares a reporting start, readers withhold measurements
- * and report a not-configured status instead of choosing an implicit date.
- */
 final class ShareTrackingMeasurement
 {
     public const string STATUS_ACTIVE = 'active';

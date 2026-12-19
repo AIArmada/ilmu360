@@ -22,14 +22,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
-/**
- * Root adapter for Registration's share-attribution boundary.
- *
- * Share tracking stays root-owned during the Registration migration; this
- * adapter keeps the canonical business keys, metadata keys and occurrence
- * times unchanged so the feature does not import the tracking service or its
- * enum.
- */
 final readonly class ShareTrackingParticipationAttribution implements ParticipationAttribution
 {
     public function __construct(

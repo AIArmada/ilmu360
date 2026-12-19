@@ -7,7 +7,6 @@ namespace App\Features\ShareTracking\Actions;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use LogicException;
 
-/** Preserve immutable committed-share cohort facts and forward-only stages. */
 final readonly class AssertShareCohortProjectionLifecycleAction
 {
     public function updating(ShareCohortProjection $projection): void

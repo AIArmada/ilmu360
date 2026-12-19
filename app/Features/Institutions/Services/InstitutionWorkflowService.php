@@ -25,9 +25,6 @@ use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-/**
- * Implements the institution contribution workflow through named actions.
- */
 final readonly class InstitutionWorkflowService implements InstitutionWorkflow
 {
     public function __construct(

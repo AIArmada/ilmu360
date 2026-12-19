@@ -15,8 +15,6 @@ use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 /**
- * Thin member facade over the shared resource definition registry.
- *
  * @phpstan-type MemberResourceMeta array{
  *   key: string,
  *   resource_class: class-string<Resource>,

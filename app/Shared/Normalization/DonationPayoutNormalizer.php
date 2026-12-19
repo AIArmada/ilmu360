@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace App\Shared\Normalization;
 
-/**
- * Canonical donation payout fields shared by validation, reconciliation and
- * QR matching, so formatting differences (casing, trimmed whitespace, grouped
- * IBANs) never read as a different payout destination.
- */
 final class DonationPayoutNormalizer
 {
     /**
@@ -40,10 +35,6 @@ final class DonationPayoutNormalizer
     }
 
     /**
-     * Method-specific payout identity. Equal fingerprints mean the same money
-     * destination, regardless of formatting; null means the row carries no
-     * usable identity.
-     *
      * @param  array<string, mixed>  $row
      */
     public static function identityFingerprint(array $row): ?string

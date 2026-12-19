@@ -7,12 +7,6 @@ namespace App\Platform\Api\Frontend;
 use App\Models\User;
 use BackedEnum;
 
-/**
- * Thin dispatcher over owner form-contract contributors.
- *
- * The public method surface is stable for HTTP controllers and clients; all
- * payload ownership lives with the registered contributors.
- */
 class FrontendFormContractService
 {
     public function __construct(

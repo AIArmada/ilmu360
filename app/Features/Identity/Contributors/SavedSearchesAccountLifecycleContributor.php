@@ -9,12 +9,6 @@ use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Shared\Auth\AccountLifecycleContributor;
 use App\Shared\Auth\UserMorphType;
 
-/**
- * Preserves a user's saved searches across account deletion and restoration.
- *
- * Account deletion uses the plain owner deletion path (no attribution
- * reversal), matching the previous HasUserRestoration behaviour.
- */
 final readonly class SavedSearchesAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(

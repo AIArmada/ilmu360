@@ -111,8 +111,6 @@ final class ShareClaimController extends Controller
 
         $presented = $this->shareTrackingService->presentedClaimCapability($request);
 
-        // Validation above guarantees explicit confirmation, so the action
-        // cannot throw for missing consent here.
         $result = $this->guestShareClaims->claim((string) $user->getKey(), $user->getMorphClass(), (string) $presented, true);
 
         return $this->jsonResult($result);
@@ -120,9 +118,6 @@ final class ShareClaimController extends Controller
 
     private function jsonResult(ShareGuestClaimResult $result): JsonResponse
     {
-        // Claimed-by-other and expired-or-invalid share one generic
-        // status, code, and message: the response reveals nothing about
-        // which valid history another account owns.
         [$status, $message] = match ($result) {
             ShareGuestClaimResult::Claimed => [200, __('Your past shares are now linked to your account.')],
             ShareGuestClaimResult::AlreadyClaimedByYou => [200, __('Those past shares are already linked to your account.')],

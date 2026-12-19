@@ -23,23 +23,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-/**
- * Shared submission timing policy for the public event form and its action.
- *
- * Owns Ramadhan windows and strict date/time derivation so UI hints and
- * submit validation cannot drift apart. The prayer-time approximation map
- * lives in HardcodedPrayerFallback and is shared by every consumer.
- * Stored datetimes are always UTC; display-timezone concerns stay with callers.
- */
 final class SubmissionTimingPolicy implements SubmissionTimingContract
 {
     /**
-     * Preferred representative when a country's linked zones share one
-     * contemporary clock behavior, keyed by uppercase ISO2. Only selected
-     * when actually linked; other countries keep stable canonical order.
-     * Representatives follow IANA zone.tab/zone1970.tab signals (national
-     * capital or the "most of" coverage comment).
-     *
      * @var array<string, string>
      */
     private const array PREFERRED_SUBMISSION_TIMEZONES = [
@@ -54,11 +40,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
         'UZ' => 'Asia/Tashkent',
     ];
 
-    /**
-     * Bounded contemporary window for clock-behavior comparison, in years
-     * from now. Historical differences must not keep a timezone selector
-     * visible; only divergence within this window requires a choice.
-     */
     private const int EQUIVALENT_CLOCK_COMPARISON_YEARS = 10;
 
     /**
@@ -154,23 +135,18 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
             try {
                 return Carbon::parse($resolvedInstant, 'UTC')->utc();
             } catch (Throwable) {
-                // Fall through to the clock path below.
             }
         }
 
         if (! $prayerTime->isCustomTime() && $resolvedClock !== null) {
             try {
                 [$hour, $minute] = $this->parseClockTime($resolvedClock, 'prayer_time', $validationKeyPrefix);
-                // Provider offsets can roll past midnight; the resolved
-                // local date travels with the clock.
                 $day = $resolvedDate !== null
                     ? $this->parseEventDate($resolvedDate, $timezone, $validationKeyPrefix)
                     : $date;
 
                 return $day->setTime($hour, $minute)->utc();
             } catch (ValidationException) {
-                // A corrupt provider clock degrades to the hardcoded
-                // estimate; our data must never reject the user's submit.
             }
         }
 
@@ -343,20 +319,12 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
             return null;
         }
 
-        // Exact starts first: comparing a valid end (19:30) against the
-        // hardcoded estimate (20:00) would wrongly reject it when the
-        // provider start (19:07) is known.
         $exact = $previewStarts[$prayerTime->value] ?? null;
 
         if (! is_string($exact) || preg_match('/^\d{1,2}:\d{2}$/', $exact) !== 1) {
             $exact = $this->defaultPrayerTimes()[$prayerTime->value] ?? null;
         }
 
-        // The hidden hint is a snapshot: deferred warming after the hint was
-        // recorded would otherwise reject ends the submit itself accepts. A
-        // fresh cache-only resolution runs in the same request as the
-        // comparison, and the earlier of the two clocks wins so neither a
-        // stale hint nor a just-expired cache can block a valid end.
         $fresh = $formState !== null ? $this->freshPreviewStart($formState, $prayerTime) : null;
 
         if ($fresh === null) {
@@ -371,10 +339,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
     }
 
     /**
-     * Fresh cache-only preview for the given form state. Shared by hint
-     * generation and end-time validation so both read the same clocks.
-     * Never performs live HTTP; null when the state cannot resolve yet.
-     *
      * @param  array<string, mixed>  $state
      * @return array{date: string, country: string, timezone: string, zone: string|null, location_source: string|null, source: string, exact: bool, stale: bool, fetched_at: string|null, starts: array<string, string|null>}|null
      */
@@ -408,11 +372,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
     }
 
     /**
-     * Preview-side submit target resolution. Uses the SAME resolver as
-     * submit (including the online→organizer-institution branch) so hints
-     * and submits resolve the identical address. Partial form state that
-     * submit would reject yields no preview address.
-     *
      * @param  array<string, mixed>  $state
      */
     private function previewLocationInputs(array $state, ?string $countryFallback): PrayerLocationData
@@ -463,10 +422,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
         return app(RamadanGate::class)->isRamadan($date, $timezone, $countryCode);
     }
 
-    /**
-     * Submission country id (UUID) → ISO2 declaration scope for the
-     * Ramadan gate. Unknown ids resolve null and use the estimate.
-     */
     public function countryIso2ForId(mixed $countryId): ?string
     {
         $id = $this->resolveSubmissionCountryId($countryId);
@@ -498,14 +453,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
     }
 
     /**
-     * Effective country -> timezones catalog, bounded to two queries.
-     *
-     * Eager-loads every country's linked timezones once, applies the shared
-     * linked-timezone normalization, then collapses linked zones that share
-     * one contemporary clock behavior to a single representative. Keyed by
-     * country UUID in country-name order. Powers multi-timezone detection
-     * (form progress config, API contract) without per-country query loops.
-     *
      * @return array<string, list<string>>
      */
     public function countryTimezoneCatalog(): array
@@ -530,14 +477,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
     }
 
     /**
-     * Effective submission timezones for a country, deduplicated.
-     *
-     * Reads the `AddressCountry::timezones()` linked records, applies the
-     * same normalization as the singular resolver (UTC-offset forms pass
-     * through, other names must open as IANA zones), then collapses linked
-     * zones that share one contemporary clock behavior to a single
-     * representative. No IANA fallback list.
-     *
      * @return list<string>
      */
     public function countryTimezones(?string $countryId): array
@@ -587,9 +526,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
         return config('app.timezone', 'UTC');
     }
 
-    /**
-     * Mount/prefill default: preserved only when valid, else automatic single.
-     */
     public function defaultSubmissionTimezone(?string $countryId, mixed $preservedTimezone = null): ?string
     {
         $timezones = $this->countryTimezones($countryId);
@@ -698,15 +634,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
     }
 
     /**
-     * Collapse linked zones with identical contemporary clock behavior.
-     *
-     * Compares the UTC-offset timeline from the start of today (UTC) through
-     * the next ten years. Historical differences never keep a selector
-     * visible; only divergence inside this bounded window requires an
-     * explicit choice. When every zone behaves identically, returns the
-     * preferred representative for the country (when linked) or the first
-     * zone in stable canonical order. Any divergence keeps the full list.
-     *
      * @param  list<string>  $timezones
      * @return list<string>
      */
@@ -738,14 +665,6 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
     }
 
     /**
-     * UTC-offset timeline signature for the bounded contemporary window.
-     *
-     * Normalized to the initial offset plus actual offset-changing
-     * timestamp/offset tuples. Transitions that only change the abbreviation
-     * or DST label without changing the UTC offset are ignored, so matching
-     * the current offset alone is never enough to collapse, while
-     * label-only churn can never force a selector.
-     *
      * @return list<array{0: int, 1: int}>
      */
     private function contemporaryOffsetSignature(string $timezone, int $start, int $end): array

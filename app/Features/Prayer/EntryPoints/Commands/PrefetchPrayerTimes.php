@@ -49,9 +49,6 @@ class PrefetchPrayerTimes extends Command
             foreach ($months as $yearMonth) {
                 $warm = $cache->getMonthly($zone, $yearMonth, $country);
 
-                // Warm months still refresh when they are not fully
-                // primary-sourced: a fallback-filled or partial month must
-                // heal once the primary recovers instead of serving gaps.
                 $healed = $primaryKey !== null && $cache->isFullySourced($warm, $primaryKey.':', $yearMonth);
 
                 if ($healed || $cache->hasNegative($cache->monthlyKey($zone, $yearMonth, $country))) {
@@ -61,7 +58,6 @@ class PrefetchPrayerTimes extends Command
                 }
 
                 if (! $this->option('dry-run')) {
-                    // The job derives the canonical country timezone itself.
                     RefreshPrayerTimes::dispatch('zone-month', [
                         'zone' => $zone,
                         'year_month' => $yearMonth,
@@ -89,7 +85,6 @@ class PrefetchPrayerTimes extends Command
             return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1 ? [$month] : [];
         }
 
-        // Month boundaries in the country's own timezone.
         $now = CarbonImmutable::now($providers->timezoneFor($country));
 
         return [$now->format('Y-m'), $now->addMonthNoOverflow()->format('Y-m')];

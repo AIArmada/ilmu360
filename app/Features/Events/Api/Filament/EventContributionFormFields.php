@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Filament;
 
-/**
- * Canonical field names of the public event form, shared by every mode.
- */
 final readonly class EventContributionFormFields
 {
     public const string DEFAULT_CUSTOM_TIME = '20:00';
@@ -84,11 +81,6 @@ final readonly class EventContributionFormFields
     public const string SUBMISSION_COUNTRY_ID = 'submission_country_id';
 
     /**
-     * Canonical field name => form state key, per entrypoint.
-     *
-     * Create keeps the historic wizard keys; update keeps the persisted
-     * contribution projection keys its original-state diff publishes.
-     *
      * @return array<string, string>
      */
     public static function keys(EventContributionFormMode $mode): array

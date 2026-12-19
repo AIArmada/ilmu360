@@ -32,9 +32,6 @@ class ShareController extends Controller
     {
         $data = $this->validatedData($request);
 
-        // Every payload carries user-specific tracking material, and guest
-        // issuance additionally carries a private credential: the response
-        // must never sit in a shared or CDN cache.
         return response()
             ->json($this->buildPayload($request, $shareTrackingService, $data))
             ->header('Cache-Control', 'private, no-store')

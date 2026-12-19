@@ -14,20 +14,6 @@ use GdImage;
 use Normalizer;
 use Throwable;
 
-/**
- * Deterministic 1200x630 share-card renderer over an isolated pango-view.
- *
- * Text strips are shaped by a bounded pango-view subprocess (argv array, no
- * shell, no markup, stdin from /dev/null) confined to the vendored fonts via
- * a per-render fontconfig file, then composited with GD onto a fixed brand
- * canvas. No network, no database, no global state: every call carries its
- * own temp directory and environment, so concurrent renders and long-lived
- * Octane workers cannot leak state into each other.
- *
- * Bump RENDERER_REVISION whenever geometry, palette, font descriptions,
- * strip budgets or the shaping pipeline change: the future cache key must
- * invalidate across renderer revisions.
- */
 final readonly class PangoShareCardRenderer implements ShareCardRenderer
 {
     public const int WIDTH = ShareCardRenderSpec::WIDTH;
@@ -245,11 +231,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
 
         $fontRevision = $capability['fontRevision'];
 
-        // Truthful-render gate: every visible codepoint in every sanitized
-        // strip must have a glyph in this render's own pinned font set.
-        // Uncovered text refuses here, before any subprocess runs, so missing
-        // glyphs can never return as success-with-tofu. The message carries
-        // no caller text: the typed error is the whole signal.
         $missingGlyphs = ShareCardGlyphCoverage::missingVisibleCodepoints(
             $capability['fontFiles'],
             [$title, $brand, $schedule, $venue, $speaker, $verified, $status],
@@ -290,9 +271,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
                 }
             }
 
-            // Deterministic capacity rule: dense cards (3+ extras beyond the
-            // core brand/title/schedule) cap the title at 2 lines so every
-            // supplied label fits without overlap; airier cards allow 3 lines.
             $extras = $metaCount + ($status !== null ? 1 : 0);
             $titleLines = $extras >= 3 ? 2 : 3;
 
@@ -370,8 +348,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
     }
 
     /**
-     * Checks the same renderable font inputs as readiness without rehashing asset contents.
-     *
      * @return array{error: ?ShareCardError, message: string, fontRevision: string, binary: string, fontDirectory: string, fontFiles: list<string>}
      */
     private function quickCapability(): array
@@ -508,10 +484,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
         return $cacheDirectory;
     }
 
-    /**
-     * Per-render fontconfig: pinned asset directory only, empty <config> so no
-     * system fonts can leak in, and a process-scoped cache directory.
-     */
     private function writeFontconfig(string $runDirectory, string $fontDirectory): ?string
     {
         $workDirectory = $this->workDirectory ?? sys_get_temp_dir();
@@ -645,9 +617,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
     }
 
     /**
-     * Bounded subprocess execution over an argv array: PHP never invokes a
-     * shell for array commands, so strip text cannot escape into commands.
-     *
      * @param  list<string>  $argv
      * @param  array<string, string>  $env
      * @return array{ok: bool, timedOut: bool, output: string}
@@ -764,11 +733,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
         return $dimensions[0] <= self::WIDTH && $dimensions[1] <= self::HEIGHT;
     }
 
-    /**
-     * Decode trusted cover bytes into a truecolor GD image, or null when the
-     * bytes violate the bounded safe-format policy. JPEG, PNG and WebP only;
-     * transparency flattens onto the panel color at composite time.
-     */
     private function decodeRaster(string $bytes): ?GdImage
     {
         if ($bytes === '' || strlen($bytes) > self::MAX_RASTER_BYTES) {
@@ -809,10 +773,6 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
         return $image;
     }
 
-    /**
-     * Pre-compute the cover-fit upscale so degenerate aspect ratios fail as
-     * RasterRejected up front instead of painting an empty panel.
-     */
     private function coverFitExceedsBudget(GdImage $raster): bool
     {
         $srcW = imagesx($raster);

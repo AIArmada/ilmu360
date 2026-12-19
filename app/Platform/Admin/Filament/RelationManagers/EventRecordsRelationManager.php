@@ -8,12 +8,6 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use App\Platform\Admin\AdminResourceLink;
 use Filament\Resources\RelationManagers\RelationManager;
 
-/**
- * Shared events relation manager for records that expose an `events` relation.
- *
- * The related resource is resolved through the admin resource registry, so
- * consuming features do not import the Events Filament entrypoints.
- */
 class EventRecordsRelationManager extends RelationManager
 {
     use VerifiesRelationManagerOwnerContext;

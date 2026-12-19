@@ -17,7 +17,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/** Publish one immutable, delayed, privacy-screened release for a calendar month. */
 final readonly class PublishCommunityReleaseAction
 {
     use AsAction;
@@ -123,8 +122,6 @@ final readonly class PublishCommunityReleaseAction
                 return $release;
             });
         } catch (QueryException $exception) {
-            // A concurrent publisher won the unique month insert. Resolve the
-            // winner after the failed transaction has rolled back.
             if (! $this->isUniqueViolation($exception)) {
                 throw $exception;
             }
@@ -179,9 +176,6 @@ final readonly class PublishCommunityReleaseAction
     }
 
     /**
-     * A cut is published only when every cell meets both distinct-person
-     * thresholds, preventing a sparse complement from being inferred.
-     *
      * @param  array<string, array{outcomes: int, sharers: int, participants: int}>  $cells
      * @return array<string, int>|null
      */

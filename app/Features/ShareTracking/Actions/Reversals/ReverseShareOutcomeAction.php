@@ -80,8 +80,6 @@ final readonly class ReverseShareOutcomeAction implements ShareOutcomeReversals
                 return $existing;
             }
 
-            // Preserve the dispatcher's receipt-then-conversion lock order:
-            // effects are locked before the conversion row is read.
             $this->effectReceipts->lockCancelableBySource($businessKey);
 
             $conversion = AffiliateConversion::query()

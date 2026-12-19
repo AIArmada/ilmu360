@@ -16,9 +16,6 @@ use App\Models\User;
  */
 interface FrontendFormContractContributor
 {
-    /**
-     * Whether this contributor owns the contract family key.
-     */
     public function supports(string $key): bool;
 
     /**

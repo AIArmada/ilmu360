@@ -11,12 +11,6 @@ use Throwable;
 
 final class PrayerMappingMetrics
 {
-    /**
-     * Best-effort dated counters driving future per-country providers;
-     * surfaced by the `app:prayer:stats` command. Never throws onto
-     * resolution. Each day gets its own counter with bounded retention so
-     * the report reflects the preceding seven days, not lifetime totals.
-     */
     public function record(string $countryCode): void
     {
         try {
@@ -43,15 +37,9 @@ final class PrayerMappingMetrics
                     $countries[] = $countryCode;
                 }
 
-                // Renewed on every record so continuously active countries never
-                // drop out of the report.
                 $repository->put($key, $countries, 8 * 86400);
             };
 
-            // Read-modify-write under a short lock: two workers registering
-            // at once must not clobber each other's index entry or lose a
-            // count. A contended update throws into the best-effort catch
-            // below and drops this record; the next record retries.
             $storeInstance = $repository->getStore();
 
             if ($storeInstance instanceof LockProvider) {
@@ -70,7 +58,6 @@ final class PrayerMappingMetrics
                 $append();
             }
         } catch (Throwable) {
-            // Metrics must never break resolution.
         }
     }
 }

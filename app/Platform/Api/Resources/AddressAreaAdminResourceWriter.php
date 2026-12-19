@@ -14,9 +14,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
-/**
- * Package-owned adapter for the Addressing address-area resource.
- */
 final class AddressAreaAdminResourceWriter extends AbstractAdminResourceWriter
 {
     use BuildsAdminFieldMetadata;

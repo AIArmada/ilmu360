@@ -8,10 +8,6 @@ use AIArmada\CommerceSupport\Support\StringSimilarity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-/**
- * Canonical person search-text projection used by both read queries and the
- * Directory-owned search projection writes.
- */
 final class PersonSearchText
 {
     public static function searchableName(?string $name): string

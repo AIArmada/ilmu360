@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Shared\Auditing;
 
-/**
- * Capability boundary for models that can persist explicit before/after audit
- * differences (used by Directory relation actions).
- */
 interface RecordsCustomAuditDifferences
 {
     /**

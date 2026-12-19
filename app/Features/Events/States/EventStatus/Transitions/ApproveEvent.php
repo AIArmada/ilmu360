@@ -43,7 +43,6 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
                 ]);
             }
 
-            // Create review record
             app(RecordModerationAction::class)->record([
                 'actionable_type' => $this->event->getMorphClass(),
                 'actionable_id' => $this->event->id,
@@ -54,17 +53,12 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
                 'notes' => $this->note,
             ]);
 
-            // Update event status
             app(EventStatusWriter::class)->apply($this->event, Approved::class, [
                 'published_at' => now(),
                 'last_state_change_at' => now(),
             ]);
             $this->event->resolveEscalations();
 
-            // Entity verification is a moderator authority: by approving the
-            // event, a moderator implicitly verifies these entities. An
-            // ordinary member's auto-approved publication must not grant
-            // entity verification.
             if ($this->moderator instanceof User && $this->moderator->hasAnyGlobalRole(['moderator', 'admin', 'super_admin'])) {
                 $this->verifyPendingRelatedRecords($this->event);
             }
@@ -72,10 +66,6 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
             $event = $this->event;
             $moderatorId = $this->moderator?->id;
 
-            // External effects only run once the surrounding transaction commits,
-            // so a rolled-back approval never indexes, notifies, or logs.
-            // Each effect is contained individually: the DB commit already
-            // succeeded, and one external failure must not mask the others.
             DB::afterCommit(function () use ($event, $moderatorId): void {
                 try {
                     $event->searchable();
@@ -114,10 +104,6 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
         });
     }
 
-    /**
-     * Auto-verify pending Person/Institution/Venue records.
-     * By approving the event, the moderator implicitly verifies these related entities.
-     */
     protected function verifyPendingRelatedRecords(Event $event): void
     {
         $personIds = $event->keyPeople()->where('involveable_type', 'person')->pluck('involveable_id');
@@ -127,7 +113,6 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
             $personIds->push((string) $organizer->getKey());
         }
 
-        // Verify linked person profiles across all event roles.
         app(PersonWorkflow::class)->verifyPending(
             array_values($personIds->unique()->map(static fn (mixed $id): string => (string) $id)->all()),
         );
@@ -146,14 +131,12 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
             array_values($institutionIds->unique()->map(static fn (mixed $id): string => (string) $id)->all()),
         );
 
-        // Verify venue
         $venueId = $event->default_venue_id;
 
         if ($venueId) {
             app(VenueWorkflow::class)->verifyPending([(string) $venueId]);
         }
 
-        // Verify references (taxonomy is package EventTerm/Classification — no Spatie tag dual path)
         $event->references()
             ->withoutOwnerScope()
             ->where('status', 'pending')

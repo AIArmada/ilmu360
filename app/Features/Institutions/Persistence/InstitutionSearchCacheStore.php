@@ -9,9 +9,6 @@ use App\Platform\Cache\PublicDirectorySearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
-/**
- * Public institution-search cache store.
- */
 final readonly class InstitutionSearchCacheStore implements InstitutionSearchCache
 {
     public function __construct(

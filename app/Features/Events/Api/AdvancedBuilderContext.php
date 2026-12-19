@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
-/** Default form projection for an account's accessible event organizers.
- *
- */
 interface AdvancedBuilderContext
 {
     /**

@@ -11,21 +11,9 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Maps Malaysian locations to JAKIM prayer zones.
- *
- * Cache reads only — never performs HTTP. GPS→zone lookups run in the
- * prefetch job (off-path); the submit path reads the memo this resolver
- * maintains and degrades to state/country defaults on a miss.
- */
 final class JakimZoneResolver implements PrayerZoneResolver
 {
     /**
-     * Zone ladder: GPS memo, offline district match, state default,
-     * country default. District candidates climb finer→broader areas
-     * (subdivision literal, district, mukim parent, city); the first
-     * candidate matching zone text within the state wins.
-     *
      * @param  list<string>  $districtCandidates
      * @return array{zone: string, lat: float, lng: float, source: string}
      */
@@ -69,8 +57,6 @@ final class JakimZoneResolver implements PrayerZoneResolver
 
         return [
             'zone' => $fallback['zone'],
-            // Input coords stay authoritative for coordinate providers even
-            // when the zone itself fell back to a default.
             'lat' => $latitude ?? $fallback['lat'],
             'lng' => $longitude ?? $fallback['lng'],
             'source' => $fallback['source'],
@@ -100,10 +86,6 @@ final class JakimZoneResolver implements PrayerZoneResolver
             return null;
         }
 
-        // Memos outlive snapshot rows: a zone dropped from the snapshot
-        // must not pin GPS lookups forever. Forgetting the obsolete
-        // entry reads as a miss, so district/state fallback serves
-        // while GPS refresh remaps the coordinates.
         if (! $this->isKnownZone($zone)) {
             $this->forgetMemo($latitude, $longitude);
 
@@ -140,13 +122,6 @@ final class JakimZoneResolver implements PrayerZoneResolver
     }
 
     /**
-     * Representative coordinates for a zone: the per-zone main town from
-     * `zone_coords`, falling back to state-capital coords for capital-area
-     * zones without a row.
-     *
-     * Lets coordinate providers (Ummah) fill a zone-month cache key when the
-     * mirror is down. WLY02 resolves to Labuan, not KL.
-     *
      * @return array{lat: float, lng: float}|null
      */
     public function coordsForZone(string $zone): ?array

@@ -14,13 +14,6 @@ use App\Features\Events\Support\AdminEventScheduleResolver;
 use App\Features\Events\Support\AdminEventTimeMapper;
 use App\Features\Prayer\Api\PrayerOffset;
 
-/**
- * Persists one admin/advanced event save without moderation.
- *
- * This action owns event, schedule, classification, key-person and relation
- * writes. The admin entrypoint applies the requested initial moderation
- * status through the Events moderation API after persistence commits.
- */
 final readonly class PersistEventAuthoringAction
 {
     public function __construct(
@@ -59,8 +52,6 @@ final readonly class PersistEventAuthoringAction
                 $event->fill($attributes);
             }
 
-            // Sync before the event save so the location observer sees an already
-            // aligned row and leaves the explicit space selection untouched.
             $event->syncLocation($input['venue_id'], $input['space_ids']);
 
             if (! $creating) {

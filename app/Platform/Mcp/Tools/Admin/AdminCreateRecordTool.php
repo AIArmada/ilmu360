@@ -108,9 +108,6 @@ class AdminCreateRecordTool extends AbstractAdminWriteTool
     }
 
     /**
-     * Add ChatGPT file params metadata.
-     * Note: Media fields are dynamic and depend on resource_key; file params work via the payload object.
-     *
      * @return array<string, mixed>
      */
     #[\Override]

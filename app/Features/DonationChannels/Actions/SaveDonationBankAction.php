@@ -15,15 +15,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Create or update one country-scoped bank catalog entry.
- *
- * The global-admin-only policy is enforced here so no entrypoint can bypass
- * it. A referenced entry may be renamed, but its identifying country and code
- * stay locked because stored donation channels derive their payout identity
- * from them. Duplicate codes are rejected per country before the unique row
- * is written.
- */
 final readonly class SaveDonationBankAction
 {
     public function __construct(

@@ -16,8 +16,6 @@ namespace App\Features\Prayer\Api;
 interface PrayerZoneResolver
 {
     /**
-     * Resolve a location to a zone, or pass coordinates through.
-     *
      * @param  list<string>  $districtCandidates  finer-to-broader area names
      * @return array{zone: string|null, lat: float|null, lng: float|null, source: string}
      */
@@ -45,9 +43,6 @@ interface PrayerZoneResolver
     public function zoneCodes(): array;
 
     /**
-     * Representative coordinates for a zone, for coordinate providers
-     * filling a zone-month cache key. Null where unknown.
-     *
      * @return array{lat: float, lng: float}|null
      */
     public function coordsForZone(string $zone): ?array;

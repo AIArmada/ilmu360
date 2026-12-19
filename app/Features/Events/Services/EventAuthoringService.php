@@ -39,11 +39,6 @@ use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 /**
- * Default implementation of the Events authoring boundary.
- *
- * Root transports observe/controllers call this interface; the concrete
- * actions own all persistence.
- *
  * @phpstan-import-type EventShellAttributes from EventAuthoring
  * @phpstan-import-type EventChangeAnnouncementAttributes from EventAuthoring
  */

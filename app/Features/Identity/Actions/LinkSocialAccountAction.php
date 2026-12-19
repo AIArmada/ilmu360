@@ -12,9 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Link or refresh one provider identity for an account.
- */
 final readonly class LinkSocialAccountAction
 {
     public function __construct(private AccountDirectory $accounts) {}

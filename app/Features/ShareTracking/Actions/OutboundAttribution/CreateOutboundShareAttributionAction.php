@@ -9,10 +9,6 @@ use App\Features\ShareTracking\Api\CreateOutboundShareAttributionData;
 use App\Features\ShareTracking\Api\OutboundShareAttributionReceipt;
 use App\Features\ShareTracking\Api\OutboundShareAttributionWriter;
 
-/**
- * Creates or reuses an outbound-share attribution without exposing its model.
- * The caller owns the surrounding transaction and link-lock order.
- */
 final readonly class CreateOutboundShareAttributionAction implements OutboundShareAttributionWriter
 {
     public function __construct(private CreateOutboundAttribution $writer) {}

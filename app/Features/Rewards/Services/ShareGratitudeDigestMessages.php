@@ -11,11 +11,6 @@ use App\Features\Communications\Api\NotificationFamily;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Api\NotificationTrigger;
 
-/**
- * Rewards gratitude digest message builder.
- *
- * Builds immutable notification content and its frozen delivery identity.
- */
 final class ShareGratitudeDigestMessages
 {
     /**

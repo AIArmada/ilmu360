@@ -99,11 +99,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\ModelStates\HasStates;
 
 /**
- * App Event subclass: package Event + intentional product projections.
- *
- * Package-backed schedule/links/audience/flags/location are projected as flat
- * form attributes and written to their canonical package relations.
- *
  * @property string $id
  * @property string|null $created_by_type
  * @property string|null $created_by_id
@@ -175,16 +170,11 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     use AuditsModelChanges, HasAddresses, HasDonationChannels, HasFactory, HasMembers, HasResponses, HasStates, IndexesPublicDiscovery, KeepsDeletedModels;
 
     /**
-     * Statuses reachable on public detail, listing and search surfaces.
-     *
      * @var list<string>
      */
     public const array PUBLIC_STATUSES = ['approved', 'pending', 'cancelled'];
 
     /**
-     * Schedule records that may be rendered on a publicly reachable event page.
-     * Draft and archived records remain available to administrative workflows only.
-     *
      * @var list<string>
      */
     public const array PUBLIC_SCHEDULE_STATUSES = [
@@ -199,10 +189,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     ];
 
     /**
-     * Occurrences that can still represent the next upcoming parent date.
-     * Cancelled and completed dates remain visible in schedule history, but
-     * do not become the parent event's upcoming date.
-     *
      * @var list<string>
      */
     public const array UPCOMING_SCHEDULE_STATUSES = [
@@ -220,8 +206,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public const array PUBLIC_SCHEDULE_VISIBILITIES = ['public', 'unlisted'];
 
     /**
-     * Statuses that still allow engagement actions (save/going).
-     *
      * @var list<string>
      */
     public const array ENGAGEABLE_STATUSES = ['approved', 'pending'];
@@ -411,10 +395,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Occurrences used to resolve the grouped going window. Kept separate
-     * from `occurrences` so card date and image projections keep their
-     * existing relation branches.
-     *
      * @return HasMany<EventOccurrence, $this>
      */
     public function goingWindowOccurrences(): HasMany
@@ -439,10 +419,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * The nearest upcoming public date for a parent event. Grouped public
-     * submissions use this as their date projection; their parent stays
-     * dateless.
-     *
      * @return HasOne<EventOccurrence, $this>
      */
     public function displayOccurrence(): HasOne
@@ -459,9 +435,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Event-level expressions are distinct from occurrence/session expressions.
-     * The latter must never be addressed through this relation.
-     *
      * @return HasMany<EventTimeExpression, $this>
      */
     #[\Override]
@@ -508,8 +481,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Event-level languages only; occurrence/session rows stay on their own scopes.
-     *
      * @return HasMany<EventLanguage, $this>
      */
     #[\Override]
@@ -636,8 +607,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $this->pendingAudienceProfileWrites = [];
     }
 
-    // ─── Prayer Time Expression (EventTimeExpression) ───────────────────────
-
     public function getTimingModeAttribute(mixed $value): string
     {
         return $this->prayerExpression() instanceof EventTimeExpression
@@ -680,8 +649,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
         return $this->timeExpressions->first(fn (EventTimeExpression $expression): bool => $expression->anchor_type === 'prayer');
     }
-
-    // ─── Audience (EventAudience + EventAudienceProfile) ────────────────────
 
     public function getGenderAttribute(mixed $value): ?string
     {
@@ -772,8 +739,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     {
         $this->pendingAudienceWrites['is_muslim_only'] = $value === null ? null : (bool) $value;
     }
-
-    // ─── EventLocation (primary venue space) ───────────────────────────────
 
     /**
      * @param  list<string>  $spaceIds
@@ -880,9 +845,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return $occurrence instanceof EventOccurrence ? $occurrence->{$key} : null;
         }
 
-        // Public list queries already eager-load this one-row projection.
-        // Reuse it for both date properties instead of issuing one lookup per
-        // starts_at / ends_at access.
         if ($this->relationLoaded('primaryOccurrence')) {
             return $this->primaryOccurrence?->{$key};
         }
@@ -1000,8 +962,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Scope a query to only include active public events.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -1016,8 +976,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Scope a query to event containers that have at least one occurrence.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -1061,10 +1019,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->bookReference()?->title;
     }
 
-    /**
-     * Determine if the model should be searchable.
-     * Index active public events (including cancelled notices).
-     */
     public function shouldBeSearchable(): bool
     {
         return $this->published_at !== null
@@ -1238,10 +1192,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Effective end instants for a grouped public submission's eligible
-     * occurrences. Managed events project their date from the primary
-     * occurrence, so they return an empty list.
-     *
      * @return list<CarbonInterface>
      */
     public function eligibleOccurrenceEnds(): array
@@ -1278,13 +1228,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $ends;
     }
 
-    /**
-     * Inclusive going-eligibility window for this event.
-     *
-     * The effective end is `ends_at` when present, falling back to `starts_at`.
-     * Grouped public submissions stay eligible until the latest eligible
-     * occurrence effective end, matching the D1c schedule end-instant rule.
-     */
     public function goingWindow(): GoingWindow
     {
         return GoingWindow::grouped(
@@ -1332,15 +1275,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $earliestOccurrence instanceof EventOccurrence ? $earliestOccurrence->starts_at : null;
     }
 
-    /**
-     * End instant indexed for Typesense end-instant filters.
-     *
-     * Grouped public submissions project their dates from occurrences, so the
-     * index must carry the latest effective end across every public occurrence
-     * rather than only the next occurrence that starts after now. Managed
-     * events keep the existing primary-occurrence projection, restricted to
-     * the earliest public schedule occurrence so private schedules never leak.
-     */
     private function searchableEndInstant(?EventOccurrence $searchableOccurrence): ?CarbonInterface
     {
         if ($this->isGroupedSubmission()) {
@@ -1429,9 +1363,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Get the indexable data array for the model.
-     * Schema matches documentation B8.
-     *
      * @return array<string, mixed>
      */
     public function toSearchableArray(): array
@@ -1774,13 +1705,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->belongsTo(Venue::class, 'default_venue_id');
     }
 
-    /**
-     * Whether an explicit venue is selected for this event.
-     *
-     * An explicit default venue or a primary package location with a venue
-     * always wins over the institution location; a venue without an address
-     * resolves to no address rather than falling back to the institution.
-     */
     public function hasExplicitVenueSelection(): bool
     {
         return filled($this->default_venue_id) || $this->primaryLocationVenueId() !== null;
@@ -1794,23 +1718,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Primary package-location venue as the application Venue model.
-     *
-     * The package EventLocation::venue() relation always instantiates the
-     * base package Venue, whose polymorphic relations are not morph-mapped
-     * in this application (the canonical venue morph is the application
-     * model). Resolving through the application model over the same
-     * canonical intermediate scope keeps lazy and eager callers on one
-     * morph-safe row: lazy reads use first(), eager matching takes the
-     * first row per parent in this relation order.
-     *
-     * The intermediate location id is pinned to the selected canonical
-     * primary row BEFORE the inner join to venues: without the pin, a
-     * leading row with a null or missing venue drops out of the join and
-     * the relation would silently resolve a later primary row's venue.
-     * With the pin, only the selected row can match, so a null or orphan
-     * first venue resolves null for lazy and eager callers alike.
-     *
      * @return HasOneThrough<Venue, EventLocation, $this>
      */
     public function primaryLocationVenue(): HasOneThrough
@@ -1884,13 +1791,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->institution?->name;
     }
 
-    /**
-     * Event-level primary package location row, cached on first read so the
-     * venue id never queries twice for one event. The venue itself resolves
-     * through the primaryLocationVenue relation (application model); the
-     * package venue relation is deliberately left unloaded because its
-     * polymorphic relations are not morph-mapped.
-     */
     public function resolvedPublicPrimaryLocation(): ?EventLocation
     {
         if ($this->relationLoaded('publicPrimaryLocation')) {
@@ -1939,8 +1839,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Event-level classifications only; occurrence/session rows stay on their own scopes.
-     *
      * @return HasMany<Model, $this>
      */
     #[\Override]
@@ -2038,10 +1936,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Catalog references attached via package event_references pivot.
-     *
-     * Event-level rows only; occurrence/session rows stay on their own scopes.
-     *
      * @return BelongsToMany<Reference, $this, EventReferencePivot, 'pivot'>
      */
     public function references(): BelongsToMany
@@ -2073,10 +1967,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Raw package EventReference rows (includes non-catalog links).
-     *
-     * Event-level rows only; occurrence/session rows stay on their own scopes.
-     *
      * @return HasMany<EventReference, $this>
      */
     public function eventReferences(): HasMany
@@ -2359,9 +2249,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->where('is_default', true);
     }
 
-    /**
-     * Register media collections for Spatie Media Library.
-     */
     #[\Override]
     public function registerMediaCollections(): void
     {
@@ -2391,9 +2278,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return Registration::class;
     }
 
-    /**
-     * Register media conversions for optimized image delivery.
-     */
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('ai_reference')
@@ -2429,9 +2313,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->format('webp');
     }
 
-    /**
-     * Check if this event uses prayer-relative timing.
-     */
     public function isPrayerRelative(): bool
     {
         $this->loadMissing('timeExpressions');
@@ -2441,15 +2322,9 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         );
     }
 
-    /**
-     * Get the human-readable timing display text.
-     * Returns prayer-relative text (e.g., "Selepas Maghrib") or formatted time.
-     */
     public function getTimingDisplayAttribute(): string
     {
         if ($this->isPrayerRelative()) {
-            // An explicit custom label always wins over the generic
-            // reference/offset label (e.g. a Tarawih event mistagged Isyak).
             if ($this->prayer_display_text) {
                 return __($this->prayer_display_text);
             }
@@ -2463,13 +2338,9 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             }
         }
 
-        // Fallback to timezone-aware formatted time (viewer timezone)
         return UserDateTimeFormatter::format($this->starts_at, 'g:i A');
     }
 
-    /**
-     * Get the full timing display with date context.
-     */
     public function getFullTimingDisplayAttribute(): string
     {
         $date = UserDateTimeFormatter::translatedFormat($this->starts_at, 'l, j F Y');
@@ -2479,8 +2350,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * Get coordinates for prayer time calculation from the event's location owner.
-     *
      * @return array{lat: float, lng: float}|null
      */
     public function getPrayerCoordinatesAttribute(): ?array
@@ -2550,10 +2419,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->resolvedPosterDimensions = ['width' => $width, 'height' => $height];
     }
 
-    /**
-     * Get the card image URL for frontend.
-     * Priority: Cover card -> Poster card -> Institution logo thumb -> Default.
-     */
     public function getRecommendationImageUrlAttribute(): string
     {
         $coverUrl = $this->preferredMediaUrl($this->getFirstMedia('cover'), ['thumb']);
@@ -2561,10 +2426,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $coverUrl ?? asset('images/placeholders/event-wide-v1.jpg');
     }
 
-    /**
-     * Get the card image URL for frontend.
-     * Priority: Cover card -> Poster card -> Institution logo thumb -> Default.
-     */
     public function getCardImageUrlAttribute(): string
     {
         $coverUrl = $this->preferredMediaUrl($this->getFirstMedia('cover'), ['thumb']);
@@ -2683,12 +2544,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return '3:4';
     }
 
-    /**
-     * Get the supported aspect ratio for the image used on event cards.
-     *
-     * Covers use the landscape web artwork, posters use the fixed share ratio,
-     * and the logo/placeholder fallback is square.
-     */
     public function getCardImageAspectRatioAttribute(): string
     {
         if ($this->getFirstMedia('cover') instanceof Media) {
@@ -2725,12 +2580,8 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return 'landscape';
     }
 
-    /**
-     * Map 'language' to primary language from relationship.
-     */
     public function getLanguageAttribute(): string
     {
-        // Check if there's a 'language' column first (to avoid recursion if we add it later)
         if (array_key_exists('language', $this->attributes)) {
             return $this->attributes['language'];
         }
@@ -2777,35 +2628,21 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->implode(' '));
     }
 
-    /**
-     * Check if a user can manage this event.
-     * Uses Authz scoped roles via event membership, organizer, institution, or organization scope.
-     */
     public function userCanManage(AccountActor $user): bool
     {
         return $this->userHasScopedEventPermission($user, 'event.update');
     }
 
-    /**
-     * Check if a user can delete this event.
-     * More restrictive than manage: requires event.delete permission in scope.
-     */
     public function userCanDelete(AccountActor $user): bool
     {
         return $this->userHasScopedEventPermission($user, 'event.delete');
     }
 
-    /**
-     * Check if a user can view this event (private events).
-     */
     public function userCanView(AccountActor $user): bool
     {
         return $this->userHasScopedEventPermission($user, 'event.view');
     }
 
-    /**
-     * Check if a user can approve a pending public submission tied to their responsible scope.
-     */
     public function userCanApprovePublicSubmission(AccountActor $user): bool
     {
         if (! $this->status instanceof Pending) {

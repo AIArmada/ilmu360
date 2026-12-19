@@ -8,14 +8,6 @@ use App\Features\Contributions\Support\ContributionModel;
 use Illuminate\Support\Str;
 use Throwable;
 
-/**
- * Delete contribution requests one row at a time.
- *
- * Row-by-row deletes keep model events, auditing and the deleted-model copy
- * for every request; a mass query delete would bypass them. Failures are
- * isolated per row so the Filament bulk action can report partial success,
- * matching the vendor delete behaviour.
- */
 final readonly class DeleteContributionRequestsAction
 {
     /**

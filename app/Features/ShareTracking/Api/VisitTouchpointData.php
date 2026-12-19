@@ -7,9 +7,6 @@ namespace App\Features\ShareTracking\Api;
 use AIArmada\Affiliates\Features\Attribution\Data\VisitTouchpointData as PackageData;
 use Carbon\CarbonImmutable;
 
-/**
- * Scalar visit facts prepared by the share-tracking orchestration boundary.
- */
 final readonly class VisitTouchpointData
 {
     public function __construct(

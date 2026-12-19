@@ -20,38 +20,6 @@ use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
-/**
- * The actual reader of the package's durable `share.committed_share`
- * signal log.
- *
- * Reads trusted committed-share events strictly after its own durable
- * cursor and applies the final effect — an idempotent cohort-projection
- * upsert after re-verifying the underlying committed touchpoint still
- * exists. Each event's projection + cursor advance commits atomically,
- * so a crash resumes exactly after the last completed event: committed
- * work recovers, nothing double-applies, nothing silently stalls.
- *
- * Late arrivals (an old share ingested after a newer event already
- * advanced the cursor, or a transaction committing out of order) can
- * never be permanently skipped: every selection first sweeps the
- * retained log behind the cursor for matching events with no
- * projection and no poison skip, bounded to one row ordered by the
- * original occurrence time. Backlog completions never move the
- * high-water backwards — the projection (or skip) row itself is the
- * completion marker — while forward events keep the cursor fencing.
- *
- * There are deliberately NO leases: concurrent readers serialize on
- * the cursor row, projection writes are idempotent, and the cursor
- * only ever advances forward — a stale worker cannot overwrite a
- * recovered worker's state because there is no lease state to clobber.
- * Poison events (unparseable keys, vanished sources) are reported and
- * counted, then skipped past: the immutable signal log retains them
- * for operator replay via resetCursor(), and one bad event never
- * wedges the pipeline.
- *
- * This action owns ONLY its event name and its cursor row. It never
- * touches share effect receipts (the generic dispatcher's domain).
- */
 final readonly class DrainCommittedShareSignalsAction implements CommittedShareSignals
 {
     public function __construct(private ResolveCommittedShareProperty $property) {}
@@ -90,13 +58,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
         return ['processed' => $processed, 'projected' => $projected, 'failed' => $failed];
     }
 
-    /**
-     * Operator replay: rewinds the cursor so the next drain re-reads
-     * the retained signal log from the start. Projections are
-     * idempotent, so replaying applies nothing twice. Poison skips
-     * are cleared so retained poison is retried once against
-     * recovered sources.
-     */
     public function resetCursor(): void
     {
         $this->fenced(function (Model $cursor): void {
@@ -159,14 +120,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
         return $query->orderBy('occurred_at')->orderBy('id')->first();
     }
 
-    /**
-     * Bounded sweep for late arrivals behind the high-water: the
-     * earliest matching retained event with no cohort projection and
-     * no poison skip. Returns null when caught up or when the cursor
-     * is empty (everything is forward). One row, occurrence-ordered,
-     * so out-of-order commits and backdated recovery can never hide
-     * behind the cursor.
-     */
     private function nextBacklogEvent(Model $cursor, string $propertyId): ?SignalEvent
     {
         $at = $cursor->getAttribute('last_occurred_at');
@@ -209,19 +162,12 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
             ->orderBy('occurred_at')->orderBy('id')->first();
     }
 
-    /**
-     * Applies one event and advances the cursor atomically. Returns
-     * false when a concurrent reader already completed the event.
-     */
     private function apply(SignalEvent $event): bool
     {
         return $this->fenced(function (Model $cursor) use ($event): bool {
             if ($this->isAfterCursor($cursor, $event)) {
                 $touchpointId = $this->touchpointIdFor($event);
 
-                // Recheck: the committed touchpoint must still exist and
-                // still be an outbound share; a vanished or repurposed
-                // source fails loudly instead of projecting a ghost.
                 $source = AffiliateTouchpoint::query()->whereKey($touchpointId)->first();
 
                 if (! $source instanceof AffiliateTouchpoint
@@ -236,10 +182,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
                 return true;
             }
 
-            // Backlog path: behind the high-water, so the projection (or
-            // skip) row is the completion marker — the cursor never moves
-            // backwards. A concurrent winner shows up as an existing
-            // projection or skip, and the loser returns false.
             if ($this->isSkipped($event)) {
                 return false;
             }
@@ -271,16 +213,12 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
     {
         $this->fenced(function (Model $cursor) use ($event): void {
             if ($this->isAfterCursor($cursor, $event)) {
-                // Forward poison: remember the skip so a later backlog
-                // sweep never resurrects it, then advance past it.
                 $this->recordSkip($event);
                 $this->advanceCursor($cursor, $event);
 
                 return;
             }
 
-            // Backlog poison: the skip row is the completion marker;
-            // the high-water never moves backwards.
             if ($this->recordSkip($event)) {
                 $this->incrementProcessedTotal($cursor);
             }
@@ -316,8 +254,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
                     return $work($cursor);
                 });
             } catch (CommittedShareCursorRowMissingException) {
-                // The row was deleted mid-drain (operator action only:
-                // readers never delete cursors). Re-ensure and retry.
                 continue;
             }
         }
@@ -360,10 +296,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
         return strcmp((string) $event->getKey(), (string) $cursor->getAttribute('last_signal_event_id')) > 0;
     }
 
-    /**
-     * The cursor only ever advances forward: a stale reader holding an
-     * older event can never drag the position backwards.
-     */
     private function advanceCursor(Model $cursor, SignalEvent $event): void
     {
         if (! $this->isAfterCursor($cursor, $event)) {
@@ -402,11 +334,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
             ->exists();
     }
 
-    /**
-     * Records one poison skip. Returns true when this call inserted
-     * the row; a concurrent winner's row makes the loser return
-     * false so processed totals increment exactly once.
-     */
     private function recordSkip(SignalEvent $event): bool
     {
         $now = CarbonImmutable::now('UTC');
@@ -420,10 +347,6 @@ final readonly class DrainCommittedShareSignalsAction implements CommittedShareS
         ]) > 0;
     }
 
-    /**
-     * The semantic business key for projection matching, or null when
-     * the signal carries no parseable key (poison: never projected).
-     */
     private function semanticKeyFor(SignalEvent $event): ?string
     {
         $key = $event->idempotency_key ?? $event->source_event_id;

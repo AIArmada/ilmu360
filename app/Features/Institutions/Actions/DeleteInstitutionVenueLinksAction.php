@@ -6,9 +6,6 @@ namespace App\Features\Institutions\Actions;
 
 use Illuminate\Support\Facades\DB;
 
-/**
- * Remove institution↔venue bridge rows without touching venues.
- */
 final readonly class DeleteInstitutionVenueLinksAction
 {
     public function handle(string $institutionId): void
@@ -18,9 +15,6 @@ final readonly class DeleteInstitutionVenueLinksAction
             ->delete();
     }
 
-    /**
-     * Remove a venue's institution bridge rows without touching institutions.
-     */
     public function forVenue(string $venueId): void
     {
         DB::table('institution_venue')

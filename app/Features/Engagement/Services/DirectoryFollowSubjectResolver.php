@@ -10,13 +10,6 @@ use App\Features\References\Api\ReferenceLookup;
 use App\Shared\Directory\FollowableSubject;
 use Illuminate\Support\Str;
 
-/**
- * Resolves directory subjects with the existing card/index eligibility rules.
- *
- * Directory cards keep their speakers-only person narrowing; the follow API
- * deliberately does not use this resolver because the accepted ruling keeps
- * pending/verified persons followable there without a speaker-status filter.
- */
 final readonly class DirectoryFollowSubjectResolver
 {
     public function __construct(

@@ -7,12 +7,6 @@ namespace App\Features\Rewards\Policies;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use App\Shared\Auth\AccountActor;
 
-/**
- * Grant authorization: members read, redeem, cancel, and consume their
- * own grants; fulfillment, recall, expiry and revocation are staff-only. Stock and point
- * movements stay staff-visible; members see status, quantities, and
- * their own evidence.
- */
 class RewardBenefitGrantPolicy
 {
     public function viewAny(AccountActor $user): bool

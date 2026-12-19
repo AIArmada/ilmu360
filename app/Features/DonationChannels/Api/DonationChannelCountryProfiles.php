@@ -6,9 +6,6 @@ namespace App\Features\DonationChannels\Api;
 
 use App\Features\DonationChannels\Api\Data\DonationChannelCountryProfile;
 
-/**
- * Country-driven donation method and currency policy.
- */
 interface DonationChannelCountryProfiles
 {
     public function forCountryId(?string $countryId): DonationChannelCountryProfile;

@@ -8,10 +8,6 @@ use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionReques
 use App\Platform\Api\Resources\FilamentResourceDefinition;
 use App\Platform\Api\Resources\ResourceDefinitionContext;
 
-/**
- * Read-only admin adapter for contribution requests; review flows stay in the
- * Contributions workflow endpoints.
- */
 final class ContributionRequestResourceDefinition extends FilamentResourceDefinition
 {
     public function __construct(ResourceDefinitionContext $context)

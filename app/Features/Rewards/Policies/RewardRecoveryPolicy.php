@@ -7,11 +7,6 @@ namespace App\Features\Rewards\Policies;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
 use App\Shared\Auth\AccountActor;
 
-/**
- * Recovery cases are finance-staff only: members never see receivable
- * internals. Opening, settlement, and writeoff each require staff; the
- * actions additionally require evidence and record the authorizer.
- */
 class RewardRecoveryPolicy
 {
     public function viewAny(AccountActor $user): bool

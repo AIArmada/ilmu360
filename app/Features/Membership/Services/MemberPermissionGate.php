@@ -23,13 +23,6 @@ use Illuminate\Support\Str;
 
 final readonly class MemberPermissionGate implements MemberPermissions, MembershipPermissionEvaluator
 {
-    /**
-     * Membership, institution, person, reference, event and organization reads
-     * are resolved at call time. Several of those owners depend on membership
-     * authorization themselves; constructor injection would create a container
-     * cycle (PersonLookup -> PersonSearchService -> PersonWorkflow ->
-     * CreatePersonAction -> MembershipCommands -> ... -> this gate).
-     */
     private function memberships(): MembershipDirectory
     {
         return app(MembershipDirectory::class);
@@ -426,10 +419,6 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
     }
 
     /**
-     * Person membership also grants the linked-resource permissions that the
-     * product treats as owner-level. Other membership subjects retain their
-     * normal permission thresholds.
-     *
      * @return list<string>
      */
     private function eligiblePersonScopeRoles(string $permission): array

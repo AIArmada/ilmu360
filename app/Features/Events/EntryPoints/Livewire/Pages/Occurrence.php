@@ -19,14 +19,6 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 
-/**
- * A single date of a multi-date majlis.
- *
- * The event page renders this same view when the event has exactly one public
- * date, so everything shared with that path lives in Show. This subclass only
- * contributes the date selection, the date-scoped URL and the date-scoped
- * share tracking.
- */
 #[Layout('layouts.public')]
 #[Title('Maklumat Majlis')]
 class Occurrence extends Show
@@ -82,9 +74,6 @@ class Occurrence extends Show
         }
 
         OwnerContext::withOwner(null, function () use ($event, $discovery): void {
-            // Event-level admission aggregates (mirrors Show::mount): without
-            // them the shared ticket card reads missing counts as zero and
-            // advertises places on a full event.
             $this->loadCapacityRegistrationTotals($event);
             $event->loadMissing($this->occurrenceBaseRelations($event));
             $discovery->primeOccurrencePageVenueAddresses($event);
@@ -101,9 +90,6 @@ class Occurrence extends Show
         $this->occurrence = $loadedOccurrence;
         $this->loadSelectedCommerce();
 
-        // Show::mount() is not reached from here, so the going/saved/check-in
-        // state has to be synced explicitly — otherwise the date page renders
-        // "Akan Hadir" as off for a reader who already tapped it.
         $this->syncEngagementStates();
     }
 
@@ -130,9 +116,6 @@ class Occurrence extends Show
     }
 
     /**
-     * Share tracking has to point at the date the reader is on; the inherited
-     * implementation always builds the parent event URL.
-     *
      * @return array<string, string>
      */
     #[Computed]
@@ -148,13 +131,6 @@ class Occurrence extends Show
     }
 
     /**
-     * Enriched base graph for the schedule child pages: event identity and
-     * shared public info (organizers, people, classification, audience,
-     * languages, references, links, media, applicable event commerce), the
-     * public-filtered location fallback chain and the bare schedule set. The
-     * selected leaf loads its own commerce in loadSelectedCommerce() so
-     * sibling dates never widen the query budget.
-     *
      * @return array<int|string, mixed>
      */
     protected function occurrenceBaseRelations(Event $event): array
@@ -169,8 +145,6 @@ class Occurrence extends Show
                 ->ordered(),
             'primaryOrganizerInvolvement.involveable',
             'institution.media',
-            // Organisers are the fallback location, so their phone and e-mail
-            // are the reader's only way to ask about a change.
             'institution.contactMethods',
             'venue.media',
             'venue.contactMethods',

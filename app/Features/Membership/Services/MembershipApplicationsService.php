@@ -30,14 +30,6 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 
-/**
- * Membership application boundary: account-scoped reads plus submit, discard,
- * cancel and reviewer approve/reject orchestration.
- *
- * The package Apply/Cancel/Approve/Reject actions remain the canonical
- * membership_applications lifecycle writers. This service owns only the
- * app-side guards, media cleanup and owner-context handling around them.
- */
 final readonly class MembershipApplicationsService implements MembershipApplications
 {
     public function __construct(

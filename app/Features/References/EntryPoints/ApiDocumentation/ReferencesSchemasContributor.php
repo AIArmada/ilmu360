@@ -16,9 +16,6 @@ use Dedoc\Scramble\Support\Generator\Types\IntegerType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
-/**
- * Documents reference directory items and the reference directory response envelope.
- */
 final readonly class ReferencesSchemasContributor implements DocumentSchemaContributor
 {
     public function __construct(

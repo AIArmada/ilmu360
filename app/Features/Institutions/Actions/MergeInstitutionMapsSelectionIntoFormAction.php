@@ -14,8 +14,6 @@ final class MergeInstitutionMapsSelectionIntoFormAction
     use AsAction;
 
     /**
-     * Apply verified suggestions while preserving values the contributor has edited.
-     *
      * @param  array<string, mixed>  $formState
      * @param  array<string, mixed>  $selection
      * @param  array<string, mixed>|null  $previousSelection

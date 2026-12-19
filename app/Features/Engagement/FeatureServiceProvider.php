@@ -22,11 +22,6 @@ use App\Features\Engagement\Services\SubjectFollowCommandsService;
 use App\Platform\FeatureModule;
 use App\Shared\Auth\AccountLifecycleContributor;
 
-/**
- * Engagement owns bookmarks, follows and event responses. Lifecycle adapters
- * delegate persistence to Actions, and public command interfaces compose
- * the package-backed engagement capabilities.
- */
 class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void

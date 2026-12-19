@@ -14,7 +14,6 @@ use App\Features\ShareTracking\Api\ShareOutcomeType;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** Reverses both referral rails after their qualifying share source is invalidated. */
 final readonly class ReverseReferralRewardsForShareOutcomeAction
 {
     public function __construct(

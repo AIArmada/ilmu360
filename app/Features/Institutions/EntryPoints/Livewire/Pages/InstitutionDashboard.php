@@ -676,9 +676,6 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
         abort_unless($user instanceof User && $this->userHasInstitutionManagementRole($user, $institution), 403);
     }
 
-    /**
-     * Mirror URL/query dashboard filters into Filament table state.
-     */
     protected function syncTableStateFromDashboardFilters(): void
     {
         $this->eventStatus = $this->normalizeEventStatus($this->eventStatus);
@@ -697,9 +694,6 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
         $this->getTableFiltersForm()->fill($this->tableFilters);
     }
 
-    /**
-     * Mirror Filament table filters back to dashboard URL/query state.
-     */
     protected function syncDashboardFiltersFromTable(): void
     {
         $this->eventStatus = $this->normalizeEventStatus((string) (data_get($this->getTableFilterState('status'), 'value') ?? 'all'));

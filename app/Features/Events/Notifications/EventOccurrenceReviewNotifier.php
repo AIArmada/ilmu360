@@ -13,10 +13,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
-/**
- * Root notification adapter: Events owns moderation while this integration
- * resolves Laravel notifiables and the existing queued notification.
- */
 final readonly class EventOccurrenceReviewNotifier implements OccurrenceReviewNotifier
 {
     public function notify(

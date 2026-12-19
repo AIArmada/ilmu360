@@ -13,9 +13,5 @@ final readonly class ScheduleShareReceiptEffectsAction
     {
         EvaluateRewardEntitlementJob::dispatch((string) $receipt->getAttribute('business_key'))->afterCommit();
 
-        // Reward evaluation keeps its own dedicated dispatch. The
-        // committed-share signal is produced from committed OUTBOUND
-        // shares (CommittedShareTouchpointObserver), never from
-        // downstream receipts.
     }
 }

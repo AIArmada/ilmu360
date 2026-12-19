@@ -215,10 +215,6 @@ final class Refunds extends Component
             ->whereIn('status', ['confirmed', 'completed', 'checked_in', 'no_show'])
             ->where('total_amount', '>', 0);
 
-        // Offline admissions are reconciled outside the online payment
-        // provider flow. Do not present them as refundable here: creating an
-        // online refund record for cash or bank-transfer money would claim a
-        // provider-side refund that never happened.
         $paymentTable = (new OrderPayment)->getTable();
         $externalOrderId = new RefundExternalOrderId($query->getModel()->getTable());
 

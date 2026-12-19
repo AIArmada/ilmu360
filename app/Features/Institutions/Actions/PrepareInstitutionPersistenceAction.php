@@ -9,15 +9,11 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Support\InstitutionFacilities;
 use InvalidArgumentException;
 
-/** Prepare canonical institution provenance, facilities and status fields before persistence. */
 final readonly class PrepareInstitutionPersistenceAction
 {
     public function handle(Institution $institution): void
     {
         if ($institution->exists) {
-            // Create-only provenance: every existing row keeps its stored
-            // identity bytes, so a manual row never acquires provenance
-            // later and an imported row never changes identity.
             foreach (['source', 'external_ref', 'imported_at'] as $provenanceKey) {
                 if ($institution->isDirty($provenanceKey)) {
                     $institution->setAttribute($provenanceKey, $institution->getOriginal($provenanceKey));
@@ -56,8 +52,6 @@ final readonly class PrepareInstitutionPersistenceAction
             $now = now();
 
             if ($institution->exists) {
-                // Every real transition records its timestamp anew so a later
-                // inactivity cycle never reuses an older transition time.
                 $institution->setAttribute('last_state_change_at', $now);
 
                 match ($status) {
@@ -67,7 +61,6 @@ final readonly class PrepareInstitutionPersistenceAction
                     InstitutionStatus::Inactive => $institution->setAttribute('inactive_at', $now),
                 };
             } else {
-                // Creation preserves explicitly provided fixture timestamps.
                 if ($institution->getAttribute('last_state_change_at') === null) {
                     $institution->setAttribute('last_state_change_at', $now);
                 }
@@ -80,7 +73,6 @@ final readonly class PrepareInstitutionPersistenceAction
                 };
             }
 
-            // Review flags belong to the latest inactivity cycle only.
             $institution->stale_inactive_flagged_at = null;
 
             if ($status === InstitutionStatus::Verified) {
@@ -90,10 +82,6 @@ final readonly class PrepareInstitutionPersistenceAction
         }
     }
 
-    /**
-     * Strict source-pair validation: each key is null or a non-empty string,
-     * and both keys are set together. Identity bytes are never normalized.
-     */
     private function assertValidProvenancePair(Institution $institution): void
     {
         $source = $institution->getAttribute('source');

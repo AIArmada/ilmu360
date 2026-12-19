@@ -9,7 +9,6 @@ use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use App\Features\Persons\Actions\Projection\SyncPersonTitleEffectsAction;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-/** Framework observer adapter; the feature Action owns the behavior. */
 final readonly class PersonTitleObserver implements ShouldHandleEventsAfterCommit
 {
     public function __construct(private SyncPersonTitleEffectsAction $effects) {}

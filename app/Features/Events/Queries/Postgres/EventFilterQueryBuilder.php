@@ -203,11 +203,6 @@ final readonly class EventFilterQueryBuilder
     }
 
     /**
-     * Build the public parent-event query used by schedule-unit discovery.
-     *
-     * The caller can remove parent-projected time filters before hydration and
-     * apply them to the effective occurrence/session timestamp instead.
-     *
      * @param  array<string, mixed>  $filters
      */
     public function buildPublicEventQuery(?string $query, array $filters, bool $requireOccurrence = true): EventBuilder
@@ -389,11 +384,6 @@ final readonly class EventFilterQueryBuilder
             $venueId = $filters['venue_id'];
 
             $queryBuilder->where(function (Builder $venueFilterQuery) use ($venueId): void {
-                // An explicit default marker always wins: the package
-                // branch only applies when no default is set, mirroring
-                // the resolver and the geographic address filter. A
-                // missing (orphan) default marker is still explicit, so
-                // it suppresses the package branch too.
                 $venueFilterQuery
                     ->where('default_venue_id', $venueId)
                     ->orWhere(function (Builder $packageVenueQuery) use ($venueId): void {
@@ -1014,10 +1004,6 @@ final readonly class EventFilterQueryBuilder
     }
 
     /**
-     * Join the effective venue (default, otherwise the canonically ordered
-     * primary package location venue) plus the institution place, then
-     * measure distance from the selected address entirely in SQL.
-     *
      * @param  list<string>|null  $columns
      * @return LengthAwarePaginator<int, Event>
      */

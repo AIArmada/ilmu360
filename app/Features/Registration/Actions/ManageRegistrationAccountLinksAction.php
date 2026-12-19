@@ -7,9 +7,6 @@ namespace App\Features\Registration\Actions;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Str;
 
-/**
- * Writes account identity links in retained registration and attendance history.
- */
 final readonly class ManageRegistrationAccountLinksAction
 {
     public function detach(string $accountId, string $userType): void

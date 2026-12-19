@@ -16,36 +16,26 @@ use AIArmada\References\Enums\ReferenceStatus;
 interface ReferenceWorkflow
 {
     /**
-     * Create a pending reference submitted by an account.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createFromContribution(array $payload): string;
 
     /**
-     * Create a reference from a quick-add form.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createFromForm(array $payload): string;
 
     /**
-     * Create an approved reference directly in the verified state.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function createVerifiedFromContribution(array $payload, ?string $verifiedBy = null): string;
 
     /**
-     * Create or update a reference from the admin form.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function saveFromAdmin(array $payload, ?string $referenceId = null): string;
 
     /**
-     * Apply an approved contribution update.
-     *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed> Changed attributes.
      */
@@ -68,8 +58,6 @@ interface ReferenceWorkflow
     public function changeStatus(string $referenceId, ReferenceStatus $status, ?string $verifiedBy = null): void;
 
     /**
-     * Delete references through the owning feature; returns the deleted count.
-     *
      * @param  list<string>  $referenceIds
      */
     public function delete(array $referenceIds): int;
@@ -81,8 +69,6 @@ interface ReferenceWorkflow
     public function syncSlug(string $referenceId): bool;
 
     /**
-     * Sync slugs and search identities after a hierarchy or bibliographic change.
-     *
      * @param  list<string>  $changedAttributes
      */
     public function syncHierarchy(string $referenceId, array $changedAttributes = []): void;

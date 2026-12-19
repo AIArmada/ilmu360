@@ -10,16 +10,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Immutable delayed coarse community release for one fixed month.
- *
- * Published only when BOTH the distinct-sharer threshold and the distinct
- * proven-participant threshold hold over a single canonical evidence set;
- * every published cell independently clears the same dual thresholds,
- * and cuts publish all-or-nothing so no differencing attack recovers a
- * hidden side. No subject-level rows, no precise recent drilldown, no
- * repeats-as-people. Rows are immutable once published; republishing a
- * month returns the published row.
- *
  * @property array<string, mixed> $cells
  * @property CarbonImmutable|null $published_at
  */

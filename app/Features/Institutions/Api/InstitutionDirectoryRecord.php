@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Api;
 
-/** Immutable institution identity and membership-directory presentation. */
 final readonly class InstitutionDirectoryRecord
 {
     public function __construct(

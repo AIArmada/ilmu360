@@ -7,8 +7,6 @@ namespace App\Shared\ApiDocumentation;
 use Dedoc\Scramble\Attributes\SchemaName;
 
 /**
- * Product address selection using country-profile-defined address assignments.
- *
  * @phpstan-type AddressSelectionArray array{country_id: ?string, state_id: ?string, city_id: ?string, area_assignments: array<string, string>}
  */
 #[SchemaName('AddressSelection')]

@@ -62,9 +62,6 @@ final readonly class AuthenticateSocialiteApiUserAction
             ]);
         }
 
-        // The signup source and its attributed-or-unattributed receipt
-        // freeze in one transaction: a failure after user creation must
-        // never leave a receipt-less account open to late credit.
         $result = DB::transaction(function () use ($provider, $socialUser, $request, $deviceName): array {
             $resolved = $this->resolveSocialiteUserAction->handle($provider, $socialUser);
 

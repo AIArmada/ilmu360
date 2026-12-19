@@ -11,9 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
-/**
- * Keeps identity account serialization policy out of the generic engine.
- */
 final class UserAdminResourceHooks implements AdminResourceHooks
 {
     private const array PRIVATE_ATTRIBUTES = [

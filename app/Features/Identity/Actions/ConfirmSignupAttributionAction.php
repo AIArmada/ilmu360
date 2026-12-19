@@ -9,9 +9,6 @@ use App\Features\Identity\Api\SignupAttributionStatus;
 use App\Features\Identity\Models\SignupAttribution;
 use App\Features\Identity\Services\SignupAttributionSnapshots;
 
-/**
- * Confirm a pending signup attribution after contact verification.
- */
 final class ConfirmSignupAttributionAction
 {
     public function handle(string $attributionId): ?SignupAttributionSnapshot
