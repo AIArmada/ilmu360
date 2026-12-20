@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries;
 
-/** Card projections batch occurrence media separately from shared relation hydration. */
 final readonly class SearchResultRelations
 {
     /**

@@ -9,10 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Snapshot, remove, and recreate an account's social login links around
- * account deletion and restoration.
- */
 final class SocialAccountLifecycleAction
 {
     /**

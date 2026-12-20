@@ -55,14 +55,6 @@ class AddressFields
     }
 
     /**
-     * Address fields (line1, line2, postcode, regional cascade, maps URLs).
-     *
-     * Product hierarchy (package-native):
-     * - country_id → AddressCountry
-     * - state_id → State table
-     * - city_id → City table
-     * - area_assignments.{role} = country-profile-defined AddressArea selections
-     *
      * @return array<int, Component>
      */
     public static function addressFields(
@@ -172,9 +164,6 @@ class AddressFields
         return $group;
     }
 
-    /**
-     * Country-plus-region address group for public person submissions.
-     */
     public static function regionAddressGroup(
         ?string $statePath = null,
         bool $includeCountryField = false,
@@ -198,8 +187,6 @@ class AddressFields
     }
 
     /**
-     * Country-plus-region address fields for public person submissions.
-     *
      * @return array<int, Component>
      */
     public static function regionAddressFields(
@@ -408,8 +395,6 @@ class AddressFields
     }
 
     /**
-     * State options from package `states` table (addresses.state_id).
-     *
      * @return array<int|string, string>
      */
     public static function stateOptionsForCountry(int|string|null $countryId): array
@@ -429,8 +414,6 @@ class AddressFields
     }
 
     /**
-     * City options from package `cities` table (addresses.city_id).
-     *
      * @return array<int|string, string>
      */
     public static function cityOptionsForState(int|string|null $stateId, int|string|null $countryId = null): array
@@ -551,10 +534,6 @@ class AddressFields
     }
 
     /**
-     * Stored slugs for the same scope `areaOptionsForRole()` lists, used to
-     * address areas by slug in friendly URLs. Scopes without options resolve
-     * to no slugs, exactly like the options themselves.
-     *
      * @return array<int|string, string|null>
      */
     public static function areaSlugsForRole(
@@ -680,9 +659,6 @@ class AddressFields
         return self::memo()->countryIdsByParent[$parentKey] = self::countryIdForState($parentKey);
     }
 
-    /**
-     * Resolve package State id from stored AddressArea ids through explicit package mappings.
-     */
     /** @param array<string, mixed> $assignments */
     public static function stateIdFromStoredAreas(array $assignments): ?string
     {
@@ -704,8 +680,6 @@ class AddressFields
     }
 
     /**
-     * Normalize stored address FKs into form state without imposing a country hierarchy.
-     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -791,9 +765,6 @@ class AddressFields
     }
 
     /**
-     * Filament evaluates options closures more than once during hydration.
-     * Countries are a static catalog, so avoid repeating the same query.
-     *
      * @return array<int|string, string>
      */
     private static function countryOptions(): array
@@ -928,14 +899,6 @@ class AddressFields
     }
 
     /**
-     * Union of every provider's assignment roles for entry-form fields.
-     *
-     * Fields are built once per request; per-country `visible()` closures
-     * reveal only the selected country's roles, so no build-time country is
-     * needed. Order follows provider registration with each provider's
-     * canonical hierarchy order, so every country's fields render in
-     * addressing's cascade order.
-     *
      * @return list<string>
      */
     public static function entryAreaRoles(): array
@@ -952,8 +915,6 @@ class AddressFields
     }
 
     /**
-     * Roles whose level sits directly below the given role in the country.
-     *
      * @return list<string>
      */
     private static function childAreaRoles(mixed $countryId, string $role): array
@@ -1004,7 +965,6 @@ class AddressFields
                 return false;
             }
 
-            // City is redundant when the country's first cascade slot applies.
             $slot0 = $countryId === null ? null : app(LocationSlugResolver::class)->districtRoleForCountry($countryId);
 
             if ($slot0 !== null && self::areaOptionsForRole($countryId, $slot0, AddressFormState::normalizeLocationId($stateId)) !== []) {

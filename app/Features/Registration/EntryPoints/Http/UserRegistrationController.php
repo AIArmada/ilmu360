@@ -16,9 +16,6 @@ use Illuminate\Support\Str;
 #[Group('UserRegistration', 'Authenticated user registration-history endpoints for the current bearer-token holder.')]
 class UserRegistrationController extends Controller
 {
-    /**
-     * List registrations for the authenticated user.
-     */
     #[Endpoint(
         title: 'List the current user registrations',
         description: 'Returns the authenticated user\'s event registrations with pagination metadata and related event context.',

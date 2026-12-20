@@ -10,15 +10,6 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Member share scope: primary profile plus actively claimed guest profiles.
- * Revoked claims are excluded, so detached history is never readable.
- *
- * Global readers resolve explicitly marked profiles through ShareTracking's
- * public identifier API. Both paths use the same marker and owner rules:
- * unmarked commercial profiles and code/name prefixes never establish
- * share ownership.
- */
 final class ShareProfileScope
 {
     /**

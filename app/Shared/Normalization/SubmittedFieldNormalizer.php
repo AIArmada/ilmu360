@@ -6,10 +6,6 @@ namespace App\Shared\Normalization;
 
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodRepeaterSchema;
 
-/**
- * Projects submitted contribution payload fragments onto the canonical stored
- * shape so unchanged rows compare equal against persisted state.
- */
 final readonly class SubmittedFieldNormalizer
 {
     /**

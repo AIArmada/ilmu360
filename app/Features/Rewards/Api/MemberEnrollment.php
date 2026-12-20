@@ -46,10 +46,6 @@ interface MemberEnrollment
         string $acceptedVia = 'member-portal',
     ): ?MemberEnrollmentSnapshot;
 
-    /**
-     * Evaluate eligible receipts in the published version's preclaim window
-     * when a member enrolls.
-     */
     public function preclaim(
         string $programId,
         string $memberId,

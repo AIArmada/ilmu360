@@ -13,11 +13,6 @@ final class ScoutRawHitExtractor
     private const int MAX_CANDIDATE_PAGES = 4;
 
     /**
-     * Extract normalized string record IDs from a raw Scout search payload.
-     *
-     * Supports Typesense (`hits[].document.id`), Meilisearch (`hits[].id`),
-     * Algolia (`hits[].objectID`), and generic Scout result arrays.
-     *
      * @return list<string>
      */
     public function extractIds(mixed $rawResults): array

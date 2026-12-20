@@ -9,9 +9,6 @@ use App\Platform\Cache\PublicDirectorySearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
-/**
- * Public venue-search cache store.
- */
 final readonly class VenueSearchCacheStore implements VenueSearchCache
 {
     public function __construct(

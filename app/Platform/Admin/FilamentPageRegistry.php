@@ -7,10 +7,6 @@ namespace App\Platform\Admin;
 use Filament\Pages\Page;
 use InvalidArgumentException;
 
-/**
- * Collects Filament pages registered by feature providers so panel
- * composition never imports concrete feature entrypoints.
- */
 final class FilamentPageRegistry
 {
     public const string PANEL_ADMIN = 'admin';

@@ -291,8 +291,6 @@ class Show extends Component
      */
     private function weekendDateRange(CarbonInterface $today): array
     {
-        // On Sunday the weekend began yesterday: anchor on Saturday so the
-        // window stays Sat + Sun instead of drifting into Monday.
         $weekendStart = $today->isSunday()
             ? $today->copy()->subDay()
             : ($today->isSaturday() ? $today->copy() : $today->copy()->next(Carbon::SATURDAY));

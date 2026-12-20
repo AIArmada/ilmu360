@@ -23,16 +23,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Owns the guest-share claim orchestration.
- *
- * Exactly one immutable association per guest profile: the guest affiliate
- * row is never touched (owner stays null), and the future reward
- * recipient is the claimant's distinct member affiliate. A successful
- * claim rewrites no frozen attribution, replays no historical award or
- * notification, and emits no share fact; it only records the association
- * that later evaluation (WP5 policy windows) may consult.
- */
 final readonly class ClaimGuestProfileAction implements GuestShareClaims
 {
     public function __construct(
@@ -67,8 +57,6 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
 
         $result = OwnerContext::withOwner(
             null,
-            // Deadlock retry replays read-then-insert: the unique claim key
-            // and the single-use consume transition keep retries safe.
             fn (): ShareGuestClaimResult => DB::transaction(
                 fn (): ShareGuestClaimResult => $this->attemptClaim(
                     $claimantId,
@@ -153,10 +141,6 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
             throw new RuntimeException('Claim recipient must be distinct from the guest source profile.');
         }
 
-        // The package owns the exactly-one association, single-use consume,
-        // and atomic seal (revokes the reusable credential in the same
-        // transaction). A racing claimant loses with SealedIdentityException:
-        // resolve the committed winner without writing anything further.
         try {
             $claim = $this->affiliateClaims->run(
                 $presentedCapability,
@@ -188,16 +172,6 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
         return ShareGuestClaimResult::Claimed;
     }
 
-    /**
-     * Re-evaluates the claimed guest history under the claimant's identity.
-     *
-     * Claim rewrites nothing: it only records the association. Each
-     * attributed receipt behind the guest affiliate is dispatched for
-     * evaluation, where the source reader resolves the sharer through the
-     * active claim and program preclaim windows decide eligibility — never
-     * a bulk historical replay of awards. Bounded to the 500 oldest
-     * receipts; older history stays readable but unevaluated.
-     */
     private function dispatchClaimedHistoryEvaluation(string $verifier): void
     {
         $claim = $this->guestClaims->findClaimByVerifier($verifier);

@@ -23,8 +23,5 @@ interface CommittedShareSignals
      */
     public function drain(int $batch = 25): array;
 
-    /**
-     * Operator replay: rewind the durable cursor and retry retained poison.
-     */
     public function resetCursor(): void;
 }

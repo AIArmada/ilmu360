@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\Api;
 
 /**
- * Immutable aggregates over the one qualified, proven share-outcome set.
- *
  * @phpstan-type CellEvidence array{outcomes: int, sharers: int, participants: int}
  */
 final readonly class ShareOutcomeEvidence

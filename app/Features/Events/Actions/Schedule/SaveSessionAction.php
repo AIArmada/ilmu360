@@ -11,13 +11,6 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Create or update a session inside a specific event's schedule.
- *
- * Creation resolves the occurrence through the edited event; updates resolve
- * the session through the event id, preserving the workspace's existing
- * event-scoped behaviour.
- */
 final readonly class SaveSessionAction
 {
     use AsAction;

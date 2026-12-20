@@ -264,9 +264,6 @@ class GenerateEventSlugAction
      */
     private function personSlugSegmentsForEvent(Model $event): array
     {
-        // Organizer rows pin FQCN involveable types (see
-        // EventOrganizerInvolvementSyncTest), which enforced morph maps
-        // cannot resolve via MorphTo — resolve the organizer by id instead.
         $event->loadMissing(['persons:id,slug', 'primaryOrganizerInvolvement']);
 
         $personSlugSegments = $event->getRelation('persons')
@@ -324,8 +321,6 @@ class GenerateEventSlugAction
             return null;
         }
 
-        // Admin inputs may be localized (d/m/Y); normalize through the
-        // shared parser so slug generation accepts what the form accepts.
         $normalized = AdminEventTimeMapper::normalizeEventDateString($date, $timezone ?: (string) config('app.timezone', 'UTC'));
 
         if ($normalized !== null) {

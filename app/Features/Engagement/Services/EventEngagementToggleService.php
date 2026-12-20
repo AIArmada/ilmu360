@@ -12,9 +12,6 @@ use App\Features\Events\Api\EventEngagementEligibility;
 use App\Models\User;
 use App\Shared\Auth\IntendedRedirect;
 
-/**
- * Owner implementation of the event going/save toggles.
- */
 final readonly class EventEngagementToggleService implements EventEngagementToggles
 {
     public function __construct(

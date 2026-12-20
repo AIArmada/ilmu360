@@ -25,11 +25,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
-/**
- * Engagement-owned reader over the package interaction tables.
- *
- * Returns immutable follow, bookmark and response state through Engagement APIs.
- */
 final readonly class EloquentEngagementReader implements EngagementActivityReader, EventEngagement, SubjectFollows
 {
     public function __construct(

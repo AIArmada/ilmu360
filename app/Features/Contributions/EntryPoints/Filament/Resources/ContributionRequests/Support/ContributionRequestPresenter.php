@@ -87,12 +87,6 @@ class ContributionRequestPresenter
     }
 
     /**
-     * Readable change set for the admin view.
-     *
-     * Update requests show only fields that actually changed, formatted with
-     * the hub presenter so moderators see labels and clean values instead of
-     * raw HTML, UUIDs or JSON. Create requests list the submitted payload.
-     *
      * @return list<array{field: string, original: string, proposed: string}>
      */
     public static function payloadChanges(ContributionRequest $request): array

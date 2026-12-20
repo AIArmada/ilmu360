@@ -9,14 +9,6 @@ use App\Shared\Auth\AccountLifecycleContributor;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Deterministic coordinator for tagged account lifecycle contributors.
- *
- * Contributors run by descending priority, then by key, in every phase. The
- * conventional User restoration trait delegates feature-owned lifecycle
- * steps to this contract; authentication and global authorization remain in
- * the trait.
- */
 final class AccountLifecycleCoordinator implements AccountLifecycle
 {
     /**

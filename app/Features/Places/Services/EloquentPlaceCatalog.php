@@ -212,9 +212,6 @@ final readonly class EloquentPlaceCatalog implements PlaceCatalog
     }
 
     /**
-     * Resolve the first institution fallback address for each venue that has
-     * no primary address of its own, in one batched relation load.
-     *
      * @param  list<string>  $venueIds
      * @return array<string, string>
      */

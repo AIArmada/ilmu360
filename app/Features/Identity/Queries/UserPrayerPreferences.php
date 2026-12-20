@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\DB;
 final class UserPrayerPreferences
 {
     /**
-     * Institution ids ordered the same way as the former user relations:
-     * by institution name.
-     *
      * @return list<string>
      */
     public function institutionIds(string $accountId, PrayerType $prayerType): array

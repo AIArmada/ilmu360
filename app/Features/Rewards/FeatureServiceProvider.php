@@ -31,7 +31,6 @@ use AIArmada\Rewards\Features\Points\Queries\PointLedgerRewardReservationResolve
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Rewards\Actions\Enrollment\EnrollRewardProgramMemberAction;
-use App\Features\Rewards\Actions\Enrollment\EvaluatePreclaimShareOutcomesAction;
 use App\Features\Rewards\Actions\GratitudeDigests\GratitudeDigestAction;
 use App\Features\Rewards\Api\GratitudeDigest;
 use App\Features\Rewards\Api\MemberEnrollment;
@@ -193,7 +192,6 @@ class FeatureServiceProvider extends FeatureModule
         Gate::define('reward-platform', static fn (mixed $actor): bool => $actor instanceof AccountActor
             && $actor->hasAnyGlobalRole(['super_admin', 'admin']));
 
-        // Stewardship is an additional gate on staff-only fraud administration.
         Gate::define('reward-fraud-steward', static fn (mixed $actor): bool => $actor instanceof AccountActor
             && $actor->hasAnyGlobalRole(['super_admin', 'moderator']));
     }

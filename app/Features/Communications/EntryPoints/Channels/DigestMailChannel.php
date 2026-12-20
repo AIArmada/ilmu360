@@ -15,37 +15,6 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/**
- * Mail channel that refuses to send a cancelled, settled, or ambiguous
- * delivery.
- *
- * Behaves exactly like the native mail channel once the bound delivery
- * is claimed (same message building, same mailer), but skips without
- * sending when a correction cancelled the transport first, another
- * worker already settled the send, or a prior attempt left the
- * delivery UNKNOWN/ambiguous (provider may already have accepted).
- *
- * External I/O never runs inside a DB transaction: the claim plus the
- * durable attempt/ownership boundary commit FIRST with a frozen
- * stable operation/recipient snapshot, the native send runs outside
- * any transaction, and the Sent recording is fenced against the
- * owning attempt in a second transaction. A crash after provider
- * acceptance but before recording leaves a started-but-unresolved
- * attempt and a Sending delivery that can never automatically resend
- * or release a slot; unsupported SMTP ambiguity stays
- * operator-resolvable, never a guessed failure or success.
- *
- * Any exception from the native send — a transport timeout or
- * disconnect, a post-acceptance listener/recorder crash, or any
- * local error class — is not confirmed non-delivery: the exception
- * class cannot prove the provider never accepted (a post-send
- * listener may throw LogicException/Error after acceptance), so
- * every failure defaults to the same UNKNOWN hold. The committed
- * attempt stays started-but-unresolved, the delivery stays Sending,
- * and only an authoritative confirmation or an explicit operator
- * decision with evidence may settle it. Nothing here automatically
- * fails, resends, or releases.
- */
 class DigestMailChannel
 {
     public function __construct(

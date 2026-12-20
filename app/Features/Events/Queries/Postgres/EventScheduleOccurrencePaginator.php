@@ -415,9 +415,6 @@ final readonly class EventScheduleOccurrencePaginator
     }
 
     /**
-     * Filter occurrences by effective time expression (occurrence-level
-     * overrides event-level) and, on pgsql, local clock-time range.
-     *
      * @param  array<string, mixed>  $filters
      */
     private function applyOccurrenceTimeExpressionFilters(QueryBuilder $query, array $filters): void

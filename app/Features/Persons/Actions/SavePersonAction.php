@@ -19,9 +19,6 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Save a person through the admin/API form path.
- */
 final readonly class SavePersonAction
 {
     use AsAction;

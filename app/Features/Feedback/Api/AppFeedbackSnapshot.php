@@ -6,7 +6,6 @@ namespace App\Features\Feedback\Api;
 
 use Carbon\CarbonImmutable;
 
-/** Immutable application-feedback snapshot; no model or relation escapes Feedback. */
 final readonly class AppFeedbackSnapshot
 {
     public function __construct(

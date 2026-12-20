@@ -15,8 +15,6 @@ namespace App\Features\Membership\Api;
 interface MembershipSubjectCatalog
 {
     /**
-     * Subjects of one type the account is a member of.
-     *
      * @return list<MembershipSubject>
      */
     public function forAccount(

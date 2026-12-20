@@ -10,26 +10,9 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Places\Api\PlaceCatalog;
 
-/**
- * Extracts prayer-resolution inputs from a package address.
- *
- * The address table carries denormalized `state`/`country` text columns that
- * shadow the `state()`/`country()` relations, so codes are read through
- * explicit relation queries instead of property access.
- *
- * `districtCandidates` climbs the Malaysian geography ladder — subdivision
- * literal, district area, mukim parent-walk, city — so the zone
- * resolver can fall back from finer to broader areas offline. Candidates
- * are only extracted when the provider flag is on; the flag-off submit
- * path keeps its current query cost.
- */
 final class PrayerLocation
 {
     /**
-     * Area-assignment roles per country driving district candidates.
-     * Countries sharing the package's generic role vocabulary need no row;
-     * a country with bespoke roles slots in with one entry.
-     *
      * @var array<string, array{district: string, subdivision: string}>
      */
     private const array CANDIDATE_ROLES = [
@@ -39,14 +22,6 @@ final class PrayerLocation
 
     private const int MAX_PARENT_HOPS = 5;
 
-    /**
-     * Picks the event's real address: institution first (the ~90% case),
-     * then venue, then the venue's owning institution (primary owner,
-     * then oldest). Target resolvers pass exactly one of the two ids, so
-     * the order only short-circuits the common path; a venue without its
-     * own address borrows its owner's as an approximation rather than
-     * collapsing to the country default.
-     */
     public static function forTargets(?string $venueId, ?string $institutionId): ?Address
     {
         return self::withinOwnerContext(static fn (): ?Address => self::forTargetsQuery($venueId, $institutionId));
@@ -157,8 +132,6 @@ final class PrayerLocation
             }
         }
 
-        // The relation query runs only when a city is linked; text-only
-        // addresses fall back to the denormalized column without a query.
         $city = $address->city_id !== null
             ? $address->city()->value('name')
             : $address->getAttribute('city');
@@ -195,13 +168,6 @@ final class PrayerLocation
         return $assignment?->area;
     }
 
-    /**
-     * Area assignments and address relations are owner-scoped reads; prayer
-     * geography is public reference data over an already-visible event
-     * address. A resolved caller context is respected as-is; only a bare
-     * context (guest submits, API calls, jobs) escalates to explicit
-     * global (same precedent as Event/MCP reads).
-     */
     private static function withinOwnerContext(callable $callback): mixed
     {
         if (OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model || OwnerContext::isExplicitGlobal()) {
@@ -211,9 +177,6 @@ final class PrayerLocation
         return OwnerContext::withOwner(null, $callback);
     }
 
-    /**
-     * Climbs `parent_id` from a mukim-level area to its district.
-     */
     private static function parentDistrictName(AddressArea $area): ?string
     {
         $current = $area;

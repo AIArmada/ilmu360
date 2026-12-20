@@ -30,8 +30,6 @@ interface RegistrationLookup
     public function hasCheckIn(string $eventId, string $attendeeId): bool;
 
     /**
-     * Check-in ids for a registration, locked for the caller's transaction.
-     *
      * @return list<string>
      */
     public function lockedCheckInIdsForRegistration(string $registrationId): array;
@@ -51,9 +49,6 @@ interface RegistrationLookup
      */
     public function findCheckIn(string $checkInId): ?CheckInSnapshot;
 
-    /**
-     * Whether an earlier registration exists for the actor.
-     */
     public function hasEarlierRegistrationActivity(
         string $actorId,
         string $actorType,
@@ -111,15 +106,11 @@ interface RegistrationLookup
     public function plannerCheckInPage(string $accountId, int $page, int $perPage): array;
 
     /**
-     * Confirmed registration ids for the account.
-     *
      * @return list<string>
      */
     public function confirmedRegistrationIdsForAccount(string $accountId): array;
 
     /**
-     * Check-in transition ids recorded for the account.
-     *
      * @return list<string>
      */
     public function checkInTransitionIdsForAccount(string $accountId): array;

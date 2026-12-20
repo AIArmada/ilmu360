@@ -7,10 +7,6 @@ namespace App\Features\Events\Contracts;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
 
-/**
- * Integration across the Events escalation workflow and Laravel's
- * globally-scoped role directory and queued mail-notifiable accounts.
- */
 interface EventEscalationTransport
 {
     /** @return Collection<int, Authenticatable> */

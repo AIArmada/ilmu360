@@ -14,9 +14,6 @@ use App\Shared\Exceptions\ProviderUnavailable;
  */
 interface PrayerTimesProvider
 {
-    /**
-     * Stable key for provenance, cache keys, and registry ordering.
-     */
     public function key(): string;
 
     public function supports(string $countryCode): bool;

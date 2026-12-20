@@ -13,12 +13,6 @@ use App\Platform\FeatureModule;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-/**
- * Moderation owns recorded moderation actions and their account attribution.
- *
- * Event moderation transitions and cleanups call the published Api; the store
- * is the only class declared as a writer of the moderation_actions table.
- */
 class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void

@@ -18,19 +18,6 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
-/**
- * Fresh/stale/negative cache for provider payloads.
- *
- * Monthly payloads are immutable once published: fresh entries live until
- * month end plus grace, stale copies are retained for a year as the
- * fallback layer. Daily keys cover global coordinate lookups. Negative
- * entries stay short so unpublished months retry soon without poisoning
- * the stale layer.
- *
- * Every store interaction is exception-safe: reads degrade to misses and
- * writes become no-ops, so a down cache store collapses resolution to the
- * hardcoded floor instead of throwing onto the submit path.
- */
 final class PrayerTimesCache
 {
     private static int $storeDownWarnedAt = 0;
@@ -60,17 +47,6 @@ final class PrayerTimesCache
         return sprintf('%s:%s:%s:%s', $this->prefix(), $provider, $cell, $date);
     }
 
-    /**
-     * Canonical daily-cell identity, shared by the anchor dispatcher and
-     * the deferred job. Country and timezone ride along defensively:
-     * anchors are UTC so the timezone never changes the instant, but
-     * distinct identities keep cross-query reuse explicit instead of
-     * assumed. The provider contributes its effective calculation
-     * settings so a config edit misses the old entries instead of
-     * reusing stale math — and so the job can detect a settings
-     * change between dispatch and execution and discard the stale
-     * refresh instead of writing new-config results into the old cell.
-     */
     public function dailyCell(PrayerQuery $query, PrayerTimesProvider $provider): string
     {
         $identity = "{$query->countryCode}:{$query->timezone}:{$provider->cacheIdentitySegment($query)}";
@@ -93,13 +69,6 @@ final class PrayerTimesCache
     }
 
     /**
-     * Days computed under superseded calculation inputs are pruned on
-     * read: monthly keys carry no per-provider identity (mixed-source
-     * months cannot key per provider), so a method/madhab config edit or
-     * a representative-coordinates/timezone change must not keep serving
-     * the old math. Pruned days read as gaps and heal through the normal
-     * refresh path.
-     *
      * @return array<string, PrayerTimesDTO>|null date Y-m-d => DTO
      */
     public function getMonthly(string $zone, string $yearMonth, string $country): ?array
@@ -139,11 +108,6 @@ final class PrayerTimesCache
     }
 
     /**
-     * True when a stored row's calc fingerprint matches today's canonical
-     * zone inputs. Authoritative rows (null expected fingerprint) and
-     * unknown sources always keep; like source pruning, validator
-     * failures fail open so a resolver outage never wipes the month.
-     *
      * @param  list<PrayerTimesProvider>  $providers
      */
     private function isCalcCurrent(PrayerTimesDTO $dto, string $country, string $zone, array $providers): bool
@@ -172,10 +136,6 @@ final class PrayerTimesCache
     }
 
     /**
-     * Unanimous-keep, single-veto: any provider may reject its own stale
-     * rows, but pruning bugs fail open — a validator that throws keeps
-     * the day rather than wiping the month.
-     *
      * @param  list<PrayerTimesProvider>  $providers
      */
     private function isSourceCurrent(string $source, string $country, array $providers): bool
@@ -194,14 +154,6 @@ final class PrayerTimesCache
     }
 
     /**
-     * Merges new days over the stored month per layer: providers skip
-     * malformed rows, so a partial fetch must fill gaps — never wipe a
-     * complete stale month or unserve days the new payload lacks.
-     *
-     * With ordered provider keys, higher-priority stored days survive a
-     * lower-priority fetch across runs (secondary results fill gaps but
-     * never replace retained primary coverage); same-rank days refresh.
-     *
      * @param  array<string, PrayerTimesDTO>  $days  date Y-m-d => DTO
      * @param  list<string>|null  $providerKeys  highest priority first
      */
@@ -232,20 +184,12 @@ final class PrayerTimesCache
             $this->swallow(fn (): mixed => $this->store()->put($staleKey, $mergedStale, 366 * 86400));
         };
 
-        // The read/merge/write sequence runs under a dedicated per-scope
-        // merge lock: the refresh job's outer lock does not protect
-        // preview writers, and an unlocked secondary write could clobber
-        // primary coverage another worker just published. A distinct name
-        // from the job lock avoids self-deadlock when the job merges. A
-        // contended or dead store skips this write; the next refresh
-        // retries. Never breaks resolution.
         try {
             $store = $this->store()->getStore();
 
             if ($store instanceof LockProvider) {
                 $lock = $store->lock("prayer:lock:zone-merge:{$country}:{$zone}:{$yearMonth}", 10);
 
-                // A contended write is safely retried by the next refresh.
                 // Never spin while another writer owns the merge lock:
                 // Laravel's blocking sleep loop can exhaust PHP memory in
                 // long-lived test processes and delay public prayer reads.
@@ -289,15 +233,10 @@ final class PrayerTimesCache
                 }
             }
 
-            // Unknown sources always lose: any known fetch replaces them.
             return count($providerKeys);
         };
 
         foreach ($incoming as $date => $row) {
-            // A stored row the readers would reject or prune must not
-            // outrank valid incoming data for the same day: a poisoned
-            // primary would otherwise block fallback repairs on both
-            // layers while preview serves the incoming row directly.
             if (isset($stored[$date]) && $this->isStoredRowUnservable($stored[$date], $date, $country, $zone)) {
                 unset($stored[$date]);
             }
@@ -310,11 +249,6 @@ final class PrayerTimesCache
         return $stored;
     }
 
-    /**
-     * True when the readers would reject the stored row (wrong-day
-     * anchors) or prune it (superseded calculation inputs). Fail-open:
-     * a validator outage keeps the row rather than dropping coverage.
-     */
     private function isStoredRowUnservable(mixed $row, string $date, string $country, string $zone): bool
     {
         try {
@@ -334,12 +268,6 @@ final class PrayerTimesCache
     }
 
     /**
-     * True when the month holds every expected calendar day from the given
-     * source prefix (e.g. `jakim:`). Row counts alone cannot prove this:
-     * invalid or outside-month rows must never stand in for a required
-     * day. Partial or fallback-filled months report false so refresh and
-     * prefetch keep healing them.
-     *
      * @param  array<string, PrayerTimesDTO>|null  $days
      */
     public function isFullySourced(?array $days, string $sourcePrefix, string $yearMonth): bool
@@ -453,14 +381,6 @@ final class PrayerTimesCache
         ];
     }
 
-    /**
-     * Rows accepted before provider-day validation shipped may carry
-     * wrong-day anchors (stale copies live a year), so every instant is
-     * re-checked against the serving date: the row's own date must match
-     * its key, and each instant's local date must be the prayer day
-     * (isha alone may spill into the next pre-dawn). Rejected rows read
-     * as gaps; refresh rewrites them and stale/floor cover the gap.
-     */
     private function deserialize(mixed $row, string $expectedDate): ?PrayerTimesDTO
     {
         if (! is_array($row) || ! isset($row['times'], $row['source'], $row['fetched_at'], $row['tz'], $row['date'])) {
@@ -489,8 +409,6 @@ final class PrayerTimesCache
                 $times[$key] = $instant;
             }
 
-            // Same-day isha preceding maghrib is the previous night's
-            // anchor: reject the cached row on every layer.
             if (! PrayerClock::isIshaAfterMaghrib($times)) {
                 return null;
             }
@@ -507,7 +425,6 @@ final class PrayerTimesCache
                 calcFingerprint: is_string($calc) ? $calc : null,
             );
         } catch (Throwable) {
-            // Corrupt entries degrade to misses; the refresh path rewrites them.
             return null;
         }
     }
@@ -542,11 +459,6 @@ final class PrayerTimesCache
         return (string) (config('prayer.cache.store') ?? config('cache.default'));
     }
 
-    /**
-     * Per-scope refresh lock on the prayer store — never the default
-     * store, so prayer survives a prayer-store outage end to end.
-     * Intentionally throwing: callers run inside the job's catch.
-     */
     public function lock(string $name, int $seconds = 60): Lock
     {
         $store = $this->store()->getStore();
@@ -563,8 +475,6 @@ final class PrayerTimesCache
         try {
             return $operation();
         } catch (Throwable $exception) {
-            // Throttled so a sustained outage warns every few minutes
-            // instead of once per worker lifetime or once per call.
             if (time() - self::$storeDownWarnedAt >= 300) {
                 self::$storeDownWarnedAt = time();
 

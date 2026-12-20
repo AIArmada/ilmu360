@@ -8,12 +8,6 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use App\Shared\Auth\AccountActor;
 
-/**
- * Payout authorization: every money step (request, approve, submit,
- * confirm, reconcile, cancel) requires staff AND denies recipient-owned
- * operation. Members read only their own awards' payout status with the
- * payee snapshot redacted to the masked display value.
- */
 class RewardPayoutRequestPolicy
 {
     public function viewAny(AccountActor $user): bool

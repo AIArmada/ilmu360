@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Data;
 
-/** Immutable event-submission card; no model or relation escapes Events. */
 final readonly class EventSubmissionCard
 {
     /** @param array<string, string|null> $presentation

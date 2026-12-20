@@ -6,7 +6,6 @@ namespace App\Features\DonationChannels\Api;
 
 use App\Features\DonationChannels\Api\Data\DonationQrUploadData;
 
-/** QR media operations with scalar subject identities and immutable upload data. */
 interface DonationQrWorkflow
 {
     /** @param array<string, mixed> $row */

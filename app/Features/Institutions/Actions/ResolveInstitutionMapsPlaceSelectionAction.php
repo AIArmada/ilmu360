@@ -44,8 +44,6 @@ final readonly class ResolveInstitutionMapsPlaceSelectionAction implements Insti
     }
 
     /**
-     * Resolve one Places result into the data shared by contribution and quick-add forms.
-     *
      * @return array{
      *     place_id: string,
      *     address: array<string, mixed>,

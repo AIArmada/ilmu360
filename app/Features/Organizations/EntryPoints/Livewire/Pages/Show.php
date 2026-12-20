@@ -13,12 +13,6 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Read-only public organization profile for donors.
- *
- * Only active, public organizations resolve here, and only verified donation
- * channels render, matching the public organization API payload.
- */
 #[Layout('layouts.public')]
 #[Title('Organization profile')]
 final class Show extends Component

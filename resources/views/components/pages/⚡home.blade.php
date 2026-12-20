@@ -333,7 +333,6 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
         },
     }"
 >
-    {{-- Hero --}}
     <section class="relative isolate min-h-[43rem] overflow-hidden bg-[#09251c] sm:min-h-[48rem] lg:min-h-[43rem]">
         <picture class="absolute inset-0">
             <source media="(max-width: 639px)" srcset="{{ asset('images/home/hero-mosque-mobile-v1.webp') }}" type="image/webp">
@@ -413,7 +412,6 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
         </div>
     </section>
 
-    {{-- Geography filter --}}
     <div
         class="grid bg-[#f8f7f1] transition-[grid-template-rows,opacity,visibility] duration-300 ease-out motion-reduce:transition-none"
         :class="searchType === 'majlis' ? 'visible grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0'"
@@ -449,7 +447,6 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
         </div>
     </div>
 
-    {{-- Featured events --}}
     <section class="bg-[#f8f7f1] pt-2 pb-12 sm:pb-16 lg:pb-20">
         <div class="mx-auto grid max-w-[120rem] gap-8 px-5 sm:px-8 lg:grid-cols-1 lg:px-14 xl:px-16">
             <div>
@@ -496,66 +493,9 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
                     <div class="mt-7 rounded-2xl border border-dashed border-[#cad9cf] bg-white/70 p-10 text-center text-sm text-[#5b716d]">{{ __('Majlis akan datang akan dipaparkan di sini.') }}</div>
                 @endif
             </div>
-            {{-- Homepage Google Maps panel temporarily hidden.
-            <aside class="relative isolate min-h-[22rem] overflow-hidden rounded-[1.75rem] border border-[#dce8dc] bg-[#deefe3] shadow-[0_20px_45px_-28px_rgba(20,69,52,0.5)]">
-                @if($featuredMapLocation)
-                    <iframe
-                        src="{{ $featuredMapLocation['embed_url'] }}"
-                        class="absolute inset-0 h-full w-full border-0"
-                        loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                        allowfullscreen
-                        title="{{ __('Google Maps location for :event', ['event' => $featuredMapLocation['event']->title]) }}"
-                    ></iframe>
-                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09251c]/35 via-transparent to-white/10"></div>
-                @else
-                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_55%_45%,rgba(255,255,255,0.8),transparent_38%)]"></div>
-                @endif
-
-                <div class="relative z-10 flex h-full min-h-[22rem] flex-col justify-between p-5 sm:p-6">
-                    <div class="w-fit rounded-2xl border border-white/80 bg-white/95 px-4 py-3 shadow-lg shadow-[#759a81]/20 backdrop-blur-sm">
-                        <p class="flex items-center gap-2 text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[#087f59]"><span class="h-2 w-2 rounded-full bg-[#087f59]"></span>{{ __('Lokasi Majlis') }}</p>
-                        <h2 class="mt-1 font-serif text-2xl font-semibold italic leading-none text-[#12342a]">{{ __('Majlis Berdekatan') }}</h2>
-                    </div>
-
-                    @if($featuredMapLocation)
-                        <div class="rounded-2xl border border-white/80 bg-white/95 p-3 shadow-lg shadow-[#759a81]/20 backdrop-blur-sm">
-                            <div class="flex items-center gap-3">
-                                @if($featuredMapLocation['event']->card_image_url)
-                                    <img src="{{ $featuredMapLocation['event']->card_image_url }}" alt="" loading="lazy" decoding="async" class="h-14 w-14 shrink-0 rounded-xl object-cover">
-                                @endif
-                                <div class="min-w-0 flex-1">
-                                    <p class="line-clamp-2 text-xs font-bold text-[#19392f]">{{ $featuredMapLocation['event']->title }}</p>
-                                    <p class="mt-1 truncate text-[0.68rem] font-semibold text-[#687d76]">{{ $featuredMapLocation['location'] }}</p>
-                                    <p class="truncate text-[0.65rem] text-[#687d76]">{{ $featuredMapLocation['address'] }}</p>
-                                </div>
-                            </div>
-                            <a
-                                href="{{ $featuredMapLocation['directions_url'] }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                data-signal-event="navigation.external_link_clicked"
-                                data-signal-category="navigation"
-                                data-signal-component="home_nearby_map"
-                                data-signal-control="google_maps"
-                                data-signal-entity-type="event"
-                                data-signal-entity-id="{{ $featuredMapLocation['event']->id }}"
-                                class="mt-3 inline-flex items-center gap-2 text-[0.7rem] font-bold text-[#087f59] hover:text-[#056747]"
-                            >{{ __('Buka di Google Maps') }} <span aria-hidden="true">↗</span></a>
-                        </div>
-                    @else
-                        <div class="rounded-2xl border border-white/80 bg-white/95 p-4 shadow-lg shadow-[#759a81]/20 backdrop-blur-sm">
-                            <p class="text-sm font-semibold text-[#19392f]">{{ __('Peta akan dipaparkan apabila lokasi fizikal majlis tersedia.') }}</p>
-                            <a href="{{ route('events.index') }}" wire:navigate data-signal-event="navigation.internal_link_clicked" data-signal-category="navigation" data-signal-component="home_nearby_map" data-signal-control="browse_events" class="mt-3 inline-flex items-center gap-2 text-[0.7rem] font-bold text-[#087f59] hover:text-[#056747]">{{ __('Lihat semua majlis') }} <span aria-hidden="true">→</span></a>
-                        </div>
-                    @endif
-                </div>
-            </aside>
-            --}}
         </div>
     </section>
 
-    {{-- Speakers --}}
     <section class="relative isolate overflow-hidden bg-[#0b3027] text-white">
         <picture class="absolute inset-0">
             <source media="(max-width: 639px)" srcset="{{ asset('images/home/speaker-feature-mobile-v1.webp') }}" type="image/webp">
@@ -599,7 +539,6 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
         </div>
     </section>
 
-    {{-- Community CTA --}}
     <section class="relative isolate min-h-[40rem] overflow-hidden bg-[#071b27] text-white sm:min-h-[36rem] lg:min-h-[32rem]">
         <picture class="absolute inset-0">
             <source media="(max-width: 639px)" srcset="{{ asset('images/home/community-lake-cta-mobile-v3.webp') }}" type="image/webp">

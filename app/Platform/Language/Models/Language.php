@@ -10,11 +10,6 @@ use Illuminate\Support\Str;
 class Language extends CommerceLanguage
 {
     /**
-     * Map commerce language IDs to codes in input order.
-     *
-     * Non-scalar values are rejected instead of string-cast; only UUID
-     * strings reach the query, deduped in O(n).
-     *
      * @param  list<mixed>  $ids
      * @return list<string>
      */

@@ -12,9 +12,6 @@ use Illuminate\Support\Str;
 
 class ModerationReviewSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         OwnerContext::withOwner(null, function (): void {

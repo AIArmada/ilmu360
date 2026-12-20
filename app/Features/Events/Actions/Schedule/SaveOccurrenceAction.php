@@ -11,12 +11,6 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Create or update an occurrence inside a specific event's schedule.
- *
- * The event-scoped lookup is intentional: an occurrence id supplied by the
- * workspace can only resolve through the event being edited.
- */
 final readonly class SaveOccurrenceAction
 {
     use AsAction;

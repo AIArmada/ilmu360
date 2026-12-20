@@ -26,12 +26,6 @@ use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class AuthController extends Controller
 {
-    /**
-     * Register a new user account and immediately return a Sanctum bearer token.
-     *
-     * The returned `access_token` should be sent on future requests using
-     * `Authorization: Bearer {token}`.
-     */
     #[Group('Authentication', 'Bearer-token issuance, password recovery, and verification endpoints for API clients.')]
     #[BodyParameter('name', 'Display name for the new account.', type: 'string', infer: false, example: 'Mobile User')]
     #[BodyParameter('email', 'Unique email address. Required when `phone` is omitted.', required: false, type: 'string', infer: false, example: 'mobile@example.com')]
@@ -61,14 +55,6 @@ class AuthController extends Controller
         ], 201);
     }
 
-    /**
-     * Exchange account credentials for a Sanctum bearer token.
-     *
-     * Send either an email address or phone number in `login`, plus the user's
-     * password and a client-defined `device_name`. Long-lived manual tokens are
-     * issued and revoked by super admins from Admin > Authz > User > API Access
-     * for the selected user.
-     */
     #[Group('Authentication', 'Bearer-token issuance, password recovery, and verification endpoints for API clients.')]
     #[Endpoint(
         title: 'Log in and issue a bearer token',
@@ -99,9 +85,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Exchange a Google provider token for a Sanctum bearer token.
-     */
     #[Group('Authentication', 'Bearer-token issuance, password recovery, and verification endpoints for API clients.')]
     #[Endpoint(
         title: 'Exchange a Google token for a bearer token',
@@ -128,9 +111,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Revoke the currently authenticated Sanctum bearer token.
-     */
     #[Group('Authentication', 'Bearer-token issuance, password recovery, and verification endpoints for API clients.')]
     #[Endpoint(
         title: 'Revoke the current bearer token',

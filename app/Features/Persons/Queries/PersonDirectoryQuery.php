@@ -414,8 +414,6 @@ final readonly class PersonDirectoryQuery
                 $relation->where('collection_name', 'profile');
             },
             'addresses.state',
-            // Matches the lazy path in formatted_name (active assignments
-            // with title.category) so cards never query per person.
             'titleAssignments' => static function (MorphMany $relation): void {
                 $relation
                     ->where('status', AssignmentStatus::Active)

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
-/** Cross-domain submission lock maintenance boundary for console transport. */
 interface PublicSubmissionLockSweeper
 {
     public function institutionEligibility(string $institutionId): SubmissionLockEligibilityResult;

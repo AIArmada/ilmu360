@@ -6,7 +6,6 @@ namespace App\Features\Discovery\Api;
 
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 
-/** Normalize public search input into immutable discovery criteria. */
 interface EventDiscoveryCriteriaBuilder
 {
     /** @param array<string, mixed> $filters */

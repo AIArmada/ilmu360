@@ -10,21 +10,6 @@ use App\Platform\Ui\Forms\AddressFields;
 use App\Shared\Cache\SelectionCatalog;
 use Illuminate\Support\Str;
 
-/**
- * Bidirectional maps between friendly location slugs (URL segments) and
- * package geography IDs.
- *
- * Slugs are scoped exactly like the filter dropdowns: countries globally,
- * states per country, cities per state, areas per the profile scope that
- * lists them. Every map is derived from the same cached option sources the
- * dropdowns use, so slug resolution adds no queries on top of rendering the
- * filters — except the narrow area-slug pluck, which shares the address
- * catalog cache.
- *
- * Sibling rows may share a name (and areas may share a stored slug), so maps
- * assign deterministic `-2`, `-3` suffixes ordered by (name, id). Both
- * directions always come from the same map, so a slug round-trips.
- */
 final class LocationSlugResolver
 {
     /**
@@ -64,12 +49,6 @@ final class LocationSlugResolver
     }
 
     /**
-     * ID-keyed state options for select fields.
-     *
-     * Unlike stateMaps()['options'] (slug-keyed for friendly URLs), these map
-     * IDs to names. Empty when no country is set or the country's provider
-     * defines no state-kind level.
-     *
      * @return array<int|string, string>
      */
     public function stateOptionsForCountry(?string $countryId): array
@@ -97,12 +76,6 @@ final class LocationSlugResolver
     }
 
     /**
-     * Locality maps scoped through addressing's parent resolution.
-     *
-     * The parent is the package-resolved scope (a picked district where
-     * links prove the narrowing, else the state root), so these maps list
-     * exactly the options the dropdown offers.
-     *
      * @param  array<string, ?string>  $areaIds
      * @return array{slugToId: array<string, string>, idToSlug: array<string, string>, options: array<string, string>}
      */
@@ -187,12 +160,6 @@ final class LocationSlugResolver
     }
 
     /**
-     * Resolve a role's provider parent through addressing.
-     *
-     * The cascade truth (declared chain, link-proven narrowing, state
-     * fallback) lives in the package; the probe keeps the flip consistent
-     * with the option maps the dropdowns render.
-     *
      * @param  array<string, ?string>  $areaIds
      */
     public function areaParentIdForRole(?string $countryId, string $role, ?string $stateId, array $areaIds = []): ?string
@@ -211,8 +178,6 @@ final class LocationSlugResolver
     }
 
     /**
-     * Roles to clear when a role changes, per addressing.
-     *
      * @return list<string>
      */
     public function areaSuccessorRolesForCountry(?string $countryId, string $role): array
@@ -224,12 +189,6 @@ final class LocationSlugResolver
         return app(CountryAddressProfileResolver::class)->successorRoles($countryId, $role);
     }
 
-    /**
-     * Role gating a filter: the declared parent, except region-parented
-     * roles gate on an explicitly refinedBy role or the nearest preceding
-     * area level where addressing proves the narrowing is structural in
-     * the selected state.
-     */
     public function areaEffectiveParentRoleForCountry(?string $countryId, string $role, ?string $stateId): ?string
     {
         if ($countryId === null) {
@@ -245,10 +204,6 @@ final class LocationSlugResolver
         return $parent->kind === 'state' ? 'state' : $parent->assignmentRole;
     }
 
-    /**
-     * Whether subdivision + locality share one grouped control, per the
-     * addressing default (same gate) unless the app ungroups them.
-     */
     public function shouldGroupSubdivisionLocality(?string $countryId, ?string $stateId): bool
     {
         if ($countryId === null) {
@@ -282,36 +237,17 @@ final class LocationSlugResolver
         return $ids;
     }
 
-    /**
-     * Area role behind the first cascade slot ("district") for a country.
-     *
-     * Null when the country has no provider area levels, in which case the
-     * slot renders nothing.
-     */
     public function districtRoleForCountry(?string $countryId): ?string
     {
         return $this->slotRolesForCountry($countryId)[0];
     }
 
-    /**
-     * Area role behind the second cascade slot ("subdivision") for a country.
-     *
-     * Null when the country has fewer than two provider area levels, in
-     * which case the slot renders nothing.
-     */
     public function subdivisionRoleForCountry(?string $countryId): ?string
     {
         return $this->slotRolesForCountry($countryId)[1];
     }
 
     /**
-     * Resolve filter slugs to package IDs, following the dropdown cascade:
-     * each level resolves within its parent's scope, and anything unknown
-     * resolves to null (filter ignored), like the old unknown UUIDs.
-     *
-     * Shared by the directory filter components and their results children
-     * so both resolve slugs through exactly the same maps.
-     *
      * @param  array{search?: ?string, country?: ?string, state?: ?string, city?: ?string, locality?: ?string, areas?: array<string, ?string>}  $slugs
      * @return array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}
      */
@@ -363,10 +299,6 @@ final class LocationSlugResolver
         if ($countryId !== null) {
             $levels = $this->areaLevelsForCountry($countryId);
 
-            // Nested hierarchies need the first linked pair so the second
-            // slot can be scoped by the first (for example, Indonesia's
-            // regency → district cascade). Flat hierarchies keep the two
-            // deepest slots, preserving the existing Malaysia behavior.
             $structuralLevels = count($levels) >= 2
                 && $levels[1]->parentKey === $levels[0]->key
                 ? array_slice($levels, 0, 2)
@@ -389,13 +321,6 @@ final class LocationSlugResolver
     }
 
     /**
-     * Area-bearing levels of the country's administrative hierarchy.
-     *
-     * Prefers the hierarchy keyed 'administrative' (the package convention
-     * all current providers follow), else the first hierarchy holding an
-     * area level. Levels without a role cannot back a filter, so they are
-     * skipped.
-     *
      * @return list<AddressLevelDefinition>
      */
     private function administrativeAreaLevels(string $countryId): array
@@ -414,13 +339,6 @@ final class LocationSlugResolver
         ));
     }
 
-    /**
-     * Whether the country's provider exists but defines no state-kind level.
-     *
-     * The provider is authoritative about which levels exist: such countries
-     * (e.g. Singapore's CDC districts, which sit outside both hierarchies)
-     * offer area filters directly instead of a State row.
-     */
     private function providerOmitsStateLevel(string $countryId): bool
     {
         $resolver = app(CountryAddressProfileResolver::class);

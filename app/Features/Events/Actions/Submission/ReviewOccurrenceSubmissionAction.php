@@ -24,12 +24,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Apply moderation transitions and record the review for a pending occurrence submission.
- *
- * Callers keep these writes inside their transaction so related effects can
- * commit or roll back with the moderation decision.
- */
 final readonly class ReviewOccurrenceSubmissionAction
 {
     public function __construct(

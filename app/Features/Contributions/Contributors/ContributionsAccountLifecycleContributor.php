@@ -8,13 +8,6 @@ use App\Features\Contributions\Actions\ManageContributionAccountAttributionActio
 use App\Features\Contributions\Support\ContributionModel;
 use App\Shared\Auth\AccountLifecycleContributor;
 
-/**
- * Preserves contribution proposal/review attribution across account
- * deletion and restoration.
- *
- * Requests themselves are retained; only the account's proposer/reviewer
- * attribution is detached and restored while still unassigned.
- */
 final readonly class ContributionsAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(private ManageContributionAccountAttributionAction $attribution) {}

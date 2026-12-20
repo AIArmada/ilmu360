@@ -12,10 +12,6 @@ use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-/**
- * Admin writer for owner resources whose domain behaviour is published through
- * the existing {@see AdminMutationHooks} contract.
- */
 class HookedAdminResourceWriter extends AbstractAdminResourceWriter
 {
     /**

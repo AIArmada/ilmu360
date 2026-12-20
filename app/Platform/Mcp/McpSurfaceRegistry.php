@@ -10,14 +10,6 @@ use Laravel\Mcp\Server\Prompt;
 use Laravel\Mcp\Server\Resource;
 use Laravel\Mcp\Server\Tool;
 
-/**
- * Collects the admin and member MCP surfaces registered by feature providers
- * so server classes can compose their capabilities without importing concrete
- * feature entrypoints.
- *
- * Owners register in provider boot order; each audience keeps its own ordered
- * lists so a feature can contribute to one surface without affecting the other.
- */
 final class McpSurfaceRegistry
 {
     public const string ADMIN = 'admin';
@@ -85,8 +77,6 @@ final class McpSurfaceRegistry
     }
 
     /**
-     * Replace a JSON-RPC method handler for the admin surface.
-     *
      * @param  class-string<Method>  $handler
      */
     public function registerAdminMethod(string $method, string $handler): void
@@ -95,8 +85,6 @@ final class McpSurfaceRegistry
     }
 
     /**
-     * Replace a JSON-RPC method handler for the member surface.
-     *
      * @param  class-string<Method>  $handler
      */
     public function registerMemberMethod(string $method, string $handler): void

@@ -15,12 +15,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-/**
- * Relation-mapping helpers shared by the new-event and session persistence
- * paths. Both flows normalize person IDs, key-people rows, and reference
- * input identically; event writes stay event-scoped and session writes stay
- * session-scoped.
- */
 final readonly class SubmissionRelationSync
 {
     public function __construct(

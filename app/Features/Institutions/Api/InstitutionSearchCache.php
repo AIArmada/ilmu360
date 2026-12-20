@@ -6,9 +6,6 @@ namespace App\Features\Institutions\Api;
 
 use Closure;
 
-/**
- * Public institution-search cache boundary.
- */
 interface InstitutionSearchCache
 {
     /**

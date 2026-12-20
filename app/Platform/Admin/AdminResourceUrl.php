@@ -6,9 +6,6 @@ namespace App\Platform\Admin;
 
 use Filament\Facades\Filament;
 
-/**
- * Resolve admin-panel resource URLs without importing root Filament resources.
- */
 final class AdminResourceUrl
 {
     public static function edit(string $resourceSlug, string $recordId): ?string

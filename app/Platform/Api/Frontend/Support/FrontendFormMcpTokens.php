@@ -7,9 +7,6 @@ namespace App\Platform\Api\Frontend\Support;
 use App\Models\User;
 use App\Platform\Mcp\McpTokenManager;
 
-/**
- * Neutral MCP server catalog for the account-settings form contract.
- */
 final readonly class FrontendFormMcpTokens
 {
     public function __construct(

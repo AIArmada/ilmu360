@@ -11,11 +11,6 @@ use App\Features\Rewards\Api\PublishedProgramVersionSnapshot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Shared-boundary adapter over Rewards' published-version timeline resolver.
- *
- * External composition receives only the version id and eligibility rules.
- */
 final readonly class PublishedProgramVersionsAdapter implements PublishedProgramVersions
 {
     public function publishedVersion(string $programId): ?PublishedProgramVersionSnapshot

@@ -10,16 +10,12 @@ use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (! app()->environment(['local', 'testing', 'staging'])) {
             return;
         }
 
-        // Super Admin - Full access to everything
         $superAdmin = User::query()->updateOrCreate(
             ['email' => 'superadmin@ilmu360.com'],
             [
@@ -30,7 +26,6 @@ class UserSeeder extends Seeder
         $this->markEmailAsVerified($superAdmin);
         $superAdmin->syncRoles(['super_admin']);
 
-        // Admin - Administrative access
         $admin = User::query()->updateOrCreate(
             ['email' => 'admin@ilmu360.com'],
             [
@@ -41,7 +36,6 @@ class UserSeeder extends Seeder
         $this->markEmailAsVerified($admin);
         $admin->syncRoles(['admin']);
 
-        // Moderator - Can moderate content
         $moderator = User::query()->updateOrCreate(
             ['email' => 'moderator@ilmu360.com'],
             [
@@ -52,7 +46,6 @@ class UserSeeder extends Seeder
         $this->markEmailAsVerified($moderator);
         $moderator->syncRoles(['moderator']);
 
-        // Editor - Can create and edit content
         $editor = User::query()->updateOrCreate(
             ['email' => 'editor@ilmu360.com'],
             [
@@ -63,7 +56,6 @@ class UserSeeder extends Seeder
         $this->markEmailAsVerified($editor);
         $editor->syncRoles(['editor']);
 
-        // Viewer - Read-only access
         $viewer = User::query()->updateOrCreate(
             ['email' => 'viewer@ilmu360.com'],
             [
@@ -74,7 +66,6 @@ class UserSeeder extends Seeder
         $this->markEmailAsVerified($viewer);
         $viewer->syncRoles(['viewer']);
 
-        // Regular user without admin access
         $user = User::query()->updateOrCreate(
             ['email' => 'user@ilmu360.com'],
             [

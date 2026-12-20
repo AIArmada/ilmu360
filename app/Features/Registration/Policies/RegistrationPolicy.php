@@ -11,12 +11,8 @@ use App\Models\User;
 
 class RegistrationPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(User $user): bool
     {
-        // Admins, moderators can view all registrations
         if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
@@ -27,17 +23,12 @@ class RegistrationPolicy
             || $memberPermissions->hasAnyEventPermission($user, 'event.view-registrations');
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, Registration $registration): bool
     {
-        // Admins can view any registration
         if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 
-        // User can view their own registration
         if ($registration->isForUser($user)) {
             return true;
         }
@@ -49,7 +40,6 @@ class RegistrationPolicy
             return true;
         }
 
-        // Institution members can view registrations for their events
         if ($event instanceof Event && $event->institution) {
             return $memberPermissions->canSubject($user, 'event.view-registrations', MemberSubjectType::Institution, (string) $event->institution->getKey());
         }
@@ -57,17 +47,12 @@ class RegistrationPolicy
         return false;
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(User $user, Registration $registration): bool
     {
-        // Admins can update any
         if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 
-        // User can cancel their own registration
         if ($registration->isForUser($user)) {
             return true;
         }
@@ -79,7 +64,6 @@ class RegistrationPolicy
             return true;
         }
 
-        // Institution admins can update registrations
         if ($event instanceof Event && $event->institution) {
             return $memberPermissions->canSubject($user, 'event.export-registrations', MemberSubjectType::Institution, (string) $event->institution->getKey());
         }
@@ -108,10 +92,6 @@ class RegistrationPolicy
             );
     }
 
-    /**
-     * Determine whether the user can export registrations.
-     * Per B9d: exports require institution owner/admin role and are audit logged.
-     */
     public function export(User $user): bool
     {
         if ($user->hasAnyGlobalRole(['super_admin'])) {

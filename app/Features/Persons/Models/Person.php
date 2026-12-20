@@ -118,12 +118,6 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         'public_submission_locked_by',
     ];
 
-    /**
-     * Lock the person row before a membership mutation.
-     *
-     * Membership pivots do not have a database-level one-owner constraint, so
-     * all person membership writes must serialize through this row lock.
-     */
     public function lockForMembershipMutation(): void
     {
         $this->newQuery()

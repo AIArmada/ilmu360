@@ -37,8 +37,6 @@ interface MemberPermissions
     public function canThroughPersonSubject(string $accountId, string $permission, string $eventId): bool;
 
     /**
-     * Account ids holding the permission on the given subject.
-     *
      * @return list<string>
      */
     public function subjectMembersWithPermission(

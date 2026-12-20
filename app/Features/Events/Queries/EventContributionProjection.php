@@ -188,9 +188,6 @@ final readonly class EventContributionProjection implements ContributionProjecti
             'prayer_reference' => $event->prayer_reference !== '' ? $event->prayer_reference : null,
             'prayer_offset' => $event->prayer_offset !== '' ? $event->prayer_offset : null,
             'prayer_display_text' => $event->prayer_display_text,
-            // The persisted prayer day restores the form's event_date for
-            // overnight starts (whose local day differs from the prayer
-            // day) before helper-field derivation in UI/API/originals.
             'prayer_date' => $this->eventPrayerDate($event),
             'event_category_ids' => $event->classifications->where('taxonomy_code', EventCategoryCatalog::TAXONOMY_CODE)->pluck('event_term_id')->values()->all(),
             'gender' => (string) $event->gender,

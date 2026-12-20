@@ -4,18 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Support;
 
-/**
- * Named share metric units.
- *
- * Every reporting surface names the canonical measurement definition
- * version it used (see ShareTrackingMeasurement), so a later definition
- * change never silently rewrites history. Units are honest named units:
- * browsers, shares, participations — never people, never uplift. Stages
- * distinguish submitted (observed) from recorded (committed outbound
- * share) from accepted (currently valid) from verified (settled/paid).
- * Intensity (shares per browser) is never conversion; fact counts are
- * never cash, points, or paid value.
- */
 final class ShareMetricDefinitions
 {
     public const string VERSION = 'v1';

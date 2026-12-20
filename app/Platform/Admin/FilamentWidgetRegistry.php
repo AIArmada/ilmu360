@@ -7,10 +7,6 @@ namespace App\Platform\Admin;
 use Filament\Widgets\Widget;
 use InvalidArgumentException;
 
-/**
- * Collects Filament dashboard widgets registered by feature providers so
- * panel composition never imports concrete feature entrypoints.
- */
 final class FilamentWidgetRegistry
 {
     public const string PANEL_ADMIN = 'admin';

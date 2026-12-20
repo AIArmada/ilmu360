@@ -8,12 +8,6 @@ use App\Features\Membership\Api\MembershipAuthorization;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Contracts\MembershipPermissionEvaluator;
 
-/**
- * Scalar membership authorization boundary.
- *
- * MemberPermissionGate remains the root adapter and the single source of role
- * thresholds; this service only adapts it to the Shared contract.
- */
 final readonly class MembershipAuthorizationService implements MembershipAuthorization
 {
     public function __construct(

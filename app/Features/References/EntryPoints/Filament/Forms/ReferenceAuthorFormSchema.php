@@ -115,8 +115,6 @@ class ReferenceAuthorFormSchema
     }
 
     /**
-     * Pending/verified persons available as authors (no speaker-only scope).
-     *
      * @return array<string, string>
      */
     public static function searchOptions(string $search, int $limit = 50): array

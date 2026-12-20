@@ -155,8 +155,6 @@ final readonly class DatabaseReportReader implements ReportReader
     }
 
     /**
-     * Searchable title columns for the morph aliases reporters can target.
-     *
      * @return array<class-string, list<string>>
      */
     private function subjectTitleColumns(): array

@@ -55,9 +55,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
     }
 
     /**
-     * Apply the same public search strategy as {@see publicSearchIds()}
-     * directly to a scoped query.
-     *
      * @param  Builder<Institution>  $query
      * @return Builder<Institution>
      */

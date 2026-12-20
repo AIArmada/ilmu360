@@ -18,7 +18,6 @@ namespace App\Features\Registration\Api;
  */
 interface AdmissionRegistration
 {
-    /** Whether an active registration already exists for this user's event. */
     public function hasActiveForUser(string $eventId, string $registrantId): bool;
 
     /**

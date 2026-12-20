@@ -18,12 +18,6 @@ use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Shared moderation actions for membership applications.
- *
- * Used by both the admin table record actions and the view page header
- * actions so review behavior, guards and failure handling stay identical.
- */
 final class MembershipApplicationModerationActions
 {
     /**

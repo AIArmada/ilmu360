@@ -10,13 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Shared admin write orchestration for owner resource writers.
- *
- * Permission checks, validate-only semantics and the existing response
- * fragments live here; domain schema, rules, normalization and persistence are
- * implemented by the owner writer.
- */
 abstract class AbstractAdminResourceWriter implements ResourceWriter
 {
     /** @param class-string<resource> $resourceClass */

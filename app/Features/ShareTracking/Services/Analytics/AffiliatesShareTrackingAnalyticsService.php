@@ -699,10 +699,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     }
 
     /**
-     * Read scope for a user: their primary member profile plus every
-     * guest profile they actively claimed. Revoked claims (deleted
-     * history) are excluded: detached history is never readable.
-     *
      * @return list<string>
      */
     private function affiliateIdsForUser(User $user): array

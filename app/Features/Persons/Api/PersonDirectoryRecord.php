@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Api;
 
-/** Immutable speaker identity and membership-directory presentation. */
 final readonly class PersonDirectoryRecord
 {
     public function __construct(

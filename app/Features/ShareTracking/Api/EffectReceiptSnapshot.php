@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api;
 
-/**
- * Immutable projection of a share effect receipt.
- *
- * Effect receipts are the durable outbox for downstream share projections.
- * The row is the dispatch authority; callers receive this value so the
- * feature boundary never exposes a mutable Eloquent model.
- */
 final readonly class EffectReceiptSnapshot
 {
     /**

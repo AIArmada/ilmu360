@@ -8,9 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Scoped reference search contract implemented by the References search
- * service and consumed by its resource search adapter.
- *
  * @template TModel of Model
  */
 interface ReferenceScopedSearch

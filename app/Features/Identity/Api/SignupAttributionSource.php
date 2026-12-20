@@ -31,8 +31,6 @@ final readonly class SignupAttributionSource
     }
 
     /**
-     * Rehydrates a source previously captured in the trusted OAuth transaction store.
-     *
      * @param  array<string, mixed>  $data
      */
     public static function fromArray(array $data): self

@@ -6,13 +6,6 @@ namespace App\Features\Prayer\Services;
 
 use App\Features\Prayer\Api\PrayerZoneResolver;
 
-/**
- * Zone resolver for coordinate-only countries.
- *
- * Passes coordinates through untouched and reports no zones, so callers
- * stay branch-free: the anchor action falls through to the daily
- * provider chain and no GPS lookup is ever queued.
- */
 final class NullZoneResolver implements PrayerZoneResolver
 {
     /**
@@ -33,10 +26,7 @@ final class NullZoneResolver implements PrayerZoneResolver
         ];
     }
 
-    public function queueGpsResolution(float $latitude, float $longitude): void
-    {
-        // Coordinate-only countries have no zone lookup API.
-    }
+    public function queueGpsResolution(float $latitude, float $longitude): void {}
 
     public function isKnownZone(string $zone): bool
     {

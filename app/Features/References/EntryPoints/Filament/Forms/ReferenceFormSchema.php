@@ -237,9 +237,6 @@ class ReferenceFormSchema implements ReferenceQuickCreate
     }
 
     /**
-     * Server-side guard for the direct admin pages (which bypass the save
-     * action): language codes must exist and author IDs must be visible persons.
-     *
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException

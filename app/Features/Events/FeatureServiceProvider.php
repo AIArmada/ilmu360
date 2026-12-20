@@ -232,77 +232,12 @@ use App\Platform\Mcp\McpSurfaceRegistry;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Telemetry\ProductSignalsClientContext;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schedule;
 
-/**
- * Events owns event authoring, submissions, registration, and attendance.
- *
- * Table writers (see feature.json) are the named Actions under
- * Actions/Authoring, Actions/Scheduling and Actions/Submission. The following
- * external writers remain intentional during the slice-by-slice conversion:
- *
- * - events package: SyncPrimaryEventOccurrenceAction (schedule_kind through
- *   the feature scheduling adapter), CreateEventOccurrenceAction /
- *   CreateEventSessionAction / SyncEventLanguagesAction invoked by the
- *   submission persist actions, and lifecycle state machine/transitions.
- * - root SaveAdminEventAction composes initial status changes through
- *   Events\Api\EventModeration. The state machine and moderation effects
- *   remain implemented by the configured Events adapter.
- * - root submission orchestrators: `SubmitFrontendEventAction` validates and
- *   persists through the EventSubmissions boundary, then delegates completion
- *   to `CompleteFrontendEventSubmissionAction`. That adapter composes the
- *   Events moderation API with share outcomes and occurrence-review
- *   notifications; guest contacts, registration mode and access-policy writes
- *   go through CompleteEventSubmissionWritesAction.
- * - occurrence moderation status and review-log writes are owned by
- *   ReviewOccurrenceSubmissionAction behind EventSubmissions. The root
- *   moderation orchestrator keeps its transaction, share-outcome correction,
- *   Signals and after-commit notifications. Submission attachments remain
- *   package-owned and unclaimed.
- * - account lifecycle links are exposed through EventAccountOwnership; the
- *   named account actions own event owner and event submission link writes.
- * - root Event model: booted saved/deleting hooks delegate projections,
- *   audiences, languages, locations, organizer writes and deletion cleanup
- *   to feature actions. CleanupEventAction delegates registration and
- *   check-in cleanup through Registration before the event row is gone. The
- *   vendor DeleteCatalogScopeDependents cascade runs from the app deletion
- *   lifecycle while the event is still available to owner-scoped child
- *   queries; it removes the remaining event-scoped package tables before the
- *   event row is deleted.
- *   Deletion cleanup deliberately
- *   excludes share-outcome reversal, contribution mapping, registration
- *   cascade changes and engagement-counter updates; those stay with their own
- *   feature migrations.
- * - event_taxonomies/event_terms are created by the package synchronizer that
- *   SyncEventClassificationsAction invokes, and are also written by
- *   EnsureEventTaxonomyTermAction for the contribution form's create-option
- *   flow and SyncEventTermDomainMappingAction for Filament domain mapping.
- * - admission setup (registration/pricing modes, access policy, occurrence
- *   ticket types and optional seating) is written by
- *   ConfigureEventAdmissionAction. Events claims the direct app writes to
- *   occurrences, seat maps, sections, seats and ticket seating options in
- *   feature.json; ticket types remain package-written by the vendor action.
- *   The package models still define their canonical schemas.
- * - app EventResource create/edit pages write through SaveAdminEventAction
- *   and Events\Api\EventAuthoring. Package event relation managers remain
- *   external writers for their own registrations, attendances, occurrences,
- *   sessions and classifications until those admin surfaces are composed.
- *   Vendor term, registration and attendance resources and the check-in
- *   console remain external writers for event_taxonomies/event_terms,
- *   event_registrations and event_attendances/event_attendance_logs. Package
- *   cascades remain external writers for series; app-owned series authoring
- *   and deletion go through the SeriesAuthoring boundary.
- * - the schedule workspace delegates occurrence/session persistence to package
- *   actions. Events claims its direct `event_occurrences` admission writes in
- *   ConfigureEventAdmissionAction; `event_sessions` remains package-owned.
- *   Vendor Filament schedule pages and package submission actions remain
- *   external writers until the admin composition cutover.
- */
 class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void
@@ -429,7 +364,6 @@ class FeatureServiceProvider extends FeatureModule
 
     public function boot(): void
     {
-        // Application event ownership belongs to Events, not the organizations package.
         Organization::resolveRelationUsing(
             'events',
             static fn (Organization $organization): MorphMany => $organization->morphMany(Event::class, 'owner'),

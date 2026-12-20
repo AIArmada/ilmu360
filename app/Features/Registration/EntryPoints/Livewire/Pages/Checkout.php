@@ -98,8 +98,6 @@ final class Checkout extends Component
 
             $this->ticketType = $ticketType;
         } elseif ($ticketing->eventRequiresTicketSelection((string) $event->getKey()) || ! $event->effectivePricingMode()->isFreeOnly()) {
-            // A mixed or paid event must identify the actual ticket scope. This
-            // avoids silently turning a paid event into an open RSVP form.
             abort(404);
         }
 
@@ -241,9 +239,6 @@ final class Checkout extends Component
                 $session = OwnerContext::withOwner(null, fn (): CheckoutSession => CheckoutSession::query()
                     ->whereKey($prepared['session_id'])->firstOrFail());
 
-                // Replayed submissions reuse the durable session and must not
-                // submit a second provider payment. A still-pending session is
-                // the only safe one to enter into processing.
                 if (! $prepared['created'] && $prepared['status'] !== 'pending') {
                     if ($session->payment_redirect_url !== null) {
                         $this->redirect($session->payment_redirect_url, navigate: false);
@@ -474,9 +469,6 @@ final class Checkout extends Component
             $participants[] = $data;
         }
 
-        // Never allow a tampered Livewire payload to create a checkout with
-        // no purchaser. The verified account remains the account owner even
-        // when the buyer entered another participant first.
         if (! $purchaserAssigned && isset($participants[0])) {
             $participants[0]['is_purchaser'] = true;
             $participants[0]['participant_type'] = $user->getMorphClass();

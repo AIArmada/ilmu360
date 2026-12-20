@@ -9,13 +9,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\InstitutionSpaceLinks;
 use App\Shared\Exceptions\ModelDeletionVetoed;
 
-/**
- * Delete an institution and its Directory bridges atomically.
- *
- * The model's ordinary Eloquent delete still fires its lifecycle events; the
- * model connection transaction keeps row deletion and both bridge cleanups
- * atomic.
- */
 final readonly class DeleteInstitutionAction
 {
     public function __construct(

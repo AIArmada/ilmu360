@@ -391,8 +391,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     }
 
     /**
-     * Own facilities flag map (code => bool), or null when unset.
-     *
      * @return array<string, bool>|null
      */
     public function getOwnFacilitiesAttribute(): ?array
@@ -407,13 +405,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     }
 
     /**
-     * Effective facilities flag map (code => true).
-     *
-     * Merges public/available facilities from linked operated venues and
-     * linked active spaces; explicit own flags win (false removes). Only
-     * active, publicly visible operated venues and linked spaces
-     * contribute; preferred venues never inherit.
-     *
      * @return array<string, bool>
      */
     public function getEffectiveFacilitiesAttribute(): array
@@ -555,9 +546,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
         return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
-    /**
-     * Register media collections for Spatie Media Library.
-     */
     #[\Override]
     public function getTable(): string
     {
@@ -585,9 +573,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
             ->withResponsiveImages();
     }
 
-    /**
-     * Register media conversions for optimized image delivery.
-     */
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('ai_reference')
@@ -658,8 +643,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     }
 
     /**
-     * Stable pseudo-random directory order that stays pagination-safe for a day.
-     *
      * @param  Builder<self>  $query
      */
     #[Scope]

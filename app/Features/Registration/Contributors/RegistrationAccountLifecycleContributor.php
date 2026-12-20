@@ -14,19 +14,6 @@ use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Preserves an account's event facts across deletion and restoration.
- *
- * Registrations, participants, answers, items, attendance, and check-in logs
- * are retained as operational/financial history. Only the account's personal
- * links to those facts are detached, and restored only while the link is still
- * unassigned. The snapshot records the retained fact counts so deletion leaves
- * an explicit audit trail instead of silently discarding history.
- *
- * The registration and attendance fact models are resolved through their morph
- * aliases so this contributor imports no root model classes. Events-owned
- * ownership and submission links are delegated through EventAccountOwnership.
- */
 final readonly class RegistrationAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(

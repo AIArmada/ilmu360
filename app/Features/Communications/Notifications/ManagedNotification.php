@@ -66,7 +66,6 @@ final class ManagedNotification extends Notification implements CommunicationCon
                 $message,
             );
         } catch (Throwable) {
-            // Failure callbacks must not replace the original delivery error.
         }
     }
 }

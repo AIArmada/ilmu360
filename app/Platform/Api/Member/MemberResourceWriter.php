@@ -12,13 +12,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-/**
- * Member write mechanics shared by every owner definition.
- *
- * Member writes are update-only, reuse the generic admin writer for domain
- * schema/rules/normalization/persistence, and are wrapped in the member MCP
- * transport metadata.
- */
 final readonly class MemberResourceWriter
 {
     public function __construct(

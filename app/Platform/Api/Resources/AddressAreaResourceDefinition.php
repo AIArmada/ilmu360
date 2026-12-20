@@ -8,9 +8,6 @@ use AIArmada\Addressing\Features\Geography\Actions\SaveAddressAreaAction;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use App\Platform\Api\Admin\AdminMutationHookRegistry;
 
-/**
- * Package-owned definition for the Addressing address-area resource.
- */
 final class AddressAreaResourceDefinition extends FilamentResourceDefinition
 {
     public function __construct(

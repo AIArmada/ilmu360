@@ -6,12 +6,6 @@ namespace App\Platform\Api\Resources;
 
 use App\Platform\Admin\Concerns\BuildsAdminFieldMetadata;
 
-/**
- * Generic write-support mechanics shared by resource writers.
- *
- * Domain rules, normalization and persistence stay with the owner writer; only
- * the response-shaping helpers live here.
- */
 final class EloquentResourceWriterSupport
 {
     use BuildsAdminFieldMetadata;

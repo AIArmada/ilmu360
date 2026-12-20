@@ -7,9 +7,6 @@ namespace App\Features\References\Actions;
 use App\Platform\Directory\EntityRelationSync;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Sync reference relations that live outside the references table.
- */
 final readonly class SyncReferenceRelationsAction
 {
     public function __construct(

@@ -6,12 +6,6 @@ namespace App\Features\Rewards\Api;
 
 use DateTimeImmutable;
 
-/**
- * Gratitude digest planning, cancellation and dispatch.
- *
- * The boundary is scalar and immutable: times cross as `DateTimeImmutable` and
- * every slot read returns a snapshot, never a mutable model.
- */
 interface GratitudeDigest
 {
     /**

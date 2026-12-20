@@ -10,9 +10,6 @@ use Illuminate\Support\Str;
 
 class MediaLinkSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (MediaLink::query()->exists()) {
@@ -28,7 +25,6 @@ class MediaLinkSeeder extends Seeder
                 $mediaToInsert = [];
 
                 foreach ($eventIds as $eventId) {
-                    // Always create primary media
                     $mediaToInsert[] = array_merge(
                         MediaLink::factory()->make([
                             'mediable_type' => 'event',
@@ -38,7 +34,6 @@ class MediaLinkSeeder extends Seeder
                         ['id' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]
                     );
 
-                    // 50% chance for secondary media
                     if (random_int(0, 1) === 1) {
                         $mediaToInsert[] = array_merge(
                             MediaLink::factory()->make([
@@ -51,7 +46,6 @@ class MediaLinkSeeder extends Seeder
                     }
                 }
 
-                // Bulk insert
                 foreach (array_chunk($mediaToInsert, 200) as $chunk) {
                     MediaLink::insert($chunk);
                 }

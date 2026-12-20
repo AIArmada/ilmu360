@@ -32,12 +32,6 @@ enum PrayerOffset: string
         };
     }
 
-    /**
-     * Resolve the closest offset case for signed minutes.
-     *
-     * Exact matches win; otherwise the nearest case by absolute distance.
-     * Ties resolve in case order, which preserves the before/after sign.
-     */
     public static function fromMinutes(int $signedMinutes): self
     {
         foreach (self::cases() as $case) {
@@ -61,15 +55,12 @@ enum PrayerOffset: string
         return $closest;
     }
 
-    /**
-     * Get the offset in minutes (negative = before, positive = after).
-     */
     public function minutes(): int
     {
         return match ($this) {
             self::Before30 => -30,
             self::Before15 => -15,
-            self::Immediately => 5, // 5 minutes after to allow for prayer completion
+            self::Immediately => 5,
             self::After15 => 15,
             self::After30 => 30,
             self::After45 => 45,
@@ -77,9 +68,6 @@ enum PrayerOffset: string
         };
     }
 
-    /**
-     * Create display text for the timing.
-     */
     public function displayText(PrayerReference $prayer): string
     {
         $prayerLabel = $prayer->label();

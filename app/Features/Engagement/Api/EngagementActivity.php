@@ -6,12 +6,6 @@ namespace App\Features\Engagement\Api;
 
 use Carbon\CarbonImmutable;
 
-/**
- * Immutable read projection of one package engagement source record.
- *
- * Notification and reward readers consume this instead of importing the
- * package bookmark/response/follow models directly.
- */
 final readonly class EngagementActivity
 {
     /**

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Platform\Api\Frontend;
 
-/**
- * Neutral family identifiers shared by the dispatcher and owner contributors.
- */
 final class FrontendFormContractKey
 {
     public const string MANIFEST = 'manifest';

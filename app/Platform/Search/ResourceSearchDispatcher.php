@@ -26,8 +26,6 @@ final readonly class ResourceSearchDispatcher
     }
 
     /**
-     * Apply the first supporting adapter's matching ids to the query.
-     *
      * @param  Builder<Model>  $query
      */
     public function apply(Builder $query, string $search): bool

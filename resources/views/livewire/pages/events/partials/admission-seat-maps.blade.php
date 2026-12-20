@@ -1,5 +1,3 @@
-{{-- Shared seat map cards for the event, date and session pages.
-     Expects $seatMapEntries and $seatMapScopeCount. --}}
 @if($seatMapEntries->isNotEmpty())
     <ul class="mt-6 space-y-3">
         @foreach($seatMapEntries as $seatMapEntry)

@@ -6,7 +6,6 @@ namespace App\Features\Contributions\Api;
 
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 
-/** Cross-surface contribution validation and comparison. */
 interface ContributionSubmissionPreparation
 {
     /**

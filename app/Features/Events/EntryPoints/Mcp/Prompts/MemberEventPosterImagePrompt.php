@@ -27,9 +27,7 @@ class MemberEventPosterImagePrompt extends Prompt
 
     public function __construct(
         private readonly MemberResourceRegistry $registry,
-    ) {
-        //
-    }
+    ) {}
 
     /**
      * @return array<int, Response>

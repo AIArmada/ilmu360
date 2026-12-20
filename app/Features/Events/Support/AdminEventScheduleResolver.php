@@ -46,9 +46,6 @@ final readonly class AdminEventScheduleResolver
         $primaryOrganizerKind = $input['primary_organizer_kind'];
         $primaryOrganizerId = $input['organizer_id'];
 
-        // Prayer targets are independent of the persisted physical
-        // location: online saves anchor to the organizer institution
-        // through the same selector frontend submit/preview use.
         [$prayerInstitutionId, $prayerVenueId] = PrayerTargetSelector::forSave(
             $state['event_format'] ?? EventFormat::InPerson->value,
             $primaryOrganizerKind,
@@ -57,10 +54,6 @@ final readonly class AdminEventScheduleResolver
             $venueId,
         );
 
-        // Resolved once: the address feeds geo inputs and the effective
-        // country feeds both resolution and fallback persistence.
-        // Explicit country input is a deliberate override; an unchanged
-        // inherited id is provenance, not an instruction.
         $prayerLocationData = $this->prayerLocation->forTargets($prayerVenueId, $prayerInstitutionId);
         $recordCountryId = $creating ? null : $this->normalizeOptionalString($recordState['submission_country_id'] ?? null);
         $stateCountryId = $this->normalizeOptionalString($state['submission_country_id'] ?? null);
@@ -80,19 +73,10 @@ final readonly class AdminEventScheduleResolver
 
         $timezone = $this->normalizeRequiredString($state['timezone'] ?? $event->timezone, 'Asia/Kuala_Lumpur');
 
-        // Unchanged timing is determined BEFORE provider resolution and
-        // normalization: during an outage the fallback start can land after
-        // the persisted end, and the end-time comparison below would reject
-        // a title-only edit before persisted timing could be restored.
-        // Rebuilding the resolved clock from the persisted start also skips
-        // a pointless provider resolution on unrelated edits.
         $preserveTiming = ! $creating
             && $event->starts_at !== null
             && $this->timingInputsUnchanged($state, $recordState, $timezone);
 
-        // Shared calendar eligibility (Friday Jumaat, Ramadan Tarawih)
-        // applies on every save: persisted timing must satisfy the
-        // current rule even when the edit touches nothing else.
         $this->assertCalendarEligibility($state, $timezone, $prayerCountryIso);
 
         $resolvedStart = $preserveTiming
@@ -125,18 +109,10 @@ final readonly class AdminEventScheduleResolver
             'prayer_country' => $resolvedStart['country'] ?? $prayerCountryIso,
         ];
 
-        // Unrelated edits (title, description, ...) must never move the
-        // event's start: a title-only save during a provider outage would
-        // otherwise overwrite a resolved 19:07 with the 20:00 estimate.
-        // The decision was taken before normalization so the end-time
-        // comparison above already ran against the persisted start.
         if ($preserveTiming) {
             $schedule['starts_at'] = $event->starts_at;
             $schedule['ends_at'] = $event->ends_at;
 
-            // Normalization replaces the stored offset/display with preset
-            // defaults; unchanged timing keeps the expression's exact
-            // anchor, offset, and label instead.
             $schedule['prayer_reference'] = $event->prayer_reference;
             $schedule['prayer_offset'] = $event->prayer_offset;
             $schedule['prayer_display_text'] = $event->prayer_display_text;
@@ -165,10 +141,6 @@ final readonly class AdminEventScheduleResolver
     }
 
     /**
-     * True when every timing-relevant input matches the record's current
-     * form state. Dates normalize through the shared admin parser so a
-     * localized d/m/Y input compares equal to its stored Y-m-d.
-     *
      * @param  array<string, mixed>  $state
      * @param  array<string, mixed>  $recordState
      */
@@ -200,11 +172,6 @@ final readonly class AdminEventScheduleResolver
     }
 
     /**
-     * Rebuilds a resolved clock/date pair from the persisted start so the
-     * end-time comparison in normalization runs against real timing when
-     * inputs are unchanged. Provenance is restored from the persisted
-     * expression after normalization, never from a fresh resolution.
-     *
      * @param  \App\Features\Events\Models\Event  $event
      * @return array{clock: string, date: string, starts_at: string}
      */
@@ -271,12 +238,6 @@ final readonly class AdminEventScheduleResolver
         );
     }
 
-    /**
-     * Effective prayer country. Explicit input wins but must agree with
-     * the effective address, mirroring frontend submission validation.
-     * Without explicit input, changed targets follow the new address;
-     * unchanged or address-less targets retain the pinned country.
-     */
     private function prayerCountryIso(PrayerLocationData $location, ?string $explicitCountryIso, bool $targetsChanged, ?string $pinnedCountryIso): string
     {
         $addressCountry = $location->countryCode;

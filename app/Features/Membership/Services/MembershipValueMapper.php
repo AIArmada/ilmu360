@@ -19,9 +19,6 @@ use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-/**
- * Maps membership models to scalar Api values without leaking Eloquent types.
- */
 final readonly class MembershipValueMapper
 {
     public static function invitation(Model $invitation): MembershipInvitationDetail

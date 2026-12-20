@@ -19,20 +19,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Seeds the production references (and their authors and cover media) from
- * data embedded in this file. No connection to the production database is
- * required.
- *
- * Production stores authors as free-text (comma-separated); local stores
- * them as Person records linked via `reference_contributors`. Authors can
- * only be stored on works: parts inherit them from their parent work.
- *
- * Cover/gallery rows are imported as metadata only; the files themselves
- * stay on the production S3 bucket.
- *
- * Usage: php artisan db:seed --class=ReferenceSeeder
- */
 class ReferenceSeeder extends Seeder
 {
     private const array REFERENCES = [
@@ -1710,7 +1696,6 @@ class ReferenceSeeder extends Seeder
             }
         }
 
-        // Works first so parent parts resolve without remapping.
         $works = array_filter(self::REFERENCES, static fn (array $row): bool => empty($row['parent_reference_id']));
         $parts = array_filter(self::REFERENCES, static fn (array $row): bool => ! empty($row['parent_reference_id']));
 
@@ -1801,9 +1786,6 @@ class ReferenceSeeder extends Seeder
     }
 
     /**
-     * Import cover/gallery rows as metadata only; the files themselves stay
-     * on the production S3 bucket.
-     *
      * @param  array<string, mixed>  $row
      */
     private function importMedia(array $row, Reference $reference): void

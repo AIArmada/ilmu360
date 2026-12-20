@@ -82,11 +82,6 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
         CanFollow::unfollow as traitUnfollow;
         CanFollow::isFollowing as traitIsFollowing;
     }
-
-    /**
-     * Keep Laravel's notification routing while the account inbox is served by
-     * the communications boundary rather than a User relation.
-     */
     use Notifiable {
         Notifiable::routeNotificationFor as traitRouteNotificationFor;
     }
@@ -101,8 +96,6 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     protected $keyType = 'string';
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     #[\Override]
@@ -118,8 +111,6 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
      * @var list<string>
      */
     #[\Override]
@@ -131,8 +122,6 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     #[\Override]
@@ -258,13 +247,6 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     }
 
     /**
-     * Route inbox-channel notifications to this user.
-     *
-     * The communications dispatcher only plans deliveries (and runs the send
-     * job) for channels with a resolvable destination. Inbox delivery targets
-     * the user itself, so the user key acts as the destination address.
-     */
-    /**
      * @param  mixed  $driver
      * @param  mixed  $notification
      * @return mixed
@@ -293,8 +275,6 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
 
     public function preferredTimezone(): string
     {
-        // Auth guards may hand over partially loaded instances; a missing
-        // key falls back instead of fataling under strict attributes.
         $stored = $this->attributes['timezone'] ?? null;
 
         return app(AccountNotificationPreferences::class)->preferredTimezone(

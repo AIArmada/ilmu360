@@ -66,9 +66,6 @@ final class SubmitEventOptionsProvider
 
         $load = fn (): array => $access->institutionOptions($submitter, $countryId);
 
-        // Guest scope is identical for every guest, so it is safe to share
-        // across requests; member scopes stay request-local to avoid any
-        // cross-user membership leakage.
         return $this->optionMemo[$memoKey] = $submitter instanceof AccountActor
             ? $load()
             : $this->institutionSubmissionOptionsCache->rememberGuestOptions($countryId, $load);
@@ -195,11 +192,6 @@ final class SubmitEventOptionsProvider
             return [];
         }
 
-        // The container is already authorized via the update policy and scoped
-        // to one event, so every eligible occurrence stays selectable — no cap
-        // that would silently strand later dates. Human labels use the viewer
-        // timezone formatter; clock inputs elsewhere stay on the selected
-        // submission-country business timezone by design.
         $memoKey = 'occurrences:'.$container->getKey();
 
         if (array_key_exists($memoKey, $this->optionMemo)) {
@@ -279,8 +271,6 @@ final class SubmitEventOptionsProvider
     }
 
     /**
-     * Countries whose effective timezones require an explicit submission choice.
-     *
      * @return list<string>
      */
     public function multiTimezoneCountryIds(): array

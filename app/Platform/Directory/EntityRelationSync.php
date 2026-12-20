@@ -22,10 +22,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Shared address/contact/social relation synchronization for directory
- * entities (institutions, speakers, references, venues).
- */
 final readonly class EntityRelationSync
 {
     public function lockExistingPrimaryAddress(Model $model): void

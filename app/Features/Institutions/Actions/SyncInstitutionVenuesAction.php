@@ -13,14 +13,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Replace the institution's venue links with the given set.
- *
- * Payload booleans, roles, and target existence are validated before any
- * write; the institution row is locked and rechecked inside the transaction
- * so primary swaps commit atomically with no temporary one-primary-per-role
- * violation visible.
- */
 final class SyncInstitutionVenuesAction
 {
     use AsAction;
@@ -125,7 +117,6 @@ final class SyncInstitutionVenuesAction
                 ]);
             }
 
-            // Strict booleans only: a (bool) cast would turn 'false' into true.
             $rawPrimary = $link['is_primary'] ?? null;
 
             if ($rawPrimary !== null && ! is_bool($rawPrimary)) {

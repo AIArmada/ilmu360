@@ -17,9 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-/**
- * Owns the atomic signup, attribution and share-credit workflow.
- */
 final readonly class RegisterNewAccountAction
 {
     use PasswordValidationRules;

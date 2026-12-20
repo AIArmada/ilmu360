@@ -15,9 +15,6 @@ use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\Generator\Types\Type;
 
-/**
- * Reusable schema fragments shared by owner document contributors.
- */
 final class SharedSchemaFactory
 {
     public function publicFormFieldContractSchema(): Schema

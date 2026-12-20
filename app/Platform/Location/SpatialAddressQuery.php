@@ -153,8 +153,6 @@ final readonly class SpatialAddressQuery
     }
 
     /**
-     * Left-join the owner's primary address to compute `distance_km` without filtering out records lacking coordinates.
-     *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
@@ -327,10 +325,6 @@ final readonly class SpatialAddressQuery
     }
 
     /**
-     * Join the event's effective venue (default, else selected package primary venue)
-     * and institution owner address, using GiST-indexed PostGIS ST_DWithin/ST_Distance
-     * when PostGIS is enabled and GeoDistance Haversine otherwise.
-     *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query

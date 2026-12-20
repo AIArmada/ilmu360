@@ -16,9 +16,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * owner-scoped person slug generation and redirect synchronization.
- */
 class GeneratePersonSlugAction
 {
     use AsAction;
@@ -51,11 +48,6 @@ class GeneratePersonSlugAction
     }
 
     /**
-     * Recompute a person's slug after one of their addresses was deleted.
-     * When no addresses remain, the deleted address's location is reused so
-     * the public slug keeps its country suffix instead of collapsing to the
-     * bare name.
-     *
      * @param  array<string, mixed>  $deletedAddress
      */
     public function syncPersonSlugAfterAddressDeleted(Model $person, array $deletedAddress): bool

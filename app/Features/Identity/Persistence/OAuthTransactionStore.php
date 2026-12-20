@@ -10,24 +10,10 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
 
-/**
- * Server-side store for cross-domain OAuth transactions.
- *
- * The OAuth flow can start on one hostname (https://ilmu360.test) and finish
- * on another (https://dev.ilmu360.com), where the browser carries no session
- * cookie. Both the OAuth `state` and the post-authentication handoff token
- * therefore live in the shared cache instead of the session.
- */
 final class OAuthTransactionStore
 {
-    /**
-     * How long an issued OAuth state stays valid (10 minutes).
-     */
     public const int STATE_TTL_SECONDS = 600;
 
-    /**
-     * How long an issued handoff token stays valid (2 minutes).
-     */
     public const int HANDOFF_TTL_SECONDS = 120;
 
     /**
@@ -37,9 +23,6 @@ final class OAuthTransactionStore
     public const string VERIFIER_COOKIE = '__Host-oauth_v';
 
     /**
-     * Issue an opaque OAuth state value for the `state` parameter, plus a
-     * browser-bound verifier that must be presented back via cookie.
-     *
      * @return array{state: string, verifier: string}
      */
     public static function issueState(string $provider, ?string $intended, ?string $verifier = null, ?SignupAttributionContext $signupAttributionContext = null): array
@@ -60,8 +43,6 @@ final class OAuthTransactionStore
     }
 
     /**
-     * Consume an OAuth state value exactly once.
-     *
      * @return array{provider: string, intended: ?string, verifier_hash: string, issued_at: string, signup_attribution_context: SignupAttributionContext}|null
      */
     public static function consumeState(string $state, string $provider): ?array
@@ -105,10 +86,6 @@ final class OAuthTransactionStore
         ];
     }
 
-    /**
-     * Issue a one-time handoff token that carries an authenticated user id
-     * back to the canonical application host.
-     */
     public static function issueHandoff(string $provider, string $userId, bool $createdAccount, ?string $intended, string $verifierHash): string
     {
         $token = Str::random(64);
@@ -126,8 +103,6 @@ final class OAuthTransactionStore
     }
 
     /**
-     * Consume a handoff token exactly once.
-     *
      * @return array{provider: string, user_id: string, created_account: bool, intended: ?string, verifier_hash: string, issued_at: string}|null
      */
     public static function consumeHandoff(string $token, string $provider): ?array
@@ -158,9 +133,6 @@ final class OAuthTransactionStore
         ];
     }
 
-    /**
-     * Check a presented verifier cookie against the stored hash.
-     */
     public static function verifierMatches(mixed $verifier, mixed $expectedHash): bool
     {
         if (! is_string($verifier) || $verifier === '' || ! is_string($expectedHash) || $expectedHash === '') {
@@ -170,10 +142,6 @@ final class OAuthTransactionStore
         return hash_equals($expectedHash, hash('sha256', $verifier));
     }
 
-    /**
-     * Build the browser-bound verifier cookie (host-only, HTTPS-only,
-     * HttpOnly, top-level navigations only, same lifetime as the state).
-     */
     public static function verifierCookie(string $verifier): SymfonyCookie
     {
         // Build the raw Symfony cookie directly because Cookie::make() can set
@@ -191,10 +159,6 @@ final class OAuthTransactionStore
         );
     }
 
-    /**
-     * Read and delete a single-use entry under a short lock so concurrent
-     * presents cannot both succeed. Contention is treated as consumed.
-     */
     private static function consumeEntry(string $key): mixed
     {
         $lock = Cache::lock('lock:'.$key, 5);

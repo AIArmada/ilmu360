@@ -76,7 +76,6 @@ class PrayerStatsCommand extends Command
     {
         $counts = [];
 
-        // Console has no ambient owner; the provenance report is global by design.
         OwnerContext::withOwner(null, function () use (&$counts): void {
             EventTimeExpression::query()
                 ->where('anchor_type', 'prayer')
@@ -116,8 +115,6 @@ class PrayerStatsCommand extends Command
                     continue;
                 }
 
-                // Dated counters sum the preceding seven days only; expired
-                // days read as zero.
                 $total = 0;
 
                 for ($ago = 0; $ago < 7; $ago++) {
@@ -156,9 +153,6 @@ class PrayerStatsCommand extends Command
     }
 
     /**
-     * Depth per monitored queue; empty when the measurement itself fails
-     * (callers treat that as depth -1 and skip the alert, as before).
-     *
      * @return array<string, int>
      */
     private function queueDepths(): array
@@ -167,8 +161,6 @@ class PrayerStatsCommand extends Command
 
         foreach ($this->monitoredQueues() as $queue) {
             try {
-                // Null measures the driver's default queue; named queues
-                // measure explicitly. Sync reports 0 for every queue.
                 $depths[$queue] = max(0, Queue::size($queue === 'default' ? null : $queue));
             } catch (Throwable) {
                 return [];
@@ -201,9 +193,6 @@ class PrayerStatsCommand extends Command
             }
         }
 
-        // Default: every Horizon-supervised queue, so media and
-        // notification backlogs count toward the total instead of being
-        // silently excluded while the label claims "all jobs".
         $queues = [];
         $supervisors = config('horizon.defaults', []);
 

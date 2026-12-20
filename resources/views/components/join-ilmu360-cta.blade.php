@@ -1,7 +1,3 @@
-{{-- ════════════════════════════════════════════════════════════════
-    GUEST BENEFITS CTA — Join ilmu360°
-     Shared component for event, person, and institution views
-     ════════════════════════════════════════════════════════════════ --}}
 @guest
     <div class="scroll-reveal reveal-right revealed" x-intersect.once="$el.classList.add('revealed')" style="--reveal-d: 240ms">
         <div class="rounded-3xl border border-emerald-100 bg-linear-to-br from-emerald-50 to-teal-50/50 p-6 shadow-sm ring-1 ring-emerald-100/60">

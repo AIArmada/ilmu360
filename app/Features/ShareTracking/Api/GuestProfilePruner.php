@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api;
 
-/**
- * Retains the explicit guest-profile retention policy behind a feature-owned
- * pruning use case.
- */
 interface GuestProfilePruner
 {
     /**

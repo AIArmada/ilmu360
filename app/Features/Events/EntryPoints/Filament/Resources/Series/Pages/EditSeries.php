@@ -31,9 +31,6 @@ class EditSeries extends EditRecord
     }
 
     /**
-     * The authoring boundary receives language IDs and persists the relation;
-     * Filament continues to manage the media collections.
-     *
      * @param  array<string, mixed>  $data
      */
     protected function handleRecordUpdate(Model $record, array $data): Model

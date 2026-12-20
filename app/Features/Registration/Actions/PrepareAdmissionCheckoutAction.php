@@ -32,17 +32,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Owns paid admission checkout preparation.
- *
- * The root checkout transport keeps the Livewire page, the provider payment
- * handoff and the post-payment redirect/result flow. This action resolves
- * caller identities through morph aliases, revalidates the checkout start
- * guards, builds the package cart and checkout session, and freezes the
- * affiliate and share decisions the payment callback inherits. Carts,
- * checkout sessions and affiliate tables stay package-canonical and
- * unclaimed.
- */
 final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
 {
     public function __construct(

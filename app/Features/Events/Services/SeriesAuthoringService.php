@@ -11,9 +11,6 @@ use App\Features\Events\Models\Series;
 use App\Platform\Models\SlugOrUuidResolver;
 use App\Shared\Directory\FollowableSubject;
 
-/**
- * Default implementation of the series authoring boundary.
- */
 final readonly class SeriesAuthoringService implements SeriesAuthoring
 {
     public function __construct(

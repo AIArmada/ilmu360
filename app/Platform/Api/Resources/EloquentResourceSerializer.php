@@ -12,9 +12,6 @@ use App\Platform\Api\Admin\AdminResourceHookRegistry;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Generic record serialization shared by every admin resource definition.
- */
 final readonly class EloquentResourceSerializer
 {
     public function __construct(
@@ -150,7 +147,6 @@ final readonly class EloquentResourceSerializer
 
         }
 
-        // Product API keys (not package relation names).
         if (method_exists($record, 'contactMethods')) {
             $contacts = $record->relationLoaded('contactMethods')
                 ? $record->getRelation('contactMethods')
