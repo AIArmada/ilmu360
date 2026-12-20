@@ -444,13 +444,10 @@ jobs:
         id: extraction-inventory
         if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')
         env:
-          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
           COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
         run: |
-          git fetch --quiet --depth 1 origin "$BASE_REVISION"
           commerce_revision=$(git -C "$COMMERCE_DIR" rev-parse HEAD)
-          commerce_base=$(git show "$BASE_REVISION:.github/commerce-revision" 2>/dev/null || printf '%s' "$commerce_revision")
-          bash .github/scripts/extraction-caller-inventory.sh "$COMMERCE_DIR" "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_base" "$commerce_revision"
+          bash .github/scripts/extraction-caller-inventory.sh "$COMMERCE_DIR" "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_revision" "$commerce_revision"
 
       - name: Upload extraction caller inventory
         if: ${{ !cancelled() && steps.extraction-inventory.outcome != 'skipped' }}
