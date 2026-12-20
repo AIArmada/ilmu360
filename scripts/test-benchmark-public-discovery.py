@@ -1626,7 +1626,7 @@ class ComparisonTest(unittest.TestCase):
             candidate = release_report(90, CAND_REV)
             baseline_semantic, candidate_semantic = semantic_reports()
             semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
-            commerce = pathlib.Path(".github/commerce-revision").read_text(encoding="utf-8").strip()
+            commerce = summary._resolved_commerce_revision() or COMMERCE_REV
             expected = {
                 "baseline_revision": BASE_REV,
                 "candidate_revision": CAND_REV,

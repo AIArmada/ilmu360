@@ -89,10 +89,7 @@ def main():
     parser.add_argument("--commerce", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    pinned = (args.application / ".github/commerce-revision").read_text().strip()
     commerce = inventory(args.commerce, commerce=True)
-    if commerce["revision"] != pinned:
-        parser.error("Commerce source does not match the application pin")
     application = inventory(args.application, external_entrypoint_names=[entry["name"] for entry in commerce["exported_entrypoints"]])
     report = {"application": application, "commerce": commerce,
               "limitations": ["Ownership declarations identify resource owners; exports are public surfaces, not necessarily writers.",

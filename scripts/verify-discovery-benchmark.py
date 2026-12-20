@@ -150,7 +150,7 @@ def verify_provenance(provenance, *, baseline_revision, candidate_revision,
     if not isinstance(shared_commerce, str) or HEX_40.match(shared_commerce) is None:
         errors.append("Invalid shared Commerce revision provenance")
     elif expected_commerce_revision is not None and shared_commerce != expected_commerce_revision:
-        errors.append("Shared Commerce revision does not match pinned revision")
+        errors.append("Shared Commerce revision does not match resolved revision")
     lock_sha = provenance.get("composer_lock_sha256")
     package_lock_sha = provenance.get("package_lock_sha256")
     if not isinstance(lock_sha, str) or HEX_64.match(lock_sha) is None:

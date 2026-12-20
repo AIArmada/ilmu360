@@ -579,7 +579,7 @@ Authorization note:
 
 ### Native mobile telemetry
 
-Use Commerce Signals' native TypeScript SDK at the exact commit pinned in `.github/commerce-revision`, using its Expo adapter for React Native. Browser sessions use the Commerce browser tracker.
+Use Commerce Signals' native TypeScript SDK at the current commerce `main` HEAD resolved by `scripts/verify-commerce-source.sh`, using its Expo adapter for React Native. Browser sessions use the Commerce browser tracker.
 
 | Method | Path | Purpose |
 |---|---|---|

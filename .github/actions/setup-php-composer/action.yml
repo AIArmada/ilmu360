@@ -45,34 +45,40 @@ runs:
       shell: bash
       run: echo "path=$(dirname "$GITHUB_WORKSPACE")/commerce" >> "$GITHUB_OUTPUT"
 
+    - name: Resolve Commerce main revision
+      if: inputs.include-commerce == 'true'
+      id: commerce-revision
+      shell: bash
+      run: |
+        revision=$(git ls-remote https://github.com/AIArmada/commerce.git refs/heads/main | awk 'NR==1 {print $1}')
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
+        echo "COMMERCE_REVISION=$revision" >> "$GITHUB_ENV"
+
     - name: Restore sibling Commerce sources
       if: inputs.include-commerce == 'true'
       id: commerce-cache
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.commerce-dir.outputs.path }}
-        key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v2-${{ steps.commerce-revision.outputs.revision }}
 
     - name: Obtain sibling Commerce package sources
       if: inputs.include-commerce == 'true' && steps.commerce-cache.outputs.cache-hit != 'true'
       shell: bash
       env:
         COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
+        COMMERCE_REVISION: ${{ steps.commerce-revision.outputs.revision }}
       run: |
-        revision=$(cat .github/commerce-revision)
         git init "$COMMERCE_DIR"
         git -C "$COMMERCE_DIR" remote add origin https://github.com/AIArmada/commerce.git
-        git -C "$COMMERCE_DIR" fetch --depth 1 origin "$revision"
-        git -C "$COMMERCE_DIR" checkout --detach FETCH_HEAD
+        git -C "$COMMERCE_DIR" fetch --depth 1 origin "$COMMERCE_REVISION"
+        git -C "$COMMERCE_DIR" checkout -B main FETCH_HEAD
 
-    - name: Verify pinned Commerce sources
+    - name: Verify Commerce sources
       if: inputs.include-commerce == 'true'
       shell: bash
-      env:
-        COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
-      run: |
-        test "$(git -C "$COMMERCE_DIR" rev-parse HEAD)" = "$(cat .github/commerce-revision)"
-        test -f "$COMMERCE_DIR/packages/commerce-support/composer.json"
+      run: sh scripts/verify-commerce-source.sh
 
     - name: Save sibling Commerce sources
       if: inputs.include-commerce == 'true' && inputs.cache-mode == 'read-write' && steps.commerce-cache.outputs.cache-hit != 'true'
@@ -111,7 +117,7 @@ runs:
           vendor
           !vendor/filament/blueprint
           bootstrap/cache/packages.php
-        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v5-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v5-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json') }}-${{ steps.commerce-revision.outputs.revision }}
 
     - name: Get Composer cache directory
       if: steps.vendor-cache.outputs.cache-hit != 'true'
@@ -127,7 +133,7 @@ runs:
         path: |
           ${{ steps.composer-cache.outputs.dir }}
           !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-${{ hashFiles('composer.lock') }}-${{ steps.commerce-revision.outputs.revision }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-
 
     - name: Restore Composer dependencies cache
@@ -137,7 +143,7 @@ runs:
         path: |
           ${{ steps.composer-cache.outputs.dir }}
           !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-${{ hashFiles('composer.lock') }}-${{ steps.commerce-revision.outputs.revision }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-
 
     - name: Configure Composer authentication

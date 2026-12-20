@@ -30,8 +30,6 @@ def revision(root):
 
 
 def measure(root, commerce, fixture, output, database, container):
-    if (root / ".github/commerce-revision").read_text().strip() != revision(commerce):
-        raise RuntimeError("Benchmark Commerce pin mismatch")
     target = root / "tests/Feature/ExtractionLifecycleBenchmarkTest.php"
     config = root / ".phpunit-extraction-benchmark.xml"
     if target.exists() or config.exists():
