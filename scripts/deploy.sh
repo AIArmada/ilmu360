@@ -22,7 +22,7 @@ fi
 
 echo "==> Verifying PHP 8.6 CLI and required runtime extensions"
 php -r 'if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6 || !extension_loaded("pdo_pgsql") || !extension_loaded("redis")) { fwrite(STDERR, "PHP 8.6 with pdo_pgsql and redis is required.\n"); exit(1); }'
-echo "==> Verifying the pinned Commerce source and installing locked runtime dependencies"
+echo "==> Verifying the Commerce main source and installing locked runtime dependencies"
 sh scripts/verify-commerce-source.sh
 composer validate --no-check-publish --no-check-all
 composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts

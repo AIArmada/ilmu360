@@ -8,11 +8,12 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 mkdir -p "$TMP/app/scripts" "$TMP/app/.github" "$TMP/commerce/packages/commerce-support"
 cp "$ROOT/scripts/verify-commerce-source.sh" "$TMP/app/scripts/"
 printf '{}\n' > "$TMP/commerce/packages/commerce-support/composer.json"
-git -C "$TMP/commerce" init -q
+git init -q --bare "$TMP/commerce-origin.git"
+git -C "$TMP/commerce" init -q --initial-branch=main
 git -C "$TMP/commerce" add .
 git -C "$TMP/commerce" -c user.name=Test -c user.email=test@example.invalid commit -qm fixture
-REVISION=$(git -C "$TMP/commerce" rev-parse HEAD)
-printf '%s\n' "$REVISION" > "$TMP/app/.github/commerce-revision"
+git -C "$TMP/commerce" remote add origin "$TMP/commerce-origin.git"
+git -C "$TMP/commerce" push -q origin main
 
 verify() {
     sh "$TMP/app/scripts/verify-commerce-source.sh"
@@ -20,7 +21,8 @@ verify() {
 
 reject() {
     EXPECTED=$1
-    if OUTPUT=$(verify 2>&1); then
+    EXPECTED_REVISION=${2:-}
+    if OUTPUT=$( (export COMMERCE_REVISION="$EXPECTED_REVISION"; verify) 2>&1 ); then
         printf 'Expected rejection: %s\n' "$EXPECTED" >&2
         exit 1
     fi
@@ -28,12 +30,8 @@ reject() {
 }
 
 verify
-printf '%040d\n' 0 > "$TMP/app/.github/commerce-revision"
-reject 'Commerce checkout mismatch'
-printf '%s\n' "$REVISION" > "$TMP/app/.github/commerce-revision"
-printf 'invalid\n' > "$TMP/app/.github/commerce-revision"
-reject 'Invalid Commerce revision pin'
-printf '%s\n' "$REVISION" > "$TMP/app/.github/commerce-revision"
+reject 'Commerce checkout mismatch' "$(printf '%040d' 0)"
+reject 'Could not resolve the current Commerce main revision.' 'invalid'
 printf 'dirty\n' >> "$TMP/commerce/packages/commerce-support/composer.json"
 reject 'Commerce checkout contains local changes'
 git -C "$TMP/commerce" restore .

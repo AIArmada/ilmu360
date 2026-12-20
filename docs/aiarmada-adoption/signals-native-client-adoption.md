@@ -6,7 +6,7 @@ Status: Commerce #127 merged after exact-head backend and native SDK verificatio
 
 Ilmu360 owns authentication, consent preferences and purpose decisions, business event definitions, screen/navigation integration and product-specific insights. Commerce owns SDK distribution, transport, encrypted storage, receipt processing, consent enforcement, identity association, canonical catalog and general analytics/reporting.
 
-Merge upstream implementation only after its exact-head gates and package-consumption checks pass. The base is temporarily refactor so the existing Quality workflow runs; #31 remains a mandatory merge prerequisite. Pin all Commerce packages to the actual verified upstream revision, regenerate the Composer lock using the native dependency workflow, verify .github/commerce-revision and installed source parity. Do not manually fabricate dist references or install from mutable branches. No compatibility, legacy, backfill, leftovers, alternate collector or transition migration.
+Merge upstream implementation only after its exact-head gates and package-consumption checks pass. The base is temporarily refactor so the existing Quality workflow runs; #31 remains a mandatory merge prerequisite. Resolve all Commerce packages from the current commerce `main` HEAD verified by `scripts/verify-commerce-source.sh`, regenerate the Composer lock using the native dependency workflow when package metadata changed, and verify installed source parity against that resolved revision. Do not manually fabricate dist references. No compatibility, legacy, backfill, leftovers, alternate collector or transition migration.
 
 ## Downstream workstreams
 

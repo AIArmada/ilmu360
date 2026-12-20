@@ -207,6 +207,12 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "requested=$requested" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve Commerce main revision
+        run: |
+          revision=$(git ls-remote https://github.com/AIArmada/commerce.git refs/heads/main | awk 'NR==1 {print $1}')
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "COMMERCE_REVISION=$revision" >> "$GITHUB_ENV"
+
       - name: Verify benchmark runner failure and completeness contracts
         run: python3 scripts/test-benchmark-public-discovery.py
 
@@ -241,8 +247,7 @@ jobs:
           test "$DB_HOST" = 127.0.0.1
           test "$DB_DATABASE" = ilmu360_discovery_benchmark
           commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
-          test "$(git -C "$commerce" rev-parse HEAD)" = "$(cat .github/commerce-revision)"
-          test -z "$(git -C "$commerce" status --porcelain --untracked-files=no)"
+          sh scripts/verify-commerce-source.sh
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
           if [[ "$DISCOVERY_PROFILE_ONLY" != true ]]; then
             if [[ ! "$BASELINE_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
@@ -250,7 +255,7 @@ jobs:
               exit 1
             fi
             git cat-file -e "$BASELINE_REVISION^{commit}"
-            git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json .github/commerce-revision
+            git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json
             git diff --exit-code "$BASELINE_REVISION" HEAD -- database/migrations
             git worktree add --detach "$baseline" "$BASELINE_REVISION"
             cp -a vendor "$baseline/vendor"
@@ -318,7 +323,7 @@ jobs:
           bash .github/scripts/install-ubuntu-runtime-packages.sh --playwright-chromium
           npx playwright install chromium
 
-      - name: Capture pinned discovery writer ownership and source candidates
+      - name: Capture discovery writer ownership and source candidates
         if: matrix.tier == 'baseline'
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"

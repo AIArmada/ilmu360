@@ -798,12 +798,22 @@ def _plan_diagnostics(root):
     return errors
 
 
-def _source_expectations(baseline_revision, candidate_revision):
-    commerce_revision = None
+def _resolved_commerce_revision():
+    commerce_revision = os.environ.get("COMMERCE_REVISION")
+    if commerce_revision and SCHEDULE_EVIDENCE["HEX_40"].match(commerce_revision):
+        return commerce_revision
+    commerce = pathlib.Path(__file__).resolve().parent.parent.parent / "commerce"
     try:
-        commerce_revision = pathlib.Path(".github/commerce-revision").read_text(encoding="utf-8").strip()
-    except OSError:
-        pass
+        commerce_revision = subprocess.check_output(
+            ["git", "-C", str(commerce), "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return commerce_revision if SCHEDULE_EVIDENCE["HEX_40"].match(commerce_revision) else None
+
+
+def _source_expectations(baseline_revision, candidate_revision):
+    commerce_revision = _resolved_commerce_revision()
     return {
         "baseline_revision": baseline_revision,
         "candidate_revision": candidate_revision,

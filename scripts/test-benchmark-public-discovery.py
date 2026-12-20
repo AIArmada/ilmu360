@@ -1589,14 +1589,16 @@ class ComparisonTest(unittest.TestCase):
             (output / "environment.json").write_text(json.dumps(environment) + "\n")
             environment.update(github_actions=False, runner_environment=None, runner_name=None)
             (output / "environment.json").write_text(json.dumps(environment) + "\n")
-            expected = summary._source_expectations(BASE_REV, CAND_REV)
-            write_controlled_repetitions(output, controlled_evidence_data(), expected)
+            with patch.dict(os.environ, {"COMMERCE_REVISION": COMMERCE_REV}):
+                expected = summary._source_expectations(BASE_REV, CAND_REV)
+                write_controlled_repetitions(output, controlled_evidence_data(), expected)
             command = [
                 sys.executable, str(helper), "--output-dir", str(output), "--repetitions", "3",
                 "--runner-class", "controlled_local", "--environment", str(output / "environment.json"),
                 "--baseline-revision", BASE_REV, "--candidate-revision", CAND_REV, "--tier", "baseline",
             ]
             env = {key: value for key, value in os.environ.items() if key not in ("GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "RUNNER_NAME")}
+            env["COMMERCE_REVISION"] = COMMERCE_REV
             success = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
             self.assertEqual(success.returncode, 0, success.stderr + success.stdout)
             evidence = json.loads((output / "controlled-evidence.json").read_text())
@@ -1626,7 +1628,7 @@ class ComparisonTest(unittest.TestCase):
             candidate = release_report(90, CAND_REV)
             baseline_semantic, candidate_semantic = semantic_reports()
             semantic = schedule_evidence.compare_semantics(baseline_semantic, candidate_semantic, BASE_REV, CAND_REV)
-            commerce = pathlib.Path(".github/commerce-revision").read_text(encoding="utf-8").strip()
+            commerce = summary._resolved_commerce_revision() or COMMERCE_REV
             expected = {
                 "baseline_revision": BASE_REV,
                 "candidate_revision": CAND_REV,

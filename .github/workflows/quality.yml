@@ -33,7 +33,6 @@ jobs:
       php: ${{ steps.filter.outputs.php }}
       tests: ${{ steps.filter.outputs.tests }}
       workflows: ${{ steps.filter.outputs.workflows }}
-      commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
       discovery-release: ${{ steps.filter.outputs.discovery-release }}
       dune: ${{ steps.filter.outputs.dune }}
       composer-lock: ${{ steps.filter.outputs.composer-lock }}
@@ -122,7 +121,6 @@ jobs:
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
-              - '.github/commerce-revision'
               - '!**/*.md'
               - '!docs/**'
               - '!.ai/**'
@@ -151,7 +149,6 @@ jobs:
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
-              - '.github/commerce-revision'
               - '!**/*.md'
               - '!docs/**'
               - '!.ai/**'
@@ -172,26 +169,29 @@ jobs:
             composer-lock:
               - 'composer.json'
               - 'composer.lock'
-            commerce_revision:
-              - '.github/commerce-revision'
-              - '.github/scripts/extraction-caller-inventory.sh'
             workflows:
               - 'scripts/**'
               - '.github/workflows/**'
               - '.github/actions/**'
               - '.github/scripts/**'
-              - '.github/commerce-revision'
 
       - name: Resolve sibling Commerce path
         id: commerce-dir
         run: echo "path=$(dirname "$GITHUB_WORKSPACE")/commerce" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve Commerce main revision
+        id: commerce-revision
+        run: |
+          revision=$(git ls-remote https://github.com/AIArmada/commerce.git refs/heads/main | awk 'NR==1 {print $1}')
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
       - name: Probe exact Commerce source cache
         id: commerce-probe
         uses: actions/cache/restore@v6
         with:
           path: ${{ steps.commerce-dir.outputs.path }}
-          key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v2-${{ steps.commerce-revision.outputs.revision }}
           lookup-only: true
 
       - name: Probe exact installed Composer cache
@@ -202,7 +202,7 @@ jobs:
             vendor
             !vendor/filament/blueprint
             bootstrap/cache/packages.php
-          key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-vendor-v5-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-vendor-v5-true-${{ hashFiles('composer.lock', 'composer.json') }}-${{ steps.commerce-revision.outputs.revision }}
           lookup-only: true
 
 
@@ -292,8 +292,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-${{ runner.arch }}-php86-rector-v3-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-rector-v3-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-rector-v3-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-rector-v3-${{ hashFiles('composer.lock', 'rector.php') }}-
 
       - name: Check Rector (dry-run)
         id: run-rector
@@ -385,7 +385,7 @@ jobs:
   commerce-contracts:
     name: Commerce namespace contracts
     needs: [changes]
-    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.commerce_revision == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -406,28 +406,34 @@ jobs:
         id: commerce-dir
         run: echo "path=$(dirname "$GITHUB_WORKSPACE")/commerce" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve Commerce main revision
+        id: commerce-revision
+        run: |
+          revision=$(git ls-remote https://github.com/AIArmada/commerce.git refs/heads/main | awk 'NR==1 {print $1}')
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "COMMERCE_REVISION=$revision" >> "$GITHUB_ENV"
+
       - name: Restore sibling Commerce sources
         id: commerce-cache
         uses: actions/cache/restore@v6
         with:
           path: ${{ steps.commerce-dir.outputs.path }}
-          key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v2-${{ steps.commerce-revision.outputs.revision }}
 
       - name: Obtain Commerce package sources
         if: steps.commerce-cache.outputs.cache-hit != 'true'
         env:
           COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
+          COMMERCE_REVISION: ${{ steps.commerce-revision.outputs.revision }}
         run: |
-          revision=$(cat .github/commerce-revision)
           git init "$COMMERCE_DIR"
           git -C "$COMMERCE_DIR" remote add origin https://github.com/AIArmada/commerce.git
-          git -C "$COMMERCE_DIR" fetch --depth 1 origin "$revision"
-          git -C "$COMMERCE_DIR" checkout --detach FETCH_HEAD
+          git -C "$COMMERCE_DIR" fetch --depth 1 origin "$COMMERCE_REVISION"
+          git -C "$COMMERCE_DIR" checkout -B main FETCH_HEAD
 
-      - name: Verify pinned Commerce sources
-        env:
-          COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
-        run: test "$(git -C "$COMMERCE_DIR" rev-parse HEAD)" = "$(cat .github/commerce-revision)"
+      - name: Verify Commerce sources
+        run: sh scripts/verify-commerce-source.sh
 
       - name: Check Commerce namespace references
         env:
@@ -438,12 +444,10 @@ jobs:
         id: extraction-inventory
         if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')
         env:
-          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
           COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
         run: |
-          git fetch --quiet --depth 1 origin "$BASE_REVISION"
-          commerce_base=$(git show "$BASE_REVISION:.github/commerce-revision")
-          bash .github/scripts/extraction-caller-inventory.sh "$COMMERCE_DIR" "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_base"
+          commerce_revision=$(git -C "$COMMERCE_DIR" rev-parse HEAD)
+          bash .github/scripts/extraction-caller-inventory.sh "$COMMERCE_DIR" "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_revision" "$commerce_revision"
 
       - name: Upload extraction caller inventory
         if: ${{ !cancelled() && steps.extraction-inventory.outcome != 'skipped' }}
@@ -491,8 +495,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .dune/cache/phpstan/*/cache/resultCache.php
-          key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('.github/commerce-revision', 'composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('.github/commerce-revision', 'composer.lock') }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-phpstan-v1-${{ hashFiles('composer.lock') }}-
 
       - name: Verify Dune bootstrap and canonical static gate
         id: run-phpstan
@@ -849,7 +853,6 @@ jobs:
           test "$(git -C "$baseline" rev-parse HEAD)" = "$(git -C .profile-base rev-parse HEAD)"
           cmp composer.lock "$baseline/composer.lock"
           cmp composer.json "$baseline/composer.json"
-          cmp .github/commerce-revision "$baseline/.github/commerce-revision"
           cp -a --reflink=auto vendor "$baseline/vendor"
           (cd "$baseline" && composer dump-autoload --no-interaction --no-scripts)
           git -C .profile-base rev-parse HEAD > "$RUNNER_TEMP/profile-base-sha"
@@ -891,13 +894,11 @@ jobs:
 
       - name: Verify Composer-generated lock without changing dependency versions
         id: lock-proof
-        if: needs.changes.outputs.composer-lock == 'true' || needs.changes.outputs.commerce_revision == 'true' || github.event_name == 'workflow_dispatch'
+        if: needs.changes.outputs.composer-lock == 'true' || github.event_name == 'workflow_dispatch'
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           composer validate --strict --no-check-all
-          sh scripts/verify-commerce-source.sh
-          git -C ../commerce switch --force-create main "$(cat .github/commerce-revision)"
           sh scripts/verify-commerce-source.sh
           composer update --lock --no-install --no-scripts --no-interaction --no-progress
           sh scripts/verify-commerce-source.sh
@@ -934,7 +935,7 @@ jobs:
           php artisan optimize:clear
 
       - name: Checkout route-contract baseline
-        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -942,7 +943,7 @@ jobs:
           persist-credentials: false
 
       - name: Compare native route contracts before and after Dune changes
-        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true'
         env:
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}
           HEAD_REVISION: ${{ github.event.pull_request.head.sha }}
@@ -955,7 +956,6 @@ jobs:
           trap 'git -C .route-base worktree remove --force "$baseline"' EXIT
           git -C .route-base worktree add --detach "$baseline" "$BASE_REVISION"
           test "$(git -C "$baseline" rev-parse HEAD)" = "$BASE_REVISION"
-          cmp .github/commerce-revision "$baseline/.github/commerce-revision"
           printf '%s\n' "$BASE_REVISION" > "$evidence/base.sha"
           printf '%s\n' "$HEAD_REVISION" > "$evidence/head.sha"
           git rev-parse HEAD > "$evidence/tested-checkout.sha"
@@ -986,7 +986,7 @@ jobs:
           diff -u "$evidence/base.expected.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
 
       - name: Preserve native route comparison evidence
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: dune-route-contract
