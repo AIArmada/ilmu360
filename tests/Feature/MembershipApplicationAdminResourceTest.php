@@ -318,21 +318,51 @@ it('defaults the membership application list to the pending tab and switches sta
         ->assertCanSeeTableRecords([$pending, $approved, $rejected, $cancelled]);
 });
 
-it('links membership application evidence to the original file instead of the cropped thumbnail', function () {
+it('previews membership application evidence in a modal with the original file download', function () {
     $institution = Institution::factory()->create();
     $claim = MembershipApplication::factory()->for($institution, 'subject')->create();
 
-    $claim->addMedia(UploadedFile::fake()->image('proof.png'))->toMediaCollection('evidence');
-
-    $media = $claim->getFirstMedia('evidence');
+    $media = $claim->addMedia(UploadedFile::fake()->image('proof.png'))->toMediaCollection('evidence');
 
     expect($media)->not->toBeNull();
 
-    $html = (string) MembershipApplicationAdminPresenter::evidenceLinks($claim);
+    $html = view('filament.resources.membership-applications.evidence-modal', ['application' => $claim])->render();
+    $previewUrl = route('membership-applications.evidence.download', [
+        'applicationId' => (string) $claim->getKey(),
+        'mediaId' => (string) $media->getKey(),
+        'preview' => 1,
+        'full' => 1,
+    ]);
 
     expect($html)
-        ->toContain((string) $media?->getUrl())
+        ->toContain(e($previewUrl))
+        ->toContain(e((string) $media->getUrl()))
         ->not->toContain('-thumb.webp');
+});
+
+it('opens membership application evidence in a modal from the admin table and view page', function () {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    $institution = Institution::factory()->create();
+    $claim = MembershipApplication::factory()->for($institution, 'subject')->create();
+    $media = $claim->addMedia(UploadedFile::fake()->image('proof.png'))->toMediaCollection('evidence');
+    $previewUrl = route('membership-applications.evidence.download', [
+        'applicationId' => (string) $claim->getKey(),
+        'mediaId' => (string) $media->getKey(),
+        'preview' => 1,
+        'full' => 1,
+    ]);
+
+    Livewire::actingAs($moderator)
+        ->test(ListMembershipApplications::class)
+        ->mountTableAction('view_evidence', $claim->getKey())
+        ->assertMountedActionModalSee($previewUrl);
+
+    Livewire::actingAs($moderator)
+        ->test(ViewMembershipApplication::class, ['record' => $claim->getKey()])
+        ->mountInfolistAction('evidence_preview', 'view_evidence')
+        ->assertMountedActionModalSee($previewUrl);
 });
 
 it('batches membership application subjects and reuses their presentation', function (): void {
@@ -391,12 +421,40 @@ it('serves membership evidence only to the applicant or authorized reviewer', fu
     $this->actingAs($reviewer)->get($url)->assertOk();
     $this->actingAs($applicant)->get($media->getAvailableUrl(['thumb']))->assertOk();
 
+    $fullPreview = $this->actingAs($reviewer)->get(route('membership-applications.evidence.download', [
+        'applicationId' => (string) $claim->getKey(),
+        'mediaId' => (string) $media->getKey(),
+        'preview' => 1,
+        'full' => 1,
+    ]));
+    $fullPreview->assertOk();
+    expect($fullPreview->headers->get('Content-Disposition'))->toContain('inline')
+        ->and($fullPreview->streamedContent())->toBe(Illuminate\Support\Facades\Storage::disk($disk)->get($media->getPathRelativeToRoot()));
+
     foreach (['not-a-number', '0', '9223372036854775808', str_repeat('9', 100)] as $invalidId) {
         $this->get(route('membership-applications.evidence.download', ['applicationId' => $claim->getKey(), 'mediaId' => $invalidId]))->assertNotFound();
     }
 
     $detail = app(MembershipApplications::class)->find((string) $claim->getKey());
     expect($detail->evidence[0]->url)->toBe($url);
+});
+
+it('serves membership pdf evidence inline for modal previews', function (): void {
+    $disk = App\Platform\Media\MediaEvidence::PRIVATE_DISK;
+    Illuminate\Support\Facades\Storage::fake($disk);
+    $applicant = User::factory()->create();
+    $claim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $media = $claim->addMedia(UploadedFile::fake()->createWithContent('supporting-evidence.pdf', "%PDF-1.4\n%fake\n"))->toMediaCollection('evidence');
+
+    $response = $this->actingAs($applicant)->get(route('membership-applications.evidence.download', [
+        'applicationId' => (string) $claim->getKey(),
+        'mediaId' => (string) $media->getKey(),
+        'preview' => 1,
+    ]));
+
+    $response->assertOk();
+    expect($response->headers->get('Content-Disposition'))->toContain('inline')
+        ->and($response->streamedContent())->toBe(Illuminate\Support\Facades\Storage::disk($disk)->get($media->getPathRelativeToRoot()));
 });
 
 it('rejects persisted MCP credentials even for the membership evidence applicant', function (string $ability): void {
