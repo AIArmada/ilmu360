@@ -18,12 +18,6 @@ Use `Address::areaAssignments()`, `AddressAreaAssignment`, `AddressLocationData:
 
 For Malaysia, the profile defines roles such as `administrative_division`, `administrative_district`, `administrative_subdivision`, and `postal_locality`. The selected state remains `state_id`; an address-area assignment is not a substitute for the state relation.
 
-Denormalized text and provider/navigation fields may also be stored when useful: `line1`, `line2`, `postcode`, `state`, `city`, `country`, `country_code`, and the package's geo/provider fields.
-
-## Form and validation
-
-Use the package's country → state → optional city flow, then the area roles from the selected country's profile. Resolve options via package profile/provider APIs and persist via `SyncAddressAreaAssignmentsAction`; do not duplicate hierarchy rules in callers.
-
 ## Forbidden legacy keys
 
 - Fixed `admin_area_1_id` through `admin_area_4_id` columns.
@@ -75,88 +69,21 @@ The application is being rebranded to **ilmu360°** (ilmu360 with a degree sign 
 
 === .ai/friendly rules ===
 
-# Friendliness Audit (Package Extensibility)
-
-## Extension Seams
+# Extension Seams
 
 - Put stable extension seams (contracts, hooks, resolvers, support classes) in `commerce-support` when multiple packages benefit.
-- When a capability may grow variants, prefer contracts over hard-coded branching.
-- Use tagged registrars or contributor interfaces for optional integrations instead of service-provider branching.
-
-## Contracts
-
-- Every resolvable concern gets a contract (`Contracts/`); default implementations live in `Services/` or `Resolvers/`.
-- Ship null-object resolvers (`Null*Resolver`) with the contract so downstream code never checks "is this installed?".
-- Separate workflow policy from implementation (e.g. `EventLifecycleWorkflow` interface + `DefaultEventLifecycleWorkflow`).
-
-## Actions
-
-- Extract reusable Actions for orchestration spanning transactions, side effects, normalization, or multiple entrypoints; keep trivial single-step handlers inline.
-- Reuse existing Actions before creating new ones; merge Action/Service duplicates into one implementation, not two.
-
-## Services
-
-- Every service needs a clear role and (usually) a contract — contract-less or numerous services are catch-all smells; split them into Actions behind a thin service facade.
-
-## Support Folder
-
-- Don't mix policy, integration wiring, and normalization in `Support/`; split into `Support/Policy/`, `Support/Integration/`, `Support/Normalization/` as categories emerge.
-
-## Verification
-
-- Duplicate orchestration: `rg -n "function (handle|execute|process)" packages/*/src/Actions packages/*/src/Services`
-- Services without contracts: `rg -l "class.*Service" packages/*/src/Services | xargs rg -L "implements"`
-- Null-object adoption: `rg "Null.*Resolver|Null.*Dispatcher" packages/`
 
 === .ai/general rules ===
 
-## Workflow Orchestration
-
-### 1. Plan Node Default
-
-Enter plan mode for ANY non-trivial task (3+ steps or architectural decisions); write detailed specs upfront. If something goes sideways, STOP and re-plan — don't keep pushing. Use plan mode for verification, not just building.
-
-### 2. Subagent Strategy
-
-Use subagents liberally (research, exploration, parallel analysis; one tack each) to keep the main context clean; throw more compute at complex problems.
-
-### 3. Self-Improvement Loop
-
-After ANY user correction, update `tasks/lessons.md` with the preventive pattern; iterate ruthlessly. Review lessons at session start.
-
-### 4. Verification Before Done
-
-Never mark complete without proof: diff vs main when relevant, ask "would a staff engineer approve?", run tests, check logs. **Run tests once** — one run must capture everything (save output to a file for expensive suites); never re-run just to re-read output.
-
-### 5. UI Tracking Review
+## UI Tracking Review
 
 When a task changes UI behavior/navigation/forms/filters/tabs/actions/state, evaluate product event tracking: curated high-signal intent/workflow transitions (not blanket clicks); server-side Signals for backend-confirmed outcomes; centralized Signals UI helper for frontend-only intent. Skip only purely cosmetic changes that alter no behavior, entry points, or paths.
 
-### 6. Demand Elegant (Balanced)
-
-For non-trivial changes ask "is there a more elegant way?" — if hacky, re-implement knowing what you know now. Skip for simple obvious fixes.
-
-### 7. Autonomous Bug Fixing
-
-Just fix reported bugs (logs, errors, failing tests — including CI) with zero hand-holding or context switches.
-
-### 8. Laravel Actions Where Appropriate
-
-Prefer Actions for reusable orchestration (validation-adjacent normalization, transactions, side effects, multiple entrypoints); extend existing Actions before creating new ones. Invoke the `laravel-actions` skill for entrypoint patterns and testing.
-
-### 9. Spatie Laravel Data Adoption
+## Spatie Laravel Data Adoption
 
 Use `spatie/laravel-data` as a boundary-contract layer, not a default: API response DTOs for large/nested/reused payloads or public-mobile consistency; controller→action payloads only when large/nested/reused/shared. Start output-only (keys/nullability/nesting/status/errors unchanged + parity tests); treat input/validation refactors as behavior changes (contract tests first). Not for Livewire/Filament form state, simple readonly DTOs, tiny endpoints, or dynamic catalog/config payloads (prefer arrays/readonly objects) unless proven beneficial. When in doubt, fewer Data classes on stable boundaries.
 
-## Task Management
-
-1. *Plan First*: plan to `tasks/todo.md`. 2. *Verify Plan*: check in before implementing. 3. *Track Progress*: mark items done. 4. *Explain Changes*: summary each step. 5. *Document Results*: review section in todo. 6. *Capture Lessons*: `tasks/lessons.md` after corrections.
-
-## Core Principles
-
-- *Simplicity First*: smallest possible change. *No Laziness*: root causes, no temp fixes, senior standards. *Minimal Impact*: touch only what's necessary.
-
----------
+---
 
 # Filament Form Data Handling with Enums
 
@@ -180,31 +107,13 @@ Unsure? Log `$get('field')` + `array_map('gettype', …)` and check `storage/log
 
 ---
 
-# Model Sorting with Spatie Eloquent Sortable
-
-Always use `spatie/eloquent-sortable` (never manual sort columns): model `implements Sortable` + `SortableTrait` with `order_column_name => 'order_column'`, `sort_when_creating => true`; migration `$table->unsignedInteger('order_column')->nullable()`; `order_column` in `$fillable`; query via `->ordered()` (incl. relationships) — never `orderBy('order_column')` or manual values. No current app models use it — reintroduce per model when ordering is needed.
-
----
-
 # Event Classification (Package Taxonomies)
 
 All event classification uses the events package taxonomy store — `EventTaxonomy` + `EventTerm` + `EventClassification`, read via `$event->classifications()`. There is no Spatie-tags layer: no `Tag` model, no `taggables` writes, no `/tags` alias (removed; it 404s).
 
-- Vocabulary: `App\Shared\Taxonomy\EventTaxonomyCode` (`domain`, `discipline`, `source`, `issue` → label/description/color/icon) plus `EventCategoryCatalog` (hierarchical event categories); seed terms live in `App\Enums\TaxonomyTerm\*TermCode`.
+- Vocabulary: `App\Features\Events\Api\EventTaxonomyCode` (`domain`, `discipline`, `source`, `issue` → label/description/color/icon) plus `EventCategoryCatalog` (hierarchical event categories); seed terms live in `App\Enums\TaxonomyTerm\*TermCode`.
 - Sync: app `SyncEventClassificationsAction` (vocabulary adapter) → package synchronizer; payload keys `domain_tags` / `discipline_tags` / `source_tags` / `issue_tags` (+ `taxonomy_term_ids`, `event_category_ids`).
 - Catalog: `/taxonomy-terms/{type}` is the canonical options endpoint (via `FrontendCatalogService::taxonomyTerms()`); user-created terms are `firstOrCreate`d active with `sort_order` 0.
-
----
-
-# Testing Best Practices
-
-Use `vendor/bin/dune tests` for mandatory complete execution and reconciliation. Use focused Pest or TIA only during local iteration; follow `.ai/rules/tests.md`.
-
----
-
-# Static Analysis (Dune)
-
-Preserve runtime extensions and native Laravel behavior. Verify macros, mixins, traits and plugin extensions before changing a diagnostic site. Use Dune's canonical Level 8 gate (`vendor/bin/dune check`); model verified types accurately, never suppress diagnostics or weaken analysis.
 
 ---
 
@@ -217,12 +126,6 @@ Store UTC; resolve viewer tz per-request via `UserTimezoneResolver`; format via 
 # Query Safety Notes
 
 Qualify columns in reused scopes (`events.is_active`, not `is_active`) to survive joins. Public listings: explicitly constrain `status = approved` even with broader reusable scopes.
-
----
-
-# OpenAI Developer Docs MCP
-
-Always use the OpenAI developer documentation MCP server (`openaiDeveloperDocs`) if you need to work with the OpenAI API, ChatGPT Apps SDK, Codex, Responses API, or any other OpenAI product — without the user having to explicitly ask.
 
 ---
 
@@ -247,57 +150,17 @@ Never run destructive git commands (`clean -fdx`, `reset --hard`, `checkout -- .
 
 - Centralise status→timestamp mapping in the transition method/trait: on X→Y set `y_at = now()` plus `last_state_change_at = now()`; cast lifecycle timestamps as `'immutable_datetime'`.
 
-## Migration Pattern
-
-- Phase 1: add nullable `status` + `*_at`. Phase 2: drop old booleans (`is_active`, `is_public`). Phase 3: make `status` NOT NULL.
-
-## Verification
-
-- Boolean anti-patterns: `rg -n "is_active|is_public|is_archived|registration_required|waitlist_enabled|approval_required" packages/*/database/migrations`
-- `*_at` coverage: `rg -n "timestampTz\('.*_at'\)" packages/*/database/migrations`
-- `state` vs `status`: `rg -n "\bstate\b" packages/*/src/Models`
-
 === .ai/livewire rules ===
 
-# Livewire 4 Documentation Reference
+# Livewire 4
 
-This project uses Livewire 4. Invoke the `livewire-development` skill for any Livewire task (components, reactivity, validation, loading states, testing) and use `search-docs` for API details. Always follow the project's existing component format first.
+This project uses Livewire 4. For API details use `search-docs` (Boost) or Context7. Always follow the project's existing component format first.
 
 === .ai/media rules ===
 
 # Media Management Guidelines (Spatie Medialibrary v11 + Filament v5)
 
-Media architecture already implemented app-wide. Follow exactly when adding/modifying media features.
-
-## Core Stack
-
-- `spatie/laravel-medialibrary` v11 + `filament/spatie-laravel-media-library-plugin` v5
-- Config: `config/media-library.php`; upload policy: `app/Providers/AppServiceProvider.php` (static boot guards — keep for Octane)
-- Naming: `app/Platform/Media/MediaFileNamer.php`; paths: `app/Platform/Media/MediaPathGenerator.php`
-
-## Global Upload Policy (Do Not Bypass)
-
-All `SpatieMediaLibraryFileUpload` fields inherit: size from `media-library.max_file_size` (10MB), `maxParallelUploads(2)`, `appendFiles()`, immutable cache header (`public, max-age=31536000, immutable`), filename `<slug-or-model-base>-<8-char-ulid>.<ext>`, human `name` from model + collection label, `custom_properties` = `collection` + `original_file_name`.
-
-## Naming & Paths
-
-- Storage base priority: `slug` → `name` → `title` → `label` → morph alias/class basename. Display name: `<Collection Label> - <Subject Label>` (fallback: original filename). Labels: poster→Event Poster, cover→Cover Image, logo→Logo, avatar→Avatar, main→Main Image, gallery→Gallery Image, qr→QR Code, evidence→Evidence File.
-- Directory: `{model_type_plural}/{uuid_shard}/{model_uuid}/{collection}/` (e.g. `events/019c/019c4228-…/poster/`); sharding avoids hot directories and groups by owner+collection.
-
-## Media Library Config (`config/media-library.php`)
-
-- `version_urls`, lazy loading (`default_loading_attribute_value`, `force_lazy_loading`), queued conversions (+ after commit), `FileBaseFileRemover`, image optimizers (JPEG/PNG/SVG/GIF/WebP/AVIF), generators (image/webp/avif/pdf/svg/video).
-- Custom `file_namer` (`App\Platform\Media\MediaFileNamer`) and `path_generator` (`App\Platform\Media\MediaPathGenerator`).
-
-## Model Collection Matrix (Canonical)
-
-- **Event**: `cover` (16:9, required) + `poster` (3:4 portrait, required) + `gallery` — jpeg/png/webp, responsive, cover/poster single-file w/ placeholder. Conversions: `thumb` 1920×1080 crop webp+sharpen10 (cover,gallery); `card`/`preview` max-1920 webp (cover,poster).
-- **Institution**: `logo` (jpeg/png/webp/svg, single, placeholder) + `cover` (responsive, single, placeholder) + `gallery` (responsive, multi). Conversions: `thumb` 1080² webp+sharpen10 (logo); `banner` 1920×1080 crop webp (cover); `gallery_thumb` 1920×1080 crop webp+sharpen10.
-- **Speaker**: `avatar` (single, placeholder) + `main`/`cover` (responsive, single, placeholder) + `gallery` (multi) — jpeg/png/webp. Conversions: `thumb`/`profile` 1080² webp (+sharpen10 on thumb), `card` 1080×1440 (avatar); `main_thumb` 1080²+sharpen10, `display` 1080×1440 crop (main); `banner` 1920×1080 (cover); `gallery_thumb` 1920×1080+sharpen10.
-- **Venue**: `main`/`cover` (responsive, single, placeholder) + `gallery` (multi). Conversions: `thumb` 1920×1080 crop+sharpen10 (all); `banner` 1920×1080 (main,cover).
-- **Series**: `cover` (responsive, single) + `gallery` (multi). Conversion: `thumb` 1920×1080 crop+sharpen10 (both).
-- **Reference**: `front_cover`/`back_cover` (responsive, single) + `gallery` (multi). Conversions: `thumb` 1080×1440 crop+sharpen10 (covers); `gallery_thumb` 1920×1080+sharpen10.
-- **DonationChannel**: `qr` (single) → `thumb` 1080² webp. **Report**: `evidence` (jpeg/png/webp/pdf, multi, max 8) → `thumb` 1080² webp.
+Media architecture is implemented app-wide in code — read the sources instead of this file for details: `config/media-library.php`, upload policy in `app/Providers/AppServiceProvider.php` (static boot guards — keep for Octane), `app/Platform/Media/MediaFileNamer.php`, `app/Platform/Media/MediaPathGenerator.php`, and each model's `registerMediaCollections()`.
 
 ## Event Aspect Ratio Contract
 
@@ -307,21 +170,10 @@ All `SpatieMediaLibraryFileUpload` fields inherit: size from `media-library.max_
 
 Event cover (`card`/`preview`/`thumb`) → poster (same) → institution logo `thumb` → global placeholder. Use for cards, previews, and social images.
 
-## Filament Integration
+## Rules
 
-- Forms (Events, Institutions, Speakers, Venues, Series, References, DonationChannels, Reports): `SpatieMediaLibraryFileUpload` + `->collection()`, `->image()`/`->imageEditor()`, `->responsiveImages()`, `->conversion(thumb|banner|gallery_thumb|preview)`; galleries/evidence `->multiple()->reorderable()`. Public submit (`components/pages/submit-event/create.blade.php`): cover 16:9 + poster 3:4 + gallery. Quick-create schemas (`Institution`/`Speaker`/`VenueFormSchema`) then `$schema?->model($model)->saveRelationships()`.
-- Tables/infolists: conversion-specific `SpatieMediaLibraryImageColumn`/`SpatieMediaLibraryImageEntry` (never full originals in grids).
-
-## Frontend Consumption
-
-- Event detail (`Livewire/Pages/Events/Show.php` + blade): gallery from `poster` + `gallery` via `getAvailableUrl(['preview','thumb'])` w/ original fallback; slider + thumbnails; related-events + share modal use `card_image_url`.
-- Elsewhere: conversion URLs (`profile`, `banner`, `gallery_thumb`, …); eager-load `media` on all list/detail queries (`->with('media')`).
-
-## Maintenance & Optimization
-
-- Scheduled: daily `media-library:clean --delete-orphaned --force`; weekly `media-library:regenerate --only-missing --with-responsive-images --force`.
-- Rules: conversion URLs for UI (grids/cards/galleries/previews); responsive images on major collections; strict per-collection MIME; singular assets as `singleFile()`. Indexes: `media.order_column`, `media_model_collection_order_index`, `media_collection_created_at_index`.
-- Tests: `MediaConversionsTest` + `SubmitEventMediaTest` cover MIME acceptance, conversion registration, fallbacks, custom config, submit uploads.
+- Conversion URLs in UI (grids/cards/galleries/previews) — never full originals in lists.
+- `SpatieMediaLibraryFileUpload` with explicit `collection()`/conversion; singular assets as `singleFile()`; strict per-collection MIME; eager-load `media` on list/detail queries.
 
 ## AI Checklist for New Media Features
 

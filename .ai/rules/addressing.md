@@ -14,8 +14,9 @@ consumes it; it never authors it.
   `AIArmada\Addressing\Database\Seeders\AddressingSeeder` from
   `DatabaseSeeder`.
 - Never hardcode state, district, or locality scoping. Location features
-  resolve through addressing (see `app/Support/Location`) and honor the
-  package's grouped subdivision/locality presentation default.
+  resolve through the addressing package contracts
+  (`AIArmada\Addressing\Contracts`) and honor the package's grouped
+  subdivision/locality presentation default.
 - After pulling package dataset changes, re-run
   `php artisan db:seed --class='AIArmada\Addressing\Database\Seeders\AddressingSeeder'`
   on local databases. Stale databases go silently broad: the symptom is a

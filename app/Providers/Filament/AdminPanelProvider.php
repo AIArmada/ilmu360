@@ -79,7 +79,8 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Emerald,
                 'gray' => Color::Slate,
             ])
-            ->font('Outfit')
+            ->font('Figtree')
+            ->darkMode(false)
             ->maxContentWidth('full')
             ->resources($registeredResources)
             ->pages([
