@@ -3,6 +3,7 @@
 namespace App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Schemas;
 
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Support\MembershipApplicationAdminPresenter;
+use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Support\MembershipApplicationModerationActions;
 use App\Features\Membership\Models\MembershipApplication;
 use App\Platform\Admin\AdminResourceLink;
 use Filament\Infolists\Components\TextEntry;
@@ -112,11 +113,13 @@ class MembershipApplicationInfolist
                                         TextEntry::make('evidence_preview')
                                             ->label('Evidence Preview')
                                             ->html()
-                                            ->state(fn (MembershipApplication $record): HtmlString => MembershipApplicationAdminPresenter::evidencePreviewHtml($record, 16)),
-                                        TextEntry::make('evidence_links')
+                                            ->state(fn (MembershipApplication $record): HtmlString => MembershipApplicationAdminPresenter::evidencePreviewHtml($record, 16))
+                                            ->action(MembershipApplicationModerationActions::viewEvidenceAction()),
+                                        TextEntry::make('evidence_files')
                                             ->label('Files')
-                                            ->state(fn (MembershipApplication $record) => MembershipApplicationAdminPresenter::evidenceLinks($record))
+                                            ->state(fn (MembershipApplication $record): HtmlString => MembershipApplicationAdminPresenter::evidenceFilesHtml($record))
                                             ->html()
+                                            ->action(MembershipApplicationModerationActions::viewEvidenceAction())
                                             ->columnSpanFull(),
                                     ]),
                             ]),
