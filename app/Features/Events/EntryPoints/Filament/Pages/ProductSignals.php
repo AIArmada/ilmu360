@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
+use AIArmada\Signals\Authorization\SignalPermission;
 use App\Features\Events\Api\ProductSignalsDashboardCache;
 use App\Features\Events\Api\ProductSignalsInsights;
 use BackedEnum;
@@ -56,7 +57,7 @@ final class ProductSignals extends Page
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAbility('signal-report.view');
+        return FilamentGate::allows(SignalPermission::ReportView);
     }
 
     public function mount(
