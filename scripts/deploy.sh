@@ -22,12 +22,12 @@ fi
 
 echo "==> Verifying PHP 8.6 CLI and required runtime extensions"
 php -r 'if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6 || !extension_loaded("pdo_pgsql") || !extension_loaded("redis")) { fwrite(STDERR, "PHP 8.6 with pdo_pgsql and redis is required.\n"); exit(1); }'
-echo "==> Verifying the Commerce main source and installing locked runtime dependencies"
+echo "==> Verifying the Commerce main source and installing locked dependencies"
 sh scripts/verify-commerce-source.sh
 composer validate --no-check-publish --no-check-all
-composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts
+composer install --no-interaction --no-progress --prefer-dist --no-scripts
 php scripts/verify-commerce-install.php
-composer check-platform-reqs --no-dev
+composer check-platform-reqs
 
 echo "==> Clearing stale package manifests and discovering installed packages"
 rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
@@ -42,7 +42,7 @@ FRANKENPHP_BEFORE=""
 if [ -f "$REPO_ROOT/frankenphp" ]; then
     FRANKENPHP_BEFORE=$(sha256sum "$REPO_ROOT/frankenphp")
 fi
-"$REPO_ROOT/scripts/install-frankenphp.sh"
+sh "$REPO_ROOT/scripts/install-frankenphp.sh"
 FRANKENPHP_AFTER=$(sha256sum "$REPO_ROOT/frankenphp")
 
 CADDYFILE="storage/app/frankenphp/Caddyfile"
@@ -57,6 +57,11 @@ php artisan optimize:clear --ansi
 
 echo "==> Running database migrations"
 php artisan migrate --force --ansi --no-interaction
+
+echo "==> Synchronizing Authz catalog and panel permissions"
+php artisan authz:sync --flush-cache --no-interaction --ansi
+php artisan authz:discover --panel=admin --create --no-interaction --ansi
+php artisan authz:discover --panel=ahli --create --no-interaction --ansi
 
 echo "==> Publishing Filament assets for the installed packages"
 php artisan filament:assets --no-interaction --ansi
