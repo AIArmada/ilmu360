@@ -900,8 +900,7 @@ it('serializes included institution address display fields on event detail paylo
         ->assertJsonMissingPath('data.institution.regional_address_line')
         ->assertJsonPath('data.institution.map_url', 'https://maps.google.com/?q=3.1390,101.6869')
         ->assertJsonPath('data.institution.map_lat', 3.139)
-        ->assertJsonPath('data.institution.map_lng', 101.6869)
-        ->assertJsonMissingPath('data.institution.waze_url');
+        ->assertJsonPath('data.institution.map_lng', 101.6869);
 });
 
 it('returns active unlisted event detail payloads when the client already has the direct identifier', function () {

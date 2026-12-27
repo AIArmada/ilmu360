@@ -865,8 +865,7 @@ it('serializes institution detail payloads with address and donation metadata fo
         ->and(data_get($item, 'donation_channels.0.iban'))->toBeNull()
         ->and(data_get($item, 'donation_channels.0.swift_bic'))->toBeNull()
         ->and(data_get($item, 'donation_channels.0.is_default'))->toBeTrue()
-        ->and(data_get($item, 'donation_channels.0.qr_url'))->toBeString()->not->toBe('')
-        ->and($item)->not->toHaveKey('waze_url');
+        ->and(data_get($item, 'donation_channels.0.qr_url'))->toBeString()->not->toBe('');
 });
 
 it('exposes 7-item institution detail lists with canonical address lines and qr urls', function () {

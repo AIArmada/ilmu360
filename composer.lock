@@ -1689,14 +1689,15 @@
             "dist": {
                 "type": "path",
                 "url": "../commerce/packages/membership",
-                "reference": "62a27db8ddd7b33b05d70def136ac8debeb61267"
+                "reference": "e9cface31685f6db38ed7655e8d14b950465a015"
             },
             "require": {
                 "aiarmada/authz": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "php": "^8.6",
-                "spatie/laravel-package-tools": "^1.93.3"
+                "spatie/laravel-package-tools": "^1.93.3",
+                "spatie/laravel-permission": "^8.5.2"
             },
             "type": "library",
             "extra": {

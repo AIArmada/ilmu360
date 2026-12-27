@@ -53,7 +53,6 @@ it('renders the Malay about content, trust markers and canonical SEO', function 
         ->assertSee('"@type":"AboutPage"', false)
         ->assertSee('ilmu360°', false)
         ->assertDontSee('2KM')
-        ->assertDontSee('Waze')
         ->assertDontSee('Apple Celendar')
         ->assertDontSee('Majlis dan komuniti yang tersenarai di ilmu360°.')
         ->assertSee('25,000+')

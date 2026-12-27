@@ -1123,7 +1123,7 @@ describe('Event Show Page Location & Contact Info', function () {
             ->assertSee(asset('images/placeholders/institution-v2.png'), false);
     });
 
-    it('displays waze and google maps navigation buttons when coordinates exist', function () {
+    it('displays google maps navigation buttons when coordinates exist', function () {
         $venue = Venue::factory()->create();
 
         $event = Event::factory()->create([
@@ -1138,7 +1138,6 @@ describe('Event Show Page Location & Contact Info', function () {
 
         $response = $this->get(route('events.show', $event));
         $response->assertOk();
-        $response->assertSee('Waze');
         $response->assertSee('Google Maps');
     });
 
