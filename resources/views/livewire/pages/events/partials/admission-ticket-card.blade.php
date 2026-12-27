@@ -51,7 +51,7 @@
             data-signal-control="buy_ticket"
             data-signal-entity-type="ticket_type"
             data-signal-entity-id="{{ $ticket->getKey() }}"
-            data-signal-props='@json(['scope_type' => $ticketEntry['scope_type'], 'price' => (int) ($ticket->price ?? 0)])'
+            data-signal-props='@json(['scope_type' => $ticketEntry['scope_type'], 'is_paid' => (int) ($ticket->price ?? 0) > 0])'
             class="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-[#173c34] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#21594c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173c34]">
             {{ (int) ($ticket->price ?? 0) > 0 ? __('Beli tiket') : ($ticketIsRegistration ? __('Daftar kehadiran') : __('Dapatkan tiket percuma')) }}
         </a>

@@ -85,7 +85,7 @@ final readonly class MembershipCommandsService implements MembershipCommands
         $actor = $this->account($actorId);
         $newOwner = $this->account($newOwnerId);
 
-        if (! $this->authorization->can($actorId, 'person.transfer-ownership', MemberSubjectType::Person, $personId)) {
+        if (! $this->authorization->can($actorId, 'person.transferOwnership', MemberSubjectType::Person, $personId)) {
             throw new AuthorizationException('Only the current speaker owner can transfer ownership.');
         }
 

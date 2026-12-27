@@ -30,7 +30,6 @@ trait BuildsContributionSubjectState
                 'google_feature_id' => null,
                 'google_cid' => null,
                 'google_entity_id' => null,
-                'waze_url' => null,
             ]);
         }
 
@@ -51,7 +50,6 @@ trait BuildsContributionSubjectState
             'google_feature_id' => $address->google_feature_id,
             'google_cid' => $address->google_cid,
             'google_entity_id' => $address->google_entity_id,
-            'waze_url' => $address->waze_url,
         ]);
     }
 

@@ -3,7 +3,7 @@
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
 use AIArmada\Authz\Support\UserRoleChecker;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use App\Features\Events\Notifications\EloquentEventEscalationTransport;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Reports\Services\ReportTriage;
@@ -39,19 +39,19 @@ it('memoizes a global role verdict per user instance and invalidates it on role 
     expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeFalse();
 });
 
-it('shares the memoized verdict with FilamentPermission', function (): void {
+it('shares the memoized verdict with FilamentGate', function (): void {
     $user = User::factory()->create();
     Role::findOrCreate('super_admin', 'web');
     $user->assignRole('super_admin');
 
     Auth::setUser($user);
 
-    expect(FilamentPermission::hasAbility('person.viewAny'))->toBeTrue();
+    expect(FilamentGate::allows('person.viewAny'))->toBeTrue();
 
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    expect(FilamentPermission::hasAbility('person.viewAny'))->toBeTrue()
+    expect(FilamentGate::allows('person.viewAny'))->toBeTrue()
         ->and(DB::getQueryLog())->toBeEmpty();
 });
 

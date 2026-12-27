@@ -138,12 +138,6 @@ class InstitutionInfolist
                                             ->placeholder('-')
                                             ->url(fn (?string $state): ?string => \AIArmada\CommerceSupport\Support\UrlSanitizer::sanitize($state))
                                             ->openUrlInNewTab(),
-                                        TextEntry::make('address.waze_url')
-                                            ->label('Pautan Waze')
-                                            ->state(fn (?Institution $record): ?string => $record?->primaryAddress()?->waze_url)
-                                            ->placeholder('-')
-                                            ->url(fn (?string $state): ?string => \AIArmada\CommerceSupport\Support\UrlSanitizer::sanitize($state))
-                                            ->openUrlInNewTab(),
                                     ])
                                     ->columns(2),
                             ]),

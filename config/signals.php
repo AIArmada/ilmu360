@@ -4,41 +4,52 @@ declare(strict_types=1);
 
 $defaults = require __DIR__.'/../vendor/aiarmada/signals/config/signals.php';
 
-$defaults['features']['privacy']['property_allowlist'] = array_values(array_unique([
-    ...$defaults['features']['privacy']['property_allowlist'],
-    'action',
+$defaults['features']['privacy']['properties']['allowlist'] = array_values(array_unique([
+    ...$defaults['features']['privacy']['properties']['allowlist'],
     'category',
     'client_name',
-    'client_origin_source',
-    'component',
+    'currently_going',
+    'currently_going_only',
+    'currently_saved',
+    'currently_saved_only',
+    'direct_free_registration',
     'entrypoint',
-    'entity_id',
-    'entity_type',
     'event_label',
     'has_email',
     'interaction_type',
+    'is_paid',
     'method',
+    'mode',
+    'open',
     'previous_screen_name',
+    'registration_mode',
     'request_method',
     'route_name',
+    'scope_type',
     'screen_name',
-    'surface',
+    'subject_type',
+    'ticket_type_id',
     'updated_count',
 ]));
 
 $defaults['ingestion']['browser']['event_allowlist'] = array_values(array_unique([
     ...$defaults['ingestion']['browser']['event_allowlist'],
     'checkout.*',
-    'product.*',
-    'screen.*',
-    'ui.*',
-    'search.*',
-    'listing.*',
-    'filter.*',
-    'navigation.*',
-    'submission.*',
+    'commerce.*',
+    'contribution.*',
     'engagement.*',
+    'event.*',
+    'filter.*',
+    'listing.*',
+    'membership.*',
+    'navigation.*',
+    'product.*',
+    'saved_search.*',
+    'screen.*',
+    'search.*',
     'share.*',
+    'submission.*',
+    'ui.*',
 ]));
 
 return array_replace_recursive($defaults, [
@@ -66,6 +77,9 @@ return array_replace_recursive($defaults, [
     ],
     'ingestion' => [
         'browser' => ['max_string_bytes' => 2048],
+    ],
+    'reporting' => [
+        'custom_dimensions' => ['surface', 'filter_keys'],
     ],
     'http' => [
         'prefix' => 'api/v1/signals',

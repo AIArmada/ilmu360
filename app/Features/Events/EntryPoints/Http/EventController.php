@@ -37,6 +37,7 @@ use App\Platform\Api\ApiPagination;
 use App\Platform\Api\ApiResponseFactory;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Signals\SignalRecorder;
+use Carbon\CarbonInterface;
 use Closure;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -725,7 +726,7 @@ class EventController extends Controller
     {
         $date = UserDateTimeFormatter::parseUserDateToUtc($value, $endOfDay);
 
-        return $date instanceof Carbon ? $date : null;
+        return $date instanceof CarbonInterface ? Carbon::instance($date) : null;
     }
 
     private function parseDateTime(mixed $value, ?Request $request = null): ?Carbon

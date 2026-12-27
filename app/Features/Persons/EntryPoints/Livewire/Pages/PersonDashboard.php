@@ -243,7 +243,7 @@ final class PersonDashboard extends Component
         $person = $this->selectedPerson();
         $user = $this->currentUser();
 
-        abort_unless(app(MemberPermissions::class)->canSubject($user, 'person.transfer-ownership', MemberSubjectType::Person, (string) $person->getKey()), 403);
+        abort_unless(app(MemberPermissions::class)->canSubject($user, 'person.transferOwnership', MemberSubjectType::Person, (string) $person->getKey()), 403);
 
         $member = $this->memberOrFail($person, $memberId);
 
@@ -287,12 +287,12 @@ final class PersonDashboard extends Component
 
     public function canManageMembers(): bool
     {
-        return app(MemberPermissions::class)->canSubject($this->currentUser(), 'person.manage-members', MemberSubjectType::Person, (string) $this->selectedPerson()->getKey());
+        return app(MemberPermissions::class)->canSubject($this->currentUser(), 'person.manageMembers', MemberSubjectType::Person, (string) $this->selectedPerson()->getKey());
     }
 
     public function canTransferOwnership(): bool
     {
-        return app(MemberPermissions::class)->canSubject($this->currentUser(), 'person.transfer-ownership', MemberSubjectType::Person, (string) $this->selectedPerson()->getKey());
+        return app(MemberPermissions::class)->canSubject($this->currentUser(), 'person.transferOwnership', MemberSubjectType::Person, (string) $this->selectedPerson()->getKey());
     }
 
     public function canEditPerson(): bool
@@ -408,7 +408,7 @@ final class PersonDashboard extends Component
 
     private function authorizeManageMembers(Person $person): void
     {
-        abort_unless(app(MemberPermissions::class)->canSubject($this->currentUser(), 'person.manage-members', MemberSubjectType::Person, (string) $person->getKey()), 403);
+        abort_unless(app(MemberPermissions::class)->canSubject($this->currentUser(), 'person.manageMembers', MemberSubjectType::Person, (string) $person->getKey()), 403);
     }
 
     private function currentUser(): User

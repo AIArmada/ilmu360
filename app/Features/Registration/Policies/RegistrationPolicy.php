@@ -19,8 +19,8 @@ class RegistrationPolicy
 
         $memberPermissions = app(MemberPermissions::class);
 
-        return $memberPermissions->hasAnyInstitutionPermission($user, 'event.view-registrations')
-            || $memberPermissions->hasAnyEventPermission($user, 'event.view-registrations');
+        return $memberPermissions->hasAnyInstitutionPermission($user, 'event.viewRegistrations')
+            || $memberPermissions->hasAnyEventPermission($user, 'event.viewRegistrations');
     }
 
     public function view(User $user, Registration $registration): bool
@@ -36,12 +36,12 @@ class RegistrationPolicy
         $memberPermissions = app(MemberPermissions::class);
 
         $event = $registration->event;
-        if ($event instanceof Event && $memberPermissions->canSubject($user, 'event.view-registrations', MemberSubjectType::Event, (string) $event->getKey())) {
+        if ($event instanceof Event && $memberPermissions->canSubject($user, 'event.viewRegistrations', MemberSubjectType::Event, (string) $event->getKey())) {
             return true;
         }
 
         if ($event instanceof Event && $event->institution) {
-            return $memberPermissions->canSubject($user, 'event.view-registrations', MemberSubjectType::Institution, (string) $event->institution->getKey());
+            return $memberPermissions->canSubject($user, 'event.viewRegistrations', MemberSubjectType::Institution, (string) $event->institution->getKey());
         }
 
         return false;
@@ -60,12 +60,12 @@ class RegistrationPolicy
         $memberPermissions = app(MemberPermissions::class);
 
         $event = $registration->event;
-        if ($event instanceof Event && $memberPermissions->canSubject($user, 'event.export-registrations', MemberSubjectType::Event, (string) $event->getKey())) {
+        if ($event instanceof Event && $memberPermissions->canSubject($user, 'event.exportRegistrations', MemberSubjectType::Event, (string) $event->getKey())) {
             return true;
         }
 
         if ($event instanceof Event && $event->institution) {
-            return $memberPermissions->canSubject($user, 'event.export-registrations', MemberSubjectType::Institution, (string) $event->institution->getKey());
+            return $memberPermissions->canSubject($user, 'event.exportRegistrations', MemberSubjectType::Institution, (string) $event->institution->getKey());
         }
 
         return false;
@@ -100,7 +100,7 @@ class RegistrationPolicy
 
         $memberPermissions = app(MemberPermissions::class);
 
-        return $memberPermissions->hasAnyInstitutionPermission($user, 'event.export-registrations')
-            || $memberPermissions->hasAnyEventPermission($user, 'event.export-registrations');
+        return $memberPermissions->hasAnyInstitutionPermission($user, 'event.exportRegistrations')
+            || $memberPermissions->hasAnyEventPermission($user, 'event.exportRegistrations');
     }
 }

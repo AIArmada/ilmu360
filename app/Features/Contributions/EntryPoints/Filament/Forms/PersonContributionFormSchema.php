@@ -46,7 +46,6 @@ class PersonContributionFormSchema implements PersonContributionSchema
         bool $splitProfileSections = false,
         ?string $defaultCountryId = null,
         bool $requireCountryField = false,
-        bool $includeWazeUrlField = true,
     ): array {
         return self::components(
             $includeMedia,
@@ -58,7 +57,6 @@ class PersonContributionFormSchema implements PersonContributionSchema
             $splitProfileSections,
             $defaultCountryId,
             $requireCountryField,
-            $includeWazeUrlField,
         );
     }
 
@@ -75,7 +73,6 @@ class PersonContributionFormSchema implements PersonContributionSchema
         bool $splitProfileSections = false,
         ?string $defaultCountryId = null,
         bool $requireCountryField = false,
-        bool $includeWazeUrlField = true,
     ): array {
         $showCountryField ??= true;
         $defaultCountryId ??= AddressCountry::query()->where('iso2', 'MY')->value('id');
@@ -233,7 +230,6 @@ class PersonContributionFormSchema implements PersonContributionSchema
                                 showCountryField: $showCountryField,
                                 defaultCountryId: $defaultCountryId,
                                 requireCountryField: $requireCountryField,
-                                includeWazeUrlField: $includeWazeUrlField,
                             )
                             : [AddressFields::addressGroup(
                                 statePath: $addressStatePath,
@@ -241,7 +237,6 @@ class PersonContributionFormSchema implements PersonContributionSchema
                                 showCountryField: $showCountryField,
                                 defaultCountryId: $defaultCountryId,
                                 requireCountryField: $requireCountryField,
-                                includeWazeUrlField: $includeWazeUrlField,
                             )])),
                 ])
                 ->columns($addressStatePath === null ? 2 : 1),
@@ -325,7 +320,6 @@ class PersonContributionFormSchema implements PersonContributionSchema
             useTitleMultiSelect: true,
             splitProfileSections: true,
             requireCountryField: $requireCountryField,
-            includeWazeUrlField: false,
         );
 
         $tabs = [

@@ -15,6 +15,6 @@ final readonly class EventMemberInvitationEligibilityQuery implements EventMembe
         $event = Event::query()->find($eventId);
 
         return $event instanceof Event
-            && $event->userHasScopedEventPermission($actor, 'event.manage-members');
+            && $event->userHasScopedEventPermission($actor, 'event.manageMembers');
     }
 }

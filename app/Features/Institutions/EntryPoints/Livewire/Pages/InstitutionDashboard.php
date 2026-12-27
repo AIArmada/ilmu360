@@ -756,7 +756,7 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
 
     protected function userHasInstitutionManagementRole(User $user, Institution $institution): bool
     {
-        return app(MemberPermissions::class)->canSubject($user, 'institution.manage-members', MemberSubjectType::Institution, (string) $institution->getKey());
+        return app(MemberPermissions::class)->canSubject($user, 'institution.manageMembers', MemberSubjectType::Institution, (string) $institution->getKey());
     }
 
     protected function memberIsOwner(Institution $institution, User $user): bool

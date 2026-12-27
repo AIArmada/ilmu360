@@ -48,7 +48,7 @@ code            varchar
 space_type      varchar          ← string taxonomy, never populated in app (F3)
 level, unit_no, block, wing      ← physical addressing (catalog rows: meaningless)
 capacity        int
-latitude, longitude, google_maps_url, waze_url, map_url, directions
+latitude, longitude, google_maps_url, map_url, directions
 status, visibility               ← string enums ('active'/'inactive', 'public'/'unlisted'/'private')
 metadata        jsonb
 created_at / updated_at

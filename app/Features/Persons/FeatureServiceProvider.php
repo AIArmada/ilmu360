@@ -50,6 +50,7 @@ use App\Features\Persons\Persistence\PersonHomepageStatsCacheStore;
 use App\Features\Persons\Persistence\PersonListingCacheVersionStore;
 use App\Features\Persons\Persistence\PersonSearchCacheStore;
 use App\Features\Persons\Persistence\PersonSubmissionOptionsCacheStore;
+use App\Features\Persons\Policies\PersonPolicy;
 use App\Features\Persons\Queries\EloquentPersonAuthoringCandidates;
 use App\Features\Persons\Queries\EloquentPersonLookup;
 use App\Features\Persons\Queries\PersonCardsQuery;
@@ -70,6 +71,7 @@ use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Search\ResourceSearchAdapter;
 use App\Platform\Telemetry\ProductSignalsClientContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
 
 class FeatureServiceProvider extends FeatureModule
 {
@@ -150,5 +152,9 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(MemberResourceHookRegistry::class)->register($this->app->make(PersonMemberResourceHooks::class));
 
         $this->app->make(AdminMutationHookRegistry::class)->register($this->app->make(PersonMutationHooks::class));
+
+        $this->app->booted(static function (): void {
+            Gate::policy(Person::class, PersonPolicy::class);
+        });
     }
 }

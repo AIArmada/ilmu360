@@ -16,6 +16,7 @@
         worker {
             file "{$APP_PUBLIC_PATH}/frankenphp-worker.php"
             {$CADDY_SERVER_WORKER_DIRECTIVE}
+            {$CADDY_SERVER_WATCH_DIRECTIVES}
         }
     }
 }

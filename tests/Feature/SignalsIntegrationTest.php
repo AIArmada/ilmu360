@@ -7,6 +7,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\BrowserContextCache;
 use AIArmada\Signals\SignalsServiceProvider;
 use App\Features\Events\Models\Event;
 use App\Features\Places\Models\Venue;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 function grantSignalsTestConsent(TrackedProperty $property, array $purposes = ['analytics']): string
@@ -62,7 +64,7 @@ it('resolves the default tracked property', function () {
 
 it('renders the inline signal event hooks used by the package tracker', function () {
     $this->get(route('home'))->assertSuccessful()->assertDontSee('data-signals-tracker', false);
-    $response = $this->post(route('signals.consent.show'), ['decision' => 'allow'])->assertRedirect();
+    $response = $this->post(route('signals.consent.show'), ['action' => 'accept_all'])->assertRedirect();
     $cookie = collect($response->headers->getCookies())->first(fn ($cookie): bool => str_starts_with($cookie->getName(), 'signals_consent_'));
     expect($cookie)->not->toBeNull();
     $this->withCookie($cookie->getName(), $response->getCookie($cookie->getName())->getValue());
@@ -206,6 +208,8 @@ it('records authoritative share outcomes without writing unread share-fact telem
 
 it('records authoritative share outcomes when signals delivery is unavailable', function () {
     TrackedProperty::query()->delete();
+    app(BrowserContextCache::class)->flush();
+    Cache::flush();
 
     $sharer = User::factory()->create();
     $visitor = User::factory()->create();

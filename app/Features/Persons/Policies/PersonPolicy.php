@@ -69,11 +69,11 @@ class PersonPolicy
             return true;
         }
 
-        return app(MemberPermissions::class)->canSubject($user, 'person.manage-members', MemberSubjectType::Person, (string) $person->getKey());
+        return app(MemberPermissions::class)->canSubject($user, 'person.manageMembers', MemberSubjectType::Person, (string) $person->getKey());
     }
 
     public function transferOwnership(User $user, Person $person): bool
     {
-        return app(MemberPermissions::class)->canSubject($user, 'person.transfer-ownership', MemberSubjectType::Person, (string) $person->getKey());
+        return app(MemberPermissions::class)->canSubject($user, 'person.transferOwnership', MemberSubjectType::Person, (string) $person->getKey());
     }
 }

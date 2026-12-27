@@ -66,7 +66,6 @@ class AddressFields
         ?bool $showCountryField = null,
         ?string $defaultCountryId = null,
         bool $requireCountryField = false,
-        bool $includeWazeUrlField = true,
     ): array {
         $showCountryField ??= true;
 
@@ -121,14 +120,6 @@ class AddressFields
             ...($showGoogleMapsUrlField
                 ? [self::googleMapsUrlField(required: $requireGoogleMaps)]
                 : [Hidden::make('google_maps_url')->required($requireGoogleMaps)]),
-
-            ...($includeWazeUrlField ? [
-                TextInput::make('waze_url')
-                    ->label(__('Waze URL'))
-                    ->url()
-                    ->maxLength(255)
-                    ->placeholder(__('https://waze.com/ul/...')),
-            ] : []),
         ];
     }
 
@@ -142,7 +133,6 @@ class AddressFields
         ?bool $showCountryField = null,
         ?string $defaultCountryId = null,
         bool $requireCountryField = false,
-        bool $includeWazeUrlField = true,
     ): Group {
         $group = Group::make(self::addressFields(
             requireGoogleMaps: $requireGoogleMaps,
@@ -153,7 +143,6 @@ class AddressFields
             showCountryField: $showCountryField,
             defaultCountryId: $defaultCountryId,
             requireCountryField: $requireCountryField,
-            includeWazeUrlField: $includeWazeUrlField,
         ))
             ->columns(2);
 

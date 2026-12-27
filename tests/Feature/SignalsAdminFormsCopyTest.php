@@ -168,7 +168,12 @@ it('limits the product scorecard to relevant discovery observations and positive
             'tracked_property_id' => $property->id,
             'event_name' => $name,
             'event_category' => 'engagement',
+            'consent_basis' => 'anonymous',
             'properties' => $properties,
+            'property_types' => array_map(
+                static fn (mixed $value): string => is_int($value) || is_float($value) ? 'number' : (is_array($value) ? 'array' : 'string'),
+                $properties,
+            ),
             'occurred_at' => $time,
         ]);
     }

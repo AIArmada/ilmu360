@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\BrowserContextCache;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Api\PendingShareEffects;
@@ -25,6 +26,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Tests\Support\SignalsConsentFixture;
 use Tests\TestCase;
@@ -129,6 +131,8 @@ it('ignores visits and non-share touchpoints', function (): void {
 it('preserves outbound shares without a configured property and never backfills them', function (): void {
     config(['signals.integrations.browser.tracked_property.auto_create' => false]);
     TrackedProperty::query()->delete();
+    app(BrowserContextCache::class)->flush();
+    Cache::flush();
 
     $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), consent: false);
     $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());

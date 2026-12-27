@@ -163,7 +163,6 @@ class EditPerson extends EditRecord
             'google_feature_id' => $address?->google_feature_id,
             'google_cid' => $address?->google_cid,
             'google_entity_id' => $address?->google_entity_id,
-            'waze_url' => $address?->waze_url,
         ]);
     }
 }

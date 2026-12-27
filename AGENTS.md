@@ -425,12 +425,15 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
 
-=== herd rules ===
+=== tests rules ===
 
-# Laravel Herd
+# Test Enforcement
 
-- The application is served by Laravel Herd at `https?://[kebab-case-project-dir].test`. Use the `get-absolute-url` tool to generate valid URLs. Never run commands to serve the site. It is always available.
-- Use the `herd` CLI to manage services, PHP versions, and sites (e.g. `herd sites`, `herd services:start <service>`, `herd php:list`). Run `herd list` to discover all available commands.
+- Add or update tests for behavior and logic changes when a test provides meaningful regression coverage.
+- Pure copy, styling, and layout-only changes do not require new or updated tests.
+- When test coverage applies, run the affected tests and ensure they pass.
+- Test the changed behavior and its important failure modes, but do not add tests beyond them.
+- Read the `testing-best-practices` skill before writing tests.
 
 === laravel/core rules ===
 
@@ -1089,7 +1092,10 @@ Seating owns seat maps, sections, seats, holds and allocations. Use `EnsureSeatH
 - Keep external transports behind package contracts and drivers. Do not write another feature's tables directly.
 
 - Discover configured event names, source authorization, sensitivity, supported metrics and dimensions with `php artisan signals:catalog`. Use `EventCatalog` and `AnalyticsRead` / `AnalyticsQuery` from the Ingestion API rather than generating SQL.
-- Require an explicit live property-scoped consent grant. Use `ConsentAdministration` for host-authorized decisions and `ConsentTokenResolver` to supply the original token; never synthesize grants or replace a stale revision on retries.
+- Privacy policies are configured per purpose under `signals.features.privacy.purposes` (`analytics`, `marketing`, `identity_linkage`, `precise_location`, `experience_recording`), each defaulting to `PurposePolicy::Required` (`'required' | 'anonymous'` for `analytics` only, otherwise fail-closed to `'required'`; `'exempt' | 'disabled'`). Use `PrivacyPolicyResolver` / `PrivacyPostureRead` to inspect effective policies, GPC/DNT modes (`BrowserSignalMode`: `ignore`, `suppress_implicit`, `override_all`), `policy_version`, identifier strategy (`BrowserIdentifierStrategy`: `cookie`, `ephemeral_hash`, `stateless`), IP treatment (`IpTreatmentMode`: `drop`, `truncate`, `keyed_hash`, `raw`), property filter rules (`features.privacy.properties.*`), tiered retention (`retention.days.{ip,geo,anonymize_raw,consent_audit,...}`), and k-anonymity (`reporting.privacy.{min_cohort_size,suppression_scope}`).
+- Use `ConsentAdministration` for host-authorized decisions (with optional `ConsentDecisionContext`; analytics grants are never forced—callers may grant non-analytics purposes independently) and `ConsentRead` (`policy()`, `revision()`, `allows()`, `grantedPurposes()`, `reconsentRequired()`) to inspect state. Every grant, rejection, withdrawal, and erasure appends to `signal_consent_events`. Use `ConsentTokenResolver` to supply the original token; never synthesize grants or replace a stale revision on retries. Any explicit consent credential fails closed without falling back to implicit anonymous/exempt policies.
+- Use `SubjectAdministration` (`export`/`exportSubject` including `consent_events`, `anonymize`/`anonymizeSubject`, `delete`/`deleteSubject`) for single- and cross-property DSAR and erasure.
+- Browser consent gate config lives at `signals.integrations.browser.consent.*` (`route_prefix`, `purposes`, `expiry_days`/`max_expiry_days`, `policy_url`, `return_url`, `cookie`, `csp_nonce`, `copy`) with POST contract `action=accept_all|reject_all|save` + `purposes[]`, unconditional `EncryptCookies` on the five browser collect routes, and tracker APIs `window.Signals.updateConsent`/`withdrawConsent`. Changes to privacy config and schemas are clean-break: no legacy aliases, shims, or backfills. Never claim relaxed settings (`exempt`, `raw` IP, `min_cohort_size = 0`) establish legal compliance automatically.
 - Keep browser, native and trusted financial sources distinct. Use `TrustedSignalAcceptance` for application-owned deferred trusted observations, and preserve source transaction ownership, idempotency and explicit reporting currency.
 - Use `SubjectExplorerRead` only after separate subject-level authorization; export and scheduled report access must recheck owner, property, requester and permissions.
 - For native clients, use the shared mobile/Expo adapter with encrypted bounded storage; revoke on logout or consent withdrawal and rotate opaque identifiers. Do not merge identities across unrelated consent subjects.
@@ -1132,7 +1138,7 @@ Follow the `scramble-development` skill when changing API endpoints or the resou
 
 # Dune
 
-Agent-first: minimize architectural ambiguity. One canonical path per responsibility. Laravel owns runtime behavior; Dune provides development-time navigation and proven structural boundaries, not runtime interpretation.
+Agent-first: minimize architectural ambiguity. One canonical path per responsibility. Laravel-native first: prefer native Laravel features and APIs over custom alternatives unless native Laravel hurts performance; see `laravel-native-first.md` in `dune-development`. Laravel owns runtime behavior; Dune provides development-time navigation and proven structural boundaries, not runtime interpretation.
 Composer require alone does not publish agent context. Read `bootstrap-and-conversion.md`; use `vendor/bin/dune install --dry-run`, then install. Use `dune-development`; sync after Boost.
 Run `vendor/bin/dune rules`, inventory, doctor, diagnose. Dev-only; confirmed violations and tool failures block; verify unknown evidence; no suppressions or legacy. `vendor/bin/dune ci` enforces PHPStan Level 8 (only `missingType.generics` ignored), tests and native boundaries; run consumer-owned quality and behavioral checks as applicable.
 Use the `dune-development` no-comments review before handing off source changes.

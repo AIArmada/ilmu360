@@ -644,7 +644,6 @@ Assignment behavior:
   - `address.lng`
   - `address.google_maps_url`
   - `address.google_place_id`
-  - `address.waze_url`
 - Public speaker create accepts media fields `avatar`, `square`, `profile`, and `gallery`.
 - If the same normalized speaker identity already exists in the same country, create will fail with HTTP `422` on `name`. The duplicate check compares normalized `name`, `gender`, `honorific`, `pre_nominal`, effective `post_nominal`, and country values.
 
@@ -827,7 +826,7 @@ Person-specific update rules:
 - `address` is optional on update, but if you send it you must also send `address.country_id`.
 - `address = {}` returns HTTP `422` for persons. Omit the `address` key entirely when you intend "no address change".
 - Omitted person address region keys preserve the existing visible address values.
-- Hidden person address fields (`line1`, `line2`, `postcode`, `lat`, `lng`, `google_maps_url`, `google_place_id`, `waze_url`) remain prohibited on admin writes and are preserved only by omission.
+- Hidden person address fields (`line1`, `line2`, `postcode`, `lat`, `lng`, `google_maps_url`, `google_place_id`) remain prohibited on admin writes and are preserved only by omission.
 - The array-style speaker fields `honorific`, `pre_nominal`, `post_nominal`, `qualifications`, `language_ids`, `contacts`, and `social_media` all use replacement semantics when present: omit to preserve, send `null` or `[]` to clear where the schema allows it, and resend the full array/list when editing.
 - `language_ids` syncs the exact set of selected languages; it is not patchable item-by-item.
 - `contacts` and `social_media` recreate rows rather than patching item ids in place. Payload order controls `order_column` when it is omitted.
@@ -969,7 +968,6 @@ Nested collection item contracts for institutions:
   - `address.lng`
   - `address.google_maps_url`
   - `address.google_place_id`
-  - `address.waze_url`
 - Admin speaker clients should send `address.country_id`, `address.state_id`, optional `address.city_id`, and `address.area_assignments` keyed by the configured country roles.
 - The `allow_public_event_submission` field is only accepted on `PUT` (update), not on `POST` (create). Sending it on create returns `422`.
 - For events, sparse `PUT` updates are supported. Omitted scalar fields and relation arrays preserve the current stored value; you only need to send the arrays that should actually change.
@@ -1421,6 +1419,6 @@ All timestamps in API responses end in `Z` (UTC). Convert them to the viewer's t
 ### Prohibited address fields for persons
 
 Never send any of the following for person create or update (both public contribution and admin):
-`address.line1`, `address.line2`, `address.postcode`, `address.lat`, `address.lng`, `address.google_maps_url`, `address.google_place_id`, `address.waze_url`
+`address.line1`, `address.line2`, `address.postcode`, `address.lat`, `address.lng`, `address.google_maps_url`, `address.google_place_id`
 
 The server will reject them with HTTP `422`. Send `address.country_id`, then `address.state_id`, optional `address.city_id`, and `address.area_assignments` keyed by the configured country roles.

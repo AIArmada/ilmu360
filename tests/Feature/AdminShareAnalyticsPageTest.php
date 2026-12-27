@@ -28,6 +28,7 @@ it('registers the signals reports inside the admin panel', function () {
 
     SignalEvent::query()->create([
         'tracked_property_id' => $trackedProperty->id,
+        'consent_basis' => 'anonymous',
         'signal_session_id' => null,
         'signal_identity_id' => null,
         'occurred_at' => now(),
@@ -116,6 +117,7 @@ it('renders native client platform and version breakdowns in the admin explorer'
     ] as [$platform, $version, $screen]) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => now(),
             'event_name' => 'custom.mobile.screen',
             'event_category' => 'screen_view',
@@ -250,6 +252,7 @@ it('renders native live activity timestamps in the viewer timezone', function ()
 
     SignalEvent::query()->create([
         'tracked_property_id' => $property->id,
+        'consent_basis' => 'anonymous',
         'occurred_at' => $occurredAt,
         'event_name' => 'search.executed',
         'event_category' => 'search',

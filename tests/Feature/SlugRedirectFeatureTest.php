@@ -704,6 +704,7 @@ function recordVisitedPath(string $path): void
             'occurred_at' => now(),
             'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
             'event_category' => 'page_view',
+            'consent_basis' => 'anonymous',
             'path' => $path,
             'url' => url($path),
             'currency' => 'MYR',
