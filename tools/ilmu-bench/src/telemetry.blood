@@ -1,0 +1,471 @@
+namespace ilmu_bench
+
+pub struct CountCheckReport {
+    pub accepted: bool,
+    pub expected: u64,
+    pub observed: u64,
+    pub invalid: u64,
+    pub empty_or_incomplete: u64,
+    pub source: Option<str>,
+}
+
+pub fn format_count_check_json(r: CountCheckReport) -> str {
+    let out = std.bytes.Bytes.with_capacity(256u64)
+    out.push_str("{\n")
+    out.push_str("  \"accepted\": ")
+    json_push_bool(mut out, r.accepted)
+    out.push_str(",\n  \"expected\": ")
+    out.push_u64(r.expected)
+    out.push_str(",\n  \"observed\": ")
+    out.push_u64(r.observed)
+    out.push_str(",\n  \"invalid\": ")
+    out.push_u64(r.invalid)
+    out.push_str(",\n  \"empty_or_incomplete\": ")
+    out.push_u64(r.empty_or_incomplete)
+    if r.source is .Some(src) {
+        out.push_str(",\n  \"source\": ")
+        json_push_str(mut out, src)
+    }
+    out.push_str("\n}\n")
+    out.to_str() ?? ""
+}
+
+/// Exact parity with `verify-discovery-benchmark.py verify_http`.
+pub fn verify_http_log(text: str, expected: u64) -> CountCheckReport {
+    let marker = "Discovery schedule performance "
+    let observed: u64 = 0u64
+    let invalid: u64 = 0u64
+    let empty: u64 = 0u64
+    let lines = text.lines()
+    for i in 0..lines.len() {
+        let line = lines[i]
+        let pos = try { line.find(marker)? } catch { _ => continue }
+        observed += 1u64
+        let rest_start = pos + marker.len()
+        let payload = line[rest_start..line.len()].trim()
+        let pb: [u8] = payload
+        let cursor = std.json.Cursor.new(pb)
+        if !cursor_is_object(cursor) {
+            invalid += 1u64
+            continue
+        }
+        let surface_ok = false
+        let engine_ok = false
+        let selected_opt: Option<u64> = .None
+        let hydrated_opt: Option<u64> = .None
+        let zero_opt: Option<bool> = .None
+        let parse_ok = true
+        while true {
+            let next_res = try { cursor.next_field()? } catch { _ => { parse_ok = false; break } }
+            let .Some(field) = next_res else { break }
+            let fkey = field_key(field)
+            if fkey == "surface" {
+                if cursor_strict_str(field.value) is .Some(s) {
+                    surface_ok = s == "majlis"
+                } else { parse_ok = false }
+            } else if fkey == "engine" {
+                if cursor_strict_str(field.value) is .Some(e) {
+                    engine_ok = e == "postgresql"
+                } else { parse_ok = false }
+            } else if fkey == "selected_count" {
+                selected_opt = cursor_strict_u64(field.value)
+            } else if fkey == "hydrated_count" {
+                hydrated_opt = cursor_strict_u64(field.value)
+            } else if fkey == "zero_results" {
+                zero_opt = cursor_strict_bool(field.value)
+            }
+        }
+        if !parse_ok || !surface_ok || !engine_ok {
+            invalid += 1u64
+            continue
+        }
+        let .Some(selected) = selected_opt else { invalid += 1u64; continue }
+        let .Some(hydrated) = hydrated_opt else { invalid += 1u64; continue }
+        let .Some(zero_results) = zero_opt else { invalid += 1u64; continue }
+        if hydrated > selected {
+            invalid += 1u64
+        } else if zero_results || hydrated == 0u64 || hydrated != selected {
+            empty += 1u64
+        }
+    }
+    let accepted = expected > 0u64 && observed == expected && invalid == 0u64 && empty == 0u64
+    CountCheckReport { accepted, expected, observed, invalid, empty_or_incomplete: empty, source: .None }
+}
+
+/// Exact parity with `verify-discovery-benchmark.py verify_rendered_http`.
+pub fn verify_rendered_http_json(json_text: str, expected: u64) -> CountCheckReport {
+    let observed: u64 = 0u64
+    let invalid: u64 = 0u64
+    let empty: u64 = 0u64
+    let jb: [u8] = json_text
+    let root = std.json.Cursor.new(jb)
+    if !cursor_is_object(root) {
+        return CountCheckReport { accepted: false, expected, observed: 0u64, invalid: 0u64, empty_or_incomplete: 0u64, source: .Some("rendered-occurrence-cards") }
+    }
+    let groups = ["first_pass", "concurrent"]
+    for gi in 0..groups.len() {
+        let gname = groups[gi]
+        let gopt = try { root.get_field(gname)? } catch { _ => .None }
+        let .Some(gcur) = gopt else { continue }
+        if !cursor_is_object(gcur) {
+            invalid += 1u64
+            continue
+        }
+        while true {
+            let f_res = try { gcur.next_field()? } catch { _ => { invalid += 1u64; break } }
+            let .Some(field) = f_res else { break }
+            if !is_schedule_scenario(field_key(field)) {
+                continue
+            }
+            if !cursor_is_object(field.value) {
+                invalid += 1u64
+                continue
+            }
+            let req_opt: Option<u64> = .None
+            let sc_valid: Option<u64> = .None
+            let sc_invalid: Option<u64> = .None
+            let sc_empty: Option<u64> = .None
+            let sc_extra = false
+            let sc_found = false
+            let sc_is_obj = false
+            while true {
+                let rf_res = try { field.value.next_field()? } catch { _ => { sc_extra = true; break } }
+                let .Some(rf) = rf_res else { break }
+                let rkey = field_key(rf)
+                if rkey == "requests" {
+                    req_opt = cursor_strict_u64(rf.value)
+                } else if rkey == "schedule_content" {
+                    sc_found = true
+                    if cursor_is_object(rf.value) {
+                        sc_is_obj = true
+                        while true {
+                            let sf_res = try { rf.value.next_field()? } catch { _ => { sc_extra = true; break } }
+                            let .Some(sf) = sf_res else { break }
+                            let skey = field_key(sf)
+                            if skey == "valid" {
+                                sc_valid = cursor_strict_u64(sf.value)
+                            } else if skey == "invalid" {
+                                sc_invalid = cursor_strict_u64(sf.value)
+                            } else if skey == "empty" {
+                                sc_empty = cursor_strict_u64(sf.value)
+                            } else {
+                                sc_extra = true
+                            }
+                        }
+                    }
+                }
+            }
+            if !sc_found || !sc_is_obj || sc_extra {
+                invalid += 1u64
+                continue
+            }
+            let .Some(requests) = req_opt else { invalid += 1u64; continue }
+            let .Some(cv) = sc_valid else { invalid += 1u64; continue }
+            let .Some(ci) = sc_invalid else { invalid += 1u64; continue }
+            let .Some(ce) = sc_empty else { invalid += 1u64; continue }
+            if cv + ci + ce != requests {
+                invalid += 1u64
+                continue
+            }
+            observed += cv + ci + ce
+            invalid += ci
+            empty += ce
+        }
+    }
+    let accepted = expected > 0u64 && observed == expected && invalid == 0u64 && empty == 0u64
+    CountCheckReport { accepted, expected, observed, invalid, empty_or_incomplete: empty, source: .Some("rendered-occurrence-cards") }
+}
+
+priv fn is_directory_surface(s: str) -> bool {
+    s == "institusi" || s == "penceramah" || s == "rujukan" || s == "tempat"
+}
+
+priv fn is_candidate_surface(s: str) -> bool {
+    s == "institusi" || s == "penceramah" || s == "rujukan"
+}
+
+priv fn is_cache_outcome(s: str) -> bool {
+    s == "hit" || s == "resolver_miss" || s == "disabled" || s == "transaction_bypass"
+        || s == "generation_unavailable" || s == "payload_unavailable" || s == "lock_unavailable" || s == "read_failed"
+}
+
+priv fn is_telemetry_message(msg: str) -> bool {
+    msg == "Discovery schedule performance"
+        || msg == "Discovery directory result"
+        || msg == "Discovery directory page performance"
+        || msg == "Discovery directory card facts performance"
+        || msg == "Discovery cache outcome"
+        || msg == "Discovery directory candidate performance"
+        || msg == "Discovery parent selection performance"
+        || msg == "Discovery parent hydration performance"
+}
+
+priv fn check_telemetry_context(msg: str, mut ctx: std.json.Cursor) -> Option<str> {
+    if !cursor_is_object(ctx) { return .None }
+    let seen: Set<str> = Set.new<str>()
+    let scope = ""
+    let total_val: Option<u64> = .None
+    let zero_results_val: Option<bool> = .None
+    let candidate_count_val: Option<u64> = .None
+    let zero_candidates_val: Option<bool> = .None
+    let expected_keys: u64 = 0u64
+
+    if msg == "Discovery schedule performance" { expected_keys = 7u64 }
+    else if msg == "Discovery directory result" { expected_keys = 5u64 }
+    else if msg == "Discovery directory page performance" { expected_keys = 10u64 }
+    else if msg == "Discovery directory card facts performance" { expected_keys = 3u64 }
+    else if msg == "Discovery cache outcome" { expected_keys = 1u64 }
+    else if msg == "Discovery directory candidate performance" { expected_keys = 8u64 }
+    else if msg == "Discovery parent selection performance" { expected_keys = 6u64 }
+    else if msg == "Discovery parent hydration performance" { expected_keys = 4u64 }
+    else { return .None }
+
+    while true {
+        let f_res = try { ctx.next_field()? } catch { _ => return .None }
+        let .Some(field) = f_res else { break }
+        let k = field_key(field)
+        if !seen.insert(k.clone()) { return .None }
+        let v = field.value
+        let ok = false
+        if msg == "Discovery schedule performance" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && s == "majlis" { scope = s; ok = true }
+            } else if k == "engine" {
+                if cursor_strict_str(v) is .Some(s) && s == "postgresql" { ok = true }
+            } else if k == "selection_ms" || k == "hydration_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "selected_count" || k == "hydrated_count" {
+                ok = cursor_strict_u64(v).is_some()
+            } else if k == "zero_results" {
+                ok = cursor_strict_bool(v).is_some()
+            }
+        } else if msg == "Discovery directory result" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && is_directory_surface(s) { scope = s; ok = true }
+            } else if k == "result_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "total" {
+                total_val = cursor_strict_u64(v); ok = total_val.is_some()
+            } else if k == "card_count" {
+                ok = cursor_strict_u64(v).is_some()
+            } else if k == "zero_results" {
+                zero_results_val = cursor_strict_bool(v); ok = zero_results_val.is_some()
+            }
+        } else if msg == "Discovery directory page performance" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && is_directory_surface(s) { scope = s; ok = true }
+            } else if k == "engine" {
+                if cursor_strict_str(v) is .Some(s) && s == "postgresql" { ok = true }
+            } else if k == "page_query_ms" || k == "count_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "selection_with_root_hydration_ms" || k == "eager_hydration_ms" {
+                ok = cursor_is_null(v) || cursor_strict_number(v).is_some()
+            } else if k == "hydrated_count" {
+                ok = cursor_strict_u64(v).is_some()
+            } else if k == "total" {
+                total_val = cursor_strict_u64(v); ok = total_val.is_some()
+            } else if k == "count_executed" {
+                ok = cursor_strict_bool(v).is_some()
+            } else if k == "zero_results" {
+                zero_results_val = cursor_strict_bool(v); ok = zero_results_val.is_some()
+            }
+        } else if msg == "Discovery directory card facts performance" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && is_directory_surface(s) { scope = s; ok = true }
+            } else if k == "card_facts_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "card_count" {
+                ok = cursor_strict_u64(v).is_some()
+            }
+        } else if msg == "Discovery cache outcome" {
+            if k == "outcome" {
+                if cursor_strict_str(v) is .Some(s) && is_cache_outcome(s) { scope = s; ok = true }
+            }
+        } else if msg == "Discovery directory candidate performance" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && is_candidate_surface(s) { scope = s; ok = true }
+            } else if k == "mode" {
+                if cursor_strict_str(v) is .Some(s) && (s == "direct" || s == "fuzzy") { ok = true }
+            } else if k == "engine" {
+                if cursor_strict_str(v) is .Some(s) && (s == "postgresql" || s == "typesense" || s == "other_scout") { ok = true }
+            } else if k == "routing_reason" {
+                if cursor_strict_str(v) is .Some(s) && (s == "local_selected" || s == "remote_selected" || s == "remote_error" || s == "remote_empty") { ok = true }
+            } else if k == "candidate_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "candidate_count" {
+                candidate_count_val = cursor_strict_u64(v); ok = candidate_count_val.is_some()
+            } else if k == "fallback" {
+                ok = cursor_strict_bool(v).is_some()
+            } else if k == "zero_candidates" {
+                zero_candidates_val = cursor_strict_bool(v); ok = zero_candidates_val.is_some()
+            }
+        } else if msg == "Discovery parent selection performance" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && s == "event_parent" { scope = s; ok = true }
+            } else if k == "engine" {
+                if cursor_strict_str(v) is .Some(s) && (s == "postgresql" || s == "typesense") { ok = true }
+            } else if k == "routing_reason" {
+                if cursor_strict_str(v) is .Some(s) && (s == "structured_or_owner" || s == "database_configured" || s == "remote_unavailable" || s == "remote_error" || s == "remote_selected") { ok = true }
+            } else if k == "selection_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "fallback" || k == "zero_results" {
+                ok = cursor_strict_bool(v).is_some()
+            }
+        } else if msg == "Discovery parent hydration performance" {
+            if k == "surface" {
+                if cursor_strict_str(v) is .Some(s) && s == "event_parent" { scope = s; ok = true }
+            } else if k == "hydration_ms" {
+                ok = cursor_strict_number(v).is_some()
+            } else if k == "selected_count" || k == "hydrated_count" {
+                ok = cursor_strict_u64(v).is_some()
+            }
+        }
+        if !ok { return .None }
+    }
+
+    if seen.len() != expected_keys { return .None }
+    if total_val is .Some(t) {
+        let .Some(zr) = zero_results_val else { return .None }
+        if zr != (t == 0u64) { return .None }
+    }
+    if candidate_count_val is .Some(cc) {
+        let .Some(zc) = zero_candidates_val else { return .None }
+        if zc != (cc == 0u64) { return .None }
+    }
+    .Some(scope)
+}
+
+pub struct TelemetryObs {
+    pub event: str,
+    pub scope: str,
+    pub count: u64,
+}
+
+pub struct TelemetryReport {
+    pub accepted: bool,
+    pub invalid_counts: Vec<(str, u64)>,
+    pub missing_required: Vec<(str, str)>,
+    pub cache_observed: bool,
+    pub observations: Vec<TelemetryObs>,
+}
+
+/// Exact parity with `verify-discovery-telemetry.py`.
+pub fn verify_telemetry_log(text: str) -> TelemetryReport {
+    let counts: Map<str, u64> = Map.new<str, u64>()
+    let err_counts: Map<str, u64> = Map.new<str, u64>()
+    let cache_observed = false
+    let lines = text.lines()
+
+    for i in 0..lines.len() {
+        let lb: [u8] = lines[i]
+        let row = std.json.Cursor.new(lb)
+        if !cursor_is_object(row) { continue }
+        let msg_opt = try { row.get_field("message")? } catch { _ => .None }
+        let .Some(msg_cur) = msg_opt else { continue }
+        let .Some(msg) = cursor_strict_str(msg_cur) else { continue }
+        if !is_telemetry_message(msg) { continue }
+        let ctx_opt = try { row.get_field("context")? } catch { _ => .None }
+        let .Some(ctx_cur) = ctx_opt else {
+            let prev = err_counts.get(msg) ?? 0u64
+            err_counts.insert(msg.clone(), prev + 1u64)
+            continue
+        }
+        match check_telemetry_context(msg, mut ctx_cur) {
+            .Some(scope) => {
+                if msg == "Discovery cache outcome" { cache_observed = true }
+                let key = "${msg}\t${scope}"
+                let prev = counts.get(key) ?? 0u64
+                counts.insert(move key, prev + 1u64)
+            }
+            .None => {
+                let prev = err_counts.get(msg) ?? 0u64
+                err_counts.insert(msg.clone(), prev + 1u64)
+            }
+        }
+    }
+
+    let missing: Vec<(str, str)> = []
+    let required = [
+        ("Discovery schedule performance", "majlis"),
+        ("Discovery directory result", "institusi"),
+        ("Discovery directory result", "penceramah"),
+        ("Discovery directory result", "rujukan"),
+        ("Discovery directory result", "tempat"),
+    ]
+    for ri in 0..required.len() {
+        let (ev, sc) = required[ri]
+        let key = "${ev}\t${sc}"
+        if !counts.contains(key) {
+            missing.push((ev.clone(), sc.clone()))
+        }
+    }
+
+    let obs_keys_raw = counts.keys_view()
+    let obs_keys: Vec<str> = Vec.with_capacity<str>(obs_keys_raw.len())
+    for ki in 0..obs_keys_raw.len() { obs_keys.push(obs_keys_raw[ki].clone()) }
+    obs_keys.sort()
+    let observations: Vec<TelemetryObs> = []
+    for ki in 0..obs_keys.len() {
+        let k = obs_keys[ki]
+        let tab = try { k.find("\t")? } catch { _ => 0u64 }
+        let ev = k[0..tab].clone()
+        let sc = k[(tab + 1u64)..k.len()].clone()
+        observations.push(TelemetryObs { event: ev, scope: sc, count: counts.get(k) ?? 0u64 })
+    }
+
+    let err_keys_raw = err_counts.keys_view()
+    let err_keys: Vec<str> = Vec.with_capacity<str>(err_keys_raw.len())
+    for ki in 0..err_keys_raw.len() { err_keys.push(err_keys_raw[ki].clone()) }
+    err_keys.sort()
+    let invalid_counts: Vec<(str, u64)> = []
+    for ki in 0..err_keys.len() {
+        let k = err_keys[ki]
+        invalid_counts.push((k.clone(), err_counts.get(k) ?? 0u64))
+    }
+
+    let accepted = invalid_counts.len() == 0u64 && missing.len() == 0u64 && cache_observed
+    TelemetryReport { accepted, invalid_counts, missing_required: missing, cache_observed, observations }
+}
+
+pub fn format_telemetry_report_json(r: TelemetryReport) -> str {
+    let out = std.bytes.Bytes.with_capacity(1024u64)
+    out.push_str("{\n  \"accepted\": ")
+    json_push_bool(mut out, r.accepted)
+    out.push_str(",\n  \"invalid_payload_counts\": {")
+    for i in 0..r.invalid_counts.len() {
+        if i > 0u64 { out.push_str(", ") }
+        let (k, v) = r.invalid_counts[i]
+        json_push_str(mut out, k)
+        out.push_str(": ")
+        out.push_u64(v)
+    }
+    out.push_str("},\n  \"missing_required_events\": [")
+    for i in 0..r.missing_required.len() {
+        if i > 0u64 { out.push_str(", ") }
+        let (ev, sc) = r.missing_required[i]
+        out.push_byte(91u8)
+        json_push_str(mut out, ev)
+        out.push_str(", ")
+        json_push_str(mut out, sc)
+        out.push_byte(93u8)
+    }
+    out.push_str("],\n  \"cache_observed\": ")
+    json_push_bool(mut out, r.cache_observed)
+    out.push_str(",\n  \"observations\": [")
+    for i in 0..r.observations.len() {
+        if i > 0u64 { out.push_str(",") }
+        out.push_str("\n    {\"event\": ")
+        json_push_str(mut out, r.observations[i].event)
+        out.push_str(", \"scope\": ")
+        json_push_str(mut out, r.observations[i].scope)
+        out.push_str(", \"count\": ")
+        out.push_u64(r.observations[i].count)
+        out.push_byte(125u8)
+    }
+    if r.observations.len() > 0u64 { out.push_str("\n  ") }
+    out.push_str("],\n  \"limitations\": [\n")
+    out.push_str("    \"Foundational-data persistent-worker browse diagnostic; not a four-tier workload or complete routing/fallback proof.\",\n")
+    out.push_str("    \"Only exact recognized event contexts are checked; unrelated logs are not exported by this report.\"\n")
+    out.push_str("  ]\n}\n")
+    out.to_str() ?? ""
+}

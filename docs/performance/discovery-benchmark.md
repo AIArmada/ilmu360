@@ -145,3 +145,23 @@ regressions. `controlled_certification.status` is `certified` only when all of
 these conditions hold; otherwise it is `unverified` (not performed, incomplete
 attestation or hosted runner) or `failed` (controlled run did not meet strict
 evidence requirements). It never changes the policy targets.
+
+## Companion Blood CLI (`tools/ilmu-bench`)
+
+An official native Blood companion CLI lives in `tools/ilmu-bench/` (launcher at
+`bin/ilmu-bench`, Composer scripts `composer ilmu-bench:build` and
+`composer ilmu-bench:test`). It tracks source, lockfile, docs, and tests in Git
+while keeping the compiled platform-specific binary and build artifacts ignored
+(same convention as `/frankenphp`).
+
+It implements the `discovery-v11` policy, canonical scenario list, streaming-TTFB
+concurrent HTTP runner (with Prometheus `0.0.4` export), rendered-HTML and
+telemetry verifiers, trial comparator, and deterministic `.tar.zst`/`.tar.gz`
+evidence bundler. See `tools/ilmu-bench/README.md` for subcommands and usage.
+
+Blood TLS 1.3 is pre-alpha/unaudited; run `ilmu-bench run` against loopback HTTP
+(or behind Caddy/nginx TLS termination) in disposable test environments only.
+The pinned comparator's forensic server/PostgreSQL timeout log classifier and
+controlled-hardware replay attestation remain in Python
+(`scripts/verify-discovery-benchmark.py` and
+`scripts/summarize-discovery-benchmark.py`).

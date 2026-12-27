@@ -1,0 +1,562 @@
+namespace ilmu_bench
+
+pub struct MetricDelta {
+    pub baseline: Option<f64>,
+    pub candidate: Option<f64>,
+    pub delta_ms: Option<f64>,
+    pub comparable: bool,
+    pub reason: Option<str>,
+}
+
+pub struct ScenarioComparison {
+    pub scenario: str,
+    pub p95: MetricDelta,
+    pub ttfb_p95: MetricDelta,
+    pub faster: Option<bool>,
+}
+
+pub struct ParsedCaseRow {
+    pub case_id: str,
+    pub requests: Option<u64>,
+    pub errors: Option<u64>,
+    pub status_200_only: bool,
+    pub p95_ms: Option<f64>,
+    pub ttfb_p95_ms: Option<f64>,
+    pub wire_body_bytes_min: Option<u64>,
+}
+
+pub struct ParsedTrialReport {
+    pub valid_json: bool,
+    pub revision: Option<str>,
+    pub tier: Option<str>,
+    pub complete: Option<bool>,
+    pub workers: Option<u64>,
+    pub requests_per_case: Option<u64>,
+    pub duration_limit_seconds: Option<f64>,
+    pub request_timeout_seconds: Option<f64>,
+    pub client_platform: Option<str>,
+    pub fixture_raw: Option<str>,
+    pub expected_concurrent_requests: Option<u64>,
+    pub completed_concurrent_requests: Option<u64>,
+    pub missing_concurrent_requests: Option<u64>,
+    pub has_failure: bool,
+    pub write_batches_ok: bool,
+    pub first_pass_rows: Map<str, ParsedCaseRow>,
+    pub concurrent_rows: Map<str, ParsedCaseRow>,
+}
+
+pub struct ComparisonResult {
+    pub policy_version: str,
+    pub tier: Option<str>,
+    pub release_tier: bool,
+    pub baseline_revision: Option<str>,
+    pub candidate_revision: Option<str>,
+    pub valid_for_gate: bool,
+    pub comparison_scope: str,
+    pub objectives_status: str,
+    pub objective_misses: Vec<str>,
+    pub material_regressions: Vec<str>,
+    pub scenarios: Vec<ScenarioComparison>,
+    pub errors: Vec<str>,
+}
+
+priv fn parse_case_map(mut cur: std.json.Cursor) -> Map<str, ParsedCaseRow> {
+    let map: Map<str, ParsedCaseRow> = Map.new<str, ParsedCaseRow>()
+    if !cursor_is_object(cur) { return map }
+    while true {
+        let f_res = try { cur.next_field()? } catch { _ => break }
+        let .Some(field) = f_res else { break }
+        if !cursor_is_object(field.value) { continue }
+        let req: Option<u64> = .None
+        let errs: Option<u64> = .None
+        let p95: Option<f64> = .None
+        let ttfb: Option<f64> = .None
+        let min_b: Option<u64> = .None
+        let status_keys: u64 = 0u64
+        let status_200_count: Option<u64> = .None
+        while true {
+            let rf_res = try { field.value.next_field()? } catch { _ => break }
+            let .Some(rf) = rf_res else { break }
+            let rkey = field_key(rf)
+            if rkey == "requests" { req = cursor_strict_u64(rf.value) }
+            else if rkey == "errors" { errs = cursor_strict_u64(rf.value) }
+            else if rkey == "p95_ms" { p95 = cursor_strict_number(rf.value) }
+            else if rkey == "ttfb_p95_ms" { ttfb = cursor_strict_number(rf.value) }
+            else if rkey == "wire_body_bytes_min" { min_b = cursor_strict_u64(rf.value) }
+            else if rkey == "status_counts" {
+                if cursor_is_object(rf.value) {
+                    while true {
+                        let sf_res = try { rf.value.next_field()? } catch { _ => break }
+                        let .Some(sf) = sf_res else { break }
+                        status_keys += 1u64
+                        if field_key(sf) == "200" {
+                            status_200_count = cursor_strict_u64(sf.value)
+                        }
+                    }
+                }
+            }
+        }
+        let s200_only = match (req, status_200_count) {
+            (.Some(r), .Some(c)) => status_keys == 1u64 && c == r,
+            _ => false,
+        }
+        let cid = field_key(field)
+        map.insert(cid.clone(), ParsedCaseRow {
+            case_id: cid,
+            requests: req,
+            errors: errs,
+            status_200_only: s200_only,
+            p95_ms: p95,
+            ttfb_p95_ms: ttfb,
+            wire_body_bytes_min: min_b,
+        })
+    }
+    map
+}
+
+priv fn validate_write_workload(mut cur: std.json.Cursor, expected_batches: u64) -> bool {
+    if !cursor_is_object(cur) || expected_batches == 0u64 { return false }
+    let exp: Option<u64> = .None
+    let comp: Option<u64> = .None
+    let succ: Option<u64> = .None
+    let committed: Option<u64> = .None
+    let batches_ok = false
+    let batch_count: u64 = 0u64
+    while true {
+        let f_res = try { cur.next_field()? } catch { _ => return false }
+        let .Some(f) = f_res else { break }
+        let fkey = field_key(f)
+        if fkey == "expected_write_batches" { exp = cursor_strict_u64(f.value) }
+        else if fkey == "completed_write_batches" { comp = cursor_strict_u64(f.value) }
+        else if fkey == "successful_write_batches" { succ = cursor_strict_u64(f.value) }
+        else if fkey == "committed_writes_in_successful_batches" { committed = cursor_strict_u64(f.value) }
+        else if fkey == "batches" {
+            let k = f.value.kind() ?? return false
+            if k == .Array {
+                let all_ok = true
+                while true {
+                    let e_res = try { f.value.next_elem()? } catch { _ => { all_ok = false; break } }
+                    let .Some(elem) = e_res else { break }
+                    batch_count += 1u64
+                    if !cursor_is_object(elem) { all_ok = false; continue }
+                    let bs = false
+                    let cw: Option<u64> = .None
+                    while true {
+                        let bf_res = try { elem.next_field()? } catch { _ => { all_ok = false; break } }
+                        let .Some(bf) = bf_res else { break }
+                        let bkey = field_key(bf)
+                        if bkey == "success" { bs = cursor_strict_bool(bf.value) ?? false }
+                        else if bkey == "committed_writes" { cw = cursor_strict_u64(bf.value) }
+                    }
+                    if !bs || (cw ?? 0u64) != 2u64 { all_ok = false }
+                }
+                batches_ok = all_ok
+            }
+        }
+    }
+    (exp ?? 0u64) == expected_batches
+        && (comp ?? 0u64) == expected_batches
+        && (succ ?? 0u64) == expected_batches
+        && (committed ?? 0u64) == expected_batches * 2u64
+        && batches_ok
+        && batch_count == expected_batches
+}
+
+pub fn parse_trial_report(text: str) -> ParsedTrialReport {
+    let empty_first: Map<str, ParsedCaseRow> = Map.new<str, ParsedCaseRow>()
+    let empty_conc: Map<str, ParsedCaseRow> = Map.new<str, ParsedCaseRow>()
+    let tb: [u8] = text
+    let root = std.json.Cursor.new(tb)
+    if !cursor_is_object(root) {
+        return ParsedTrialReport {
+            valid_json: false, revision: .None, tier: .None, complete: .None,
+            workers: .None, requests_per_case: .None, duration_limit_seconds: .None,
+            request_timeout_seconds: .None, client_platform: .None, fixture_raw: .None,
+            expected_concurrent_requests: .None, completed_concurrent_requests: .None,
+            missing_concurrent_requests: .None, has_failure: false, write_batches_ok: false,
+            first_pass_rows: empty_first, concurrent_rows: empty_conc,
+        }
+    }
+    let revision: Option<str> = .None
+    let tier: Option<str> = .None
+    let complete: Option<bool> = .None
+    let workers: Option<u64> = .None
+    let rpc: Option<u64> = .None
+    let dur: Option<f64> = .None
+    let timeout: Option<f64> = .None
+    let client_platform: Option<str> = .None
+    let fixture_raw: Option<str> = .None
+    let exp_req: Option<u64> = .None
+    let comp_req: Option<u64> = .None
+    let miss_req: Option<u64> = .None
+    let has_failure = false
+    let mw_cur: Option<std.json.Cursor> = .None
+    let first_pass_rows: Map<str, ParsedCaseRow> = Map.new<str, ParsedCaseRow>()
+    let concurrent_rows: Map<str, ParsedCaseRow> = Map.new<str, ParsedCaseRow>()
+
+    while true {
+        let f_res = try { root.next_field()? } catch { _ => break }
+        let .Some(f) = f_res else { break }
+        let fkey = field_key(f)
+        if fkey == "revision" { revision = cursor_strict_str(f.value) }
+        else if fkey == "tier" { tier = cursor_strict_str(f.value) }
+        else if fkey == "complete" { complete = cursor_strict_bool(f.value) }
+        else if fkey == "workers" { workers = cursor_strict_u64(f.value) }
+        else if fkey == "requests_per_case" { rpc = cursor_strict_u64(f.value) }
+        else if fkey == "duration_limit_seconds" { dur = cursor_strict_number(f.value) }
+        else if fkey == "request_timeout_seconds" { timeout = cursor_strict_number(f.value) }
+        else if fkey == "client_platform" { client_platform = cursor_strict_str(f.value) }
+        else if fkey == "fixture_report" {
+            if (try f.value.raw()) is .Ok(raw) {
+                fixture_raw = .Some(bytes_slice_to_str(raw))
+            }
+        }
+        else if fkey == "expected_concurrent_requests" { exp_req = cursor_strict_u64(f.value) }
+        else if fkey == "completed_concurrent_requests" { comp_req = cursor_strict_u64(f.value) }
+        else if fkey == "missing_concurrent_requests" { miss_req = cursor_strict_u64(f.value) }
+        else if fkey == "failure" {
+            if !cursor_is_null(f.value) { has_failure = true }
+        } else if fkey == "first_pass_failures" || fkey == "comparator_timeouts" || fkey == "comparator_concurrent_timeouts" {
+            if (try f.value.raw()) is .Ok(raw) {
+                if !bytes_eq_str(raw, "[]") { has_failure = true }
+            } else { has_failure = true }
+        } else if fkey == "mixed_workload" {
+            mw_cur = .Some(f.value)
+        } else if fkey == "first_pass" {
+            first_pass_rows = parse_case_map(mut f.value)
+        } else if fkey == "concurrent" {
+            concurrent_rows = parse_case_map(mut f.value)
+        }
+    }
+
+    let write_ok = match (rpc, mw_cur) {
+        (.Some(r), .Some(mc)) => {
+            let cur_copy = mc
+            validate_write_workload(mut cur_copy, r / 3u64)
+        }
+        _ => false,
+    }
+
+    ParsedTrialReport {
+        valid_json: true, revision, tier, complete, workers, requests_per_case: rpc,
+        duration_limit_seconds: dur, request_timeout_seconds: timeout, client_platform,
+        fixture_raw, expected_concurrent_requests: exp_req, completed_concurrent_requests: comp_req,
+        missing_concurrent_requests: miss_req, has_failure, write_batches_ok: write_ok,
+        first_pass_rows, concurrent_rows,
+    }
+}
+
+priv fn validate_trial_report(r: ParsedTrialReport, label: str, require_writes: bool, mut errors: Vec<str>) {
+    if !r.valid_json {
+        errors.push("${label}: missing or malformed HTTP workload report")
+        return
+    }
+    let tier = r.tier ?? ""
+    if tier_counts(tier).is_none() {
+        errors.push("${label}: invalid tier [${tier}]")
+    }
+    if (r.revision ?? "") == "" {
+        errors.push("${label}: missing revision")
+    }
+    if (r.client_platform ?? "") == "" {
+        errors.push("${label}: missing client_platform")
+    }
+    let workers = r.workers ?? 0u64
+    if workers < 1u64 || workers > 64u64 {
+        errors.push("${label}: invalid worker count")
+    }
+    let rpc = r.requests_per_case ?? 0u64
+    if rpc < 1u64 {
+        errors.push("${label}: invalid requests_per_case")
+    }
+    let timeout = r.request_timeout_seconds ?? 0.0
+    if !is_finite_positive(timeout) || timeout > 120.0 {
+        errors.push("${label}: invalid request_timeout_seconds")
+    }
+    let dur = r.duration_limit_seconds ?? 0.0
+    if !is_finite_positive(dur) || dur > 86400.0 {
+        errors.push("${label}: invalid duration_limit_seconds")
+    }
+    if is_release_tier(tier) {
+        if rpc != RELEASE_REQUESTS_PER_CASE {
+            errors.push("${label}: release trial requires 100 requests per case")
+        }
+        if workers < RELEASE_WORKERS {
+            errors.push("${label}: release trial requires at least 4 workers")
+        }
+        if timeout < RELEASE_REQUEST_TIMEOUT_SECONDS {
+            errors.push("${label}: release request timeout was reduced below 30s")
+        }
+        if dur < RELEASE_DURATION_LIMIT_SECONDS {
+            errors.push("${label}: release duration limit was reduced below 1500s")
+        }
+    }
+    if !(r.complete ?? false) {
+        errors.push("${label}: incomplete trial")
+    }
+    if r.has_failure {
+        errors.push("${label}: trial contains failure or comparator timeout evidence")
+    }
+    let expected_total = rpc * TOTAL_SCENARIO_COUNT
+    if (r.expected_concurrent_requests ?? 0u64) != expected_total
+        || (r.completed_concurrent_requests ?? 0u64) != expected_total
+        || (r.missing_concurrent_requests ?? 1u64) != 0u64 {
+        errors.push("${label}: incorrect total concurrent request count")
+    }
+    if require_writes && !r.write_batches_ok {
+        errors.push("${label}: incomplete or failed mixed write workload")
+    }
+    let cases = discovery_cases()
+    for i in 0..cases.len() {
+        let name = cases[i].id
+        match r.first_pass_rows.get_view(name) {
+            .None => errors.push("${label}: first_pass/${name} missing"),
+            .Some(row) => {
+                if (row.requests ?? 0u64) != 1u64 || (row.errors ?? 1u64) != 0u64 || !row.status_200_only || (row.wire_body_bytes_min ?? 0u64) == 0u64 {
+                    errors.push("${label}: first_pass/${name} invalid HTTP evidence")
+                }
+            }
+        }
+        match r.concurrent_rows.get_view(name) {
+            .None => errors.push("${label}: concurrent/${name} missing"),
+            .Some(row) => {
+                if (row.requests ?? 0u64) != rpc || (row.errors ?? 1u64) != 0u64 || !row.status_200_only || (row.wire_body_bytes_min ?? 0u64) == 0u64 {
+                    errors.push("${label}: concurrent/${name} invalid HTTP evidence")
+                }
+                if row.p95_ms.is_none() || row.ttfb_p95_ms.is_none() {
+                    errors.push("${label}: concurrent/${name} invalid latency metric")
+                }
+            }
+        }
+    }
+    if r.first_pass_rows.len() != TOTAL_SCENARIO_COUNT {
+        errors.push("${label}: first_pass scenario count mismatch")
+    }
+    if r.concurrent_rows.len() != TOTAL_SCENARIO_COUNT {
+        errors.push("${label}: concurrent scenario count mismatch")
+    }
+}
+
+pub fn compare_trial_reports(base_text: str, cand_text: str, require_writes: bool) -> ComparisonResult {
+    let base = parse_trial_report(base_text)
+    let cand = parse_trial_report(cand_text)
+    let errors: Vec<str> = []
+
+    validate_trial_report(base, "baseline", require_writes, mut errors)
+    validate_trial_report(cand, "candidate", require_writes, mut errors)
+
+    if base.valid_json && cand.valid_json {
+        if base.tier != cand.tier { errors.push("Unmatched tier") }
+        if base.workers != cand.workers { errors.push("Unmatched workers") }
+        if base.requests_per_case != cand.requests_per_case { errors.push("Unmatched requests_per_case") }
+        if base.duration_limit_seconds != cand.duration_limit_seconds { errors.push("Unmatched duration_limit_seconds") }
+        if base.request_timeout_seconds != cand.request_timeout_seconds { errors.push("Unmatched request_timeout_seconds") }
+        if base.client_platform != cand.client_platform { errors.push("Unmatched client_platform") }
+        if base.fixture_raw != cand.fixture_raw { errors.push("Unmatched fixture_report") }
+    }
+
+    let cases = discovery_cases()
+    let sorted_ids: Vec<str> = Vec.with_capacity<str>(cases.len())
+    for i in 0..cases.len() { sorted_ids.push(cases[i].id.clone()) }
+    sorted_ids.sort()
+
+    let rows: Vec<ScenarioComparison> = Vec.with_capacity<ScenarioComparison>(sorted_ids.len())
+    let material_regressions: Vec<str> = []
+    let objective_misses: Vec<str> = []
+    let comparable_count: u64 = 0u64
+
+    for i in 0..sorted_ids.len() {
+        let name = sorted_ids[i].clone()
+        let base_row = base.concurrent_rows.get_view(name)
+        let cand_row = cand.concurrent_rows.get_view(name)
+
+        let bp95: Option<f64> = match base_row { .Some(r) => r.p95_ms, .None => .None }
+        let cp95: Option<f64> = match cand_row { .Some(r) => r.p95_ms, .None => .None }
+        let bttfb: Option<f64> = match base_row { .Some(r) => r.ttfb_p95_ms, .None => .None }
+        let cttfb: Option<f64> = match cand_row { .Some(r) => r.ttfb_p95_ms, .None => .None }
+
+        let p95_delta = match (bp95, cp95) {
+            (.Some(b), .Some(c)) => {
+                comparable_count += 1u64
+                if materially_regressed(b, c) { material_regressions.push("${name}/p95_ms") }
+                MetricDelta { baseline: .Some(b), candidate: .Some(c), delta_ms: .Some(round_3(c - b)), comparable: true, reason: .None }
+            }
+            _ => MetricDelta { baseline: .None, candidate: cp95, delta_ms: .None, comparable: false, reason: .Some("not_comparable") },
+        }
+        let ttfb_delta = match (bttfb, cttfb) {
+            (.Some(b), .Some(c)) => {
+                comparable_count += 1u64
+                if materially_regressed(b, c) { material_regressions.push("${name}/ttfb_p95_ms") }
+                MetricDelta { baseline: .Some(b), candidate: .Some(c), delta_ms: .Some(round_3(c - b)), comparable: true, reason: .None }
+            }
+            _ => MetricDelta { baseline: .None, candidate: cttfb, delta_ms: .None, comparable: false, reason: .Some("not_comparable") },
+        }
+
+        if cp95 is .Some(c) && c > MIXED_HTTP_LIMIT_MS {
+            objective_misses.push("${name}/p95_ms")
+        }
+        if cttfb is .Some(c) && c > MIXED_TTFB_LIMIT_MS {
+            objective_misses.push("${name}/ttfb_p95_ms")
+        }
+
+        let faster: Option<bool> = match (bp95, cp95) {
+            (.Some(b), .Some(c)) => if bttfb.is_some() && cttfb.is_some() { .Some(c < b) } else { .None },
+            _ => .None,
+        }
+        rows.push(ScenarioComparison { scenario: name, p95: p95_delta, ttfb_p95: ttfb_delta, faster })
+    }
+
+    let tier = cand.tier.clone()
+    let release = is_release_tier(tier ?? "")
+    let scope = if errors.len() > 0u64 { "invalid" } else if comparable_count == TOTAL_SCENARIO_COUNT * 2u64 { "complete" } else { "not_comparable" }
+    let obj_status = if !cand.valid_json { "invalid_candidate" } else if objective_misses.len() > 0u64 { "missed" } else { "within_target" }
+    if release && material_regressions.len() > 0u64 {
+        errors.push("Material performance regression detected")
+    }
+    let valid_for_gate = errors.len() == 0u64 && scope == "complete"
+
+    ComparisonResult {
+        policy_version: POLICY_VERSION,
+        tier,
+        release_tier: release,
+        baseline_revision: base.revision,
+        candidate_revision: cand.revision,
+        valid_for_gate,
+        comparison_scope: scope,
+        objectives_status: obj_status,
+        objective_misses,
+        material_regressions,
+        scenarios: rows,
+        errors,
+    }
+}
+
+priv fn push_metric_delta_json(mut out: std.bytes.Bytes, m: MetricDelta) {
+    out.push_str("{")
+    if m.comparable {
+        out.push_str("\"baseline\": ")
+        json_push_opt_f64_3(mut out, m.baseline)
+        out.push_str(", \"candidate\": ")
+        json_push_opt_f64_3(mut out, m.candidate)
+        out.push_str(", \"delta_ms\": ")
+        json_push_opt_f64_3(mut out, m.delta_ms)
+        out.push_str(", \"comparable\": true")
+    } else {
+        out.push_str("\"candidate\": ")
+        json_push_opt_f64_3(mut out, m.candidate)
+        out.push_str(", \"comparable\": false, \"reason\": ")
+        json_push_opt_str(mut out, m.reason)
+    }
+    out.push_byte(125u8)
+}
+
+pub fn format_comparison_json(r: ComparisonResult) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096u64)
+    out.push_str("{\n  \"policy_version\": ")
+    json_push_str(mut out, r.policy_version)
+    out.push_str(",\n  \"tier\": ")
+    json_push_opt_str(mut out, r.tier)
+    out.push_str(",\n  \"release_tier\": ")
+    json_push_bool(mut out, r.release_tier)
+    out.push_str(",\n  \"baseline_revision\": ")
+    json_push_opt_str(mut out, r.baseline_revision)
+    out.push_str(",\n  \"candidate_revision\": ")
+    json_push_opt_str(mut out, r.candidate_revision)
+    out.push_str(",\n  \"valid_for_gate\": ")
+    json_push_bool(mut out, r.valid_for_gate)
+    out.push_str(",\n  \"comparison_scope\": ")
+    json_push_str(mut out, r.comparison_scope)
+    out.push_str(",\n  \"objectives_status\": ")
+    json_push_str(mut out, r.objectives_status)
+    out.push_str(",\n  \"objective_misses\": ")
+    push_str_vec_json(mut out, r.objective_misses.view_of())
+    out.push_str(",\n  \"material_regressions\": ")
+    push_str_vec_json(mut out, r.material_regressions.view_of())
+    out.push_str(",\n  \"mixed_budgets_ms\": {\"p95_ms\": 1000, \"ttfb_p95_ms\": 600},\n")
+    out.push_str("  \"scenarios\": {\n")
+    for i in 0..r.scenarios.len() {
+        let s = r.scenarios[i]
+        out.push_str("    ")
+        json_push_str(mut out, s.scenario)
+        out.push_str(": {\n      \"p95_ms\": ")
+        push_metric_delta_json(mut out, s.p95)
+        out.push_str(",\n      \"ttfb_p95_ms\": ")
+        push_metric_delta_json(mut out, s.ttfb_p95)
+        if s.faster is .Some(f) {
+            out.push_str(",\n      \"faster\": ")
+            json_push_bool(mut out, f)
+        }
+        out.push_str("\n    }")
+        if i + 1u64 < r.scenarios.len() { out.push_byte(44u8) }
+        out.push_byte(10u8)
+    }
+    out.push_str("  },\n  \"errors\": ")
+    push_str_vec_json(mut out, r.errors.view_of())
+    out.push_str("\n}\n")
+    out.to_str() ?? ""
+}
+
+pub fn format_comparison_table(r: ComparisonResult) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+    out.push_str("ilmu-bench compare (")
+    out.push_str(r.policy_version)
+    out.push_str(") tier=")
+    out.push_str(r.tier ?? "unknown")
+    out.push_str(" scope=")
+    out.push_str(r.comparison_scope)
+    out.push_str(" objectives=")
+    out.push_str(r.objectives_status)
+    out.push_str(" valid=")
+    json_push_bool(mut out, r.valid_for_gate)
+    out.push_byte(10u8)
+    push_padded_right(mut out, "SCENARIO", 22u64)
+    push_padded_left(mut out, "BASE_P95", 10u64)
+    push_padded_left(mut out, "CAND_P95", 10u64)
+    push_padded_left(mut out, "DELTA", 10u64)
+    push_padded_left(mut out, "TTFB_P95", 10u64)
+    out.push_str("  STATUS\n")
+    for i in 0..r.scenarios.len() {
+        let s = r.scenarios[i]
+        push_padded_right(mut out, s.scenario, 22u64)
+        let bp = match s.p95.baseline { .Some(v) => f64_to_fixed_str(v), .None => "-" }
+        let cp = match s.p95.candidate { .Some(v) => f64_to_fixed_str(v), .None => "-" }
+        let dl = match s.p95.delta_ms { .Some(v) => f64_to_fixed_str(v), .None => "-" }
+        let tf = match s.ttfb_p95.candidate { .Some(v) => f64_to_fixed_str(v), .None => "-" }
+        push_padded_left(mut out, bp, 10u64)
+        push_padded_left(mut out, cp, 10u64)
+        push_padded_left(mut out, dl, 10u64)
+        push_padded_left(mut out, tf, 10u64)
+        let reg = match (s.p95.baseline, s.p95.candidate) {
+            (.Some(b), .Some(c)) => materially_regressed(b, c),
+            _ => false,
+        }
+        let treg = match (s.ttfb_p95.baseline, s.ttfb_p95.candidate) {
+            (.Some(b), .Some(c)) => materially_regressed(b, c),
+            _ => false,
+        }
+        let miss = (match s.p95.candidate { .Some(c) => c > MIXED_HTTP_LIMIT_MS, .None => false })
+            || (match s.ttfb_p95.candidate { .Some(c) => c > MIXED_TTFB_LIMIT_MS, .None => false })
+        out.push_str("  ")
+        if reg || treg {
+            out.push_str("REGRESSED")
+        } else if miss {
+            out.push_str("OBJECTIVE_MISS")
+        } else if s.faster is .Some(true) {
+            out.push_str("FASTER")
+        } else if s.p95.comparable {
+            out.push_str("OK")
+        } else {
+            out.push_str("N/A")
+        }
+        out.push_byte(10u8)
+    }
+    if r.errors.len() > 0u64 {
+        out.push_str("Errors:\n")
+        for i in 0..r.errors.len() {
+            out.push_str("  - ")
+            out.push_str(r.errors[i])
+            out.push_byte(10u8)
+        }
+    }
+    out.to_str() ?? ""
+}

@@ -1,0 +1,17 @@
+namespace ilmu_bench
+
+pub fn main() -> u8 {
+    let reactor_cfg = http.ClientReactorConfig {
+        allow_http: true,
+        allow_private_ips: true,
+    }
+    provide {
+        std.sys.Host,
+        std.tasks.PoolTasks,
+        http.DnsLookup,
+        http.Client.Reactor(reactor_cfg),
+    } {
+        let args = std.os.args()
+        dispatch(args.view_of())
+    }
+}

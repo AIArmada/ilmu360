@@ -1,0 +1,289 @@
+namespace ilmu_bench
+
+pub fn help_text() -> str {
+    let out = std.bytes.Bytes.with_capacity(1024u64)
+    out.push_str("ilmu-bench — native Blood discovery benchmark & policy tool for ilmu360°\n\n")
+    out.push_str("Usage:\n")
+    out.push_str("  ilmu-bench list-cases\n")
+    out.push_str("  ilmu-bench policy\n")
+    out.push_str("  ilmu-bench budgets <scenario> <warm|cold>\n")
+    out.push_str("  ilmu-bench run --base-url URL --tier TIER --fixture-report FILE --revision REV --output FILE --confirm-disposable-environment [options]\n")
+    out.push_str("      --requests-per-case N       (default: 100, range: 1..10000)\n")
+    out.push_str("      --workers N                 (default: 4, range: 1..64)\n")
+    out.push_str("      --timeout SECONDS           (default: 15, range: >0..120)\n")
+    out.push_str("      --duration-limit SECONDS    (default: 1500, range: >0..86400)\n")
+    out.push_str("      --writer-checkout DIR       (requires loopback CI fixture env)\n")
+    out.push_str("      --diagnose-first-pass-errors\n")
+    out.push_str("      --metrics-output FILE       (Prometheus 0.0.4 text exposition)\n")
+    out.push_str("      --seed N                    (default: 360)\n")
+    out.push_str("  ilmu-bench verify-rendered-http <report.json> <output.json> <expected>\n")
+    out.push_str("  ilmu-bench verify-http <server.log> <output.json> <expected>\n")
+    out.push_str("  ilmu-bench verify-telemetry <octane-diagnostic.log> <output.json>\n")
+    out.push_str("  ilmu-bench compare <baseline-http.json> <candidate-http.json> [--output FILE] [--metrics-output FILE] [--no-require-writes]\n")
+    out.push_str("  ilmu-bench bundle <evidence-dir> <output.tar.zst|.tar.gz|.tgz|.tar>\n")
+    out.to_str() ?? ""
+}
+
+priv fn take_flag_value(args: [str], i: u64, flag: str) -> (str, u64) fails { RunConfigError } {
+    if i + 1u64 >= args.len() {
+        fail RunConfigError { message: "missing value for ${flag}" }
+    }
+    (args[i + 1u64].clone(), i + 2u64)
+}
+
+pub fn parse_run_args(args: [str]) -> RunConfig fails { RunConfigError } {
+    let base_url = ""
+    let tier = ""
+    let fixture_report_path = ""
+    let revision = ""
+    let output_path = ""
+    let writer_checkout: Option<str> = .None
+    let metrics_output_path: Option<str> = .None
+    let confirm = false
+    let diagnose = false
+    let rpc: u64 = 100u64
+    let workers: u64 = 4u64
+    let timeout_s: f64 = 15.0
+    let duration_s: f64 = 1500.0
+    let seed: u64 = DEFAULT_SHUFFLE_SEED
+
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "--base-url" {
+            let (v, ni) = take_flag_value(args, i, a)?; base_url = v; i = ni
+        } else if a == "--tier" {
+            let (v, ni) = take_flag_value(args, i, a)?; tier = v; i = ni
+        } else if a == "--fixture-report" {
+            let (v, ni) = take_flag_value(args, i, a)?; fixture_report_path = v; i = ni
+        } else if a == "--revision" {
+            let (v, ni) = take_flag_value(args, i, a)?; revision = v; i = ni
+        } else if a == "--output" {
+            let (v, ni) = take_flag_value(args, i, a)?; output_path = v; i = ni
+        } else if a == "--writer-checkout" {
+            let (v, ni) = take_flag_value(args, i, a)?; writer_checkout = .Some(v); i = ni
+        } else if a == "--metrics-output" {
+            let (v, ni) = take_flag_value(args, i, a)?; metrics_output_path = .Some(v); i = ni
+        } else if a == "--confirm-disposable-environment" {
+            confirm = true; i += 1u64
+        } else if a == "--diagnose-first-pass-errors" {
+            diagnose = true; i += 1u64
+        } else if a == "--requests-per-case" {
+            let (v, ni) = take_flag_value(args, i, a)?
+            rpc = try { std.num.parse_u64(v)? } catch { _ => fail RunConfigError { message: "invalid --requests-per-case" } }
+            i = ni
+        } else if a == "--workers" {
+            let (v, ni) = take_flag_value(args, i, a)?
+            workers = try { std.num.parse_u64(v)? } catch { _ => fail RunConfigError { message: "invalid --workers" } }
+            i = ni
+        } else if a == "--timeout" {
+            let (v, ni) = take_flag_value(args, i, a)?
+            timeout_s = try { std.num.parse_f64(v)? } catch { _ => fail RunConfigError { message: "invalid --timeout" } }
+            i = ni
+        } else if a == "--duration-limit" {
+            let (v, ni) = take_flag_value(args, i, a)?
+            duration_s = try { std.num.parse_f64(v)? } catch { _ => fail RunConfigError { message: "invalid --duration-limit" } }
+            i = ni
+        } else if a == "--seed" {
+            let (v, ni) = take_flag_value(args, i, a)?
+            seed = try { std.num.parse_u64(v)? } catch { _ => fail RunConfigError { message: "invalid --seed" } }
+            i = ni
+        } else {
+            fail RunConfigError { message: "unknown run flag: ${a}" }
+        }
+    }
+
+    if base_url == "" || tier == "" || fixture_report_path == "" || revision == "" || output_path == "" {
+        fail RunConfigError { message: "run requires --base-url, --tier, --fixture-report, --revision, and --output" }
+    }
+    RunConfig {
+        base_url, tier, fixture_report_path, revision, output_path,
+        writer_checkout, metrics_output_path, confirm_disposable: confirm,
+        diagnose_first_pass_errors: diagnose, requests_per_case: rpc,
+        workers, timeout_seconds: timeout_s, duration_limit_seconds: duration_s, seed,
+    }
+}
+
+priv fn print_out(s: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(s)? } catch { std.sys.IoError { .. } => () }
+}
+
+pub fn dispatch(args: [str]) -> u8 needs {
+    http.Client, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.tasks.Tasks
+} {
+    if args.len() == 0u64 {
+        print_out(help_text())
+        return 0u8
+    }
+    let cmd = args[0u64]
+    let rest: Vec<str> = []
+    for i in 1u64..args.len() { rest.push(args[i].clone()) }
+
+    if cmd == "help" || cmd == "--help" || cmd == "-h" {
+        print_out(help_text())
+        return 0u8
+    }
+    if cmd == "list-cases" || cmd == "--list-cases" {
+        print_out(list_cases_text())
+        return 0u8
+    }
+    if cmd == "policy" {
+        print_out(policy_json())
+        return 0u8
+    }
+    if cmd == "budgets" {
+        if rest.len() != 2u64 {
+            std.sys.Stdio.eprintln("usage: ilmu-bench budgets <scenario> <warm|cold>")
+            return 2u8
+        }
+        let scenario = rest[0u64]
+        let mode = rest[1u64]
+        let .Some(target) = budgets_for(scenario, mode) else {
+            std.sys.Stdio.eprintln("unknown scenario [${scenario}] or mode [${mode}] (expected warm or cold)")
+            return 2u8
+        }
+        let out = std.bytes.Bytes.with_capacity(128u64)
+        out.push_str("{\"scenario\": ")
+        json_push_str(mut out, scenario)
+        out.push_str(", \"mode\": ")
+        json_push_str(mut out, mode)
+        out.push_str(", \"acceptable_ms\": ")
+        out.push_u64(target.acceptable_ms)
+        out.push_str(", \"excellent_ms\": ")
+        out.push_u64(target.excellent_ms)
+        out.push_str(", \"stretch_ms\": ")
+        out.push_u64(target.stretch_ms)
+        out.push_str("}\n")
+        print_out(out.to_str() ?? "")
+        return 0u8
+    }
+    if cmd == "run" {
+        let cfg = try { parse_run_args(rest.view_of())? } catch {
+            RunConfigError { message } => { std.sys.Stdio.eprintln("ilmu-bench run: ${message}"); return 2u8 }
+        }
+        let res = try { run_workload(cfg)? } catch {
+            RunConfigError { message } => { std.sys.Stdio.eprintln("ilmu-bench run: ${message}"); return 2u8 },
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("ilmu-bench run io error (${path}): ${kind}"); return 1u8 },
+            metrics.Error.InvalidMetricName { .. } => { std.sys.Stdio.eprintln("ilmu-bench run metrics error"); return 1u8 },
+            _ => { std.sys.Stdio.eprintln("ilmu-bench run metrics error"); return 1u8 },
+        }
+        return res.exit_code
+    }
+    if cmd == "verify-rendered-http" {
+        if rest.len() != 3u64 {
+            std.sys.Stdio.eprintln("usage: ilmu-bench verify-rendered-http <report.json> <output.json> <expected>")
+            return 2u8
+        }
+        let expected = try { std.num.parse_u64(rest[2u64])? } catch { _ => { std.sys.Stdio.eprintln("invalid expected count"); return 2u8 } }
+        let raw = try { std.sys.Fs.read_regular_bounded_nofollow(rest[0u64], 268435456u64)? } catch {
+            e => { std.sys.Stdio.eprintln("read error: ${e}"); return 1u8 }
+        }
+        let report = verify_rendered_http_json(raw.to_str() ?? "", expected)
+        let json = format_count_check_json(report)
+        let _ = try { std.sys.Fs.write_atomic(rest[1u64], json)? } catch {
+            e => { std.sys.Stdio.eprintln("write error: ${e}"); return 1u8 }
+        }
+        print_out(json)
+        return if report.accepted { 0u8 } else { 1u8 }
+    }
+    if cmd == "verify-http" {
+        if rest.len() != 3u64 {
+            std.sys.Stdio.eprintln("usage: ilmu-bench verify-http <server.log> <output.json> <expected>")
+            return 2u8
+        }
+        let expected = try { std.num.parse_u64(rest[2u64])? } catch { _ => { std.sys.Stdio.eprintln("invalid expected count"); return 2u8 } }
+        let raw = try { std.sys.Fs.read_regular_bounded_nofollow(rest[0u64], 268435456u64)? } catch {
+            e => { std.sys.Stdio.eprintln("read error: ${e}"); return 1u8 }
+        }
+        let report = verify_http_log(raw.to_str() ?? "", expected)
+        let json = format_count_check_json(report)
+        let _ = try { std.sys.Fs.write_atomic(rest[1u64], json)? } catch {
+            e => { std.sys.Stdio.eprintln("write error: ${e}"); return 1u8 }
+        }
+        print_out(json)
+        return if report.accepted { 0u8 } else { 1u8 }
+    }
+    if cmd == "verify-telemetry" {
+        if rest.len() != 2u64 {
+            std.sys.Stdio.eprintln("usage: ilmu-bench verify-telemetry <octane-diagnostic.log> <output.json>")
+            return 2u8
+        }
+        let raw = try { std.sys.Fs.read_regular_bounded_nofollow(rest[0u64], 268435456u64)? } catch {
+            e => { std.sys.Stdio.eprintln("read error: ${e}"); return 1u8 }
+        }
+        let report = verify_telemetry_log(raw.to_str() ?? "")
+        let json = format_telemetry_report_json(report)
+        let _ = try { std.sys.Fs.write_atomic(rest[1u64], json)? } catch {
+            e => { std.sys.Stdio.eprintln("write error: ${e}"); return 1u8 }
+        }
+        print_out(json)
+        return if report.accepted { 0u8 } else { 1u8 }
+    }
+    if cmd == "compare" {
+        if rest.len() < 2u64 {
+            std.sys.Stdio.eprintln("usage: ilmu-bench compare <baseline-http.json> <candidate-http.json> [--output FILE] [--metrics-output FILE] [--no-require-writes]")
+            return 2u8
+        }
+        let base_path = rest[0u64]
+        let cand_path = rest[1u64]
+        let output_path: Option<str> = .None
+        let metrics_path: Option<str> = .None
+        let require_writes = true
+        let i: u64 = 2u64
+        while i < rest.len() {
+            let a = rest[i]
+            if a == "--output" {
+                let (v, ni) = try { take_flag_value(rest.view_of(), i, a)? } catch { RunConfigError { message } => { std.sys.Stdio.eprintln(message); return 2u8 } }
+                output_path = .Some(v); i = ni
+            } else if a == "--metrics-output" {
+                let (v, ni) = try { take_flag_value(rest.view_of(), i, a)? } catch { RunConfigError { message } => { std.sys.Stdio.eprintln(message); return 2u8 } }
+                metrics_path = .Some(v); i = ni
+            } else if a == "--no-require-writes" {
+                require_writes = false; i += 1u64
+            } else {
+                std.sys.Stdio.eprintln("unknown compare flag: ${a}")
+                return 2u8
+            }
+        }
+        let base_raw = try { std.sys.Fs.read_regular_bounded_nofollow(base_path, 268435456u64)? } catch {
+            e => { std.sys.Stdio.eprintln("read baseline error: ${e}"); return 1u8 }
+        }
+        let cand_raw = try { std.sys.Fs.read_regular_bounded_nofollow(cand_path, 268435456u64)? } catch {
+            e => { std.sys.Stdio.eprintln("read candidate error: ${e}"); return 1u8 }
+        }
+        let cmp = compare_trial_reports(base_raw.to_str() ?? "", cand_raw.to_str() ?? "", require_writes)
+        if output_path is .Some(op) {
+            let json = format_comparison_json(cmp)
+            let _ = try { std.sys.Fs.write_atomic(op, json)? } catch {
+                e => { std.sys.Stdio.eprintln("write comparison error: ${e}"); return 1u8 }
+            }
+        }
+        if metrics_path is .Some(mp) {
+            let prom = try { render_comparison_metrics(cmp.tier ?? "unknown", cmp.scenarios.view_of(), cmp.material_regressions.len(), cmp.objective_misses.len(), cmp.valid_for_gate)? } catch {
+                e => { std.sys.Stdio.eprintln("metrics error: ${e}"); return 1u8 }
+            }
+            let _ = try { std.sys.Fs.write_atomic(mp, prom)? } catch {
+                e => { std.sys.Stdio.eprintln("write metrics error: ${e}"); return 1u8 }
+            }
+        }
+        print_out(format_comparison_table(cmp))
+        return if cmp.valid_for_gate { 0u8 } else { 1u8 }
+    }
+    if cmd == "bundle" {
+        if rest.len() != 2u64 {
+            std.sys.Stdio.eprintln("usage: ilmu-bench bundle <evidence-dir> <output.tar.zst|.tar.gz|.tgz|.tar>")
+            return 2u8
+        }
+        let res = try { bundle_directory(rest[0u64], rest[1u64])? } catch {
+            BundleError { message } => { std.sys.Stdio.eprintln("bundle error: ${message}"); return 2u8 },
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("bundle io error (${path}): ${kind}"); return 1u8 },
+            _ => { std.sys.Stdio.eprintln("bundle tar error"); return 1u8 },
+        }
+        print_out("bundled ${res.files} files (${res.raw_bytes} -> ${res.archive_bytes} bytes, ${res.format}) into ${rest[1u64]}\n")
+        return 0u8
+    }
+
+    std.sys.Stdio.eprintln("unknown command: ${cmd}")
+    std.sys.Stdio.eprintln(help_text())
+    2u8
+}

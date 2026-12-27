@@ -1,0 +1,82 @@
+namespace ilmu_bench
+
+@derive(Show)
+pub struct BundleError {
+    pub message: str,
+}
+
+pub struct BundleSummary {
+    pub files: u64,
+    pub raw_bytes: u64,
+    pub archive_bytes: u64,
+    pub format: str,
+}
+
+priv fn relative_posix_path(root: str, full: str) -> str {
+    let prefix = if root.ends_with("/") { root.clone() } else { "${root}/" }
+    if full.starts_with(prefix) {
+        return full[prefix.len()..full.len()].clone()
+    }
+    full.clone()
+}
+
+pub fn bundle_directory(dir_path: str, output_path: str) -> BundleSummary needs { std.sys.Fs } fails { BundleError, std.sys.IoError, tar.Error } {
+    let fmt = if output_path.ends_with(".tar.zst") {
+        "tar.zst"
+    } else if output_path.ends_with(".tar.gz") || output_path.ends_with(".tgz") {
+        "tar.gz"
+    } else if output_path.ends_with(".tar") {
+        "tar"
+    } else {
+        fail BundleError { message: "output must end with .tar.zst, .tar.gz, .tgz, or .tar" }
+    }
+
+    let entries = std.fs_ops.walk_dir(dir_path)?
+    let rel_pairs: Vec<(str, str)> = []
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.is_dir { continue }
+        let rel = relative_posix_path(dir_path, e.path)
+        if rel == "" || rel.ends_with(".tmp") { continue }
+        rel_pairs.push((rel, e.path.clone()))
+    }
+    if rel_pairs.len() == 0u64 {
+        fail BundleError { message: "no files found to bundle in ${dir_path}" }
+    }
+    rel_pairs.sort_by { (a: (str, str), b: (str, str)) -> std.Ordering =>
+        a.0.cmp(b.0)
+    }
+
+    let tar_buf: Vec<u8> = []
+    let writer = tar.Writer.new()
+    let raw_bytes: u64 = 0u64
+    let file_count: u64 = 0u64
+
+    for i in 0..rel_pairs.len() {
+        let (rel, full) = rel_pairs[i]
+        let data = std.sys.Fs.read_regular_bounded_nofollow(full, 268435456u64)?
+        let slice = data.view_of()
+        raw_bytes += slice.len()
+        let hdr = tar.Header.file(rel, slice.len())
+        writer.write_entry(hdr, slice, mut tar_buf)?
+        file_count += 1u64
+    }
+    writer.finish(mut tar_buf)?
+
+    let final_bytes = if fmt == "tar.zst" {
+        std.compress.zstd.compress(tar_buf.view_of())
+    } else if fmt == "tar.gz" {
+        std.compress.gzip.compress(tar_buf.view_of())
+    } else {
+        tar_buf
+    }
+
+    std.sys.Fs.write_atomic(output_path, final_bytes.view_of())?
+
+    BundleSummary {
+        files: file_count,
+        raw_bytes,
+        archive_bytes: final_bytes.len(),
+        format: fmt,
+    }
+}

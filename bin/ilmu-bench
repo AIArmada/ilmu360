@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+pkg_dir="$repo_root/tools/ilmu-bench"
+bin="$pkg_dir/ilmu-bench"
+
+force_rebuild=0
+if [[ "${1:-}" == "--rebuild" ]]; then
+    force_rebuild=1
+    shift
+fi
+
+if [[ "$force_rebuild" -eq 1 || ! -x "$bin" ]]; then
+    if ! command -v blood >/dev/null 2>&1; then
+        printf 'ilmu-bench binary is not built at %s and `blood` is not on PATH.\n' "$bin" >&2
+        exit 1
+    fi
+    (cd "$pkg_dir" && blood build ilmu_bench.main --release -o "$bin")
+fi
+
+exec "$bin" "$@"
