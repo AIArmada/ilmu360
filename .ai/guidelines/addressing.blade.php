@@ -15,12 +15,6 @@ Use `Address::areaAssignments()`, `AddressAreaAssignment`, `AddressLocationData:
 
 For Malaysia, the profile defines roles such as `administrative_division`, `administrative_district`, `administrative_subdivision`, and `postal_locality`. The selected state remains `state_id`; an address-area assignment is not a substitute for the state relation.
 
-Denormalized text and provider/navigation fields may also be stored when useful: `line1`, `line2`, `postcode`, `state`, `city`, `country`, `country_code`, and the package's geo/provider fields.
-
-## Form and validation
-
-Use the package's country → state → optional city flow, then the area roles from the selected country's profile. Resolve options via package profile/provider APIs and persist via `SyncAddressAreaAssignmentsAction`; do not duplicate hierarchy rules in callers.
-
 ## Forbidden legacy keys
 
 - Fixed `admin_area_1_id` through `admin_area_4_id` columns.

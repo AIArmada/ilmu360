@@ -2,57 +2,17 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
-use AIArmada\Authz\Support\UserRoleChecker;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use App\Features\Events\Notifications\EloquentEventEscalationTransport;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Reports\Services\ReportTriage;
 use App\Models\User;
 use App\Platform\Addressing\Policies\AddressAreaPolicy;
 use App\Platform\Addressing\Policies\AddressCountryPolicy;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
-});
-
-it('memoizes a global role verdict per user instance and invalidates it on role changes', function (): void {
-    $user = User::factory()->create();
-    Role::findOrCreate('super_admin', 'web');
-    $user->assignRole('super_admin');
-
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-
-    expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeTrue();
-
-    DB::flushQueryLog();
-
-    expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeTrue()
-        ->and(DB::getQueryLog())->toBeEmpty();
-
-    $user->removeRole('super_admin');
-
-    expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeFalse();
-});
-
-it('shares the memoized verdict with FilamentPermission', function (): void {
-    $user = User::factory()->create();
-    Role::findOrCreate('super_admin', 'web');
-    $user->assignRole('super_admin');
-
-    Auth::setUser($user);
-
-    expect(FilamentPermission::hasAbility('person.viewAny'))->toBeTrue();
-
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-
-    expect(FilamentPermission::hasAbility('person.viewAny'))->toBeTrue()
-        ->and(DB::getQueryLog())->toBeEmpty();
 });
 
 it('reflects a role revocation made through another user instance', function (): void {

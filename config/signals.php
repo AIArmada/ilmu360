@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 $defaults = require __DIR__.'/../vendor/aiarmada/signals/config/signals.php';
 
-$defaults['features']['privacy']['property_allowlist'] = array_values(array_unique([
-    ...$defaults['features']['privacy']['property_allowlist'],
+$defaults['features']['privacy']['properties']['allowlist'] = array_values(array_unique([
+    ...$defaults['features']['privacy']['properties']['allowlist'],
     'action',
     'category',
     'client_name',

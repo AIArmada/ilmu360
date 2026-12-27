@@ -1,3 +1,3 @@
-# Livewire 4 Documentation Reference
+# Livewire 4
 
-This project uses Livewire 4. Invoke the `livewire-development` skill for any Livewire task (components, reactivity, validation, loading states, testing) and use `search-docs` for API details. Always follow the project's existing component format first.
+This project uses Livewire 4. For API details use `search-docs` (Boost) or Context7. Always follow the project's existing component format first.

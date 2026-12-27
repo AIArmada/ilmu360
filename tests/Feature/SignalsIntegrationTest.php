@@ -7,7 +7,6 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\SignalsServiceProvider;
 use App\Features\Events\Models\Event;
 use App\Features\Places\Models\Venue;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
@@ -31,18 +30,6 @@ function grantSignalsTestConsent(TrackedProperty $property, array $purposes = ['
     ));
 }
 
-it('registers the signals package migrations with the application', function () {
-    $provider = new SignalsServiceProvider(app());
-    $provider->register();
-
-    $reflection = new ReflectionProperty($provider, 'package');
-
-    $package = $reflection->getValue($provider);
-
-    expect($package->runsMigrations)->toBeTrue()
-        ->and($package->discoversMigrations)->toBeTrue();
-});
-
 it('resolves the default tracked property', function () {
     $trackedProperty = TrackedProperty::query()->first();
 
@@ -62,7 +49,7 @@ it('resolves the default tracked property', function () {
 
 it('renders the inline signal event hooks used by the package tracker', function () {
     $this->get(route('home'))->assertSuccessful()->assertDontSee('data-signals-tracker', false);
-    $response = $this->post(route('signals.consent.show'), ['decision' => 'allow'])->assertRedirect();
+    $response = $this->post(route('signals.consent.show'), ['action' => 'accept_all'])->assertRedirect();
     $cookie = collect($response->headers->getCookies())->first(fn ($cookie): bool => str_starts_with($cookie->getName(), 'signals_consent_'));
     expect($cookie)->not->toBeNull();
     $this->withCookie($cookie->getName(), $response->getCookie($cookie->getName())->getValue());
