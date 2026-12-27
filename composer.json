@@ -154,6 +154,14 @@
             "Composer\\Config::disableProcessTimeout",
             "./scripts/deploy.sh"
         ],
+        "ilmu-bench:build": [
+            "Composer\\Config::disableProcessTimeout",
+            "sh -c 'cd tools/ilmu-bench && blood build ilmu_bench.main --release -o ilmu-bench'"
+        ],
+        "ilmu-bench:test": [
+            "Composer\\Config::disableProcessTimeout",
+            "sh -c 'cd tools/ilmu-bench && blood check && blood test'"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi",

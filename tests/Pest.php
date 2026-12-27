@@ -99,7 +99,6 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
         'components' => [],
         'metadata' => [],
         'navigation_links' => [],
-        'waze_url' => null,
     ];
 
     foreach (['latitude', 'longitude'] as $coordinate) {

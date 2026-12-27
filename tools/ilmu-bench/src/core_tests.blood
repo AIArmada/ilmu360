@@ -1,0 +1,240 @@
+namespace ilmu_bench
+
+test "tier counts and release classification match discovery-v11" {
+    let .Some(b) = tier_counts("baseline") else { assert false }
+    assert b.events == 10000u64 && b.occurrences == 50000u64 && b.institutions == 10000u64 && b.persons == 5000u64
+    let .Some(g) = tier_counts("growth") else { assert false }
+    assert g.events == 50000u64 && g.occurrences == 250000u64
+    let .Some(s) = tier_counts("scale") else { assert false }
+    assert s.events == 200000u64 && s.occurrences == 1000000u64
+    let .Some(st) = tier_counts("stress") else { assert false }
+    assert st.events == 1000000u64 && st.occurrences == 5000000u64
+    assert tier_counts("unknown").is_none()
+    assert is_release_tier("baseline")
+    assert is_release_tier("growth")
+    assert !is_release_tier("scale")
+    assert !is_release_tier("stress")
+}
+
+test "material regression uses strict max(50ms, 20%)" {
+    assert !materially_regressed(100.0, 150.0)
+    assert materially_regressed(100.0, 150.001)
+    assert !materially_regressed(500.0, 600.0)
+    assert materially_regressed(500.0, 600.1)
+    assert !materially_regressed(300.0, 290.0)
+}
+
+test "budgets match warm and cold policy" {
+    let .Some(bw) = budgets_for("majlis-browse", "warm") else { assert false }
+    assert bw.acceptable_ms == 250u64 && bw.excellent_ms == 150u64 && bw.stretch_ms == 75u64
+    let .Some(tw) = budgets_for("majlis-typo", "warm") else { assert false }
+    assert tw.acceptable_ms == 500u64 && tw.excellent_ms == 250u64 && tw.stretch_ms == 150u64
+    let .Some(tc) = budgets_for("majlis-typo", "cold") else { assert false }
+    assert tc.acceptable_ms == 600u64 && tc.excellent_ms == 350u64 && tc.stretch_ms == 200u64
+    assert budgets_for("unknown", "warm").is_none()
+    assert budgets_for("majlis-browse", "hot").is_none()
+}
+
+test "discovery_cases matches canonical count and encodings" {
+    let cases = discovery_cases()
+    assert cases.len() == TOTAL_SCENARIO_COUNT
+    let schedule_count: u64 = 0u64
+    for i in 0..cases.len() {
+        assert is_known_scenario(cases[i].id)
+        if is_schedule_scenario(cases[i].id) {
+            schedule_count += 1u64
+        }
+    }
+    assert schedule_count == SCHEDULE_CASE_COUNT
+    let list = list_cases_text()
+    assert list.contains("majlis-search\t/majlis?search=kuliah+maghrib\n")
+    assert list.contains("majlis-arabic\t/majlis?search=%D8%AA%D9%81%D8%B3%D9%8A%D8%B1\n")
+    assert list.contains("majlis-jawi\t/majlis?search=%D9%85%D8%AC%D9%84%D9%8A%D8%B3+%D8%B9%D9%84%D9%85%D9%88\n")
+    assert list.contains("homepage\t/\n")
+    assert list.contains("majlis-nearby\t/majlis?lat=3.15&lng=101.55&radius_km=25&sort=distance&filters_panel=closed\n")
+}
+
+priv fn make_schedule_html(count: u64, duplicate_last: bool) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048u64)
+    for i in 0..count {
+        let idx = if duplicate_last && i + 1u64 == count { 0u64 } else { i }
+        let hex_last = if idx < 10u64 { "${idx}" } else if idx == 10u64 { "a" } else if idx == 11u64 { "b" } else { "c" }
+        out.push_str("<article wire:key=\"schedule-occurrence-019d5cb5-7de1-7055-a4d3-b57ab007331")
+        out.push_str(hex_last)
+        out.push_str("\">card</article>\n")
+    }
+    out.to_str() ?? ""
+}
+
+test "schedule_content validates 12 unique UUID cards and gzip" {
+    let valid_html = make_schedule_html(12u64, false)
+    assert schedule_content(valid_html, "") == "valid"
+    assert schedule_content(valid_html, "identity") == "valid"
+    let gz = std.compress.gzip.compress(valid_html)
+    assert schedule_content(gz.view_of(), "gzip") == "valid"
+    assert schedule_content("<html>empty</html>", "") == "empty"
+    assert schedule_content(make_schedule_html(11u64, false), "") == "invalid"
+    assert schedule_content(make_schedule_html(12u64, true), "") == "invalid"
+    assert schedule_content("not gzip bytes", "gzip") == "invalid"
+    assert schedule_content(valid_html, "br") == "invalid"
+}
+
+test "percentile matches nearest-rank rounded to 3dp" {
+    let vals: Vec<f64> = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0]
+    let .Some(p50) = percentile_f64(vals.view_of(), 0.50) else { assert false }
+    let .Some(p95) = percentile_f64(vals.view_of(), 0.95) else { assert false }
+    let .Some(p99) = percentile_f64(vals.view_of(), 0.99) else { assert false }
+    assert p50 == 50.0
+    assert p95 == 100.0
+    assert p99 == 100.0
+    let empty: Vec<f64> = []
+    assert percentile_f64(empty.view_of(), 0.95).is_none()
+}
+
+test "verify_http_log accepts valid schedule telemetry and rejects incomplete" {
+    let log = "noise line\nDiscovery schedule performance {\"surface\":\"majlis\",\"engine\":\"postgresql\",\"selection_ms\":1.2,\"hydration_ms\":2.3,\"selected_count\":12,\"hydrated_count\":12,\"zero_results\":false}\n"
+    let ok = verify_http_log(log, 1u64)
+    assert ok.accepted && ok.observed == 1u64 && ok.invalid == 0u64 && ok.empty_or_incomplete == 0u64
+
+    let bad_empty = "Discovery schedule performance {\"surface\":\"majlis\",\"engine\":\"postgresql\",\"selection_ms\":1.2,\"hydration_ms\":2.3,\"selected_count\":12,\"hydrated_count\":11,\"zero_results\":false}\n"
+    let r2 = verify_http_log(bad_empty, 1u64)
+    assert !r2.accepted && r2.empty_or_incomplete == 1u64
+
+    let bad_engine = "Discovery schedule performance {\"surface\":\"majlis\",\"engine\":\"typesense\",\"selection_ms\":1.2,\"hydration_ms\":2.3,\"selected_count\":12,\"hydrated_count\":12,\"zero_results\":false}\n"
+    let r3 = verify_http_log(bad_engine, 1u64)
+    assert !r3.accepted && r3.invalid == 1u64
+}
+
+test "verify_telemetry_log matches Python strict contract" {
+    let base = "worker status=200\nnot json\n"
+    let out = std.bytes.Bytes.new()
+    out.push_str(base)
+    out.push_str("{\"message\":\"Discovery schedule performance\",\"context\":{\"surface\":\"majlis\",\"engine\":\"postgresql\",\"selection_ms\":1.0,\"hydration_ms\":2.0,\"selected_count\":0,\"hydrated_count\":0,\"zero_results\":true}}\n")
+    out.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"institusi\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":true}}\n")
+    out.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"penceramah\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":true}}\n")
+    out.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"rujukan\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":true}}\n")
+    out.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"tempat\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":true}}\n")
+    out.push_str("{\"message\":\"Discovery cache outcome\",\"context\":{\"outcome\":\"hit\"}}\n")
+    let report = verify_telemetry_log(out.to_str() ?? "")
+    assert report.accepted && report.cache_observed && report.invalid_counts.len() == 0u64 && report.missing_required.len() == 0u64
+
+    // Extra field and negative duration and mismatched zero_results must be rejected without leaking field values.
+    let bad = std.bytes.Bytes.new()
+    bad.push_str("{\"message\":\"Discovery schedule performance\",\"context\":{\"surface\":\"majlis\",\"engine\":\"postgresql\",\"selection_ms\":1.0,\"hydration_ms\":2.0,\"selected_count\":0,\"hydrated_count\":0,\"zero_results\":true}}\n")
+    bad.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"institusi\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":true,\"query\":\"private secret\"}}\n")
+    bad.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"penceramah\",\"result_ms\":-1.0,\"total\":0,\"card_count\":0,\"zero_results\":true}}\n")
+    bad.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"rujukan\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":false}}\n")
+    bad.push_str("{\"message\":\"Discovery directory result\",\"context\":{\"surface\":\"tempat\",\"result_ms\":3.0,\"total\":0,\"card_count\":0,\"zero_results\":true}}\n")
+    bad.push_str("{\"message\":\"Discovery cache outcome\",\"context\":{\"outcome\":\"hit\"}}\n")
+    let bad_report = verify_telemetry_log(bad.to_str() ?? "")
+    let bad_json = format_telemetry_report_json(bad_report)
+    assert !bad_report.accepted
+    assert !bad_json.contains("private secret")
+    assert bad_json.contains("\"Discovery directory result\": 3")
+}
+
+priv fn make_synthetic_trial(latency: f64, rev: str, tier: str, rpc: u64) -> str {
+    let cases = discovery_cases()
+    let fp: Vec<Sample> = []
+    let cc: Vec<Sample> = []
+    for i in 0..cases.len() {
+        let id = cases[i].id
+        let sc: Option<str> = if id.starts_with("majlis-") { .Some("valid") } else { .None }
+        fp.push(Sample { case_id: id.clone(), status: 200u64, elapsed_ms: latency, ttfb_ms: .Some(latency * 0.5), wire_body_bytes: 512u64, error: .None, schedule_content: sc.clone() })
+        for _ in 0..rpc {
+            cc.push(Sample { case_id: id.clone(), status: 200u64, elapsed_ms: latency, ttfb_ms: .Some(latency * 0.5), wire_body_bytes: 512u64, error: .None, schedule_content: sc.clone() })
+        }
+    }
+    let out = std.bytes.Bytes.with_capacity(8192u64)
+    out.push_str("{\"revision\": ")
+    json_push_str(mut out, rev)
+    out.push_str(", \"tier\": ")
+    json_push_str(mut out, tier)
+    out.push_str(", \"fixture_report\": {\"counts\": {\"events\": 10000, \"occurrences\": 50000, \"institutions\": 10000, \"persons\": 5000}, \"environment\": {\"test\": true}},")
+    out.push_str("\"client_platform\": \"test\", \"workers\": 4, \"requests_per_case\": ")
+    out.push_u64(rpc)
+    out.push_str(", \"duration_limit_seconds\": 1500, \"request_timeout_seconds\": 30, \"complete\": true,")
+    let wb = rpc / 3u64
+    out.push_str("\"mixed_workload\": {\"expected_write_batches\": ")
+    out.push_u64(wb)
+    out.push_str(", \"completed_write_batches\": ")
+    out.push_u64(wb)
+    out.push_str(", \"successful_write_batches\": ")
+    out.push_u64(wb)
+    out.push_str(", \"committed_writes_in_successful_batches\": ")
+    out.push_u64(wb * 2u64)
+    out.push_str(", \"batches\": [")
+    for bi in 0..wb {
+        if bi > 0u64 { out.push_str(", ") }
+        out.push_str("{\"success\": true, \"committed_writes\": 2}")
+    }
+    out.push_str("]}, \"failure\": null, \"first_pass_failures\": [], \"comparator_timeouts\": [], \"comparator_concurrent_timeouts\": [],")
+    let total = rpc * TOTAL_SCENARIO_COUNT
+    out.push_str("\"expected_concurrent_requests\": ")
+    out.push_u64(total)
+    out.push_str(", \"completed_concurrent_requests\": ")
+    out.push_u64(total)
+    out.push_str(", \"missing_concurrent_requests\": 0, \"first_pass\": ")
+    push_summary_map_json(mut out, summarize_samples(fp.view_of()).view_of(), "")
+    out.push_str(", \"concurrent\": ")
+    push_summary_map_json(mut out, summarize_samples(cc.view_of()).view_of(), "")
+    out.push_byte(125u8)
+    out.to_str() ?? ""
+}
+
+test "compare_trial_reports detects clean win and material regression" {
+    let base = make_synthetic_trial(100.0, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "baseline", 100u64)
+    let faster = make_synthetic_trial(80.0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "baseline", 100u64)
+    let ok = compare_trial_reports(base, faster, true)
+    assert ok.valid_for_gate && ok.comparison_scope == "complete" && ok.material_regressions.len() == 0u64
+
+    let slower = make_synthetic_trial(200.0, "cccccccccccccccccccccccccccccccccccccccc", "baseline", 100u64)
+    let bad = compare_trial_reports(base, slower, true)
+    assert !bad.valid_for_gate && bad.material_regressions.len() > 0u64
+}
+
+test "verify_rendered_http_json validates schedule counts" {
+    let trial = make_synthetic_trial(50.0, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "baseline", 2u64)
+    let ok = verify_rendered_http_json(trial, 24u64)
+    assert ok.accepted && ok.observed == 24u64 && ok.invalid == 0u64 && ok.empty_or_incomplete == 0u64
+    let wrong = verify_rendered_http_json(trial, 25u64)
+    assert !wrong.accepted
+}
+
+priv fn close_temp_dir(move dir: std.r#test.TempDir) needs { std.sys.Fs } {
+    try { std.r#test.TempDir.close(move dir)? } catch { std.sys.IoError { .. } => () }
+}
+
+test "bundle_directory creates tar.zst and tar.gz archives" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("ilmu-bench-bundle-")?
+        defer close_temp_dir(move dir)
+        let ev_dir = dir.join("evidence")?
+        std.sys.Fs.create_dir(ev_dir)?
+        std.sys.Fs.write_atomic("${ev_dir}/a.json", "{\"ok\":true}\n")?
+        std.sys.Fs.write_atomic("${ev_dir}/b.txt", "hello ilmu360\n")?
+
+        let zst_path = dir.join("out.tar.zst")?
+        let zst_res = bundle_directory(ev_dir, zst_path)?
+        assert zst_res.files == 2u64 && zst_res.archive_bytes > 0u64
+
+        let gz_path = dir.join("out.tar.gz")?
+        let gz_res = bundle_directory(ev_dir, gz_path)?
+        assert gz_res.files == 2u64 && gz_res.archive_bytes > 0u64
+
+        let gz_raw = std.sys.Fs.read_regular_bounded_nofollow(gz_path, 1048576u64)?
+        let tar_raw = std.compress.gzip.decompress(gz_raw.view_of(), 1048576u64)?
+        let reader = tar.Reader.new()
+        reader.push(tar_raw.view_of())
+        let names: Vec<str> = []
+        while true {
+            match reader.next()? {
+                .Entry { header, .. } => names.push(header.path.clone()),
+                .NeedMore => break,
+                .End => break,
+                _ => {},
+            }
+        }
+        assert names.len() == 2u64 && names[0u64] == "a.json" && names[1u64] == "b.txt"
+    }
+}

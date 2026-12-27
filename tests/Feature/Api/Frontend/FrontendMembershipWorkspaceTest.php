@@ -111,7 +111,7 @@ it('forbids institution member management over bearer tokens for viewers even wi
 
     addTestMember($institution, $viewer, 'viewer');
 
-    $viewerToken = $viewer->createToken('viewer-device', ['institution.manage-members'])->plainTextToken;
+    $viewerToken = $viewer->createToken('viewer-device', ['institution.manageMembers'])->plainTextToken;
 
     $this->withToken($viewerToken)
         ->postJson(route('api.client.institution-workspace.members.store', ['institutionId' => $institution->getKey()]), [

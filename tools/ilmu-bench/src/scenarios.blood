@@ -1,0 +1,109 @@
+namespace ilmu_bench
+
+pub struct QueryParam {
+    pub key: str,
+    pub value: str,
+}
+
+pub struct Scenario {
+    pub id: str,
+    pub path: str,
+    pub query: Vec<QueryParam>,
+}
+
+pub fn query_encode_component(mut out: std.bytes.Bytes, text: str) {
+    let bytes: [u8] = text
+    let hex = "0123456789ABCDEF"
+    let hb: [u8] = hex
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        let is_unreserved = (b >= 65u8 && b <= 90u8)
+            || (b >= 97u8 && b <= 122u8)
+            || (b >= 48u8 && b <= 57u8)
+            || b == 45u8 || b == 95u8 || b == 46u8 || b == 126u8
+        if b == 32u8 {
+            out.push_byte(43u8)
+        } else if is_unreserved {
+            out.push_byte(b)
+        } else {
+            out.push_byte(37u8)
+            out.push_byte(hb[((b >> 4u8) & 15u8).to_u64()])
+            out.push_byte(hb[(b & 15u8).to_u64()])
+        }
+    }
+}
+
+pub fn case_path(s: Scenario) -> str {
+    if s.query.len() == 0u64 {
+        return s.path.clone()
+    }
+    let out = std.bytes.Bytes.with_capacity(s.path.len() + 64u64)
+    out.push_str(s.path)
+    out.push_byte(63u8)
+    for i in 0..s.query.len() {
+        if i > 0u64 { out.push_byte(38u8) }
+        query_encode_component(mut out, s.query[i].key)
+        out.push_byte(61u8)
+        query_encode_component(mut out, s.query[i].value)
+    }
+    out.to_str() ?? ""
+}
+
+priv fn make_case(id: str, path: str, move query: Vec<QueryParam>) -> Scenario {
+    Scenario { id: id.clone(), path: path.clone(), query }
+}
+
+pub fn discovery_cases() -> Vec<Scenario> {
+    let cases: Vec<Scenario> = []
+    let surfaces = ["/majlis", "/institusi", "/penceramah", "/rujukan", "/tempat"]
+    let search_terms = ["kuliah maghrib", "masjid seksyen 7", "ust azhar", "Riyadhus Salihin", "masjid"]
+
+    for i in 0..surfaces.len() {
+        let surf = surfaces[i].clone()
+        let name = surf[1..surf.len()].clone()
+        cases.push(make_case("${name}-browse", surf, []))
+    }
+    for i in 0..surfaces.len() {
+        let surf = surfaces[i].clone()
+        let name = surf[1..surf.len()].clone()
+        let term = search_terms[i].clone()
+        cases.push(make_case("${name}-search", surf, [QueryParam { key: "search", value: term }]))
+    }
+    let typo_surfaces = ["/institusi", "/penceramah", "/rujukan", "/tempat"]
+    let typo_terms = ["masjd", "azharr", "salihn", "masjd"]
+    for i in 0..typo_surfaces.len() {
+        let surf = typo_surfaces[i].clone()
+        let name = surf[1..surf.len()].clone()
+        let term = typo_terms[i].clone()
+        cases.push(make_case("${name}-typo", surf, [QueryParam { key: "search", value: term }]))
+    }
+    cases.push(make_case("majlis-typo", "/majlis", [QueryParam { key: "search", value: "magrib" }]))
+    cases.push(make_case("majlis-arabic", "/majlis", [QueryParam { key: "search", value: "تفسير" }]))
+    cases.push(make_case("majlis-jawi", "/majlis", [QueryParam { key: "search", value: "مجليس علمو" }]))
+    cases.push(make_case("majlis-page-2", "/majlis", [QueryParam { key: "page", value: "2" }]))
+    cases.push(make_case("homepage", "/", []))
+    cases.push(make_case("majlis-structured", "/majlis", [
+        QueryParam { key: "event_format", value: "in_person" },
+        QueryParam { key: "filters_panel", value: "closed" },
+    ]))
+    cases.push(make_case("majlis-nearby", "/majlis", [
+        QueryParam { key: "lat", value: "3.15" },
+        QueryParam { key: "lng", value: "101.55" },
+        QueryParam { key: "radius_km", value: "25" },
+        QueryParam { key: "sort", value: "distance" },
+        QueryParam { key: "filters_panel", value: "closed" },
+    ]))
+    cases
+}
+
+pub fn list_cases_text() -> str {
+    let cases = discovery_cases()
+    let out = std.bytes.Bytes.with_capacity(1024u64)
+    for i in 0..cases.len() {
+        out.push_str(cases[i].id)
+        out.push_byte(9u8)
+        out.push_str(case_path(cases[i]))
+        out.push_byte(10u8)
+    }
+    out.to_str() ?? ""
+}

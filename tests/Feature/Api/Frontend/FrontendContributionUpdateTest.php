@@ -632,7 +632,6 @@ it('returns only region address keys in the person suggest context state', funct
         'longitude' => 101.6869,
         'google_maps_url' => 'https://maps.google.com/?q=3.1390,101.6869',
         'google_place_id' => 'person-suggest-place',
-        'waze_url' => 'https://waze.com/ul?ll=3.1390,101.6869',
     ]);
 
     assignPersonOwnerForFrontendApi($owner, $person);

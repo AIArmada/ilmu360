@@ -52,10 +52,10 @@ it('maps registration permissions to the intended membership roles', function ()
 
     $gate = app(MemberPermissionGate::class);
 
-    expect($gate->canEvent($viewer, 'event.view-registrations', $event))->toBeTrue()
-        ->and($gate->canEvent($viewer, 'event.export-registrations', $event))->toBeFalse()
-        ->and($gate->canEvent($administrator, 'event.export-registrations', $event))->toBeTrue()
-        ->and($gate->eventMembersWithPermission($event, 'event.export-registrations')->modelKeys())
+    expect($gate->canEvent($viewer, 'event.viewRegistrations', $event))->toBeTrue()
+        ->and($gate->canEvent($viewer, 'event.exportRegistrations', $event))->toBeFalse()
+        ->and($gate->canEvent($administrator, 'event.exportRegistrations', $event))->toBeTrue()
+        ->and($gate->eventMembersWithPermission($event, 'event.exportRegistrations')->modelKeys())
         ->toContain($administrator->getKey())
         ->not->toContain($viewer->getKey());
 });

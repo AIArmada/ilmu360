@@ -487,10 +487,6 @@ class ContributionsHubPresenter
             $parts[] = __('Google Maps location');
         }
 
-        if (filled($value['waze_url'] ?? null)) {
-            $parts[] = __('Waze link');
-        }
-
         return $parts === [] ? __('Location updated') : Str::limit(implode(', ', $parts), $maxLength);
     }
 

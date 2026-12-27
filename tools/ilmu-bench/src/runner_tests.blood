@@ -1,0 +1,81 @@
+namespace ilmu_bench
+
+test "validate_origin_url accepts clean origins and rejects paths or credentials" {
+    let (u1, https1, loop1) = validate_origin_url("http://127.0.0.1:8099/")?
+    assert u1 == "http://127.0.0.1:8099" && !https1 && loop1
+    let (u2, https2, loop2) = validate_origin_url("https://example.test")?
+    assert u2 == "https://example.test" && https2 && !loop2
+    assert (try validate_origin_url("http://user:pass@127.0.0.1:8099")).is_err()
+    assert (try validate_origin_url("http://127.0.0.1:8099/majlis")).is_err()
+    assert (try validate_origin_url("http://127.0.0.1:8099?a=1")).is_err()
+    assert (try validate_origin_url("ftp://127.0.0.1")).is_err()
+}
+
+test "validate_fixture_json enforces exact tier counts and non-empty environment" {
+    let ok = "{\"counts\":{\"events\":10000,\"occurrences\":50000,\"institutions\":10000,\"persons\":5000},\"environment\":{\"php\":\"8.6\"}}"
+    assert validate_fixture_json(ok, "baseline")
+    assert !validate_fixture_json(ok, "growth")
+    let empty_env = "{\"counts\":{\"events\":10000,\"occurrences\":50000,\"institutions\":10000,\"persons\":5000},\"environment\":{}}"
+    assert !validate_fixture_json(empty_env, "baseline")
+}
+
+test "run_workload executes full discovery matrix against stub HTTP client" {
+    let env_map = std.sys.EnvMap.empty()
+    provide {
+        http.Client.Stub(.empty()),
+        std.sys.Clock.Test,
+        std.sys.MemFs,
+        std.sys.Env.Fixed(move env_map),
+        std.sys.Process.Test,
+        std.sys.Stdio.Capture,
+        std.tasks.PoolTasks,
+    } {
+        std.sys.Clock.Test.set_step(std.time.millis(1i64))
+        let fixture = "{\"counts\":{\"events\":10000,\"occurrences\":50000,\"institutions\":10000,\"persons\":5000},\"environment\":{\"stub\":true},\"reference_clock\":\"2026-12-08T00:00:00+00:00\"}"
+        std.sys.Fs.write_atomic("/fixture.json", fixture)?
+
+        let valid_html = make_schedule_html(12u64, false)
+        let cases = discovery_cases()
+        for i in 0..cases.len() {
+            let body = if cases[i].id.starts_with("majlis-") { valid_html.clone() } else { "<html>ok</html>" }
+            http.ClientStubCtrl.on_get(cases[i].path, 200u16, body)
+        }
+
+        let cfg = RunConfig {
+            base_url: "http://127.0.0.1:8099",
+            tier: "baseline",
+            fixture_report_path: "/fixture.json",
+            revision: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            output_path: "/out.json",
+            writer_checkout: .None,
+            metrics_output_path: .Some("/metrics.prom"),
+            confirm_disposable: true,
+            diagnose_first_pass_errors: false,
+            requests_per_case: 2u64,
+            workers: 4u64,
+            timeout_seconds: 5.0,
+            duration_limit_seconds: 60.0,
+            seed: 360u64,
+        }
+        let res = run_workload(cfg)?
+        assert res.exit_code == 0u8
+        assert res.complete
+        assert res.first_pass_count == 21u64
+        assert res.concurrent_count == 42u64
+
+        let out_raw = std.sys.Fs.read_regular_bounded_nofollow("/out.json", 1048576u64)?
+        let out_text = out_raw.to_str() ?? ""
+        let parsed = parse_trial_report(out_text)
+        assert parsed.valid_json && (parsed.complete ?? false)
+        assert (parsed.completed_concurrent_requests ?? 0u64) == 42u64
+
+        let content_check = verify_rendered_http_json(out_text, 24u64)
+        assert content_check.accepted && content_check.observed == 24u64
+
+        let prom_raw = std.sys.Fs.read_regular_bounded_nofollow("/metrics.prom", 1048576u64)?
+        let prom = prom_raw.to_str() ?? ""
+        assert prom.contains("ilmu_discovery_requests_total")
+        assert prom.contains("ilmu_discovery_http_duration_ms_bucket")
+        assert prom.contains("ilmu_discovery_ttfb_ms_bucket")
+    }
+}

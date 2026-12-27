@@ -111,7 +111,7 @@ return [
 
     Public institution, person, and submit-event writes must include an explicit country selection using the canonical *_country_id fields.
 
-    Person create/update still forbids detailed street or map fields: address.line1, address.line2, address.postcode, address.lat, address.lng, address.google_maps_url, address.google_place_id, and address.waze_url return HTTP 422 on person contribution flows.
+    Person create/update still forbids detailed street or map fields: address.line1, address.line2, address.postcode, address.lat, address.lng, address.google_maps_url, address.google_place_id return HTTP 422 on person contribution flows.
 
     ADMIN FLOWS:
 

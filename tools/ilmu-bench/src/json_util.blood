@@ -1,0 +1,247 @@
+namespace ilmu_bench
+
+pub fn json_push_str(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte(34u8)
+    let bytes: [u8] = s
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if b == 34u8 {
+            out.push_str("\\\"")
+        } else if b == 92u8 {
+            out.push_str("\\\\")
+        } else if b == 8u8 {
+            out.push_str("\\b")
+        } else if b == 12u8 {
+            out.push_str("\\f")
+        } else if b == 10u8 {
+            out.push_str("\\n")
+        } else if b == 13u8 {
+            out.push_str("\\r")
+        } else if b == 9u8 {
+            out.push_str("\\t")
+        } else if b < 32u8 {
+            let hex = "0123456789abcdef"
+            let hb: [u8] = hex
+            out.push_str("\\u00")
+            out.push_byte(hb[((b >> 4u8) & 15u8).to_u64()])
+            out.push_byte(hb[(b & 15u8).to_u64()])
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte(34u8)
+}
+
+pub fn json_push_opt_str(mut out: std.bytes.Bytes, v: Option<str>) {
+    match v {
+        .Some(s) => json_push_str(mut out, s),
+        .None => out.push_str("null"),
+    }
+}
+
+pub fn json_push_opt_u64(mut out: std.bytes.Bytes, v: Option<u64>) {
+    match v {
+        .Some(n) => out.push_u64(n),
+        .None => out.push_str("null"),
+    }
+}
+
+pub fn json_push_bool(mut out: std.bytes.Bytes, v: bool) {
+    if v { out.push_str("true") } else { out.push_str("false") }
+}
+
+pub fn round_3(value: f64) -> f64 {
+    if !is_finite_non_negative(value) {
+        if value == value && value < 0.0 && value > -1.0e308 {
+            return -round_3(-value)
+        }
+        return value
+    }
+    let scaled = value * 1000.0
+    let floor_i = scaled.to_i64()
+    let frac = scaled - floor_i.to_f64()
+    let rounded = if frac > 0.5 {
+        floor_i + 1i64
+    } else if frac < 0.5 {
+        floor_i
+    } else if (floor_i % 2i64) == 0i64 {
+        floor_i
+    } else {
+        floor_i + 1i64
+    }
+    rounded.to_f64() / 1000.0
+}
+
+pub fn json_push_f64_3(mut out: std.bytes.Bytes, value: f64) {
+    let neg = value < 0.0
+    let mag = if neg { -value } else { value }
+    if !(mag == mag && mag < 1.0e15) {
+        out.push_str("null")
+        return
+    }
+    let milli_f = mag * 1000.0
+    let floor_u = milli_f.to_u64()
+    let frac = milli_f - floor_u.to_f64()
+    let milli = if frac > 0.5 {
+        floor_u + 1u64
+    } else if frac < 0.5 {
+        floor_u
+    } else if (floor_u % 2u64) == 0u64 {
+        floor_u
+    } else {
+        floor_u + 1u64
+    }
+    let whole = milli / 1000u64
+    let rem = milli % 1000u64
+    if neg && milli > 0u64 { out.push_byte(45u8) }
+    out.push_u64(whole)
+    out.push_byte(46u8)
+    let d1 = rem / 100u64
+    let d2 = (rem / 10u64) % 10u64
+    let d3 = rem % 10u64
+    out.push_byte((48u64 + d1).to_u8())
+    if d2 != 0u64 || d3 != 0u64 {
+        out.push_byte((48u64 + d2).to_u8())
+        if d3 != 0u64 {
+            out.push_byte((48u64 + d3).to_u8())
+        }
+    }
+}
+
+pub fn json_push_opt_f64_3(mut out: std.bytes.Bytes, v: Option<f64>) {
+    match v {
+        .Some(x) => json_push_f64_3(mut out, x),
+        .None => out.push_str("null"),
+    }
+}
+
+pub fn raw_is_json_int(raw: [u8]) -> bool {
+    if raw.len() == 0u64 { return false }
+    let idx: u64 = 0u64
+    if raw[0u64] == 45u8 {
+        if raw.len() == 1u64 { return false }
+        idx = 1u64
+    }
+    if idx >= raw.len() { return false }
+    if raw[idx] == 48u8 {
+        return idx + 1u64 == raw.len()
+    }
+    while idx < raw.len() {
+        let b = raw[idx]
+        if b < 48u8 || b > 57u8 { return false }
+        idx += 1u64
+    }
+    true
+}
+
+pub fn cursor_strict_int(c: std.json.Cursor) -> Option<i64> {
+    let raw = c.raw() ?? return .None
+    if !raw_is_json_int(raw) { return .None }
+    let v = c.as_i64() ?? return .None
+    .Some(v)
+}
+
+pub fn cursor_strict_u64(c: std.json.Cursor) -> Option<u64> {
+    let raw = c.raw() ?? return .None
+    if raw.len() == 0u64 || raw[0u64] == 45u8 { return .None }
+    if !raw_is_json_int(raw) { return .None }
+    let v = c.as_u64() ?? return .None
+    .Some(v)
+}
+
+pub fn cursor_strict_bool(c: std.json.Cursor) -> Option<bool> {
+    let raw = c.raw() ?? return .None
+    if bytes_eq_str(raw, "true") { return .Some(true) }
+    if bytes_eq_str(raw, "false") { return .Some(false) }
+    .None
+}
+
+pub fn cursor_strict_str(c: std.json.Cursor) -> Option<str> {
+    let k = c.kind() ?? return .None
+    if k != .Str { return .None }
+    let s = c.as_str() ?? return .None
+    .Some(s)
+}
+
+pub fn field_key(f: std.json.Field) -> str {
+    bytes_slice_to_str(f.key_raw)
+}
+
+pub fn cursor_strict_number(c: std.json.Cursor) -> Option<f64> {
+    let k = c.kind() ?? return .None
+    if k != .Number { return .None }
+    let v = c.as_f64() ?? return .None
+    if !is_finite_non_negative(v) { return .None }
+    .Some(v)
+}
+
+pub fn cursor_is_null(c: std.json.Cursor) -> bool {
+    let k = c.kind() ?? return false
+    k == .Null
+}
+
+pub fn cursor_is_object(c: std.json.Cursor) -> bool {
+    let k = c.kind() ?? return false
+    k == .Object
+}
+
+pub fn bytes_eq_str(bytes: [u8], target: str) -> bool {
+    let tb: [u8] = target
+    if bytes.len() != tb.len() { return false }
+    for i in 0..bytes.len() {
+        if bytes[i] != tb[i] { return false }
+    }
+    true
+}
+
+pub fn str_bytes_eq(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i] != b[i] { return false }
+    }
+    true
+}
+
+pub fn push_str_vec_json(mut out: std.bytes.Bytes, items: [str]) {
+    out.push_byte(91u8)
+    for i in 0..items.len() {
+        if i > 0u64 { out.push_str(", ") }
+        json_push_str(mut out, items[i])
+    }
+    out.push_byte(93u8)
+}
+
+pub fn format_raw_json_str(raw: [u8]) -> str {
+    let s = std.text.from_utf8_slice(raw) ?? ""
+    s
+}
+
+pub fn bytes_slice_to_str(bytes: [u8]) -> str {
+    let b = std.bytes.Bytes.with_capacity(bytes.len())
+    b.push_bytes(bytes)
+    b.to_str() ?? ""
+}
+
+pub fn push_padded_right(mut out: std.bytes.Bytes, s: str, width: u64) {
+    out.push_str(s)
+    if s.len() < width {
+        for _ in s.len()..width {
+            out.push_byte(32u8)
+        }
+    }
+}
+
+pub fn push_padded_left(mut out: std.bytes.Bytes, s: str, width: u64) {
+    if s.len() < width {
+        for _ in s.len()..width {
+            out.push_byte(32u8)
+        }
+    }
+    out.push_str(s)
+}
+
+pub fn f64_to_fixed_str(value: f64) -> str {
+    let b = std.bytes.Bytes.with_capacity(24u64)
+    json_push_f64_3(mut b, value)
+    b.to_str() ?? "0"
+}

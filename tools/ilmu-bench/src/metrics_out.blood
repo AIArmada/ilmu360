@@ -1,0 +1,159 @@
+namespace ilmu_bench
+
+pub fn latency_buckets_ms() -> Vec<f64> {
+    [10.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0, 250.0, 300.0, 350.0, 500.0, 600.0, 750.0, 1000.0, 2000.0, 5000.0, 15000.0, 30000.0]
+}
+
+pub fn render_run_metrics(
+    tier: str,
+    revision: str,
+    samples: [Sample],
+    writes: [WriteBatch],
+) -> str fails { metrics.Error } {
+    let reg = metrics.Registry.new()
+    defer metrics.Registry.close(move reg)
+
+    let buckets = latency_buckets_ms()
+    let req_total = reg.counter_vec(
+        "ilmu_discovery_requests_total",
+        "Total discovery benchmark HTTP requests by scenario, status, and tier.",
+        ["tier", "scenario", "status"],
+    )?
+    defer metrics.CounterVec.close(move req_total)
+    let err_total = reg.counter_vec(
+        "ilmu_discovery_errors_total",
+        "Total failed discovery benchmark HTTP requests by scenario and tier.",
+        ["tier", "scenario"],
+    )?
+    defer metrics.CounterVec.close(move err_total)
+    let http_ms = reg.histogram_vec(
+        "ilmu_discovery_http_duration_ms",
+        "End-to-end discovery HTTP duration in milliseconds.",
+        ["tier", "scenario"],
+        buckets.view_of(),
+    )?
+    defer metrics.HistogramVec.close(move http_ms)
+    let ttfb_ms = reg.histogram_vec(
+        "ilmu_discovery_ttfb_ms",
+        "Discovery HTTP time-to-first-byte in milliseconds.",
+        ["tier", "scenario"],
+        buckets.view_of(),
+    )?
+    defer metrics.HistogramVec.close(move ttfb_ms)
+    let content_total = reg.counter_vec(
+        "ilmu_discovery_schedule_content_total",
+        "Schedule occurrence content validation outcomes by scenario and outcome.",
+        ["tier", "scenario", "outcome"],
+    )?
+    defer metrics.CounterVec.close(move content_total)
+    let writes_total = reg.counter_vec(
+        "ilmu_discovery_write_batches_total",
+        "Concurrent canonical person-status write batches by outcome.",
+        ["tier", "outcome"],
+    )?
+    defer metrics.CounterVec.close(move writes_total)
+    let rev_info = reg.gauge_vec(
+        "ilmu_discovery_benchmark_info",
+        "Metadata marker for the benchmarked revision.",
+        ["tier", "revision", "policy_version"],
+    )?
+    defer metrics.GaugeVec.close(move rev_info)
+    rev_info.set([tier.clone(), revision.clone(), POLICY_VERSION], 1i64)?
+
+    for i in 0..samples.len() {
+        let s = samples[i]
+        let st_str = "${s.status}"
+        req_total.inc([tier.clone(), s.case_id.clone(), st_str])?
+        if successful_response(s) {
+            http_ms.observe([tier.clone(), s.case_id.clone()], s.elapsed_ms)?
+            if s.ttfb_ms is .Some(t) {
+                ttfb_ms.observe([tier.clone(), s.case_id.clone()], t)?
+            }
+        } else {
+            err_total.inc([tier.clone(), s.case_id.clone()])?
+        }
+        if s.schedule_content is .Some(sc) {
+            content_total.inc([tier.clone(), s.case_id.clone(), sc.clone()])?
+        }
+    }
+
+    for i in 0..writes.len() {
+        let outcome = if writes[i].success { "ok" } else { "error" }
+        writes_total.inc([tier.clone(), outcome])?
+    }
+
+    reg.export_prometheus()
+}
+
+pub fn render_comparison_metrics(
+    tier: str,
+    rows: [ScenarioComparison],
+    material_regression_count: u64,
+    objective_miss_count: u64,
+    valid: bool,
+) -> str fails { metrics.Error } {
+    let reg = metrics.Registry.new()
+    defer metrics.Registry.close(move reg)
+
+    let cand_gauge = reg.float_gauge_vec(
+        "ilmu_discovery_compare_candidate_ms",
+        "Candidate p95 latency in milliseconds by scenario and metric.",
+        ["tier", "scenario", "metric"],
+    )?
+    defer metrics.FloatGaugeVec.close(move cand_gauge)
+    let base_gauge = reg.float_gauge_vec(
+        "ilmu_discovery_compare_baseline_ms",
+        "Baseline p95 latency in milliseconds by scenario and metric.",
+        ["tier", "scenario", "metric"],
+    )?
+    defer metrics.FloatGaugeVec.close(move base_gauge)
+    let delta_gauge = reg.float_gauge_vec(
+        "ilmu_discovery_compare_delta_ms",
+        "Candidate minus baseline p95 latency in milliseconds.",
+        ["tier", "scenario", "metric"],
+    )?
+    defer metrics.FloatGaugeVec.close(move delta_gauge)
+    let reg_gauge = reg.gauge(
+        "ilmu_discovery_compare_material_regressions",
+        "Number of material regressions detected.",
+    )?
+    defer metrics.Gauge.close(move reg_gauge)
+    let miss_gauge = reg.gauge(
+        "ilmu_discovery_compare_objective_misses",
+        "Number of mixed latency objective misses.",
+    )?
+    defer metrics.Gauge.close(move miss_gauge)
+    let valid_gauge = reg.gauge(
+        "ilmu_discovery_compare_valid",
+        "1 when comparison evidence is valid and has no blocking material regression.",
+    )?
+    defer metrics.Gauge.close(move valid_gauge)
+
+    reg_gauge.set(material_regression_count.to_i64())
+    miss_gauge.set(objective_miss_count.to_i64())
+    valid_gauge.set(if valid { 1i64 } else { 0i64 })
+
+    for i in 0..rows.len() {
+        let r = rows[i]
+        if r.p95.candidate is .Some(c) {
+            cand_gauge.set([tier.clone(), r.scenario.clone(), "p95_ms"], c)?
+        }
+        if r.p95.baseline is .Some(b) {
+            base_gauge.set([tier.clone(), r.scenario.clone(), "p95_ms"], b)?
+        }
+        if r.p95.delta_ms is .Some(d) {
+            delta_gauge.set([tier.clone(), r.scenario.clone(), "p95_ms"], d)?
+        }
+        if r.ttfb_p95.candidate is .Some(c) {
+            cand_gauge.set([tier.clone(), r.scenario.clone(), "ttfb_p95_ms"], c)?
+        }
+        if r.ttfb_p95.baseline is .Some(b) {
+            base_gauge.set([tier.clone(), r.scenario.clone(), "ttfb_p95_ms"], b)?
+        }
+        if r.ttfb_p95.delta_ms is .Some(d) {
+            delta_gauge.set([tier.clone(), r.scenario.clone(), "ttfb_p95_ms"], d)?
+        }
+    }
+
+    reg.export_prometheus()
+}

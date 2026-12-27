@@ -44,7 +44,6 @@ class VenueSeeder extends Seeder
                 'google_feature_id' => fake()->optional()->numerify('0x#x:0x#'),
                 'google_cid' => fake()->optional()->numerify('###################'),
                 'google_entity_id' => fake()->optional()->randomElement(['/g/abc123', '/m/xyz789']),
-                'waze_url' => fake()->optional()->url(),
             ], $state, $district, $subdistrict, $postalLocality, $division));
         }
     }

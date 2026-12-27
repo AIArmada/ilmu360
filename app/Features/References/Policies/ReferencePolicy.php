@@ -65,7 +65,7 @@ class ReferencePolicy
             return true;
         }
 
-        return app(MemberPermissions::class)->canSubject($user, 'reference.manage-members', MemberSubjectType::Reference, (string) $reference->getKey());
+        return app(MemberPermissions::class)->canSubject($user, 'reference.manageMembers', MemberSubjectType::Reference, (string) $reference->getKey());
     }
 
     public function approve(User $user, Reference $reference): bool

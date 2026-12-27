@@ -21,6 +21,5 @@ interface PersonContributionSchema
         bool $splitProfileSections = false,
         ?string $defaultCountryId = null,
         bool $requireCountryField = false,
-        bool $includeWazeUrlField = true,
     ): array;
 }

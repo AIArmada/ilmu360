@@ -7,6 +7,8 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\BrowserContextCache;
+use AIArmada\Signals\SignalsServiceProvider;
 use App\Features\Events\Models\Event;
 use App\Features\Places\Models\Venue;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
@@ -18,6 +20,7 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 function grantSignalsTestConsent(TrackedProperty $property, array $purposes = ['analytics']): string
@@ -29,6 +32,18 @@ function grantSignalsTestConsent(TrackedProperty $property, array $purposes = ['
         CarbonImmutable::now()->addDay(),
     ));
 }
+
+it('registers the signals package migrations with the application', function () {
+    $provider = new SignalsServiceProvider(app());
+    $provider->register();
+
+    $reflection = new ReflectionProperty($provider, 'package');
+
+    $package = $reflection->getValue($provider);
+
+    expect($package->runsMigrations)->toBeTrue()
+        ->and($package->discoversMigrations)->toBeTrue();
+});
 
 it('resolves the default tracked property', function () {
     $trackedProperty = TrackedProperty::query()->first();
@@ -193,6 +208,8 @@ it('records authoritative share outcomes without writing unread share-fact telem
 
 it('records authoritative share outcomes when signals delivery is unavailable', function () {
     TrackedProperty::query()->delete();
+    app(BrowserContextCache::class)->flush();
+    Cache::flush();
 
     $sharer = User::factory()->create();
     $visitor = User::factory()->create();

@@ -87,7 +87,7 @@ class InstitutionPolicy
 
         return $this->authorization->can(
             $user->actorId(),
-            'institution.manage-members',
+            'institution.manageMembers',
             MemberSubjectType::Institution,
             (string) $institution->getKey(),
         );
@@ -101,7 +101,7 @@ class InstitutionPolicy
 
         return $this->authorization->can(
             $user->actorId(),
-            'institution.manage-donation-channels',
+            'institution.manageDonationChannels',
             MemberSubjectType::Institution,
             (string) $institution->getKey(),
         );

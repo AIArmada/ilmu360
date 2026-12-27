@@ -320,7 +320,6 @@ final readonly class PlaceMutationHooks implements AdminMutationHooks
             'address.google_feature_id' => ['nullable', 'string', 'max:255'],
             'address.google_cid' => ['nullable', 'string', 'max:255'],
             'address.google_entity_id' => ['nullable', 'string', 'max:255'],
-            'address.waze_url' => ['nullable', 'url', 'max:255'],
             'contactMethods' => ['nullable', 'array'],
             'contactMethods.*.type' => ['required_with:contactMethods.*.value', Rule::enum(ContactMethodType::class)],
             'contactMethods.*.value' => ['required_with:contactMethods.*.type', 'string', 'max:255'],

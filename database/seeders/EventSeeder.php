@@ -262,13 +262,11 @@ class EventSeeder extends Seeder
                 'latitude' => 3.0991666,
                 'longitude' => 101.529892,
                 'google_maps_url' => 'https://www.google.com/maps/search/?api=1&query=3.0991666%2C101.529892',
-                'waze_url' => 'https://www.waze.com/ul?ll=3.0991666%2C101.529892&navigate=yes',
             ], $state, $district, $subdistrict));
         }
 
         $institution->primaryAddress()?->update([
             'google_maps_url' => 'https://www.google.com/maps/search/?api=1&query=3.0991666%2C101.529892',
-            'waze_url' => 'https://www.waze.com/ul?ll=3.0991666%2C101.529892&navigate=yes',
         ]);
 
         $schedule = [

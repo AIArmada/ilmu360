@@ -132,7 +132,6 @@ class InstitutionContributionFormSchema
                         includeCountryField: true,
                         showCountryField: false,
                         requireCountryField: true,
-                        includeWazeUrlField: false,
                     ),
                 ])
                 ->columns(1),

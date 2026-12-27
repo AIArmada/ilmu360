@@ -107,7 +107,7 @@ it('creates, reads and transitions organizations through the seam boundaries', f
         ->and($access->findForAccount((string) $outsider->getKey(), $summary->id))->toBeNull()
         ->and($access->accessibleFor($ownerId))->toHaveCount(1)
         ->and($access->can($ownerId, $summary->id, 'organization.view'))->toBeTrue()
-        ->and($access->can($ownerId, $summary->id, 'organization.transfer-ownership'))->toBeTrue()
+        ->and($access->can($ownerId, $summary->id, 'organization.transferOwnership'))->toBeTrue()
         ->and($access->can((string) $outsider->getKey(), $summary->id, 'organization.view'))->toBeFalse()
         ->and($access->canCreateEvent($ownerId, $summary->id))->toBeTrue()
         ->and($access->canCreateEvent((string) $outsider->getKey(), $summary->id))->toBeFalse()

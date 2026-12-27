@@ -1,0 +1,611 @@
+namespace ilmu_bench
+
+@derive(Show)
+pub struct RunConfigError {
+    pub message: str,
+}
+
+pub struct RunConfig {
+    pub base_url: str,
+    pub tier: str,
+    pub fixture_report_path: str,
+    pub revision: str,
+    pub output_path: str,
+    pub writer_checkout: Option<str>,
+    pub metrics_output_path: Option<str>,
+    pub confirm_disposable: bool,
+    pub diagnose_first_pass_errors: bool,
+    pub requests_per_case: u64,
+    pub workers: u64,
+    pub timeout_seconds: f64,
+    pub duration_limit_seconds: f64,
+    pub seed: u64,
+}
+
+pub struct RunResult {
+    pub exit_code: u8,
+    pub complete: bool,
+    pub first_pass_count: u64,
+    pub concurrent_count: u64,
+    pub expected_concurrent: u64,
+    pub write_batches: u64,
+    pub expected_writes: u64,
+    pub failure_reason: Option<str>,
+}
+
+/// Validates an HTTP(S) origin with no credentials, path, query, or fragment.
+pub fn validate_origin_url(raw: str) -> (str, bool, bool) fails { RunConfigError } {
+    let trimmed = if raw.ends_with("/") { raw[0..(raw.len() - 1u64)].clone() } else { raw.clone() }
+    let is_https = trimmed.starts_with("https://")
+    let is_http = trimmed.starts_with("http://")
+    if !is_http && !is_https {
+        fail RunConfigError { message: "base URL must start with http:// or https://" }
+    }
+    let rest_start = if is_https { 8u64 } else { 7u64 }
+    let authority = trimmed[rest_start..trimmed.len()]
+    if authority == "" {
+        fail RunConfigError { message: "base URL is missing hostname" }
+    }
+    let ab: [u8] = authority
+    for i in 0..ab.len() {
+        let b = ab[i]
+        if b == 64u8 || b == 47u8 || b == 63u8 || b == 35u8 {
+            fail RunConfigError { message: "base URL must be an HTTP(S) origin without credentials, path, query or fragment" }
+        }
+    }
+    let host_part = if authority.starts_with("[") {
+        let close = try { authority.find("]")? } catch { _ => fail RunConfigError { message: "malformed IPv6 host in base URL" } }
+        authority[1u64..close]
+    } else {
+        match try { authority.find(":")? } catch { _ => authority.len() } {
+            idx => authority[0u64..idx],
+        }
+    }
+    if host_part == "" {
+        fail RunConfigError { message: "base URL is missing hostname" }
+    }
+    let is_loopback = host_part == "127.0.0.1" || host_part == "::1" || host_part == "localhost"
+    (trimmed, is_https, is_loopback)
+}
+
+pub fn validate_fixture_json(fixture_text: str, tier: str) -> bool {
+    let .Some(expected) = tier_counts(tier) else { return false }
+    let fb: [u8] = fixture_text
+    let root = std.json.Cursor.new(fb)
+    if !cursor_is_object(root) { return false }
+    let counts_ok = false
+    let env_ok = false
+    while true {
+        let f_res = try { root.next_field()? } catch { _ => return false }
+        let .Some(f) = f_res else { break }
+        let fkey = field_key(f)
+        if fkey == "counts" {
+            if !cursor_is_object(f.value) { return false }
+            let ev: Option<u64> = .None
+            let occ: Option<u64> = .None
+            let inst: Option<u64> = .None
+            let per: Option<u64> = .None
+            let extra = false
+            while true {
+                let cf_res = try { f.value.next_field()? } catch { _ => return false }
+                let .Some(cf) = cf_res else { break }
+                let ckey = field_key(cf)
+                if ckey == "events" { ev = cursor_strict_u64(cf.value) }
+                else if ckey == "occurrences" { occ = cursor_strict_u64(cf.value) }
+                else if ckey == "institutions" { inst = cursor_strict_u64(cf.value) }
+                else if ckey == "persons" { per = cursor_strict_u64(cf.value) }
+                else { extra = true }
+            }
+            counts_ok = !extra
+                && (ev ?? std.u64.MAX) == expected.events
+                && (occ ?? std.u64.MAX) == expected.occurrences
+                && (inst ?? std.u64.MAX) == expected.institutions
+                && (per ?? std.u64.MAX) == expected.persons
+        } else if fkey == "environment" {
+            if cursor_is_object(f.value) {
+                let count: u64 = 0u64
+                while true {
+                    let ef_res = try { f.value.next_field()? } catch { _ => return false }
+                    if ef_res.is_none() { break }
+                    count += 1u64
+                }
+                env_ok = count > 0u64
+            }
+        }
+    }
+    counts_ok && env_ok
+}
+
+priv fn splitmix64_next(mut state: u64) -> u64 {
+    state = state.wrapping_add(0x9e3779b97f4a7c15u64)
+    let z = state
+    z = (z ^ (z >> 30u64)).wrapping_mul(0xbf58476d1ce4e5b9u64)
+    z = (z ^ (z >> 27u64)).wrapping_mul(0x94d049bb133111ebu64)
+    z ^ (z >> 31u64)
+}
+
+pub fn shuffle_indices(len: u64, mut state: u64) -> (Vec<u64>, u64) {
+    let out: Vec<u64> = Vec.with_capacity<u64>(len)
+    for i in 0..len { out.push(i) }
+    if len <= 1u64 { return (out, state) }
+    let i = len - 1u64
+    while i > 0u64 {
+        let r = splitmix64_next(mut state)
+        let j = r % (i + 1u64)
+        let tmp = out[i]
+        out[i] = out[j]
+        out[j] = tmp
+        i -= 1u64
+    }
+    (out, state)
+}
+
+priv fn client_error_label(err: http.ClientError) -> str {
+    match err {
+        .Request { kind, .. } => match kind {
+            .Timeout { .. } => "TimeoutError",
+            .Dns { .. } => "DnsError",
+            .Connect { .. } => "ConnectError",
+            .Tls { .. } => "TlsError",
+            .Cancelled => "Cancelled",
+            _ => "RequestError",
+        },
+        .Response { .. } => "ResponseError",
+    }
+}
+
+priv fn execute_one_request(
+    base_url: str,
+    case_id: str,
+    target_path: str,
+    timeout_ms: u64,
+    request_id: Option<str>,
+) -> Sample needs { http.Client, std.sys.Clock } {
+    let url = "${base_url}${target_path}"
+    let t0 = std.sys.Clock.now()
+    let req = http.ClientRequest.get(url)
+        .with_timeout(http.ClientTimeout {
+            connect_ms: timeout_ms,
+            headers_ms: timeout_ms,
+            total_ms: timeout_ms,
+            idle_ms: timeout_ms,
+        })
+    let hdr_res = try {
+        let r = move req
+        r = r.with_header("Accept-Encoding", "gzip")?
+        r = r.with_header("User-Agent", USER_AGENT)?
+        if request_id is .Some(rid) {
+            r = r.with_header("X-Discovery-Request-Id", rid)?
+        }
+        r
+    } catch {
+        _ => return Sample {
+            case_id: case_id.clone(),
+            status: 0u64,
+            elapsed_ms: 0.0,
+            ttfb_ms: .None,
+            wire_body_bytes: 0u64,
+            error: .Some("InvalidHeader"),
+            schedule_content: if case_id.starts_with("majlis-") { .Some("invalid") } else { .None },
+        }
+    }
+
+    let opened_res = try { http.Client.open(hdr_res)? } catch {
+        e => {
+            let t1 = std.sys.Clock.now()
+            let elapsed_ms = (t1 - t0).to_f64() / 1_000_000.0
+            return Sample {
+                case_id: case_id.clone(),
+                status: 0u64,
+                elapsed_ms,
+                ttfb_ms: .None,
+                wire_body_bytes: 0u64,
+                error: .Some(client_error_label(e)),
+                schedule_content: if case_id.starts_with("majlis-") { .Some("invalid") } else { .None },
+            }
+        }
+    }
+    let t_head = std.sys.Clock.now()
+    let ttfb_val = (t_head - t0).to_f64() / 1_000_000.0
+    let (raw_status, resp_headers, body_handle) = http.OpenedResponse.into_parts(move opened_res)
+    let status = raw_status.to_u64()
+    let encoding = resp_headers.get("content-encoding") ?? ""
+    defer http.Client.close_body_quiet(move body_handle)
+
+    let body: Vec<u8> = []
+    let read_err: Option<str> = .None
+    while true {
+        let chunk_res = try { http.Client.read_body(mut body_handle, 65536u64)? } catch {
+            e => { read_err = .Some(client_error_label(e)); break }
+        }
+        if chunk_res.data.len() > 0u64 {
+            for bi in 0..chunk_res.data.len() {
+                body.push(chunk_res.data[bi])
+            }
+        }
+        if chunk_res.done { break }
+    }
+    let t1 = std.sys.Clock.now()
+    let elapsed_ms = (t1 - t0).to_f64() / 1_000_000.0
+    let size = body.len()
+    let failure: Option<str> = match read_err {
+        .Some(e) => .Some(e.clone()),
+        .None => if status == 200u64 && size == 0u64 { .Some("EmptyResponse") } else { .None },
+    }
+    let content: Option<str> = if case_id.starts_with("majlis-") {
+        if status == 200u64 && failure.is_none() {
+            .Some(schedule_content(body.view_of(), encoding))
+        } else {
+            .Some("invalid")
+        }
+    } else {
+        .None
+    }
+    Sample {
+        case_id: case_id.clone(),
+        status,
+        elapsed_ms,
+        ttfb_ms: if status == 200u64 && read_err.is_none() { .Some(ttfb_val) } else { .None },
+        wire_body_bytes: size,
+        error: failure,
+        schedule_content: content,
+    }
+}
+
+priv fn run_write_batch(checkout: str) -> WriteBatch needs { std.sys.Process, std.sys.Clock } {
+    let t0 = std.sys.Clock.now()
+    let cmd = std.sys.Command {
+        program: "php",
+        args: ["scripts/benchmark-discovery-write.php", checkout.clone()],
+        cwd: "",
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 60_000_000_000u64,
+    }
+    let out_res = try { std.sys.Process.run(cmd)? } catch {
+        e => {
+            let t1 = std.sys.Clock.now()
+            return WriteBatch {
+                committed_writes: 0u64,
+                elapsed_ms: (t1 - t0).to_f64() / 1_000_000.0,
+                action_ms: .None,
+                error: .Some("canonical write subprocess failed"),
+                success: false,
+            }
+        }
+    }
+    let t1 = std.sys.Clock.now()
+    let elapsed_ms = (t1 - t0).to_f64() / 1_000_000.0
+    let ob: [u8] = out_res.stdout
+    let cur = std.json.Cursor.new(ob)
+    let committed = try { cur.opt_u64("committed_writes")? } catch { _ => .None }
+    let action_ms = try { cur.opt_f64("action_ms")? } catch { _ => .None }
+    if (committed ?? 0u64) != 2u64 {
+        return WriteBatch {
+            committed_writes: 0u64,
+            elapsed_ms,
+            action_ms: .None,
+            error: .Some("missing committed transitions"),
+            success: false,
+        }
+    }
+    WriteBatch {
+        committed_writes: 2u64,
+        elapsed_ms,
+        action_ms,
+        error: .None,
+        success: true,
+    }
+}
+
+priv fn run_round_batches(
+    base_url: str,
+    cases: [Scenario],
+    case_paths: [str],
+    order: [u64],
+    workers: u64,
+    timeout_ms: u64,
+    deadline_ns: u64,
+    mut samples: Vec<Sample>,
+) -> (Option<str>, Option<str>, Option<Sample>) needs { http.Client, std.sys.Clock, std.tasks.Tasks } {
+    let batch_offset: u64 = 0u64
+    let failure_phase: Option<str> = .None
+    let failure_reason: Option<str> = .None
+    let failure_sample: Option<Sample> = .None
+    while batch_offset < order.len() {
+        if std.sys.Clock.now() >= deadline_ns {
+            failure_phase = .Some("concurrent")
+            failure_reason = .Some("deadline")
+            break
+        }
+        let end = if batch_offset + workers < order.len() { batch_offset + workers } else { order.len() }
+        let batch_idxs: Vec<u64> = []
+        for k in batch_offset..end { batch_idxs.push(order[k]) }
+        let batch_samples = std.tasks.par_map(batch_idxs.view_of()) { (idx: u64) -> Sample =>
+            execute_one_request(base_url, cases[idx].id, case_paths[idx], timeout_ms, .None)
+        }
+        for bi in 0..batch_samples.len() {
+            let bs = batch_samples[bi]
+            samples.push(bs.clone())
+            if !successful_response(bs) && failure_reason.is_none() {
+                failure_phase = .Some("concurrent")
+                failure_reason = .Some("http_error")
+                failure_sample = .Some(bs.clone())
+            }
+        }
+        batch_offset = end
+        if failure_reason.is_some() { break }
+    }
+    (failure_phase, failure_reason, failure_sample)
+}
+
+priv fn write_checkpoint(
+    cfg: RunConfig,
+    fixture_raw: str,
+    complete: bool,
+    failure_phase: Option<str>,
+    failure_reason: Option<str>,
+    failure_sample: Option<Sample>,
+    first_pass: [Sample],
+    samples: [Sample],
+    writes: [WriteBatch],
+    expected_concurrent: u64,
+    expected_writes: u64,
+) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = std.bytes.Bytes.with_capacity(8192u64)
+    out.push_str("{\n  \"revision\": ")
+    json_push_str(mut out, cfg.revision)
+    out.push_str(",\n  \"tier\": ")
+    json_push_str(mut out, cfg.tier)
+    out.push_str(",\n  \"fixture_report\": ")
+    out.push_str(fixture_raw.trim())
+    out.push_str(",\n  \"client_platform\": \"blood-ilmu-bench/0.1.0\",\n")
+    out.push_str("  \"workers\": ")
+    out.push_u64(cfg.workers)
+    out.push_str(",\n  \"requests_per_case\": ")
+    out.push_u64(cfg.requests_per_case)
+    out.push_str(",\n  \"duration_limit_seconds\": ")
+    json_push_f64_3(mut out, cfg.duration_limit_seconds)
+    out.push_str(",\n  \"request_timeout_seconds\": ")
+    json_push_f64_3(mut out, cfg.timeout_seconds)
+    out.push_str(",\n  \"complete\": ")
+    json_push_bool(mut out, complete)
+    out.push_str(",\n  \"mixed_workload\": {\n")
+    out.push_str("    \"expected_write_batches\": ")
+    out.push_u64(expected_writes)
+    let ok_writes: u64 = 0u64
+    let committed_total: u64 = 0u64
+    for i in 0..writes.len() {
+        if writes[i].success {
+            ok_writes += 1u64
+            committed_total += writes[i].committed_writes
+        }
+    }
+    out.push_str(",\n    \"completed_write_batches\": ")
+    out.push_u64(writes.len())
+    out.push_str(",\n    \"successful_write_batches\": ")
+    out.push_u64(ok_writes)
+    out.push_str(",\n    \"committed_writes_in_successful_batches\": ")
+    out.push_u64(committed_total)
+    out.push_str(",\n    \"batches\": [")
+    for i in 0..writes.len() {
+        if i > 0u64 { out.push_str(", ") }
+        let w = writes[i]
+        out.push_str("{\"committed_writes\": ")
+        out.push_u64(w.committed_writes)
+        out.push_str(", \"elapsed_ms\": ")
+        json_push_f64_3(mut out, w.elapsed_ms)
+        if w.action_ms is .Some(am) {
+            out.push_str(", \"action_ms\": ")
+            json_push_f64_3(mut out, am)
+        }
+        if w.error is .Some(we) {
+            out.push_str(", \"error\": ")
+            json_push_str(mut out, we)
+        }
+        out.push_str(", \"success\": ")
+        json_push_bool(mut out, w.success)
+        out.push_byte(125u8)
+    }
+    out.push_str("]\n  },\n  \"failure\": ")
+    match (failure_phase, failure_reason) {
+        (.Some(ph), .Some(rs)) => {
+            out.push_str("{\"phase\": ")
+            json_push_str(mut out, ph)
+            out.push_str(", \"reason\": ")
+            json_push_str(mut out, rs)
+            if failure_sample is .Some(fs) {
+                out.push_str(", \"sample\": ")
+                push_sample_json(mut out, fs)
+            }
+            out.push_byte(125u8)
+        }
+        _ => out.push_str("null"),
+    }
+    out.push_str(",\n  \"first_pass_failures\": [],\n")
+    out.push_str("  \"comparator_timeouts\": [],\n")
+    out.push_str("  \"comparator_concurrent_timeouts\": [],\n")
+    out.push_str("  \"expected_concurrent_requests\": ")
+    out.push_u64(expected_concurrent)
+    out.push_str(",\n  \"completed_concurrent_requests\": ")
+    out.push_u64(samples.len())
+    out.push_str(",\n  \"missing_concurrent_requests\": ")
+    out.push_u64(expected_concurrent - samples.len())
+    out.push_str(",\n  \"first_pass\": ")
+    push_summary_map_json(mut out, summarize_samples(first_pass).view_of(), "  ")
+    out.push_str(",\n  \"concurrent\": ")
+    push_summary_map_json(mut out, summarize_samples(samples).view_of(), "  ")
+    out.push_str(",\n  \"limitations\": [\n")
+    out.push_str("    \"HTTP GET latency, not query or hydration timing\",\n")
+    out.push_str("    \"First pass is not guaranteed cold\",\n")
+    if cfg.writer_checkout.is_some() {
+        out.push_str("    \"Mixed writes cover one canonical status writer, not all domain write patterns\",\n")
+    } else {
+        out.push_str("    \"No write workload\",\n")
+    }
+    out.push_str("    \"Fixture counts supplied by benchmark operator\"\n")
+    out.push_str("  ]\n}\n")
+    std.sys.Fs.write_atomic(cfg.output_path, out.view_of())?
+}
+
+priv fn push_sample_json(mut out: std.bytes.Bytes, s: Sample) {
+    out.push_str("{\"case\": ")
+    json_push_str(mut out, s.case_id)
+    out.push_str(", \"status\": ")
+    out.push_u64(s.status)
+    out.push_str(", \"elapsed_ms\": ")
+    json_push_f64_3(mut out, s.elapsed_ms)
+    out.push_str(", \"ttfb_ms\": ")
+    json_push_opt_f64_3(mut out, s.ttfb_ms)
+    out.push_str(", \"wire_body_bytes\": ")
+    out.push_u64(s.wire_body_bytes)
+    out.push_str(", \"error\": ")
+    json_push_opt_str(mut out, s.error)
+    out.push_str(", \"schedule_content\": ")
+    json_push_opt_str(mut out, s.schedule_content)
+    out.push_byte(125u8)
+}
+
+pub fn run_workload(cfg: RunConfig) -> RunResult needs {
+    http.Client, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.tasks.Tasks
+} fails { RunConfigError, std.sys.IoError, metrics.Error } {
+    if !cfg.confirm_disposable {
+        fail RunConfigError { message: "--confirm-disposable-environment is required" }
+    }
+    if tier_counts(cfg.tier).is_none() {
+        fail RunConfigError { message: "unknown tier [${cfg.tier}] (expected baseline, growth, scale, or stress)" }
+    }
+    if cfg.workers < 1u64 || cfg.workers > 64u64
+        || cfg.requests_per_case < 1u64 || cfg.requests_per_case > 10000u64
+        || !is_finite_positive(cfg.timeout_seconds) || cfg.timeout_seconds > 120.0
+        || !is_finite_positive(cfg.duration_limit_seconds) || cfg.duration_limit_seconds > 86400.0 {
+        fail RunConfigError { message: "invalid benchmark bounds" }
+    }
+    let (base_url, is_https, is_loopback) = validate_origin_url(cfg.base_url)?
+    if is_https {
+        std.sys.Stdio.eprintln("WARNING: Blood TLS 1.3 is pre-alpha and unaudited; use loopback HTTP or terminate TLS in front with Caddy/nginx.")
+    }
+    if cfg.writer_checkout.is_some() || cfg.diagnose_first_pass_errors {
+        let gh = std.sys.Env.var_non_empty("GITHUB_ACTIONS") ?? ""
+        let db = std.sys.Env.var_non_empty("DB_DATABASE") ?? ""
+        if !is_loopback || gh != "true" || db != "ilmu360_discovery_benchmark" {
+            fail RunConfigError { message: "mixed writes and first-pass diagnostics require the dedicated loopback CI fixture (127.0.0.1, GITHUB_ACTIONS=true, DB_DATABASE=ilmu360_discovery_benchmark)" }
+        }
+    }
+
+    let fixture_bytes = std.sys.Fs.read_regular_bounded_nofollow(cfg.fixture_report_path, 1048576u64)?
+    let fixture_raw = fixture_bytes.to_str() ?? ""
+    if !validate_fixture_json(fixture_raw, cfg.tier) {
+        fail RunConfigError { message: "fixture report must match tier [${cfg.tier}] row counts and contain non-empty environment metadata" }
+    }
+
+    let cases = discovery_cases()
+    let case_paths: Vec<str> = Vec.with_capacity<str>(cases.len())
+    for i in 0..cases.len() { case_paths.push(case_path(cases[i])) }
+    let expected_concurrent = cases.len() * cfg.requests_per_case
+    let expected_writes = if cfg.writer_checkout.is_some() { cfg.requests_per_case / 3u64 } else { 0u64 }
+    let timeout_ms = (cfg.timeout_seconds * 1000.0).to_u64()
+    let deadline_ns = std.sys.Clock.now() + (cfg.duration_limit_seconds * 1_000_000_000.0).to_u64()
+
+    let first_pass: Vec<Sample> = []
+    let samples: Vec<Sample> = []
+    let writes: Vec<WriteBatch> = []
+    let failure_phase: Option<str> = .None
+    let failure_reason: Option<str> = .None
+    let failure_sample: Option<Sample> = .None
+
+    write_checkpoint(cfg, fixture_raw, false, failure_phase, failure_reason, failure_sample, first_pass.view_of(), samples.view_of(), writes.view_of(), expected_concurrent, expected_writes)?
+
+    for i in 0..cases.len() {
+        if std.sys.Clock.now() >= deadline_ns {
+            failure_phase = .Some("first_pass")
+            failure_reason = .Some("deadline")
+            break
+        }
+        let sample = execute_one_request(base_url, cases[i].id, case_paths[i], timeout_ms, .None)
+        let ok = successful_response(sample)
+        first_pass.push(sample.clone())
+        if !ok && failure_reason.is_none() {
+            failure_phase = .Some("first_pass")
+            failure_reason = .Some("http_error")
+            failure_sample = .Some(sample.clone())
+        }
+        write_checkpoint(cfg, fixture_raw, false, failure_phase, failure_reason, failure_sample, first_pass.view_of(), samples.view_of(), writes.view_of(), expected_concurrent, expected_writes)?
+        if !ok && !cfg.diagnose_first_pass_errors { break }
+    }
+
+    let rng_state = cfg.seed
+    for round in 0..cfg.requests_per_case {
+        if failure_reason.is_some() || first_pass.len() != cases.len() { break }
+        if std.sys.Clock.now() >= deadline_ns {
+            failure_phase = .Some("concurrent")
+            failure_reason = .Some("deadline")
+            break
+        }
+        let (order, next_state) = shuffle_indices(cases.len(), mut rng_state)
+        rng_state = next_state
+        let do_write = cfg.writer_checkout.is_some() && ((round + 1u64) % 3u64 == 0u64)
+        let write_checkout = cfg.writer_checkout.clone() ?? ""
+
+        let round_write_result: Option<WriteBatch> = .None
+        if do_write {
+            scope {
+                let wt = fork { run_write_batch(write_checkout) }
+                let (fp, fr, fs) = run_round_batches(base_url, cases.view_of(), case_paths.view_of(), order.view_of(), cfg.workers, timeout_ms, deadline_ns, mut samples)
+                if fr.is_some() && failure_reason.is_none() {
+                    failure_phase = fp
+                    failure_reason = fr
+                    failure_sample = fs
+                }
+                round_write_result = .Some(std.tasks.Task.join_ok(move wt))
+            }
+        } else {
+            let (fp, fr, fs) = run_round_batches(base_url, cases.view_of(), case_paths.view_of(), order.view_of(), cfg.workers, timeout_ms, deadline_ns, mut samples)
+            if fr.is_some() && failure_reason.is_none() {
+                failure_phase = fp
+                failure_reason = fr
+                failure_sample = fs
+            }
+        }
+        if round_write_result is .Some(wb) {
+            let ok = wb.success
+            writes.push(wb)
+            if !ok && failure_reason.is_none() {
+                failure_phase = .Some("concurrent")
+                failure_reason = .Some("write_error")
+            }
+        }
+        write_checkpoint(cfg, fixture_raw, false, failure_phase, failure_reason, failure_sample, first_pass.view_of(), samples.view_of(), writes.view_of(), expected_concurrent, expected_writes)?
+        try { std.sys.Stdio.write_out("${cfg.tier} round ${round + 1u64}/${cfg.requests_per_case} concurrent=${samples.len()}/${expected_concurrent} writes=${writes.len()}/${expected_writes}\n")? } catch { std.sys.IoError { .. } => () }
+        if failure_reason.is_some() { break }
+    }
+
+    let all_writes_ok = true
+    for i in 0..writes.len() {
+        if !writes[i].success { all_writes_ok = false }
+    }
+    let complete = failure_reason.is_none()
+        && first_pass.len() == cases.len()
+        && samples.len() == expected_concurrent
+        && writes.len() == expected_writes
+        && all_writes_ok
+
+    write_checkpoint(cfg, fixture_raw, complete, failure_phase, failure_reason, failure_sample, first_pass.view_of(), samples.view_of(), writes.view_of(), expected_concurrent, expected_writes)?
+
+    if cfg.metrics_output_path is .Some(mpath) {
+        let prom = render_run_metrics(cfg.tier, cfg.revision, samples.view_of(), writes.view_of())?
+        std.sys.Fs.write_atomic(mpath, prom)?
+    }
+
+    let exit_code: u8 = if complete && failure_reason.is_none() { 0u8 } else { 1u8 }
+    RunResult {
+        exit_code,
+        complete,
+        first_pass_count: first_pass.len(),
+        concurrent_count: samples.len(),
+        expected_concurrent,
+        write_batches: writes.len(),
+        expected_writes,
+        failure_reason,
+    }
+}

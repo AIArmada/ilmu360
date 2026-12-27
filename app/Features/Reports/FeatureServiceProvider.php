@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Reports;
 
+use AIArmada\CommerceSupport\Authorization\ReportPermission;
 use AIArmada\CommerceSupport\Features\Reporting\Models\Report as PackageReport;
 use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Features\Reports\Api\Frontend\ReportFormContractContributor;
@@ -63,8 +64,9 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(RequestExampleRegistry::class)->register(new ReportsRequestExampleContributor);
 
         Gate::policy(Report::class, ReportPolicy::class);
-        Gate::define('commerce-support.review-report', static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && $actor->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']));
-        Gate::define('commerce-support.delete-report', static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && app(ReportPolicy::class)->delete($actor, $report));
+        Gate::define(ReportPermission::UpdateReport->value, static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && app(ReportPolicy::class)->update($actor, $report));
+        Gate::define(ReportPermission::TransitionReport->value, static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && app(ReportPolicy::class)->resolve($actor, $report));
+        Gate::define(ReportPermission::DeleteReport->value, static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && app(ReportPolicy::class)->delete($actor, $report));
         Relation::morphMap(['report' => Report::class]);
 
         $this->app->make(RecordActionContributorRegistry::class)->register($this->app->make(ReportRecordActionContributor::class));

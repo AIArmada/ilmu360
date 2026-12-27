@@ -344,6 +344,13 @@
     for (var i = 0; i < roots.length; i++) {
       updateState(roots[i]);
     }
+    var selectedKey = null;
+    activeStates.forEach(function (state) {
+      if (state.selectedKey !== null && state.selectedKey !== undefined) {
+        selectedKey = state.selectedKey;
+      }
+    });
+    applySelectedRow(selectedKey);
   }
 
   function scheduleSync() {
@@ -356,12 +363,24 @@
     });
   }
 
+  function applySelectedRow(key) {
+    document.querySelectorAll('[data-signals-heatmap-element-row]').forEach(function (row) {
+      var selected = key !== null && row.getAttribute('data-signals-heatmap-element-row') === key;
+      row.classList.toggle('is-selected', selected);
+      var button = row.querySelector('[data-signals-heatmap-element]');
+      if (button) {
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      }
+    });
+  }
+
   function selectElement(key) {
+    var normalizedKey = key === null || key === undefined ? null : String(key);
     var changed = false;
     activeStates.forEach(function (state) {
-      state.selectedKey = key;
+      state.selectedKey = normalizedKey;
       changed = true;
-      var element = state.payload && state.payload.elements ? state.payload.elements.find(function (candidate) { return candidate.key === key; }) : null;
+      var element = normalizedKey !== null && state.payload && state.payload.elements ? state.payload.elements.find(function (candidate) { return candidate.key === normalizedKey; }) : null;
       if (element) {
         var sheetWidth = Math.max(1, state.sheet.scrollWidth || state.sheet.getBoundingClientRect().width || state.root.clientWidth || 1);
         var scale = sheetWidth / Math.max(1, state.payload.image_width);
@@ -374,6 +393,7 @@
       }
       scheduleDraw(state);
     });
+    applySelectedRow(normalizedKey);
     return changed;
   }
 
@@ -412,6 +432,10 @@
   } else {
     sync();
   }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') selectElement(null);
+  });
 
   document.addEventListener('livewire:navigated', scheduleSync);
   window.addEventListener('resize', scheduleSync);

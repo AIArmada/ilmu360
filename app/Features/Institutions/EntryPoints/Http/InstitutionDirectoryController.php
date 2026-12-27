@@ -491,7 +491,6 @@ final class InstitutionDirectoryController extends FrontendController
             media: $institutionMedia,
             contacts: $this->searchPayloadTransformer->contactData($institution->contactMethods),
             social_media: $this->searchPayloadTransformer->socialMediaData($institution->socialProfiles),
-            waze_url: $addressModel?->waze_url,
             donation_channels: array_values(array_map(
                 $this->institutionDonationChannelData(...),
                 array_filter(

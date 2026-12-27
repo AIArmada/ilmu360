@@ -4960,7 +4960,6 @@ class SpeakerSeeder extends Seeder
             'longitude' => null,
             'google_maps_url' => null,
             'google_place_id' => null,
-            'waze_url' => null,
             'created_at' => $sourceAddress['created_at'],
             'updated_at' => $sourceAddress['updated_at'],
         ]);

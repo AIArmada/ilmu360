@@ -1192,27 +1192,6 @@ describe('Event Show Page Location & Contact Info', function () {
         }
     });
 
-    it('uses stored waze_url from address when available', function () {
-        $venue = Venue::factory()->create();
-        $address = $venue->primaryAddress();
-
-        if ($address && filled($address->waze_url)) {
-            $event = Event::factory()->create([
-                'status' => 'approved',
-                'visibility' => 'public',
-                'published_at' => now()->subDay(),
-                'starts_at' => now()->addDay(),
-                'default_venue_id' => $venue->id,
-            ]);
-
-            $response = $this->get(route('events.show', $event));
-            $response->assertOk();
-            $response->assertSee('Waze');
-        }
-
-        expect(true)->toBeTrue();
-    });
-
     it('hides duplicated state for kuala lumpur putrajaya and labuan in location display', function () {
         $venue = Venue::factory()->create([
             'name' => 'Dewan Utama KL',

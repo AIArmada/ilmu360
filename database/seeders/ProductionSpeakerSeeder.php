@@ -507,7 +507,6 @@ class ProductionSpeakerSeeder extends Seeder
             'longitude' => $sourceAddress->lng,
             'google_maps_url' => $sourceAddress->google_maps_url,
             'google_place_id' => $sourceAddress->google_place_id,
-            'waze_url' => $sourceAddress->waze_url,
             'created_at' => $sourceAddress->created_at,
             'updated_at' => $sourceAddress->updated_at,
         ]);

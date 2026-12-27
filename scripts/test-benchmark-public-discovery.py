@@ -2067,12 +2067,12 @@ class RegistryPreflightTest(unittest.TestCase):
             stub = pathlib.Path(bin_dir / "docker")
             stub.write_text("""#!/usr/bin/env bash
 echo "docker $*" >> "$FAKE_CALL_LOG"
-scenario="${FAKE_REGISTRY_SCENARIO:-ecr_ok}"
+scenario="${FAKE_REGISTRY_SCENARIO:-hub_ok}"
 if [[ "$1" == "pull" ]]; then
     ref="$2"
     case "$scenario" in
         both_fail) echo "pull access denied" >&2; exit 1 ;;
-        hub_fallback) [[ "$ref" == public.ecr.aws/* ]] && { echo "dial tcp: i/o timeout" >&2; exit 1; } ;;
+        ecr_fallback) [[ "$ref" == docker.io/* ]] && { echo "dial tcp: i/o timeout" >&2; exit 1; } ;;
     esac
     exit 0
 fi
@@ -2082,11 +2082,11 @@ if [[ "$1" == "image" && "$2" == "inspect" ]]; then
     if [[ "$arguments" == *"RepoDigests"* ]]; then
         repo="${ref%:*}"
         name="${repo##*/}"
-        if [[ "$scenario" == "malformed_digest" && "$ref" == public.ecr.aws/* ]]; then
+        if [[ "$scenario" == "malformed_digest" && "$ref" == docker.io/* ]]; then
             printf '%s@sha256:not-hex\n' "$repo"
             exit 0
         fi
-        if [[ "$scenario" == "hub_fallback" ]]; then
+        if [[ "$scenario" == "hub_ok" ]]; then
             printf 'docker.io/library/hello-world@sha256:%s\n' "$(printf 'c%.0s' {1..64})"
             printf '%s@sha256:%s\n' "$name" "$(printf 'b%.0s' {1..64})"
             exit 0
@@ -2128,28 +2128,30 @@ exit 0
             )
             return process, output.read_text(), call_log.read_text() if call_log.exists() else ""
 
-    def test_ecr_preferred_and_outputs_immutable_refs(self):
-        process, output, calls = self.run_resolver("ecr_ok")
-
-        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
-        self.assertIn(f"postgres_image=public.ecr.aws/docker/library/postgres@sha256:{'a' * 64}", output)
-        self.assertIn(f"redis_image=public.ecr.aws/docker/library/redis@sha256:{'a' * 64}", output)
-        self.assertNotIn("docker.io", calls)
-        self.assertIn("--pull=never", calls)
-
-    def test_hub_fallback_normalizes_familiar_name_and_skips_foreign_repodigests(self):
-        process, output, calls = self.run_resolver("hub_fallback")
+    def test_hub_preferred_normalizes_familiar_name_and_skips_foreign_repodigests(self):
+        process, output, calls = self.run_resolver("hub_ok")
 
         self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
         self.assertIn(f"postgres_image=docker.io/library/postgres@sha256:{'b' * 64}", output)
         self.assertIn(f"redis_image=docker.io/library/redis@sha256:{'b' * 64}", output)
+        self.assertIn("docker.io/library/postgres:19", calls)
+        self.assertNotIn("public.ecr.aws", calls)
+        self.assertIn("--pull=never", calls)
+
+    def test_ecr_fallback_when_hub_unavailable(self):
+        process, output, calls = self.run_resolver("ecr_fallback")
+
+        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+        self.assertIn(f"postgres_image=public.ecr.aws/docker/library/postgres@sha256:{'a' * 64}", output)
+        self.assertIn(f"redis_image=public.ecr.aws/docker/library/redis@sha256:{'a' * 64}", output)
+        self.assertIn("docker.io/library/postgres:19", calls)
         self.assertIn("public.ecr.aws/docker/library/postgres:19", calls)
 
-    def test_malformed_ecr_digest_falls_back_to_hub(self):
+    def test_malformed_hub_digest_falls_back_to_ecr(self):
         process, output, _calls = self.run_resolver("malformed_digest")
 
         self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
-        self.assertIn(f"postgres_image=docker.io/library/postgres@sha256:{'a' * 64}", output)
+        self.assertIn(f"postgres_image=public.ecr.aws/docker/library/postgres@sha256:{'a' * 64}", output)
 
     def test_version_mismatch_fails_closed_without_outputs(self):
         process, output, _calls = self.run_resolver("version_mismatch")

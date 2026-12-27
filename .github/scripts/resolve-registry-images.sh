@@ -23,8 +23,8 @@ expected_architecture="$(host_architecture)"
 resolve_image() {
     local kind="$1" tag="$2"
     local -a candidates=(
-        "public.ecr.aws/docker/library/${kind}:${tag}"
         "docker.io/library/${kind}:${tag}"
+        "public.ecr.aws/docker/library/${kind}:${tag}"
     )
     local ref attempt pulled pull_error candidate_repo candidate_digest repo_digests image image_os image_arch version_output
     for ref in "${candidates[@]}"; do

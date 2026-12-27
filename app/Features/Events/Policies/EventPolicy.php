@@ -112,7 +112,7 @@ class EventPolicy
             return true;
         }
 
-        return $event->userHasScopedEventPermission($user, 'event.view-registrations');
+        return $event->userHasScopedEventPermission($user, 'event.viewRegistrations');
     }
 
     public function exportRegistrations(User $user, Event $event): bool
@@ -121,7 +121,7 @@ class EventPolicy
             return true;
         }
 
-        return $event->userHasScopedEventPermission($user, 'event.export-registrations');
+        return $event->userHasScopedEventPermission($user, 'event.exportRegistrations');
     }
 
     public function manageMembers(User $user, Event $event): bool
@@ -130,7 +130,7 @@ class EventPolicy
             return true;
         }
 
-        return $event->userHasScopedEventPermission($user, 'event.manage-members');
+        return $event->userHasScopedEventPermission($user, 'event.manageMembers');
     }
 
     public function manageAttendance(User $user, Event $event): bool
@@ -139,7 +139,7 @@ class EventPolicy
             return true;
         }
 
-        return $event->userHasScopedEventPermission($user, 'event.manage-attendance');
+        return $event->userHasScopedEventPermission($user, 'event.manageAttendance');
     }
 
     public function manageAdmissions(User $user, Event $event): bool
@@ -148,7 +148,7 @@ class EventPolicy
             return true;
         }
 
-        return $event->userHasScopedEventPermission($user, 'event.manage-admissions');
+        return $event->userHasScopedEventPermission($user, 'event.manageAdmissions');
     }
 
     public function publishChange(User $user, Event $event): bool

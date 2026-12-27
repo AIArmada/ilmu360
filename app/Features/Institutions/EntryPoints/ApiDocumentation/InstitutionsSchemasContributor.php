@@ -152,7 +152,6 @@ final readonly class InstitutionsSchemasContributor implements DocumentSchemaCon
                 ->addProperty('media', $this->institutionMediaType())
                 ->addProperty('contacts', $this->contactListType())
                 ->addProperty('social_media', $this->socialMediaListType())
-                ->addProperty('waze_url', (new StringType)->nullable(true))
                 ->addProperty('donation_channels', $this->donationChannelListType())
                 ->setRequired([
                     'id',
@@ -176,7 +175,6 @@ final readonly class InstitutionsSchemasContributor implements DocumentSchemaCon
                     'media',
                     'contacts',
                     'social_media',
-                    'waze_url',
                     'donation_channels',
                 ]),
         );

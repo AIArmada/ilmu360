@@ -102,7 +102,6 @@ final readonly class InstitutionContributionProjection implements ContributionPr
             'address.google_feature_id' => ['nullable', 'string', 'max:255'],
             'address.google_cid' => ['nullable', 'string', 'max:255'],
             'address.google_entity_id' => ['nullable', 'string', 'max:255'],
-            'address.waze_url' => ['nullable', 'url', 'max:255'],
             ...ContributionContactRules::rules(),
             'donation_channels' => ['sometimes', 'array'],
             'donation_channels.*.label' => ['nullable', 'string', 'max:255'],

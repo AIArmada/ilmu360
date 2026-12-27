@@ -65,14 +65,14 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
         'create' => 10,
         'update' => 80,
         'delete' => 100,
-        'transfer-ownership' => 100,
-        'manage-members' => 80,
+        'transferOwnership' => 100,
+        'manageMembers' => 80,
         'approve' => 80,
-        'manage-donation-channels' => 80,
-        'view-registrations' => 10,
-        'manage-attendance' => 10,
-        'manage-admissions' => 80,
-        'export-registrations' => 80,
+        'manageDonationChannels' => 80,
+        'viewRegistrations' => 10,
+        'manageAttendance' => 10,
+        'manageAdmissions' => 80,
+        'exportRegistrations' => 80,
     ];
 
     private const array PERSON_SCOPE_PERMISSION_THRESHOLD = [
