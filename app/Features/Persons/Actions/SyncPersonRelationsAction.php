@@ -102,7 +102,6 @@ final readonly class SyncPersonRelationsAction
             'google_feature_id',
             'google_cid',
             'google_entity_id',
-            'waze_url',
         ] as $field) {
             if (! array_key_exists($field, $addressPayload) || $addressPayload[$field] === null) {
                 $addressPayload[$field] = $existingAddress->getAttribute($field);

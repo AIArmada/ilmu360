@@ -88,7 +88,6 @@ final readonly class EntityRelationSync
             $payload['longitude'] ?? null,
             $payload['google_maps_url'] ?? null,
             $payload['google_place_id'] ?? null,
-            $payload['waze_url'] ?? null,
             $allowCountryOnly ? ($payload['country_id'] ?? null) : null,
         ])->contains(fn (mixed $value): bool => filled($value));
 
@@ -162,7 +161,6 @@ final readonly class EntityRelationSync
                 'components',
                 'metadata',
                 'navigation_links',
-                'waze_url',
             ] as $field) {
                 if (! array_key_exists($field, $payload)) {
                     $payload[$field] = $existingAddress->{$field};
@@ -216,7 +214,6 @@ final readonly class EntityRelationSync
             'components' => $payload['components'] ?? [],
             'metadata' => $payload['metadata'] ?? [],
             'navigation_links' => $payload['navigation_links'] ?? [],
-            'waze_url' => $payload['waze_url'] ?? null,
         ];
 
         $areaAssignments = $existingAddress instanceof Address

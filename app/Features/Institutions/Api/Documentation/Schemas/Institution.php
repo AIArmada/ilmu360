@@ -14,7 +14,7 @@ use Dedoc\Scramble\Attributes\SchemaName;
  *
  * @phpstan-type InstitutionNameArray array{name_type: string, full_name: string, language_code: string, is_primary: bool}
  * @phpstan-type InstitutionMediaArray array{public_image_url: string, logo_url: string, cover_url: ?string}
- * @phpstan-type InstitutionArray array{id: string, slug: string, name: string, names: list<InstitutionNameArray>, display_name: string, description: ?string, status: string, verified_by: ?string, type: string|null, type_label: ?string, address_line: ?string, address: AddressSelectionArray|null, country: CountryArray|null, map_url: ?string, followers_count: int, person_count: int, is_following: bool, media: InstitutionMediaArray, contacts: list<array<string, mixed>>, social_media: list<array<string, mixed>>, waze_url: ?string, donation_channels: list<array<string, mixed>>}
+ * @phpstan-type InstitutionArray array{id: string, slug: string, name: string, names: list<InstitutionNameArray>, display_name: string, description: ?string, status: string, verified_by: ?string, type: string|null, type_label: ?string, address_line: ?string, address: AddressSelectionArray|null, country: CountryArray|null, map_url: ?string, followers_count: int, person_count: int, is_following: bool, media: InstitutionMediaArray, contacts: list<array<string, mixed>>, social_media: list<array<string, mixed>>, donation_channels: list<array<string, mixed>>}
  */
 #[SchemaName('Institution')]
 final readonly class Institution
@@ -47,7 +47,6 @@ final readonly class Institution
         public array $media,
         public array $contacts,
         public array $social_media,
-        public ?string $waze_url,
         public array $donation_channels,
     ) {}
 
@@ -75,7 +74,6 @@ final readonly class Institution
             'media' => $this->media,
             'contacts' => $this->contacts,
             'social_media' => $this->social_media,
-            'waze_url' => $this->waze_url,
             'donation_channels' => $this->donation_channels,
         ];
     }

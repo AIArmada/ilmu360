@@ -511,7 +511,6 @@ class EventPayloadData extends Data
             'map_url' => $address?->google_maps_url,
             'map_lat' => $address?->latitude !== null ? (float) $address->latitude : null,
             'map_lng' => $address?->longitude !== null ? (float) $address->longitude : null,
-            'waze_url' => $address?->waze_url,
         ];
     }
 

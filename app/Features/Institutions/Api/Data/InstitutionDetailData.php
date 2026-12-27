@@ -39,7 +39,6 @@ final readonly class InstitutionDetailData
         public array $media,
         public array $contacts,
         public array $social_media,
-        public ?string $waze_url,
         public array $donation_channels,
     ) {}
 

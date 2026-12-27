@@ -880,7 +880,6 @@ it('serializes included institution address display fields on event detail paylo
         'line2' => 'Blok B',
         'postcode' => '43000',
         'google_maps_url' => 'https://maps.google.com/?q=3.1390,101.6869',
-        'waze_url' => 'https://waze.com/ul?ll=3.1390,101.6869',
         'latitude' => 3.139,
         'longitude' => 101.6869,
     ]);
@@ -902,7 +901,7 @@ it('serializes included institution address display fields on event detail paylo
         ->assertJsonPath('data.institution.map_url', 'https://maps.google.com/?q=3.1390,101.6869')
         ->assertJsonPath('data.institution.map_lat', 3.139)
         ->assertJsonPath('data.institution.map_lng', 101.6869)
-        ->assertJsonPath('data.institution.waze_url', 'https://waze.com/ul?ll=3.1390,101.6869');
+        ->assertJsonMissingPath('data.institution.waze_url');
 });
 
 it('returns active unlisted event detail payloads when the client already has the direct identifier', function () {

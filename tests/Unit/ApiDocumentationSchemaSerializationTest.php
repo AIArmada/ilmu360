@@ -198,7 +198,6 @@ function sampleInstitutionSchema(): Institution
         ],
         contacts: [['label' => 'Office', 'value' => '+60300000000']],
         social_media: [['platform' => 'facebook', 'url' => 'https://facebook.com/masjidbiru']],
-        waze_url: 'https://waze.com/ul/masjid-biru',
         donation_channels: [['type' => 'bank', 'label' => 'Tabung Masjid']],
     );
 }

@@ -112,7 +112,6 @@ final readonly class PersonContributionProjection implements ContributionProject
             'address.google_feature_id' => ['prohibited'],
             'address.google_cid' => ['prohibited'],
             'address.google_entity_id' => ['prohibited'],
-            'address.waze_url' => ['prohibited'],
             'language_ids' => ['sometimes', 'array'],
             'language_ids.*' => ['string', 'exists:languages,id'],
             ...ContributionContactRules::rules(),

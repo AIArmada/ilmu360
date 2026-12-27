@@ -89,7 +89,6 @@ final readonly class PersonMutationHooks implements AdminMutationHooks
             'address.google_feature_id' => ['prohibited'],
             'address.google_cid' => ['prohibited'],
             'address.google_entity_id' => ['prohibited'],
-            'address.waze_url' => ['prohibited'],
             'contactMethods' => ['nullable', 'array'],
             'contactMethods.*.type' => ['required_with:contactMethods.*.value', Rule::enum(ContactMethodType::class)],
             'contactMethods.*.value' => ['required_with:contactMethods.*.type', 'string', 'max:255'],
@@ -198,7 +197,6 @@ final readonly class PersonMutationHooks implements AdminMutationHooks
                 $defaults['address']['google_feature_id'],
                 $defaults['address']['google_cid'],
                 $defaults['address']['google_entity_id'],
-                $defaults['address']['waze_url'],
             );
         }
 
@@ -232,7 +230,7 @@ final readonly class PersonMutationHooks implements AdminMutationHooks
                 'prohibited_nested_fields' => [
                     'line1', 'line2', 'postcode', 'latitude', 'longitude',
                     'google_maps_url', 'google_place_id', 'google_feature_id',
-                    'google_cid', 'google_entity_id', 'waze_url',
+                    'google_cid', 'google_entity_id',
                 ],
                 'safe_client_strategy' => 'omit_address_to_preserve_or_resend_country_when_mutating',
             ]),
