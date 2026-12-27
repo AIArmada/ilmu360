@@ -43,7 +43,6 @@ GUARD_COMMANDS = (
     (
         "db-free-random-360",
         ["--order-by=random", "--random-order-seed=360",
-         "tests/Feature/CommercePackageConfigurationTest.php",
          "tests/Feature/FilamentScriptVersionTest.php",
          "tests/Feature/OctaneCompatibilityTest.php",
          "tests/Feature/RouteCachingGuardTest.php",
