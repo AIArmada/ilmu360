@@ -908,12 +908,6 @@
                                     {{ __('Navigasi ke sini') }} <span class="text-xs opacity-80">Google Maps</span>
                                 </a>
                             @endif
-                            @if($lat !== null && $lng !== null)
-                                <a href="{{ 'https://waze.com/ul?'.http_build_query(['ll' => $lat.','.$lng, 'navigate' => 'yes']) }}" target="_blank" rel="noopener noreferrer" data-signal-event="navigation.external_link_clicked" class="mt-2 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-[#4c5b56] underline underline-offset-4 hover:text-[#14342e]">
-                                    Waze
-                                </a>
-                            @endif
-
                             @if(filled($organizerPhone) || filled($organizerEmail))
                                 <dl class="mt-4 space-y-2.5 border-t border-[#f0e8d9] pt-3 text-[13px]">
                                     @if(filled($organizerPhone))

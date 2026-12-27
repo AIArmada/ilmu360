@@ -49,7 +49,7 @@ Note: the moderation queue already supports core review actions. These remaining
 - [x] Event listing page (`/events`, `/majlis`)
 - [x] Event detail page (`/events/{slug}`, `/majlis/{slug}`)
 - [x] Event description, speakers, and topic display
-- [x] Waze / Google Maps navigation links
+- [x] Google Maps navigation links
 - [x] Livestream / recording links
 - [x] Donation account display
 - [x] Registration form with validation

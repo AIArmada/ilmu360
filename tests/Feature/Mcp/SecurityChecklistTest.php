@@ -35,8 +35,7 @@ it('preserves omitted address fields in the shared address payload', function ()
         ->and($payload)->not->toHaveKey('lat')
         ->and($payload)->not->toHaveKey('lng')
         ->and($payload)->not->toHaveKey('google_maps_url')
-        ->and($payload)->not->toHaveKey('google_place_id')
-        ->and($payload)->not->toHaveKey('waze_url');
+        ->and($payload)->not->toHaveKey('google_place_id');
 });
 
 it('ignores hidden institution slug injections for admins and forbids member directory writes', function (): void {

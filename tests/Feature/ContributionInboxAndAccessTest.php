@@ -514,6 +514,5 @@ it('keeps person update suggestions on a region-only address form', function () 
         ->assertDontSee(__('Address Line 1'))
         ->assertDontSee(__('Address Line 2'))
         ->assertDontSee(__('Postcode'))
-        ->assertDontSee(__('Google Maps URL'))
-        ->assertDontSee(__('Waze URL'));
+        ->assertDontSee(__('Google Maps URL'));
 });

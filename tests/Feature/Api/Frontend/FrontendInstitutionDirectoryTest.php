@@ -812,7 +812,6 @@ it('serializes institution detail payloads with address and donation metadata fo
         'latitude' => 3.4501,
         'longitude' => 102.4194,
         'google_maps_url' => 'https://maps.google.com/?q=3.4501,102.4194',
-        'waze_url' => 'https://waze.com/ul?ll=3.4501,102.4194',
     ]);
 
     $donationChannel = DonationChannel::factory()->create([
@@ -866,8 +865,7 @@ it('serializes institution detail payloads with address and donation metadata fo
         ->and(data_get($item, 'donation_channels.0.iban'))->toBeNull()
         ->and(data_get($item, 'donation_channels.0.swift_bic'))->toBeNull()
         ->and(data_get($item, 'donation_channels.0.is_default'))->toBeTrue()
-        ->and(data_get($item, 'donation_channels.0.qr_url'))->toBeString()->not->toBe('')
-        ->and(data_get($item, 'waze_url'))->toContain('waze.com');
+        ->and(data_get($item, 'donation_channels.0.qr_url'))->toBeString()->not->toBe('');
 });
 
 it('exposes 7-item institution detail lists with canonical address lines and qr urls', function () {
@@ -891,7 +889,6 @@ it('exposes 7-item institution detail lists with canonical address lines and qr 
         'latitude' => 3.0733,
         'longitude' => 101.5185,
         'google_maps_url' => 'https://www.google.com/maps/search/?api=1&query=3.0733%2C101.5185',
-        'waze_url' => 'https://www.waze.com/ul?ll=3.0733,101.5185&navigate=yes',
     ]);
 
     $channel = $institution->donationChannels()->create([

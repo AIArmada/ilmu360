@@ -28,7 +28,7 @@ This platform becomes the **source of truth**: fast discovery, accurate details,
 - Find talks by location, date/time, topic, speaker.
 - “Near me tonight” discovery.
 - Save preferences and get alerts/digests.
-- One page for everything: map, Waze, live link, recording, donation, registration.
+- One page for everything: map, live link, recording, donation, registration.
 
 2) **Institutions (Masjid/Surau admins)**
 - Publish and update talks quickly.
@@ -53,7 +53,7 @@ This platform becomes the **source of truth**: fast discovery, accurate details,
 - Find the right talk in seconds.
 - Trust the details (approved listings + change controls).
 - Save preferences; get notified.
-- Navigate easily via Google Maps/Waze.
+- Navigate easily via Google Maps.
 - Access livestream/recording links from one canonical page.
 
 ### For institutions
@@ -92,7 +92,7 @@ This platform becomes the **source of truth**: fast discovery, accurate details,
 1. Opens site on phone
 2. Tap “Near me tonight”
 3. Sees upcoming talks with distance + time
-4. Opens talk page → taps Waze → attends
+4. Opens talk page → taps Google Maps navigation → attends
 
 ### Journey 2 — Institution admin posts a weekly program
 1. Logs in → Institution dashboard
@@ -114,7 +114,7 @@ This platform becomes the **source of truth**: fast discovery, accurate details,
 
 ## A7) MVP feature set (human-readable)
 - Search + filters (state, district, speaker, topic, date, language, genre)
-- Event page: maps, Waze, live link, recording link, donation, registration
+- Event page: maps, live link, recording link, donation, registration
 - Save searches + daily/weekly digest email
 - Institution dashboard: manage events, admins, donation accounts
 - Moderation tools: approve/reject/needs-changes
@@ -666,7 +666,7 @@ Suggested fields:
 # Part D — Decisions (MVP defaults)
 - Public event submissions allow guest submissions with phone/email + captcha; login is optional and unlocks faster moderation and edit history.
 - Moderation SLA target: 24 hours. Escalation: pending > 48 hours triggers moderator review alert; pending > 72 hours escalates to super admin.
-- Geo provider: Google Maps is canonical for place IDs and geocoding. Waze URL is generated from lat/lng using the universal link format.
+- Geo provider: Google Maps is canonical for place IDs, geocoding, and navigation links.
 - Unlisted events are not in public search; they remain visible in the institution dashboard and by direct link.
 - Pagination: `page` + `per_page` for MVP; cursor pagination can be added later for high-volume feeds.
 
