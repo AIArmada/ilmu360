@@ -197,7 +197,7 @@
                                         data-signal-control="add_event"
                                         data-signal-entity-type="institution"
                                         data-signal-entity-id="{{ $selectedInstitution->id }}"
-                                        data-signal-props='@json(['entry_point' => 'hero'])'
+                                        data-signal-props='@json(['entrypoint' => 'hero'])'
                                         class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900"
                                     >
                                         <x-filament::icon icon="heroicon-o-plus-circle" class="h-5 w-5" />
@@ -481,7 +481,7 @@
                         data-signal-control="add_event"
                         data-signal-entity-type="institution"
                         data-signal-entity-id="{{ $selectedInstitution->id }}"
-                        data-signal-props='@json(['entry_point' => 'main_cta'])'
+                        data-signal-props='@json(['entrypoint' => 'main_cta'])'
                         class="flex h-14 items-center justify-center gap-3 rounded-lg bg-emerald-800 px-5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-900"
                     >
                         <x-filament::icon icon="heroicon-o-plus-circle" class="h-6 w-6" />

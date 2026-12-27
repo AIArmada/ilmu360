@@ -300,7 +300,7 @@ describe('manageMembers', function () {
         expect($admin->can('manageMembers', $event))->toBeTrue();
     });
 
-    it('allows event member with event.manage-members permission', function () {
+    it('allows event member with event.manageMembers permission', function () {
         $user = User::factory()->create();
         $event = Event::factory()->create();
 
@@ -309,7 +309,7 @@ describe('manageMembers', function () {
         expect($user->can('manageMembers', $event))->toBeTrue();
     });
 
-    it('denies event member without event.manage-members permission', function () {
+    it('denies event member without event.manageMembers permission', function () {
         $user = User::factory()->create();
         $event = Event::factory()->create();
 

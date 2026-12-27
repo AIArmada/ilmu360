@@ -503,7 +503,7 @@ it('lets a person owner transfer ownership to an existing member', function (): 
 
     expect($person->members()->whereKey($owner->getKey())->first()?->pivot?->role)
         ->toBe(MemberRole::Owner->spatieRoleName())
-        ->and(app(MemberPermissionGate::class)->canPerson($owner, 'person.transfer-ownership', $person))
+        ->and(app(MemberPermissionGate::class)->canPerson($owner, 'person.transferOwnership', $person))
         ->toBeTrue()
         ->and($component->instance()->canTransferOwnership())
         ->toBeTrue();

@@ -112,7 +112,7 @@ test('native filter select updates the majlis listing and records one signal in 
     majlisBrowserFormatEvent('Native Online Browser Event', EventFormat::Online);
     majlisBrowserFormatEvent('Native In Person Browser Event', EventFormat::InPerson);
 
-    $response = $this->post(route('signals.consent.show'), ['decision' => 'allow'])->assertRedirect();
+    $response = $this->post(route('signals.consent.show'), ['action' => 'accept_all'])->assertRedirect();
     $cookie = collect($response->headers->getCookies())
         ->first(fn ($cookie): bool => str_starts_with($cookie->getName(), 'signals_consent_'));
     expect($cookie)->not->toBeNull();

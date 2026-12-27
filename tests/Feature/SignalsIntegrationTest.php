@@ -7,6 +7,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\SignalsServiceProvider;
 use App\Features\Events\Models\Event;
 use App\Features\Places\Models\Venue;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
@@ -29,6 +30,18 @@ function grantSignalsTestConsent(TrackedProperty $property, array $purposes = ['
         CarbonImmutable::now()->addDay(),
     ));
 }
+
+it('registers the signals package migrations with the application', function () {
+    $provider = new SignalsServiceProvider(app());
+    $provider->register();
+
+    $reflection = new ReflectionProperty($provider, 'package');
+
+    $package = $reflection->getValue($provider);
+
+    expect($package->runsMigrations)->toBeTrue()
+        ->and($package->discoversMigrations)->toBeTrue();
+});
 
 it('resolves the default tracked property', function () {
     $trackedProperty = TrackedProperty::query()->first();

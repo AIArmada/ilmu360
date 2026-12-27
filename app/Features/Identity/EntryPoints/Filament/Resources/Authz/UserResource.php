@@ -40,7 +40,6 @@ class UserResource extends BaseUserResource
             $user->hasGlobalAdminAccess()
             || Authz::userCanInScope($user, 'role.viewAny', null)
             || Authz::userCanInScope($user, 'permission.viewAny', null)
-            || Authz::userCanInScope($user, 'settings.manage', null)
         );
     }
 

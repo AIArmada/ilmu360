@@ -26,11 +26,11 @@ final readonly class MemberInvitationGate implements MemberInvitationAccess
         }
 
         return match ($subjectType) {
-            MemberSubjectType::Institution => $this->memberPermissions->canSubject($actor, 'institution.manage-members', $subjectType, $subjectId),
-            MemberSubjectType::Person => $this->memberPermissions->canSubject($actor, 'person.manage-members', $subjectType, $subjectId),
-            MemberSubjectType::Reference => $this->memberPermissions->canSubject($actor, 'reference.manage-members', $subjectType, $subjectId),
+            MemberSubjectType::Institution => $this->memberPermissions->canSubject($actor, 'institution.manageMembers', $subjectType, $subjectId),
+            MemberSubjectType::Person => $this->memberPermissions->canSubject($actor, 'person.manageMembers', $subjectType, $subjectId),
+            MemberSubjectType::Reference => $this->memberPermissions->canSubject($actor, 'reference.manageMembers', $subjectType, $subjectId),
             MemberSubjectType::Event => $this->eventInvitations->canInvite($actor, $subjectId),
-            MemberSubjectType::Organization => $this->organizations->can($actor->actorId(), $subjectId, 'organization.manage-members'),
+            MemberSubjectType::Organization => $this->organizations->can($actor->actorId(), $subjectId, 'organization.manageMembers'),
         };
     }
 }

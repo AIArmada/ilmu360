@@ -15,12 +15,12 @@ it('requires an explicit analytics preference on the public website and respects
 
     $this->get($preferences)
         ->assertOk()
-        ->assertSee('not allowed');
+        ->assertSee('tidak dibenarkan');
 
-    $this->post($preferences, ['decision' => 'deny'])
+    $this->post($preferences, ['action' => 'reject_all'])
         ->assertRedirect($preferences);
 
-    $response = $this->post($preferences, ['decision' => 'allow'])
+    $response = $this->post($preferences, ['action' => 'accept_all'])
         ->assertRedirect($preferences);
 
     $cookies = array_values(array_filter(
@@ -39,14 +39,14 @@ it('requires an explicit analytics preference on the public website and respects
     $this->withCookie($name, $cookie->getValue())
         ->get($preferences)
         ->assertOk()
-        ->assertSee('currently allowed');
+        ->assertSee('kini dibenarkan');
 
     $this->get($page)
         ->assertOk()
         ->assertSee('data-signals-tracker', false)
         ->assertDontSee($cookie->getValue(), false);
 
-    $this->post($preferences, ['decision' => 'deny'])
+    $this->post($preferences, ['action' => 'reject_all'])
         ->assertRedirect($preferences)
         ->assertCookieExpired($name);
 

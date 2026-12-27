@@ -41,8 +41,4 @@ return [
             App\Platform\Auditing\AuditsRelationManager::class,
         ],
     ],
-
-    'impersonate' => [
-        'enabled' => true,
-    ],
 ];

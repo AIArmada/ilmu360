@@ -403,6 +403,7 @@ it('creates and updates events through MCP write tools', function () {
         ->withoutOwnerScope()
         ->create([
             'tracked_property_id' => (string) $trackedProperty?->getKey(),
+            'consent_basis' => 'anonymous',
             'occurred_at' => now(),
             'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
             'event_category' => 'page_view',

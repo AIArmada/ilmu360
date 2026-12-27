@@ -248,7 +248,7 @@ final class Workspace extends Component
     public function makePublic(OrganizationCommands $organizationCommands): void
     {
         $organization = $this->selectedOrganization();
-        $this->selectedOrganizationAuthorization('organization.change-visibility');
+        $this->selectedOrganizationAuthorization('organization.changeVisibility');
         $organizationCommands->makePublic((string) $organization->getKey(), (string) $this->currentUser()->getKey());
         $this->successToast(__('Organization is now public.'));
     }
@@ -256,7 +256,7 @@ final class Workspace extends Component
     public function makePrivate(OrganizationCommands $organizationCommands): void
     {
         $organization = $this->selectedOrganization();
-        $this->selectedOrganizationAuthorization('organization.change-visibility');
+        $this->selectedOrganizationAuthorization('organization.changeVisibility');
         $organizationCommands->makePrivate((string) $organization->getKey(), (string) $this->currentUser()->getKey());
         $this->successToast(__('Organization is now private.'));
     }
@@ -264,7 +264,7 @@ final class Workspace extends Component
     public function suspend(OrganizationCommands $organizationCommands): void
     {
         $organization = $this->selectedOrganization();
-        $this->selectedOrganizationAuthorization('organization.change-status');
+        $this->selectedOrganizationAuthorization('organization.changeStatus');
         $organizationCommands->suspend((string) $organization->getKey(), (string) $this->currentUser()->getKey());
         $this->successToast(__('Organization suspended.'));
     }
@@ -272,7 +272,7 @@ final class Workspace extends Component
     public function restore(OrganizationCommands $organizationCommands): void
     {
         $organization = $this->selectedOrganization();
-        $this->selectedOrganizationAuthorization('organization.change-status');
+        $this->selectedOrganizationAuthorization('organization.changeStatus');
         $organizationCommands->restore((string) $organization->getKey(), (string) $this->currentUser()->getKey());
         $this->successToast(__('Organization restored.'));
     }
@@ -280,7 +280,7 @@ final class Workspace extends Component
     public function archive(OrganizationCommands $organizationCommands): void
     {
         $organization = $this->selectedOrganization();
-        $this->selectedOrganizationAuthorization('organization.change-status');
+        $this->selectedOrganizationAuthorization('organization.changeStatus');
         $organizationCommands->archive((string) $organization->getKey(), (string) $this->currentUser()->getKey());
         $this->successToast(__('Organization archived.'));
     }
@@ -574,7 +574,7 @@ final class Workspace extends Component
     public function canManageOrganization(): bool
     {
         try {
-            $this->selectedOrganizationAuthorization('organization.change-status');
+            $this->selectedOrganizationAuthorization('organization.changeStatus');
 
             return true;
         } catch (Throwable) {
@@ -778,7 +778,7 @@ final class Workspace extends Component
             app(OrganizationAccess::class)->can(
                 (string) $this->currentUser()->getKey(),
                 (string) $organization->getKey(),
-                'organization.manage-members',
+                'organization.manageMembers',
             ),
             403,
         );
