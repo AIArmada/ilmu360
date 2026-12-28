@@ -15,7 +15,7 @@ it('keeps venue-change replace semantics for event-level spaces', function (): v
     $institution = Institution::factory()->create();
     $oldVenue = Venue::factory()->create();
     $newVenue = Venue::factory()->create();
-    $space = Space::factory()->create();
+    $space = Space::factory()->create(['venue_id' => $oldVenue->getKey()]);
 
     $event = Event::factory()->create([
         'institution_id' => $institution->getKey(),
@@ -38,7 +38,7 @@ it('keeps venue-change replace semantics for event-level spaces', function (): v
 
 it('rejects unavailable space and venue replacements before removing current locations', function (): void {
     $venue = Venue::factory()->create();
-    $space = Space::factory()->create();
+    $space = Space::factory()->create(['venue_id' => $venue->getKey()]);
     $event = Event::factory()->create(['default_venue_id' => $venue->getKey()]);
     $event->syncLocation((string) $venue->getKey(), [(string) $space->getKey()]);
 
@@ -54,7 +54,7 @@ it('rejects unavailable space and venue replacements before removing current loc
 it('measures guarded event location replacement as the selected spaces grow', function (): void {
     $venue = Venue::factory()->create();
     $event = Event::factory()->create(['default_venue_id' => $venue->getKey()]);
-    $spaces = Space::factory()->count(8)->create();
+    $spaces = Space::factory()->count(8)->create(['venue_id' => $venue->getKey()]);
     $ids = $spaces->modelKeys();
 
     $measure = static function (array $selection) use ($event, $venue): int {

@@ -11,8 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement('CREATE INDEX IF NOT EXISTS events_title_trgm_idx ON events USING gin (lower(title) gin_trgm_ops)');
-        DB::statement('CREATE INDEX IF NOT EXISTS events_title_direct_trgm_idx ON events USING gin (title gin_trgm_ops)');
+        DB::statement('CREATE INDEX IF NOT EXISTS events_title_lower_trgm_idx ON events USING gin (lower(title) gin_trgm_ops)');
 
         $grammar = DB::connection()->getQueryGrammar();
         $occurrencesTable = $grammar->wrapTable((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
