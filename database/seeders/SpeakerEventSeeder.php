@@ -84,7 +84,7 @@ final class SpeakerEventSeeder extends Seeder
                         'event_role_id' => EventRole::query()->where('code', EventKeyPersonRole::Speaker->value)->value('id'),
                         'status' => 'active',
                         'visibility' => 'public',
-                        'prominence' => '0',
+                        'prominence' => 0,
                         'is_featured' => false,
                         'is_primary' => true,
                         'sort_order' => 1,

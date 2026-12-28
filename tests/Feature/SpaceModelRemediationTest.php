@@ -47,10 +47,13 @@ it('enforces catalog and owner-scoped space eligibility for every selected id', 
         ->toContain((string) $catalog->getKey(), (string) $institutionSpace->getKey())
         ->not->toContain((string) $venueSpace->getKey())
         ->and(array_keys($resolver->institutionOptions((string) $institution->getKey())))->toContain((string) $catalog->getKey(), (string) $institutionSpace->getKey())->not->toContain((string) $otherInstitutionSpace->getKey(), (string) $venueSpace->getKey())
-        ->and(array_keys($resolver->venueOptions((string) $venue->getKey())))->toContain((string) $catalog->getKey(), (string) $venueSpace->getKey())->not->toContain((string) $otherVenueSpace->getKey())
+        ->and(array_keys($resolver->venueOptions((string) $venue->getKey())))->toContain((string) $venueSpace->getKey())->not->toContain((string) $catalog->getKey(), (string) $otherVenueSpace->getKey())
         ->and(fn (): mixed => $resolver->validateVenueSelection((string) $venue->getKey(), [
             (string) $venueSpace->getKey(),
             (string) $otherVenueSpace->getKey(),
+        ]))->toThrow(ValidationException::class)
+        ->and(fn (): mixed => $resolver->validateVenueSelection((string) $venue->getKey(), [
+            (string) $catalog->getKey(),
         ]))->toThrow(ValidationException::class);
 });
 
@@ -151,6 +154,7 @@ it('uses institution pivot capacity overrides in event payloads', function (): v
     $institution = Institution::factory()->create();
     $venue = Venue::factory()->create();
     $space = Space::factory()->create(['capacity' => 300]);
+    $venueSpace = Space::factory()->create(['venue_id' => $venue->getKey(), 'capacity' => 300]);
 
     app(SaveSpaceAction::class)->handle($administrator, [
         'name' => $space->name,
@@ -173,7 +177,7 @@ it('uses institution pivot capacity overrides in event payloads', function (): v
         'institution_id' => $institution->getKey(),
         'default_venue_id' => $venue->getKey(),
     ]);
-    $venueEvent->syncLocation((string) $venue->getKey(), [(string) $space->getKey()]);
+    $venueEvent->syncLocation((string) $venue->getKey(), [(string) $venueSpace->getKey()]);
     $venuePayload = EventPayloadData::fromModel($venueEvent->fresh(['institution']))->toArray();
 
     expect(data_get($venuePayload, 'institution_space'))->toBeNull()

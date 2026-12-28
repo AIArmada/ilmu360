@@ -538,18 +538,14 @@ describe('Event Search Filters', function () {
         $response->assertOk()->assertDontSee('Mixed Location Filter Event');
     });
 
-    it('uses the institution address for an institution event with a specific venue space', function () {
+    it('uses the institution address for an institution event with a specific space', function () {
         $country = ensureMalaysiaCountryForTests();
         $institutionGeography = createTestPackageGeography('Selangor', 'Petaling '.uniqid(), 'Shah Alam Place', cityName: 'Shah Alam', country: $country);
-        $venueGeography = createTestPackageGeography('Johor', 'Johor Bahru '.uniqid(), 'Johor Place', cityName: 'Johor Bahru', country: $country);
 
         $institution = Institution::factory()->create(['status' => 'verified']);
         updatePrimaryAddressForSearch($institution, $institutionGeography['address']);
 
-        $venue = Venue::factory()->create(['status' => 'verified']);
-        updatePrimaryAddressForSearch($venue, $venueGeography['address']);
-
-        $space = Space::factory()->create(['venue_id' => $venue->getKey()]);
+        $space = Space::factory()->create(['venue_id' => null]);
         $institution->spaces()->attach($space->getKey());
 
         $event = Event::factory()->create([

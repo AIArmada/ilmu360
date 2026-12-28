@@ -3,6 +3,7 @@
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Enums\PersonNameType;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
@@ -60,6 +61,7 @@ it('applies direct person affiliation edits for administrators from the suggest 
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $currentInstitution->id,
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Imam',
         'is_primary' => true,
     ]);
@@ -67,6 +69,7 @@ it('applies direct person affiliation edits for administrators from the suggest 
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $secondaryInstitution->id,
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Advisor',
         'is_primary' => false,
     ]);

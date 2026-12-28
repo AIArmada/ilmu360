@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Persons\Enums\AffiliationType;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Actions\SyncPersonAffiliationsAction;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\Pages\EditPerson;
@@ -25,11 +26,13 @@ it('demotes the previous primary when an admin edits a person institution affili
 
     $person->institutions()->attach($firstInstitution, [
         'id' => (string) Str::uuid(),
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'First',
         'is_primary' => true,
     ]);
     $person->institutions()->attach($secondInstitution, [
         'id' => (string) Str::uuid(),
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Second',
         'is_primary' => false,
     ]);
@@ -63,6 +66,7 @@ it('demotes the previous primary when an admin attaches a primary institution af
 
     $person->institutions()->attach($firstInstitution, [
         'id' => (string) Str::uuid(),
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'First',
         'is_primary' => true,
     ]);

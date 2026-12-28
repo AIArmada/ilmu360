@@ -173,7 +173,7 @@ class EventSeeder extends Seeder
                                 'notes' => null,
                                 'status' => 'active',
                                 'visibility' => 'public',
-                                'prominence' => '0',
+                                'prominence' => 0,
                                 'is_featured' => false,
                                 'is_primary' => false,
                                 'created_at' => now(),

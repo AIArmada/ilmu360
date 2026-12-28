@@ -65,12 +65,7 @@ final readonly class SpaceEligibilityService implements SpaceEligibility
     /** @return Builder<covariant Model> */
     private function venueQuery(string $venueId): Builder
     {
-        return Space::query()
-            ->where(function (Builder $query) use ($venueId): void {
-                $query
-                    ->whereNull('venue_id')
-                    ->orWhere('venue_id', $venueId);
-            });
+        return Space::query()->where('venue_id', $venueId);
     }
 
     /**
