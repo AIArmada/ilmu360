@@ -118,9 +118,7 @@ it('registers expected relation managers on core admin resources', function () {
 });
 
 it('uses the app venue lifecycle and type options in the admin venue table', function () {
-    /** @var HasTable $livewire */
-    $livewire = Mockery::mock(HasTable::class);
-    $table = VenueResource::table(Table::make($livewire));
+    $table = VenueResource::table(Table::make(Mockery::mock(HasTable::class)));
     $status = $table->getColumn('status');
 
     if (! $status instanceof TextColumn) {
