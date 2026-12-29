@@ -32,20 +32,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables;
-use Filament\Tables\Table;
 
 final class EventResource extends PackageEventResource
 {
     #[\Override]
-    protected static ?string $model = Event::class;
-
-    #[\Override]
     protected static ?string $slug = 'events';
-
-    public static function getModel(): string
-    {
-        return Event::class;
-    }
 
     protected static function getFormSections(): array
     {
@@ -145,15 +136,6 @@ final class EventResource extends PackageEventResource
     }
 
     #[\Override]
-    public static function table(Table $table): Table
-    {
-        return $table
-            ->columns(self::getTableColumns())
-            ->filters(self::getTableFilters())
-            ->headerActions(self::getTableHeaderActions())
-            ->recordActions(self::getEventRecordActions());
-    }
-
     protected static function getTableColumns(): array
     {
         return [
@@ -197,6 +179,7 @@ final class EventResource extends PackageEventResource
         ];
     }
 
+    #[\Override]
     protected static function getTableFilters(): array
     {
         return [
@@ -213,7 +196,8 @@ final class EventResource extends PackageEventResource
     /**
      * @return array<int, Action|ActionGroup>
      */
-    private static function getEventRecordActions(): array
+    #[\Override]
+    protected static function getTableRecordActions(): array
     {
         return [
             ViewAction::make(),
@@ -247,6 +231,7 @@ final class EventResource extends PackageEventResource
         ];
     }
 
+    #[\Override]
     public static function getPages(): array
     {
         return [

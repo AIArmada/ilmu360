@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\EntryPoints\Filament\Resources\Persons\Pages;
 
+use AIArmada\FilamentPersons\Resources\PersonResource\Pages\ListPersons as PackageListPersons;
 use App\Features\Persons\EntryPoints\Filament\Concerns\ReordersFeaturedPersons;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
-use Filament\Resources\Pages\ListRecords;
 
-class ListPersons extends ListRecords
+class ListPersons extends PackageListPersons
 {
     use ReordersFeaturedPersons;
 

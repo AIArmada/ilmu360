@@ -11,12 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 class FollowersRelationManager extends PackageFollowersRelationManager
 {
-    #[\Override]
-    protected static string $relationship = 'follows';
-
-    #[\Override]
-    protected static ?string $title = 'Followers';
-
     protected function modifyFollowersQuery(Builder $query): Builder
     {
         return $query->where('status', FollowStatus::Active->value);

@@ -7,6 +7,7 @@ namespace App\Features\Persons\EntryPoints\Filament\Resources\Persons\Pages;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentPersons\Resources\PersonResource\Pages\EditPerson as PackageEditPerson;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
@@ -17,11 +18,10 @@ use App\Shared\Contributions\Support\RedirectsDirectoryEditsForReview;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
-use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
-class EditPerson extends EditRecord
+class EditPerson extends PackageEditPerson
 {
     use RedirectsDirectoryEditsForReview;
 

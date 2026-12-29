@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Schedule;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
@@ -39,7 +40,7 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
                 'slug' => Str::limit(Str::slug($attributes['title']), 220, '').'-'.Str::lower((string) Str::ulid()),
                 'status' => EventOccurrence::DRAFT,
                 'visibility' => PackageEvent::PRIVATE,
-                'delivery_mode' => (string) ($event->delivery_mode ?: PackageEvent::DELIVERY_PHYSICAL),
+                'delivery_mode' => (string) ($event->delivery_mode ?: EventFormat::InPerson->value),
                 'metadata' => ['public_submission' => ['requested_visibility' => $visibility]],
             ]);
 

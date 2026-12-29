@@ -5,22 +5,23 @@ declare(strict_types=1);
 namespace App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages;
 
 use AIArmada\FilamentCommerceSupport\Concerns\AuditsRelatedStateChanges;
+use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\EditVenueSpace as PackageEditVenueSpace;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\SpaceWorkflow;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
 use App\Features\Places\Models\Space;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
-use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
-class EditSpace extends EditRecord
+class EditSpace extends PackageEditVenueSpace
 {
     use AuditsRelatedStateChanges;
 
     #[\Override]
     protected static string $resource = SpaceResource::class;
 
+    #[\Override]
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         if (! $record instanceof Space) {

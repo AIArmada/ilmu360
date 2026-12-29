@@ -4,20 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages;
 
+use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\ViewVenueSpace as PackageViewVenueSpace;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
-use Filament\Actions\EditAction;
-use Filament\Resources\Pages\ViewRecord;
 
-class ViewSpace extends ViewRecord
+class ViewSpace extends PackageViewVenueSpace
 {
     #[\Override]
     protected static string $resource = SpaceResource::class;
-
-    #[\Override]
-    protected function getHeaderActions(): array
-    {
-        return [
-            EditAction::make(),
-        ];
-    }
 }
