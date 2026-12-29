@@ -35,6 +35,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -120,6 +121,17 @@ it('uses the app venue lifecycle and type options in the admin venue table', fun
     /** @var HasTable $livewire */
     $livewire = Mockery::mock(HasTable::class);
     $table = VenueResource::table(Table::make($livewire));
+    $status = $table->getColumn('status');
+
+    if (! $status instanceof TextColumn) {
+        throw new RuntimeException('Expected a venue status column.');
+    }
+
+    expect($status->getColor('verified'))->toBe('success')
+        ->and($status->getColor('pending'))->toBe('warning')
+        ->and($status->getColor('rejected'))->toBe('danger')
+        ->and($status->getColor('inactive'))->toBe('gray');
+
     $filters = $table->getFilters();
     $statusFilter = $filters['status'] ?? null;
     $typeFilter = $filters['venue_type'] ?? null;
