@@ -22,9 +22,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SpaceResource extends VenueSpaceResource
 {
-    #[\Override]
-    protected static ?string $recordTitleAttribute = 'name';
-
     /**
      * @return Builder<Space>
      */

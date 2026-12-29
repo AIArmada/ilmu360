@@ -21,6 +21,7 @@ use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers\FollowersRelationManager as PersonFollowersRelationManager;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers\InstitutionsRelationManager as PersonInstitutionsRelationManager;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers\MemberInvitationsRelationManager as PersonMemberInvitationsRelationManager;
+use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
 use App\Features\Places\EntryPoints\Filament\Resources\Venues\VenueResource;
 use App\Features\References\EntryPoints\Filament\Resources\References\ReferenceResource;
@@ -34,6 +35,10 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 use Livewire\Livewire;
 
 it('allows super admin to access all core admin resource index pages', function () {
@@ -110,6 +115,39 @@ it('registers expected relation managers on core admin resources', function () {
         ->and(ReferenceResource::getRelations())->toContain(ReferenceMemberInvitationsRelationManager::class)
         ->and(InstitutionResource::getRelations())->toContain(InstitutionDonationChannelsRelationManager::class)
         ->and(InstitutionResource::getRelations())->toContain(InstitutionMemberInvitationsRelationManager::class);
+});
+
+it('uses the app venue lifecycle and type options in the admin venue table', function () {
+    $table = VenueResource::table(Table::make(Mockery::mock(HasTable::class)));
+    $status = $table->getColumn('status');
+
+    if (! $status instanceof TextColumn) {
+        throw new RuntimeException('Expected a venue status column.');
+    }
+
+    expect($status->getColor('verified'))->toBe('success')
+        ->and($status->getColor('pending'))->toBe('warning')
+        ->and($status->getColor('rejected'))->toBe('danger')
+        ->and($status->getColor('inactive'))->toBe('gray');
+
+    $filters = $table->getFilters();
+    $statusFilter = $filters['status'] ?? null;
+    $typeFilter = $filters['venue_type'] ?? null;
+
+    if (! $statusFilter instanceof SelectFilter || ! $typeFilter instanceof SelectFilter) {
+        throw new RuntimeException('Expected venue status and type select filters.');
+    }
+
+    expect($statusFilter->getOptions())->toBe([
+        'pending' => 'Pending',
+        'verified' => 'Verified',
+        'rejected' => 'Rejected',
+        'inactive' => 'Inactive',
+    ])->and($typeFilter->getOptions())->toBe(
+        collect(VenueType::cases())
+            ->mapWithKeys(fn (VenueType $type): array => [$type->value => $type->getLabel()])
+            ->all(),
+    );
 });
 
 it('configures the person institution relation manager with the app inverse relation name', function () {

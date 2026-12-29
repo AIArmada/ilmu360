@@ -7,6 +7,7 @@ namespace App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResourc
 use AIArmada\Authz\Facades\Authz;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\FilamentAuthz\Resources\UserResource\Pages\ViewUser as PackageViewUser;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\SubjectFollows;
@@ -37,16 +38,14 @@ use App\Platform\ApiDocumentation\ApiDocumentationUrlResolver;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-class ViewUser extends ViewRecord
+class ViewUser extends PackageViewUser
 {
     #[\Override]
     protected static string $resource = UserResource::class;
@@ -153,14 +152,6 @@ class ViewUser extends ViewRecord
         });
 
         $this->record = $user;
-    }
-
-    #[\Override]
-    protected function getHeaderActions(): array
-    {
-        return [
-            EditAction::make(),
-        ];
     }
 
     /**

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\EntryPoints\Filament\Resources\Persons\Pages;
 
+use AIArmada\FilamentPersons\Resources\PersonResource\Pages\CreatePerson as PackageCreatePerson;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
 use App\Features\Persons\Models\Person;
-use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
-class CreatePerson extends CreateRecord
+class CreatePerson extends PackageCreatePerson
 {
     #[\Override]
     protected static string $resource = PersonResource::class;

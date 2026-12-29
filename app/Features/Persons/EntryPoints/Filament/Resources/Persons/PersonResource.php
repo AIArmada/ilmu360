@@ -18,16 +18,12 @@ use App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\Schemas\PersonForm;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\Schemas\PersonInfolist;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\Tables\PersonsTable;
-use App\Features\Persons\Models\Person;
 use App\Platform\Auditing\AuditsRelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 
 class PersonResource extends PackagePersonResource
 {
-    #[\Override]
-    protected static ?string $model = Person::class;
-
     #[\Override]
     protected static ?string $slug = 'persons';
 

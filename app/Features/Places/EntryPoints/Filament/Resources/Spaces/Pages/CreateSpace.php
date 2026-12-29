@@ -5,21 +5,22 @@ declare(strict_types=1);
 namespace App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages;
 
 use AIArmada\FilamentCommerceSupport\Concerns\AuditsRelatedStateChanges;
+use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\CreateVenueSpace as PackageCreateVenueSpace;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\SpaceWorkflow;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
 use App\Features\Places\Models\Space;
 use Filament\Facades\Filament;
-use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
-class CreateSpace extends CreateRecord
+class CreateSpace extends PackageCreateVenueSpace
 {
     use AuditsRelatedStateChanges;
 
     #[\Override]
     protected static string $resource = SpaceResource::class;
 
+    #[\Override]
     protected function handleRecordCreation(array $data): Model
     {
         $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, (string) Filament::auth()->id());

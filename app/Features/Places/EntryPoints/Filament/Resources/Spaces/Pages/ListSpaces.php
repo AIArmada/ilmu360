@@ -4,20 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages;
 
+use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\ListVenueSpaces as PackageListVenueSpaces;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
-use Filament\Actions\CreateAction;
-use Filament\Resources\Pages\ListRecords;
 
-class ListSpaces extends ListRecords
+class ListSpaces extends PackageListVenueSpaces
 {
     #[\Override]
     protected static string $resource = SpaceResource::class;
-
-    #[\Override]
-    protected function getHeaderActions(): array
-    {
-        return [
-            CreateAction::make(),
-        ];
-    }
 }

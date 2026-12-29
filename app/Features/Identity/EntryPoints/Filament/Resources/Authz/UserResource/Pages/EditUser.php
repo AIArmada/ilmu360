@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Pages;
 
+use AIArmada\FilamentAuthz\Resources\UserResource\Pages\EditUser as PackageEditUser;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Identity\Api\AccountAdministration;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
@@ -11,10 +12,9 @@ use App\Features\Membership\Api\AccountMembershipDirectory;
 use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Models\User;
-use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
-class EditUser extends EditRecord
+class EditUser extends PackageEditUser
 {
     #[\Override]
     protected static string $resource = UserResource::class;
@@ -25,18 +25,6 @@ class EditUser extends EditRecord
         parent::mount($record);
 
         $this->reloadUserRecord();
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    #[\Override]
-    protected function mutateFormDataBeforeSave(array $data): array
-    {
-        unset($data['roles'], $data['permissions']);
-
-        return $data;
     }
 
     /**

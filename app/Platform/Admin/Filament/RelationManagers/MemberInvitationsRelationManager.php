@@ -13,9 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 
 abstract class MemberInvitationsRelationManager extends InvitationsRelationManager
 {
-    #[\Override]
-    protected static string $relationship = 'memberInvitations';
-
     protected static function authorizeSubject(Model $subject): void
     {
         $user = Filament::auth()->user();
