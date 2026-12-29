@@ -37,15 +37,15 @@ it('creates the three proven raw-title GIN indexes without replacing the fuzzy e
     $indexes = DB::table('pg_indexes')
         ->whereIn('indexname', [
             'events_title_trgm_idx',
-            'events_title_direct_trgm_idx',
+            'events_title_lower_trgm_idx',
             'event_occurrences_title_direct_trgm_idx',
             'event_sessions_title_direct_trgm_idx',
         ])
         ->pluck('indexdef', 'indexname');
 
     expect($indexes)->toHaveCount(4)
-        ->and($indexes->get('events_title_trgm_idx'))->toContain('USING gin', 'lower(', 'gin_trgm_ops')
-        ->and($indexes->get('events_title_direct_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)')
+        ->and($indexes->get('events_title_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)')
+        ->and($indexes->get('events_title_lower_trgm_idx'))->toContain('USING gin', 'lower(', 'gin_trgm_ops')
         ->and($indexes->get('event_occurrences_title_direct_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)')
         ->and($indexes->get('event_sessions_title_direct_trgm_idx'))->toContain('USING gin (title gin_trgm_ops)');
 });

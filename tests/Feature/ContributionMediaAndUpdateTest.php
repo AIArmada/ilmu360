@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
@@ -652,6 +653,7 @@ it('hydrates the selected person institution label even when the institution is 
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $institution->getKey(),
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Professor',
         'is_primary' => true,
     ]);

@@ -256,7 +256,6 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
         }
 
         return ! (bool) config('affiliates.cookies.require_consent', false)
-            || $request->boolean('affiliate_consent')
             || (bool) $request->cookie((string) config('affiliates.cookies.consent_cookie', 'affiliate_consent'));
     }
 }

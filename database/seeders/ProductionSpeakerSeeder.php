@@ -850,7 +850,7 @@ class ProductionSpeakerSeeder extends Seeder
                 'role_code' => $role->value,
                 'status' => $sourceEventLink->status ?? 'active',
                 'visibility' => $sourceEventLink->visibility ?? 'public',
-                'prominence' => '0',
+                'prominence' => 0,
                 'is_featured' => false,
                 'is_primary' => false,
                 'sort_order' => (int) $sourceEventLink->sort_order,

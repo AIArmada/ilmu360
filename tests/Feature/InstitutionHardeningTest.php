@@ -516,6 +516,7 @@ it('keeps space facilities intact when an event-referenced app space deletion is
     EventLocation::query()->create([
         'event_id' => $event->getKey(),
         'location_role' => 'primary',
+        'venue_id' => $venue->getKey(),
         'venue_space_id' => $space->getKey(),
         'visibility' => 'public',
         'status' => 'active',

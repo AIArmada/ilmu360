@@ -129,7 +129,7 @@ it('applies venue and space changes through the event location boundary', functi
     $originalInstitution = Institution::factory()->create();
     $event = eventChangeApprovedEvent(['institution_id' => (string) $originalInstitution->getKey()]);
     $venue = Venue::factory()->create();
-    $space = Space::factory()->create();
+    $space = Space::factory()->create(['venue_id' => $venue->getKey()]);
 
     $announcement = publishEventChangeForTest(
         event: $event,

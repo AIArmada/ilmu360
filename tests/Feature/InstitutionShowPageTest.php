@@ -5,6 +5,7 @@ use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
+use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use AIArmada\References\Enums\ReferenceType;
 use App\Features\Engagement\Api\EventEngagement;
@@ -580,6 +581,7 @@ it('displays affiliated persons', function () {
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $institution->getKey(),
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Imam Besar',
         'is_primary' => true,
     ]);

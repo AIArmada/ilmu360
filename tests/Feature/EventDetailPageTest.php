@@ -289,6 +289,12 @@ describe('Event Detail Page', function () {
             'visibility' => 'public',
             'status' => 'active',
         ]);
+        $institutionSpace = VenueSpace::factory()->create([
+            'venue_id' => null,
+            'name' => 'Dewan Awam',
+            'visibility' => 'public',
+            'status' => 'active',
+        ]);
 
         $event = Event::factory()->create([
             'title' => 'Public Space Event',
@@ -320,7 +326,7 @@ describe('Event Detail Page', function () {
             'starts_at' => now()->addDay(),
             'ends_at' => now()->addDay()->addHour(),
         ]);
-        $institutionEvent->syncLocation(null, [(string) $publicSpace->getKey()]);
+        $institutionEvent->syncLocation(null, [(string) $institutionSpace->getKey()]);
 
         $institutionPayload = EventPayloadData::fromModel($institutionEvent->fresh(['institution']))->toArray();
         expect(data_get($institutionPayload, 'institution_space.name'))->toBe('Dewan Awam');
@@ -354,6 +360,13 @@ describe('Event Detail Page', function () {
                 ->and(data_get($payload, 'institution_space'))->toBeNull();
         }
 
+        $hiddenInstitutionSpace = VenueSpace::factory()->create([
+            'venue_id' => null,
+            'name' => 'Dewan Rahsia Institusi',
+            'visibility' => 'private',
+            'status' => 'active',
+        ]);
+
         $hiddenInstitutionEvent = Event::factory()->create([
             'title' => 'Hidden Institution Space Event',
             'institution_id' => $institution->getKey(),
@@ -364,11 +377,11 @@ describe('Event Detail Page', function () {
             'starts_at' => now()->addDay(),
             'ends_at' => now()->addDay()->addHour(),
         ]);
-        $hiddenInstitutionEvent->syncLocation(null, [(string) $nonpublicSpaces[0]->getKey()]);
+        $hiddenInstitutionEvent->syncLocation(null, [(string) $hiddenInstitutionSpace->getKey()]);
 
         $this->get(eventShowUrl($hiddenInstitutionEvent))
             ->assertOk()
-            ->assertDontSee($nonpublicSpaces[0]->name);
+            ->assertDontSee($hiddenInstitutionSpace->name);
 
         $hiddenInstitutionPayload = EventPayloadData::fromModel($hiddenInstitutionEvent->fresh(['institution']))->toArray();
         expect(data_get($hiddenInstitutionPayload, 'institution_space'))->toBeNull();

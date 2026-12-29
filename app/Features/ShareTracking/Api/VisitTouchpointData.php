@@ -18,17 +18,19 @@ final readonly class VisitTouchpointData
         public ?string $campaign,
         public ?string $term,
         public ?string $content,
-        public ?string $ipAddress,
+        public ?string $ipAddressHash,
         public string $visitKind,
         public ?string $linkId,
         public ?string $visitorKey,
         public ?string $channel,
         public ?string $origin,
-        public string $url,
+        public ?string $url,
         public ?string $subjectType,
         public ?string $subjectKey,
         public ?string $subjectId,
         public CarbonImmutable $touchedAt,
+        public ?string $userAgent,
+        public ?string $fingerprint,
     ) {}
 
     public function toPackageData(): PackageData
@@ -42,7 +44,7 @@ final readonly class VisitTouchpointData
             campaign: $this->campaign,
             term: $this->term,
             content: $this->content,
-            ipAddress: $this->ipAddress,
+            ipAddressHash: $this->ipAddressHash,
             visitKind: $this->visitKind,
             linkId: $this->linkId,
             visitorKey: $this->visitorKey,
@@ -53,6 +55,8 @@ final readonly class VisitTouchpointData
             subjectKey: $this->subjectKey,
             subjectId: $this->subjectId,
             touchedAt: $this->touchedAt,
+            userAgent: $this->userAgent,
+            fingerprint: $this->fingerprint,
         );
     }
 }

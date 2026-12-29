@@ -137,7 +137,7 @@ it('imports only event-level person involvements with their canonical fields', f
         'role_code' => 'moderator',
         'status' => 'active',
         'visibility' => 'public',
-        'prominence' => '0',
+        'prominence' => 0,
         'is_featured' => false,
         'is_primary' => false,
         'sort_order' => 0,

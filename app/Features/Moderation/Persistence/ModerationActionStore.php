@@ -59,7 +59,20 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
             return [];
         }
 
-        return OwnerContext::withOwner(null, fn (): array => $this->lifecycle->snapshotForActor(User::query()->findOrFail($accountId)));
+        $ids = [];
+
+        OwnerContext::withOwner(null, function () use ($accountId, &$ids): void {
+            $this->lifecycle->snapshotForActor(
+                User::query()->findOrFail($accountId),
+                static function (array $actionIds) use (&$ids): void {
+                    foreach ($actionIds as $actionId) {
+                        $ids[] = $actionId;
+                    }
+                },
+            );
+        });
+
+        return $ids;
     }
 
     public function detachAccount(string $accountId): void

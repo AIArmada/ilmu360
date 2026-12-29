@@ -37,7 +37,7 @@ final class RewardFinanceWorkerDb
         $corrections = glob(database_path('migrations/2026_10_06_201909_create_share_outcome_corrections_table.php'));
         $vouchers = glob(base_path('vendor/aiarmada/vouchers/database/migrations/2002_05_01_00000*_create_voucher*.php'));
         $observability = [
-            database_path('migrations/2026_01_11_090456_create_audits_table.php'),
+            base_path('vendor/aiarmada/commerce-support/database/migrations/1970_01_01_000003_create_audits_table.php.stub'),
             database_path('migrations/2026_01_21_095013_create_activity_log_table.php'),
         ];
 

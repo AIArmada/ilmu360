@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Events\EntryPoints\Filament\Resources\Series\Pages\EditSeries;
 use App\Features\Events\Models\Event;
@@ -222,6 +223,7 @@ it('records person affiliation sync audits on auditable subjects', function () {
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $currentInstitution->id,
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Imam',
         'is_primary' => true,
     ]);
@@ -229,6 +231,7 @@ it('records person affiliation sync audits on auditable subjects', function () {
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $secondaryInstitution->id,
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Advisor',
         'is_primary' => false,
     ]);
@@ -287,6 +290,7 @@ it('records person affiliation pivot updates when the institution is already att
         'affiliatable_type' => $person->getMorphClass(),
         'affiliatable_id' => $person->getKey(),
         'institution_id' => $institution->id,
+        'affiliation_type' => AffiliationType::Member->value,
         'position' => 'Imam',
         'is_primary' => true,
     ]);
