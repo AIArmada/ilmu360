@@ -157,33 +157,28 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         ));
     }
 
-    public function notifySubmissionCancelled(Event $event, ?string $note = null): void
+    public function notifySubmissionCancelled(Event $event, string $actorId, string $announcementId): void
     {
-        $recipients = $this->submissionRecipients($event)->whereNotIn('id', $this->trackedUsers($event)->pluck('id'))->values();
+        $recipients = $this->submissionRecipients($event)
+            ->whereNotIn('id', $this->trackedUsers($event)->pluck('id')->push($actorId))
+            ->values();
 
         if ($recipients->isEmpty()) {
             return;
         }
-
-        $bodyKey = filled($note)
-            ? 'notifications.messages.submission_cancelled.body_with_note'
-            : 'notifications.messages.submission_cancelled.body';
-
-        $bodyParams = filled($note) ? ['note' => $note] : [];
 
         $this->dispatchForUsers($recipients, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
             user: $user,
             trigger: NotificationTrigger::SubmissionCancelled,
             titleKey: 'notifications.messages.submission_cancelled.title',
             titleParams: ['title' => $event->title],
-            bodyKey: $bodyKey,
-            bodyParams: $bodyParams,
+            bodyKey: 'notifications.messages.submission_cancelled.body',
             actionUrl: route('notifications'),
             entityType: Event::class,
             entityId: $event->id,
             priority: NotificationPriority::Urgent,
-            fingerprint: 'submission-cancelled:'.$event->id.':'.sha1((string) $note),
-            meta: ['note' => $note],
+            fingerprint: 'event-change:'.$announcementId,
+            meta: ['event_change_announcement_id' => $announcementId],
         ));
     }
 
@@ -237,7 +232,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             return;
         }
 
-        $recipients = $this->changeAnnouncementRecipients($event)
+        $recipients = $this->trackedUsers($event)
             ->reject(static fn (User $user): bool => $announcement->created_by_id !== null
                 && (string) $user->getKey() === (string) $announcement->created_by_id)
             ->values();
@@ -386,14 +381,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     /**
      * @return Collection<int, User>
      */
-    protected function changeAnnouncementRecipients(Event $event): Collection
-    {
-        return $this->trackedUsers($event);
-    }
-
-    /**
-     * @return Collection<int, User>
-     */
     protected function trackedUsers(Event $event): Collection
     {
         $registrationUserIds = $this->registrationNotifications->activeRegistrantUserIds((string) $event->id);
@@ -412,22 +399,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         }
 
         return $users->unique('id')->values();
-    }
-
-    /**
-     * @return Collection<int, User>
-     */
-    protected function registeredUsers(Event $event): Collection
-    {
-        $registrationUserIds = $this->registrationNotifications->activeRegistrantUserIds((string) $event->id);
-
-        if ($registrationUserIds === []) {
-            return collect();
-        }
-
-        return $this->usersByIds($registrationUserIds)
-            ->unique('id')
-            ->values();
     }
 
     protected function notifyTrackedEventApproved(Event $event): void

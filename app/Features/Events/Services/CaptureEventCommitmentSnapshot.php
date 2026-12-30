@@ -6,6 +6,7 @@ namespace App\Features\Events\Services;
 
 use App\Features\Events\Api\Data\EventCommitmentSnapshot;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
+use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Events\Models\Event;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,7 @@ final readonly class CaptureEventCommitmentSnapshot
             'languageRecords',
             'references',
             'ticketTypes',
+            'classifications',
         ]);
 
         $isProtected = $protected ?? $this->protection->isProtected($event);
@@ -165,6 +167,9 @@ final readonly class CaptureEventCommitmentSnapshot
             languageIds: $languageIds,
             capacity: $accessPolicy?->capacity !== null ? (int) $accessPolicy->capacity : null,
             eventCategoryIds: $this->normalizeStringList($event->getAttribute('event_category_ids')),
+            domainTags: $this->normalizeStringList($event->classifications
+                ->where('taxonomy_code', EventTaxonomyCode::Domain->value)
+                ->pluck('event_term_id')->all()),
             prayerAnchor: $this->enumValue($event->getAttribute('prayer_reference')),
             prayerOffsetMinutes: $prayerOffset,
             prayerDisplayText: $prayerExpression instanceof Model

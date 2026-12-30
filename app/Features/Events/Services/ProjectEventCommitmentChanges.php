@@ -98,8 +98,10 @@ final readonly class ProjectEventCommitmentChanges
             $overrides['links'] = $links;
         }
 
-        if (array_key_exists('event_category_ids', $payload)) {
-            $overrides['event_category_ids'] = $this->stringList($payload['event_category_ids']);
+        foreach (['event_category_ids', 'domain_tags'] as $field) {
+            if (array_key_exists($field, $payload)) {
+                $overrides[$field] = $this->stringList($payload[$field]);
+            }
         }
 
         if (array_key_exists('language_ids', $payload) || array_key_exists('languages', $payload)) {

@@ -15,6 +15,8 @@ use Throwable;
 
 final readonly class EventChangePolicy
 {
+    private const int MAX_DURATION_CHANGE_MINUTES = 120;
+
     public function __construct(private ?int $replacementShiftMinutes = null) {}
 
     /**
@@ -42,6 +44,7 @@ final readonly class EventChangePolicy
         'pricing_mode',
         'language_ids',
         'event_category_ids',
+        'domain_tags',
         'prayer_anchor',
         'prayer_offset_minutes',
         'prayer_display_text',
@@ -235,12 +238,13 @@ final readonly class EventChangePolicy
         $this->classifyEligibility($before, $after, $changed, $consider);
         $this->classifyAdmission($before, $after, $changed, $audience, $consider);
 
-        if ($changed('title') || $changed('event_category_ids')) {
+        $identityFields = array_values(array_intersect($changedFields, ['title', 'event_category_ids', 'domain_tags']));
+        if ($identityFields !== []) {
             $consider(
                 EventChangeDecision::ClarificationRequired,
                 'event_identity_requires_decision',
                 'The title or core topic changed. Confirm whether this is still the same event or a different event that needs a replacement.',
-                array_values(array_intersect($changedFields, ['title', 'event_category_ids'])),
+                $identityFields,
             );
         }
 
@@ -395,6 +399,28 @@ final readonly class EventChangePolicy
 
         $beforeEndDate = EventCommitmentSnapshot::localDateOf($before->endsAt, $before->timezone);
         $afterEndDate = EventCommitmentSnapshot::localDateOf($after->endsAt, $after->timezone);
+
+        if (($startsChanged || $endsChanged)
+            && $before->startsAt instanceof CarbonImmutable && $before->endsAt instanceof CarbonImmutable
+            && $after->startsAt instanceof CarbonImmutable && $after->endsAt instanceof CarbonImmutable) {
+            $beforeDuration = $before->endsAt->getTimestamp() - $before->startsAt->getTimestamp();
+            $afterDuration = $after->endsAt->getTimestamp() - $after->startsAt->getTimestamp();
+            $baselineDuration = $before->baselineStartsAt instanceof CarbonImmutable && $before->baselineEndsAt instanceof CarbonImmutable
+                ? $before->baselineEndsAt->getTimestamp() - $before->baselineStartsAt->getTimestamp()
+                : $beforeDuration;
+            $limit = self::MAX_DURATION_CHANGE_MINUTES * 60;
+            $drift = abs($afterDuration - $baselineDuration);
+
+            if (abs($afterDuration - $beforeDuration) > $limit
+                || ($drift > $limit && $drift > abs($beforeDuration - $baselineDuration))) {
+                $consider(
+                    EventChangeDecision::ReplacementRequired,
+                    'program_duration_changed',
+                    $this->text('Changing the program duration by more than :minutes minutes requires a replacement event.', ['minutes' => self::MAX_DURATION_CHANGE_MINUTES]),
+                    ['starts_at', 'ends_at'],
+                );
+            }
+        }
 
         if ($beforeEndDate !== $afterEndDate && ($beforeEndDate ?? $before->localDate) !== ($afterEndDate ?? $after->localDate)) {
             $consider(
@@ -781,10 +807,6 @@ final readonly class EventChangePolicy
     ): EventChangeSeverity {
         if (in_array($decision, [EventChangeDecision::ReplacementRequired, EventChangeDecision::Blocked], true)) {
             return EventChangeSeverity::Urgent;
-        }
-
-        if ($decision === EventChangeDecision::ClarificationRequired) {
-            return EventChangeSeverity::High;
         }
 
         if ($type === EventChangeType::RescheduledEarlier) {

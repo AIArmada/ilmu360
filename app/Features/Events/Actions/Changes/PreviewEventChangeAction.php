@@ -56,6 +56,7 @@ final readonly class PreviewEventChangeAction
         $primary = $scope instanceof EventOccurrence && $scope->is($event->primaryOccurrence);
 
         $before = $captured->with([
+            'title' => $scope->title,
             'timezone' => $timezone,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,

@@ -164,20 +164,7 @@ class EventPolicy
 
     public function linkReplacement(User $user, Event $event): bool
     {
-        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
-            return true;
-        }
-
-        return $event->userHasScopedEventPermission($user, 'event.update', includePersonSubject: false);
-    }
-
-    public function approveFactualCorrection(User $user, Event $event): bool
-    {
-        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
-            return true;
-        }
-
-        return $event->userHasScopedEventPermission($user, 'event.approve', includePersonSubject: false);
+        return $this->publishChange($user, $event);
     }
 
     private function isDraftCreatedBy(User $user, Event $event): bool

@@ -15,6 +15,7 @@ use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
+use App\Features\Events\Support\AdminEventFormStateBuilder;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Prayer\Api\EventPrayerTime;
@@ -425,7 +426,12 @@ it('requires a replacement for a direct isyak to tarawih contribution update', f
     $expression = contributionPrayerExpression($event);
 
     expect($expression?->anchor_code)->toBe('isha')
-        ->and($event->prayer_reference)->toBe('isha');
+        ->and($event->prayer_reference)->toBe('isha')
+        ->and(app(AdminEventFormStateBuilder::class)->formStateForRecord($event)['prayer_time'])->toBe(EventPrayerTime::SelepasIsyak->value)
+        ->and(contributionPostgresTitles(EventPrayerTime::SelepasIsyak->value))->toContain($event->title)
+        ->and(contributionPostgresTitles(EventPrayerTime::SelepasTarawih->value))->not->toContain($event->title)
+        ->and(contributionScheduleTitles(EventPrayerTime::SelepasIsyak->value))->toContain($event->title)
+        ->and(contributionScheduleTitles(EventPrayerTime::SelepasTarawih->value))->not->toContain($event->title);
 });
 
 it('blocks approval of an isyak to tarawih proposal that requires replacement', function () {

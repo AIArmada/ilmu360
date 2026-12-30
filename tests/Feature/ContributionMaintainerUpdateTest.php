@@ -382,7 +382,7 @@ it('applies direct institution gallery edits for administrators from the suggest
         ->and(ContributionRequest::query()->count())->toBe(0);
 });
 
-it('keeps approved events approved when administrators apply sensitive ordinary edits from the suggest update page', function () {
+it('requires replacement and preserves the original date when an administrator proposes a new day', function () {
     config(['events.features.owner.enabled' => false]);
     $user = User::factory()->create();
     $user->assignRole('admin');
@@ -392,11 +392,13 @@ it('keeps approved events approved when administrators apply sensitive ordinary 
     $event = Event::factory()->for($institution)->create([
         'title' => 'Majlis Sensitif',
         'status' => 'approved',
+        'published_at' => now()->subMinute(),
         'delivery_mode' => EventFormat::InPerson,
         'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
         'starts_at' => now()->addDays(4)->setTime(20, 0),
         'ends_at' => now()->addDays(4)->setTime(21, 0),
     ]);
+    $originalStart = $event->fresh()->starts_at;
     $event->setPrimaryOrganizer($institution);
     $languageId = languageId('ms');
     $event->syncLanguages([$languageId]);
@@ -415,9 +417,11 @@ it('keeps approved events approved when administrators apply sensitive ordinary 
         ->assertSet('data.language_ids', [$languageId])
         ->set('data.domain_tags', [submitEventTerm('domain')->getKey()])
         ->call('submit')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSet('changeReviewDecision', 'replacement_required');
 
     expect((string) $event->fresh()->status)->toBe('approved')
+        ->and($event->fresh()->starts_at->equalTo($originalStart))->toBeTrue()
         ->and(ContributionRequest::query()->count())->toBe(0);
 });
 

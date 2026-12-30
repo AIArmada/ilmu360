@@ -107,7 +107,7 @@ class GenerateEventSlugAction
         return $event instanceof Event
             && $event->exists
             && filled($event->slug)
-            && ($event->published_at !== null || app(EventExposureProtection::class)->baseline($event) !== null);
+            && ($event->published_at !== null || app(EventExposureProtection::class)->isProtected($event));
     }
 
     public function syncEventSlug(Model $event): bool

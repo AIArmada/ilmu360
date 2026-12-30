@@ -15,6 +15,8 @@ final class PackageEventChangeGuard implements EventChangeGuard
 {
     private ?string $reviewedOccurrenceId = null;
 
+    private ?string $reviewedTitleScopeId = null;
+
     public function __construct(private readonly PreviewEventChangeAction $preview) {}
 
     public function duringReviewedChange(Event $event, Closure $write): mixed
@@ -29,11 +31,23 @@ final class PackageEventChangeGuard implements EventChangeGuard
         }
     }
 
+    public function duringTitleReview(string $scopeId, Closure $write): void
+    {
+        $previous = $this->reviewedTitleScopeId;
+        $this->reviewedTitleScopeId = $scopeId;
+
+        try {
+            $write();
+        } finally {
+            $this->reviewedTitleScopeId = $previous;
+        }
+    }
+
     /** @param array<string, mixed> $changes */
     public function assertChangeAllowed(string $scopeType, string $scopeId, string $eventId, array $changes): void
     {
         $changes = array_intersect_key($changes, array_flip([
-            'starts_at', 'ends_at', 'timezone', 'capacity', 'registration_mode', 'pricing_mode', 'visibility', 'delivery_mode',
+            'title', 'starts_at', 'ends_at', 'timezone', 'capacity', 'registration_mode', 'pricing_mode', 'visibility', 'delivery_mode',
         ]));
 
         if ($changes === []) {
@@ -48,7 +62,8 @@ final class PackageEventChangeGuard implements EventChangeGuard
         };
 
         $assessment = $this->preview->handleScheduleScope($event, $scope, $changes);
-        $reviewed = $scopeType === 'occurrence' && $scopeId === $this->reviewedOccurrenceId;
+        $reviewed = ($scopeType === 'occurrence' && $scopeId === $this->reviewedOccurrenceId)
+            || ($scopeId === $this->reviewedTitleScopeId && $assessment->changedFields === ['title']);
 
         if ($assessment->blocksInPlace() || (! $reviewed && $assessment->requiresReview())) {
             throw new EventChangeReviewRequiredException($assessment);

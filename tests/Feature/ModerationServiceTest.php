@@ -7,7 +7,6 @@ use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
 use App\Features\Events\Api\Enums\EventChangeDecision;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Notifications\EventSubmittedNotification;
 use App\Features\Events\Services\EventChangeCoordinator;
@@ -278,14 +277,31 @@ describe('Event Cancellation', function () {
             'recipient_id' => $savedUser->id,
             'trigger' => 'event_cancelled',
         ]);
-        expect(EventChangeAnnouncement::query()
-            ->where('event_id', $event->id)
-            ->where('update_type', EventChangeType::Cancelled->value)
-            ->count())->toBe(1)
+        $submitterNotice = AIArmada\Communications\Features\Inbox\Models\NotificationInbox::query()
+            ->where('recipient_id', $submitter->id)
+            ->where('trigger', 'event_cancelled')
+            ->sole();
+        expect(json_encode($submitterNotice->toArray(), JSON_THROW_ON_ERROR))->not->toContain('Venue emergency closure.')
+            ->and($event->changeAnnouncements()->sole()->notes)->toBe('Venue emergency closure.')
+            ->and($event->changeAnnouncements()->sole()->update_type)->toBe(EventChangeType::Cancelled)
             ->and(AIArmada\Communications\Features\Inbox\Models\NotificationInbox::query()
                 ->where('recipient_id', $goingUser->id)
                 ->where('trigger', 'event_cancelled')
                 ->count())->toBe(1);
+    });
+
+    it('excludes the cancelling moderator when they also submitted the event', function () {
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $event = Event::factory()->create(['status' => 'approved', 'published_at' => now()]);
+        EventSubmission::factory()->for($event)->for($moderator, 'submitter')->create();
+
+        $this->service->cancel($event, $moderator);
+
+        $this->assertDatabaseMissing('notification_inboxes', [
+            'recipient_id' => $moderator->id,
+            'trigger' => 'event_cancelled',
+        ]);
     });
 });
 

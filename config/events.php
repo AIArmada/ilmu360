@@ -29,7 +29,6 @@ return [
     'changes' => [
         'replacement_shift_minutes' => (int) env('EVENTS_CHANGE_REPLACEMENT_SHIFT_MINUTES', 60),
         'urgent_window_hours' => (int) env('EVENTS_CHANGE_URGENT_WINDOW_HOURS', 24),
-        'preview_ttl_minutes' => (int) env('EVENTS_CHANGE_PREVIEW_TTL_MINUTES', 15),
     ],
 
     'time_expressions' => [

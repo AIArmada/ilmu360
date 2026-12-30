@@ -16,6 +16,7 @@ use App\Features\ShareTracking\Api\ShareOutcomeReversals;
 use App\Models\User;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Moderation Service per documentation B4 and B4a.
@@ -185,6 +186,12 @@ class ModerationService
                     ->whereKey($event->getKey())
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                if ($lockedEvent->hasFinalizedReplacement()) {
+                    throw ValidationException::withMessages([
+                        'event' => __('This event has been replaced. Moderate the replacement instead.'),
+                    ]);
+                }
 
                 $protection = app(EventExposureProtection::class);
                 $protection->ensureBaseline($lockedEvent);

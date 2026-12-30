@@ -58,6 +58,7 @@ final readonly class AdminEventChangePayload
             'live_url' => array_key_exists('live_url', $state) ? $state['live_url'] : $event->live_url,
             'recording_url' => array_key_exists('recording_url', $state) ? $state['recording_url'] : $event->recording_url,
             'event_category_ids' => is_array($state['event_category_ids'] ?? null) ? $state['event_category_ids'] : [],
+            ...array_intersect_key($state, ['domain_tags' => true]),
             'languages' => is_array($state['languages'] ?? null) ? $state['languages'] : [],
             'references' => is_array($state['references'] ?? null) ? $state['references'] : [],
             'registration_required' => array_key_exists('registration_required', $state)

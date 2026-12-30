@@ -141,6 +141,10 @@ class Edit extends SuggestUpdate
 
         $candidate = trim($candidate);
 
+        if (str_contains($candidate, '\\') || preg_match('/[\x00-\x1f\x7f]/', $candidate)) {
+            return $fallback;
+        }
+
         if (str_starts_with($candidate, '/')) {
             if (str_starts_with($candidate, '//')) {
                 return $fallback;
@@ -156,7 +160,7 @@ class Edit extends SuggestUpdate
         } else {
             $parts = parse_url($candidate);
 
-            if (! is_array($parts)) {
+            if (! is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
                 return $fallback;
             }
 

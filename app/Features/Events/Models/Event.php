@@ -1153,13 +1153,18 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         while (! isset($visited[(string) $current->getKey()])) {
             $visited[(string) $current->getKey()] = true;
 
-            if ($current->isEligibleReplacementTarget()) {
-                $latestReachable = $current;
-            }
-
             $current->loadMissing('latestPublishedReplacementAnnouncement.replacementEvent');
 
             $nextAnnouncement = $current->latestPublishedReplacementAnnouncement;
+            if ($current->isEligibleReplacementTarget()
+                || ($nextAnnouncement instanceof EventChangeAnnouncement
+                    && (string) $current->status === 'cancelled'
+                    && $current->visibility === EventVisibility::Public
+                    && $current->isPubliclyReachable()
+                    && $current->published_at?->isFuture() === false)) {
+                $latestReachable = $current;
+            }
+
             $nextReplacement = $nextAnnouncement?->replacementEvent;
 
             if (! $nextAnnouncement instanceof EventChangeAnnouncement || ! $nextReplacement instanceof self) {

@@ -484,3 +484,76 @@ it('checks a session against its own time and capacity rather than the primary o
         ->and($session->fresh()->capacity)->toBe(25)
         ->and($session->fresh()->starts_at->equalTo($session->starts_at))->toBeTrue();
 });
+
+it('retires the original schedule when linking a replacement directly and prevents reopening it', function (): void {
+    $admin = replacementWorkflowAdmin();
+    $source = replacementWorkflowEvent();
+    $replacement = replacementWorkflowEvent();
+
+    app(EventChangePublisher::class)->publish($source->id, $admin->id, EventChangeType::ReplacementLinked, null, replacementEventId: $replacement->id, notify: false);
+
+    expect((string) $source->fresh()->status)->toBe('cancelled')
+        ->and((string) $source->primaryOccurrence->fresh()->status)->toBe('cancelled')
+        ->and(fn () => app(ModerationService::class)->revertToDraft($source->fresh(), $admin))->toThrow(ValidationException::class)
+        ->and((string) $source->fresh()->status)->toBe('cancelled');
+});
+
+it('reuses the cancellation announcement on an identical retry', function (): void {
+    $admin = replacementWorkflowAdmin();
+    $event = replacementWorkflowEvent();
+    $cancel = fn () => app(EventChangePublisher::class)->publish($event->id, $admin->id, EventChangeType::Cancelled, 'Cancelled', notify: false);
+
+    $id = $cancel();
+
+    expect($cancel())->toBe($id)
+        ->and($event->changeAnnouncements()->count())->toBe(1);
+});
+
+it('protects occurrence and session titles from unreviewed schedule edits', function (): void {
+    $event = replacementWorkflowEvent();
+    $occurrence = $event->primaryOccurrence;
+    $session = app(AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction::class)->handle($occurrence, [
+        'title' => 'Panel discussion',
+        'starts_at' => $event->starts_at->addMinutes(10),
+    ]);
+
+    expect(fn () => app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['title' => 'Different subject']))
+        ->toThrow(EventChangeReviewRequiredException::class)
+        ->and(fn () => app(AIArmada\Events\Features\Catalog\Actions\UpdateEventSessionAction::class)->handle($session, ['title' => 'Different subject']))
+        ->toThrow(EventChangeReviewRequiredException::class)
+        ->and($occurrence->fresh()->title)->toBe($occurrence->title)
+        ->and($session->fresh()->title)->toBe('Panel discussion');
+});
+
+it('preserves an exposed slug before the first baseline is captured', function (): void {
+    $source = replacementWorkflowEvent(['status' => 'draft', 'published_at' => null, 'slug' => 'saved-event']);
+    app(ManageInteractionsAction::class)->bookmark(User::factory()->create(), $source);
+
+    $source->update(['title' => 'Updated subject']);
+    app(App\Features\Events\Actions\Authoring\GenerateEventSlugAction::class)->syncEventSlugsForTitle('Updated subject');
+
+    expect($source->fresh()->slug)->toBe('saved-event');
+});
+
+it('requires review for a domain-only edit and records the confirmed topic change', function (): void {
+    $admin = replacementWorkflowAdmin();
+    $event = replacementWorkflowEvent();
+    $old = submitEventTerm('domain')->getKey();
+    $new = submitEventTerm('domain')->getKey();
+    app(App\Features\Events\Actions\Authoring\SyncEventClassificationsAction::class)->handle($event, ['domain_tags' => [$old]]);
+    $changes = ['domain_tags' => [$new]];
+    $writer = app(App\Features\Contributions\Api\ContributionDirectUpdates::class);
+
+    expect(fn () => $writer->apply($admin->id, 'event', $event->id, $changes))
+        ->toThrow(EventChangeReviewRequiredException::class)
+        ->and($event->classifications()->where('taxonomy_code', 'domain')->sole()->event_term_id)->toBe($old);
+
+    $writer->apply($admin->id, 'event', $event->id, $changes, changeConfirmation: new App\Features\Events\Api\Data\EventChangeConfirmation(
+        confirmed: true,
+        notify: false,
+        resolution: 'same_event',
+    ));
+
+    expect($event->classifications()->where('taxonomy_code', 'domain')->sole()->event_term_id)->toBe($new)
+        ->and($event->changeAnnouncements()->sole()->update_type)->toBe(EventChangeType::TopicChanged);
+});

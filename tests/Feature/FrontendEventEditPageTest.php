@@ -224,3 +224,13 @@ it('requires a fresh review when the proposed title changes before confirmation'
 
     expect($event->fresh()->title)->toBe('Frontend Editable Event');
 });
+
+it('discards ambiguous return URLs with credentials or backslashes', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $event = frontendEventEditEvent(Institution::factory()->create(['status' => 'verified']));
+    $returnUrl = str_replace('://', '://outside.example\@', url('/dashboard'));
+
+    Livewire::actingAs($admin)->test(Edit::class, ['event' => $event, 'returnTo' => $returnUrl])
+        ->assertSet('subjectPresentation.redirect_url', route('events.show', $event));
+});

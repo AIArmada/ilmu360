@@ -16,6 +16,7 @@ final readonly class EventCommitmentSnapshot
      * @param  list<string>  $ageGroups
      * @param  list<string>  $languageIds
      * @param  list<string>  $eventCategoryIds
+     * @param  list<string>  $domainTags
      * @param  array<string, string|null>  $links
      * @param  list<string>  $referenceIds
      * @param  array<string, string>  $ticketTypes
@@ -50,6 +51,7 @@ final readonly class EventCommitmentSnapshot
         public array $languageIds = [],
         public ?int $capacity = null,
         public array $eventCategoryIds = [],
+        public array $domainTags = [],
         public ?string $prayerAnchor = null,
         public ?int $prayerOffsetMinutes = null,
         public ?string $prayerDisplayText = null,
@@ -116,6 +118,7 @@ final readonly class EventCommitmentSnapshot
             languageIds: self::stringList($data['language_ids'] ?? []),
             capacity: array_key_exists('capacity', $data) && $data['capacity'] !== null ? (int) $data['capacity'] : null,
             eventCategoryIds: self::stringList($data['event_category_ids'] ?? []),
+            domainTags: self::stringList($data['domain_tags'] ?? []),
             prayerAnchor: self::stringOrNull($data['prayer_anchor'] ?? null),
             prayerOffsetMinutes: array_key_exists('prayer_offset_minutes', $data) && $data['prayer_offset_minutes'] !== null ? (int) $data['prayer_offset_minutes'] : null,
             prayerDisplayText: self::stringOrNull($data['prayer_display_text'] ?? null),
@@ -165,6 +168,7 @@ final readonly class EventCommitmentSnapshot
             'language_ids' => $this->languageIds,
             'capacity' => $this->capacity,
             'event_category_ids' => $this->eventCategoryIds,
+            'domain_tags' => $this->domainTags,
             'prayer_anchor' => $this->prayerAnchor,
             'prayer_offset_minutes' => $this->prayerOffsetMinutes,
             'prayer_display_text' => $this->prayerDisplayText,

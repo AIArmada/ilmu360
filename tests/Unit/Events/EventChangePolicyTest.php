@@ -260,3 +260,27 @@ it('assesses the end date even when the start shifts slightly', function (): voi
 
     expect(eventChangePolicyAssess($before, $after)->decision)->toBe(EventChangeDecision::ReplacementRequired);
 });
+
+it('keeps an earlier start urgent when a topic change also needs clarification', function (): void {
+    $before = eventChangePolicySnapshot();
+    $after = $before->with([
+        'starts_at' => $before->startsAt->subMinutes(15),
+        'domain_tags' => ['new-topic'],
+    ]);
+
+    $assessment = eventChangePolicyAssess($before, $after);
+
+    expect($assessment->decision)->toBe(EventChangeDecision::ClarificationRequired)
+        ->and($assessment->severity)->toBe(App\Features\Events\Api\EventChangeSeverity::Urgent);
+});
+
+it('requires replacement beyond a two hour duration change including consecutive edits', function (): void {
+    $before = eventChangePolicySnapshot(['timezone' => 'UTC']);
+    $atLimit = $before->with(['ends_at' => $before->endsAt->addMinutes(120)]);
+    $overLimit = $before->with(['ends_at' => $before->endsAt->addMinutes(121)]);
+
+    expect(eventChangePolicyAssess($before, $atLimit)->decision)->toBe(EventChangeDecision::ClarificationRequired)
+        ->and(eventChangePolicyAssess($before, $overLimit)->decision)->toBe(EventChangeDecision::ReplacementRequired)
+        ->and(eventChangePolicyAssess($atLimit, $overLimit)->decision)->toBe(EventChangeDecision::ReplacementRequired)
+        ->and(eventChangePolicyAssess($overLimit, $atLimit)->decision)->toBe(EventChangeDecision::NotifyInPlace);
+});

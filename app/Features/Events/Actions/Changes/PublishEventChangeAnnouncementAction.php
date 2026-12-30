@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Contracts\EventChangeNoticeNotifier;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Services\EventChangeCoordinator;
 use App\Features\Events\Services\PackageEventChangeGuard;
 use App\Features\ShareTracking\Api\ParticipationOutcomeReversals;
@@ -88,9 +89,12 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             $this->validateReplacementEvent($event, $replacementEvent);
 
+            $mutationType = $type === EventChangeType::ReplacementLinked
+                ? EventChangeType::Cancelled
+                : $type;
             $severity = is_string($severity) && $severity !== ''
                 ? $severity
-                : $this->defaultSeverity($event, $type, $changes);
+                : $this->defaultSeverity($event, $mutationType, $changes);
 
             if (! in_array($severity, ['info', 'high', 'urgent'], true)) {
                 throw new ValueError("Invalid event change severity [{$severity}].");
@@ -101,11 +105,27 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
                 throw ValidationException::withMessages(['changes' => __('Publish event edits separately from lifecycle changes.')]);
             }
 
+            $message = $this->publicMessage($type, $publicMessage, $replacementEvent);
+            if ($replacementEvent === null && in_array($type, [EventChangeType::Cancelled, EventChangeType::Postponed], true)) {
+                $latest = $event->latestPublishedChangeAnnouncement;
+                if ($latest instanceof EventChangeAnnouncement
+                    && $latest->update_type === $type
+                    && $latest->replacement_event_id === null
+                    && $latest->created_by_id === $actor->getAuthIdentifier()
+                    && $latest->message === $message
+                    && $latest->notes === $internalNote
+                    && $latest->severity->value === $severity
+                    && ($type === EventChangeType::Cancelled ? (string) $event->status === 'cancelled' : (string) $event->status === 'approved')
+                    && ! $event->occurrences()->whereIn('status', ['scheduled', 'published', 'live', 'delayed', 'rescheduled'])->exists()) {
+                    return (string) $latest->getKey();
+                }
+            }
+
             $before = $this->coordinator->prepare($event);
             $beforeSnapshot = $this->snapshot($event);
             $changedFields = $this->guard->duringReviewedChange($event, fn (): array => $this->authoring->applyChangeAnnouncementMutations(
                 (string) $event->getKey(),
-                $type->value,
+                $mutationType->value,
                 $changes,
             ));
             $event->refresh();
@@ -117,7 +137,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
                 $changedFields = array_merge($changedFields, $assessment->changedFields);
             }
 
-            if ($type === EventChangeType::Cancelled && ($beforeSnapshot['status'] ?? null) !== 'cancelled') {
+            if ($mutationType === EventChangeType::Cancelled && ($beforeSnapshot['status'] ?? null) !== 'cancelled') {
                 $this->participationReversals->reverse(
                     'event',
                     (string) $event->getKey(),
@@ -128,8 +148,6 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             $afterSnapshot = $this->snapshot($event);
             $changedFields = array_values(array_unique(array_filter($changedFields)));
-
-            $message = $this->publicMessage($type, $publicMessage, $replacementEvent);
 
             $announcementId = $this->authoring->createChangeAnnouncement([
                 'event_id' => (string) $event->getKey(),
@@ -220,7 +238,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             $visited[(string) $current->getKey()] = true;
 
-            $nextId = \App\Features\Events\Models\EventChangeAnnouncement::query()
+            $nextId = EventChangeAnnouncement::query()
                 ->where('event_id', (string) $current->getKey())
                 ->whereNotNull('replacement_event_id')
                 ->whereNotNull('published_at')
