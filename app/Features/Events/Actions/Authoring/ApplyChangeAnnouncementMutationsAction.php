@@ -60,16 +60,30 @@ final readonly class ApplyChangeAnnouncementMutationsAction
 
                 $changedFields[] = 'status';
 
-                if ($occurrence && (string) $occurrence->status !== 'cancelled') {
-                    $occurrence->cancel();
-                    $changedFields[] = 'occurrence_status';
-                } elseif ($occurrence) {
+                foreach ($event->occurrences()->whereIn('status', ['scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled'])->orderBy('id')->get() as $activeOccurrence) {
+                    $activeOccurrence->cancel();
+                }
+
+                if ($occurrence) {
                     $changedFields[] = 'occurrence_status';
                 }
             }
 
-            if ($eventType === EventChangeType::Postponed && $occurrence) {
-                $occurrence->postpone();
+            if ($eventType === EventChangeType::Postponed) {
+                if ((string) $event->status !== 'approved' || ! $occurrence) {
+                    throw ValidationException::withMessages(['event' => __('Only approved events with a schedule can be postponed.')]);
+                }
+
+                $targets = $event->occurrences()->whereIn('status', ['scheduled', 'published', 'live', 'delayed', 'rescheduled', 'postponed'])->orderBy('id')->get();
+                if ($targets->isEmpty()) {
+                    throw ValidationException::withMessages(['event' => __('No active occurrence can be postponed.')]);
+                }
+
+                foreach ($targets as $target) {
+                    if ((string) $target->status !== 'postponed') {
+                        $target->postpone();
+                    }
+                }
                 $changedFields[] = 'occurrence_status';
             }
 
@@ -78,15 +92,20 @@ final readonly class ApplyChangeAnnouncementMutationsAction
                 EventChangeType::RescheduledLater,
                 EventChangeType::ScheduleChanged,
             ], true)) {
-                $startsAt = $this->resolveChangeInstant($event, $changes['starts_at'] ?? null);
-                $endsAt = $this->resolveChangeInstant($event, $changes['ends_at'] ?? null);
+                if (array_intersect(['starts_at', 'ends_at', 'timezone'], array_keys($changes)) !== []) {
+                    $startsAt = array_key_exists('starts_at', $changes) ? $this->resolveChangeInstant($event, $changes['starts_at']) : $occurrence?->starts_at;
+                    $endsAt = array_key_exists('ends_at', $changes) ? $this->resolveChangeInstant($event, $changes['ends_at']) : $occurrence?->ends_at;
 
-                if ($occurrence && $startsAt instanceof DateTimeInterface && $endsAt instanceof DateTimeInterface) {
+                    if (! $occurrence || ! $startsAt instanceof DateTimeInterface || (isset($changes['ends_at']) && $endsAt === null)) {
+                        throw ValidationException::withMessages(['starts_at' => __('Choose a valid schedule for this occurrence.')]);
+                    }
+
                     $this->eventLifecycleWorkflow->reschedule(
                         'occurrence',
                         (string) $occurrence->getKey(),
                         $startsAt,
                         $endsAt,
+                        ['timezone' => $event->timezone],
                     );
                     $changedFields[] = 'occurrence_status';
                 }

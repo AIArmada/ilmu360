@@ -13,6 +13,7 @@
         "table:media_links"
     ],
     "exports": [
+        "Actions/Changes/CreateReplacementDraftAction.php",
         "EntryPoints/ApiDocumentation/EventsSchemasContributor.php",
         "EntryPoints/Filament/Resources/EventOccurrences/EventOccurrenceFeaturedFormExtension.php",
         "EntryPoints/Filament/Resources/Events/EventAdminContextFormExtension.php",
@@ -28,6 +29,7 @@
         "EntryPoints/Livewire/Pages/Session.php",
         "EntryPoints/Livewire/Pages/Show.php",
         "EntryPoints/Livewire/Pages/SubmitEvent/Create.php",
+        "Exceptions/EventChangeReviewRequiredException.php",
         "Extensions/EventMemberSubjectReader.php",
         "FeatureServiceProvider.php",
         "Models/Event.php",
@@ -35,6 +37,7 @@
         "Models/EventKeyPersonPivot.php",
         "Models/EventReferencePivot.php",
         "Queries/EventCardRelationshipProvider.php",
+        "Services/EventChangeCoordinator.php",
         "Services/EventModerationAdapter.php"
     ]
 }

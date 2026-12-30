@@ -28,6 +28,8 @@
         </header>
 
         @if(! $pendingUpdateRequest)
+            @include('livewire.pages.contributions.partials.change-review')
+
             <form wire:submit="submit" @class(['space-y-2 sm:space-y-3', 'mi-submit-person-form' => $isSpeaker])>
                 {{ $this->form }}
 

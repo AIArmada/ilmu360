@@ -15,9 +15,10 @@ use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Support\ContributionModel;
 use App\Features\Contributions\Support\ContributionRequestNotifier;
 use App\Features\DonationChannels\Api\DonationQrWorkflow;
-use App\Features\Events\Api\EventAuthoring;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Features\Events\Api\EventMedia;
-use App\Features\Events\Api\EventModeration;
+use App\Features\Events\Models\Event;
+use App\Features\Events\Services\EventChangeCoordinator;
 use App\Features\Institutions\Api\InstitutionWorkflow;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipCommands;
@@ -26,6 +27,7 @@ use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
+use App\Models\User;
 use App\Platform\Concurrency\MapsIdentityLock;
 use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -46,10 +48,9 @@ class ApproveContributionRequestAction
     use AsAction;
 
     public function __construct(
-        private readonly EventModeration $eventModeration,
         private readonly DonationQrWorkflow $donationQrMedia,
         private readonly MediaCollectionSync $mediaCollectionSync,
-        private readonly EventAuthoring $eventAuthoring,
+        private readonly EventChangeCoordinator $eventChangeCoordinator,
         private readonly EventMedia $eventMedia,
         private readonly ContributionRequestNotifier $contributionRequestNotifications,
         private readonly MembershipCommands $membershipCommands,
@@ -121,7 +122,7 @@ class ApproveContributionRequestAction
                 $entity = $lockedEntity;
 
                 $write = function () use ($request, $entity, $reviewer, $reviewerNote): void {
-                    $this->applyApprovedUpdate($request, $entity);
+                    $this->applyApprovedUpdate($request, $entity, $reviewer);
                     $this->recordApproval($request, $reviewer, $reviewerNote);
                 };
 
@@ -341,18 +342,23 @@ class ApproveContributionRequestAction
     /**
      * @param  ContributionRequest  $request
      */
-    private function applyApprovedUpdate(Model $request, Model $entity): void
+    private function applyApprovedUpdate(Model $request, Model $entity, Model $reviewer): void
     {
         $this->validateGalleryCapacity($request, $entity);
 
         /** @var array<string, mixed> $payload */
         $payload = $request->proposed_data ?? [];
-        $dirtyBeforeSave = ContributionModel::isEvent($entity)
-            ? $this->eventAuthoring->applyContributionUpdate((string) $entity->getKey(), $payload)
-            : $this->applyDirectoryUpdate($entity, $payload);
 
-        if (ContributionModel::isEvent($entity) && $dirtyBeforeSave !== []) {
-            $this->eventModeration->handleSensitiveChange((string) $entity->getKey(), $dirtyBeforeSave);
+        if (ContributionModel::isEvent($entity) && $entity instanceof Event) {
+            $actor = $reviewer instanceof User
+                ? $reviewer
+                : User::query()->findOrFail((string) $reviewer->getKey());
+            $this->eventChangeCoordinator->applyContribution($entity, $payload, $actor, new EventChangeConfirmation(
+                confirmed: true,
+                resolution: 'same_event',
+            ));
+        } else {
+            $this->applyDirectoryUpdate($entity, $payload);
         }
 
         if (ContributionModel::isEvent($entity)

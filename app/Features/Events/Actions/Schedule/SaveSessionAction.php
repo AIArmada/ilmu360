@@ -32,6 +32,7 @@ final readonly class SaveSessionAction
         if ($sessionId !== null) {
             $session = EventSession::query()
                 ->whereKey($sessionId)
+                ->where('event_occurrence_id', $occurrenceId)
                 ->where('event_id', $event->getKey())
                 ->firstOrFail();
 

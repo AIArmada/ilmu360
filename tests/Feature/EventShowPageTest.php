@@ -16,7 +16,6 @@ use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\PublicScheduleSlug;
-use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Livewire\Pages\Show;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -381,7 +380,10 @@ it('shows the event edit action to admins', function (): void {
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDay(),
     ]);
-    $editUrl = EventResource::getUrl('edit', ['record' => $event], panel: 'admin');
+    $editUrl = e(route('dashboard.events.edit', [
+        'event' => $event->id,
+        'return_to' => route('events.show', $event),
+    ]));
 
     $this->actingAs($admin)
         ->get(route('events.show', $event))
@@ -400,11 +402,16 @@ it('does not show the event edit action to non-admin viewers', function (): void
         'starts_at' => now()->addDay(),
     ]);
 
+    $editUrl = e(route('dashboard.events.edit', [
+        'event' => $event->id,
+        'return_to' => route('events.show', $event),
+    ]));
+
     $this->actingAs($viewer)
         ->get(route('events.show', $event))
         ->assertSuccessful()
         ->assertDontSee('data-testid="event-admin-edit-button"', false)
-        ->assertDontSee(EventResource::getUrl('edit', ['record' => $event], panel: 'admin'), false);
+        ->assertDontSee($editUrl, false);
 });
 
 it('renders occurrence sessions with session timing expressions and roles', function (): void {

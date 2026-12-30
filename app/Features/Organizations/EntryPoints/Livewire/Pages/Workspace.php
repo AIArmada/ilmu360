@@ -25,7 +25,6 @@ use App\Features\Organizations\Api\OrganizationAccess;
 use App\Features\Organizations\Api\OrganizationCommands;
 use App\Features\Organizations\Services\OrganizationProfileService;
 use App\Models\User;
-use App\Platform\Admin\AdminResourceLink;
 use App\Platform\Location\Api\AddressCatalog;
 use App\Platform\Ui\InteractsWithToasts;
 use Illuminate\Contracts\View\View;
@@ -597,16 +596,10 @@ final class Workspace extends Component
             }
 
             if ($event->canEdit) {
-                $eventEditUrl = AdminResourceLink::to(
-                    'event',
-                    'edit',
-                    $event->id,
-                    panel: 'ahli',
-                );
-
-                if ($eventEditUrl !== null) {
-                    $eventEditUrls[$event->id] = $eventEditUrl;
-                }
+                $eventEditUrls[$event->id] = route('dashboard.events.edit', [
+                    'event' => $event->id,
+                    'return_to' => route('dashboard.organizations.show', $organization),
+                ]);
 
                 $eventScheduleUrls[$event->id] = route(
                     'dashboard.events.schedule',

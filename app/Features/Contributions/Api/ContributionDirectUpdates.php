@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Contributions\Api;
 
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use Closure;
 
 interface ContributionDirectUpdates
@@ -18,5 +19,6 @@ interface ContributionDirectUpdates
         string $entityId,
         array $changes,
         ?Closure $writeMedia = null,
+        ?EventChangeConfirmation $changeConfirmation = null,
     ): void;
 }

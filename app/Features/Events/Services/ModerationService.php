@@ -16,7 +16,6 @@ use App\Features\ShareTracking\Api\ShareOutcomeReversals;
 use App\Models\User;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Moderation Service per documentation B4 and B4a.
@@ -187,7 +186,13 @@ class ModerationService
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                $protection = app(EventExposureProtection::class);
+                $protection->ensureBaseline($lockedEvent);
+
                 $transition($lockedEvent);
+
+                $lockedEvent->refresh();
+                $protection->ensureBaseline($lockedEvent);
             });
         });
 
@@ -216,43 +221,5 @@ class ModerationService
             ],
             request: request(),
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $changes
-     */
-    public function handleSensitiveChange(Event $event, array $changes): void
-    {
-        if (! $this->isSensitiveChange($changes)) {
-            return;
-        }
-
-        Log::info('Sensitive event change detected; explicit announcement required for public notification', [
-            'event_id' => $event->id,
-            'changed_fields' => array_keys($changes),
-        ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $changes
-     */
-    protected function isSensitiveChange(array $changes): bool
-    {
-        $sensitiveFields = [
-            'institution_id',
-            'venue_id',
-            'starts_at',
-            'ends_at',
-            'timing_mode',
-            'prayer_reference',
-            'prayer_offset',
-            'registration_required',
-            'capacity',
-            'area_assignments',
-            'latitude',
-            'longitude',
-        ];
-
-        return (bool) array_intersect($sensitiveFields, array_keys($changes));
     }
 }

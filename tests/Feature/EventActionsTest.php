@@ -12,6 +12,7 @@ use App\Features\Events\Api\AdvancedBuilderContext;
 use App\Features\Events\Api\AdvancedBuilderMembershipOptions;
 use App\Features\Events\Api\AdvancedProgramPreparation;
 use App\Features\Events\Api\Enums\TimingMode;
+use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Institutions\Models\Institution;
@@ -134,7 +135,7 @@ it('syncs event resource relations and persists the requested registration mode'
 });
 
 it('persists the direction of prayer-relative offsets', function (): void {
-    $event = Event::factory()->create();
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
 
     app(SyncEventScheduleAction::class)->execute(
         event: $event,
@@ -158,7 +159,7 @@ it('persists the direction of prayer-relative offsets', function (): void {
 });
 
 it('records hardcoded fetch provenance on prayer expressions', function (): void {
-    $event = Event::factory()->create();
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
     $startsAt = Carbon::parse('2026-05-01 18:45:00', 'UTC');
 
     app(SyncEventScheduleAction::class)->execute(
@@ -194,7 +195,7 @@ it('uses a safe database default when creating event settings without an explici
     expect($settings->fresh()?->registration_required)->toBeFalse();
 });
 
-it('applies direct contribution edits without changing approved event state for sensitive ordinary saves', function () {
+it('rejects direct calendar date changes without mutating the approved event', function () {
     $institution = Institution::factory()->create(['status' => 'verified']);
     $event = Event::factory()->for($institution)->create([
         'status' => 'approved',
@@ -205,12 +206,15 @@ it('applies direct contribution edits without changing approved event state for 
     $actor = User::factory()->create();
     $actor->assignRole(Role::findOrCreate('admin', 'web'));
 
-    app(ContributionDirectUpdates::class)->apply((string) $actor->getKey(), $event->getMorphClass(), (string) $event->getKey(), [
+    $originalStart = $event->fresh()->starts_at;
+
+    expect(fn () => app(ContributionDirectUpdates::class)->apply((string) $actor->getKey(), $event->getMorphClass(), (string) $event->getKey(), [
         'starts_at' => now()->addDays(8)->toDateTimeString(),
         'ends_at' => now()->addDays(8)->addHour()->toDateTimeString(),
-    ]);
+    ]))->toThrow(EventChangeReviewRequiredException::class);
 
-    expect((string) $event->fresh()->status)->toBe('approved')
+    expect($event->fresh()->starts_at->equalTo($originalStart))->toBeTrue()
+        ->and((string) $event->fresh()->status)->toBe('approved')
         ->and(EventChangeAnnouncement::query()->where('event_id', $event->id)->exists())->toBeFalse();
 });
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Events;
 
 use AIArmada\Checkout\Runtime\StepContributor;
+use AIArmada\Events\Contracts\EventChangeGuard;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -209,6 +210,7 @@ use App\Features\Events\Services\EventReportSubjectResolver;
 use App\Features\Events\Services\EventSchedulePageDataService;
 use App\Features\Events\Services\EventSubmissionsService;
 use App\Features\Events\Services\OrganizerLookupService;
+use App\Features\Events\Services\PackageEventChangeGuard;
 use App\Features\Events\Services\PackageTaxonomyCatalog;
 use App\Features\Events\Services\ProductSignalsInsightsService;
 use App\Features\Events\Services\PublicSubmissionLockService;
@@ -309,6 +311,8 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(AdvancedBuilderMembershipOptions::class, ResolveAdvancedBuilderMembershipOptionsAction::class);
         $this->app->bind(AdvancedProgramPreparation::class, PrepareAdvancedParentProgramSubmissionAction::class);
         $this->app->bind(AdminEventWriter::class, AdminEventWriterService::class);
+        $this->app->scoped(PackageEventChangeGuard::class);
+        $this->app->alias(PackageEventChangeGuard::class, EventChangeGuard::class);
         $this->app->bind(AdvancedEventCreator::class, CreateEventWithInitialOccurrenceAction::class);
         $this->app->bind(AdmissionEventCreator::class, CreateEventWithRegistrationAction::class);
         $this->app->bind(EventAccountOwnership::class, EventAccountOwnershipService::class);

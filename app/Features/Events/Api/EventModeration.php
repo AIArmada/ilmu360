@@ -41,11 +41,6 @@ interface EventModeration
      */
     public function remoderateIfApproved(string $eventId, string $note): bool;
 
-    /**
-     * @param  array<string, mixed>  $changes
-     */
-    public function handleSensitiveChange(string $eventId, array $changes): void;
-
     public function deleteReviewsForEvent(string $eventId): void;
 
     /**

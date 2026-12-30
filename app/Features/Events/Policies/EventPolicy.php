@@ -5,9 +5,6 @@ namespace App\Features\Events\Policies;
 use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Draft;
-use App\Features\Membership\Api\MemberPermissions;
-use App\Features\Membership\Api\MemberSubjectType;
-use App\Features\Persons\Models\Person;
 use App\Models\User;
 
 class EventPolicy
@@ -157,16 +154,30 @@ class EventPolicy
             return true;
         }
 
-        if ($event->userCanManage($user)) {
+        return $event->userHasScopedEventPermission($user, 'event.update', includePersonSubject: false);
+    }
+
+    public function createReplacement(User $user, Event $event): bool
+    {
+        return $this->publishChange($user, $event);
+    }
+
+    public function linkReplacement(User $user, Event $event): bool
+    {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
-        $event->loadMissing('persons');
-        $memberPermissionGate = app(MemberPermissions::class);
+        return $event->userHasScopedEventPermission($user, 'event.update', includePersonSubject: false);
+    }
 
-        return $event->persons->contains(
-            fn (Person $person): bool => $memberPermissionGate->canSubject($user, 'event.update', MemberSubjectType::Person, (string) $person->getKey())
-        );
+    public function approveFactualCorrection(User $user, Event $event): bool
+    {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
+            return true;
+        }
+
+        return $event->userHasScopedEventPermission($user, 'event.approve', includePersonSubject: false);
     }
 
     private function isDraftCreatedBy(User $user, Event $event): bool

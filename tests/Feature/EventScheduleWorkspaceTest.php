@@ -12,6 +12,7 @@ use App\Features\Events\Models\EventSubmission;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AIArmada\EventRoleSeeder;
+use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -204,6 +205,37 @@ it('reviews proposed occurrence and session changes before changing the publishe
     $reviews->reject((string) $third->getKey(), $reviewer->getMorphClass(), (string) $reviewer->getKey(), 'other', 'Schedule changed.');
     expect($session->fresh()->title)->toBe('Current title')
         ->and((string) $third->fresh()->status)->toBe('rejected');
+});
+
+it('blocks admins from silently shifting a published primary occurrence through the schedule workspace', function (): void {
+    $this->seed(RoleSeeder::class);
+    $this->seed(PermissionSeeder::class);
+    $this->seed(EventRoleSeeder::class);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $startsAt = CarbonImmutable::parse('2027-02-10 12:00:00', 'UTC');
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'starts_at' => $startsAt,
+        'ends_at' => $startsAt->addHours(2),
+    ]);
+    $occurrence = $event->occurrences()->where('status', EventOccurrence::SCHEDULED)->firstOrFail();
+    $shiftsStart = $occurrence->starts_at->copy()->setTimezone('Asia/Kuala_Lumpur')->addMinutes(15);
+
+    Livewire::actingAs($admin)
+        ->test(Schedule::class, ['event' => $event])
+        ->call('editOccurrence', $occurrence->getKey())
+        ->set('occurrenceForm.starts_at', $shiftsStart->format('Y-m-d\TH:i'))
+        ->set('occurrenceForm.ends_at', $shiftsStart->copy()->addHours(2)->format('Y-m-d\TH:i'))
+        ->call('saveOccurrence')
+        ->assertHasNoErrors();
+
+    expect($occurrence->fresh()->starts_at->utc()->toDateTimeString())->toBe($startsAt->toDateTimeString());
 });
 
 it('blocks a user who cannot update the event from the schedule workspace', function (): void {

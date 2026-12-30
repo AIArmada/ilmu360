@@ -11,7 +11,6 @@ use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events\CreateAdvanced;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
@@ -138,7 +137,10 @@ it('shows speaker events and authorizes event editing through the speaker member
     ]);
 
     $outsideEvent = Event::factory()->create(['title' => 'Outside Speaker Event']);
-    $editUrl = EventResource::getUrl('edit', ['record' => $event], panel: 'ahli');
+    $editUrl = route('dashboard.events.edit', [
+        'event' => $event->id,
+        'return_to' => route('dashboard.persons', ['person' => $person->slug]),
+    ]);
     $createUrl = route('dashboard.events.create-advanced', ['person' => $person->id]);
 
     expect(app(MemberPermissionGate::class)->canEventThroughPerson($admin, 'event.update', $event))->toBeTrue()

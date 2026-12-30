@@ -622,16 +622,17 @@ it('normalizes submit-style organizer and location changes on the event update p
         ->set('data.language_ids', [languageId('ms')])
         ->set('data.domain_tags', [submitEventTerm('domain')->getKey()])
         ->call('submit')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSet('changeReviewDecision', 'replacement_required')
+        ->assertSee(__('Change Review'));
 
     $involvement = $event->fresh()->primaryOrganizerInvolvement;
     $updatedEvent = $event->fresh();
 
-    expect($involvement?->involveable_type)->toBe((new Person)->getMorphClass())
-        ->and($involvement?->involveable_id)->toBe((string) $person->getKey())
-        ->and($updatedEvent?->institution_id)->toBeNull()
-        ->and($updatedEvent?->default_venue_id)->toBe($venue->id)
-        ->and($updatedEvent?->primaryLocation?->venue_id)->toBe($venue->id)
+    expect($involvement?->involveable_type)->toBe($institution->getMorphClass())
+        ->and($involvement?->involveable_id)->toBe((string) $institution->getKey())
+        ->and($updatedEvent?->institution_id)->toBe($institution->id)
+        ->and($updatedEvent?->default_venue_id)->toBeNull()
         ->and(ContributionRequest::query()->count())->toBe(0);
 });
 

@@ -8,8 +8,9 @@ use App\Features\Contributions\Api\ContributionDirectUpdates;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Contracts\ContributionRequestGuard;
 use App\Features\Contributions\Support\ContributionModel;
-use App\Features\Events\Api\EventAuthoring;
-use App\Features\Events\Api\EventModeration;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
+use App\Features\Events\Models\Event;
+use App\Features\Events\Services\EventChangeCoordinator;
 use App\Features\Institutions\Api\InstitutionWorkflow;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\References\Api\ReferenceWorkflow;
@@ -24,8 +25,7 @@ use Spatie\MediaLibrary\HasMedia;
 final readonly class ApplyDirectContributionUpdateAction implements ContributionDirectUpdates
 {
     public function __construct(
-        private EventAuthoring $eventAuthoring,
-        private EventModeration $eventModeration,
+        private EventChangeCoordinator $eventChangeCoordinator,
         private InstitutionWorkflow $institutions,
         private PersonWorkflow $persons,
         private ReferenceWorkflow $references,
@@ -39,6 +39,7 @@ final readonly class ApplyDirectContributionUpdateAction implements Contribution
         string $entityId,
         array $changes,
         ?Closure $writeMedia = null,
+        ?EventChangeConfirmation $changeConfirmation = null,
     ): void {
         $actor = User::query()->find($actorId);
         abort_unless($actor instanceof User && $actor->canPublishDirectoryUpdates(), 403);
@@ -47,11 +48,13 @@ final readonly class ApplyDirectContributionUpdateAction implements Contribution
             throw new InvalidArgumentException("Unsupported contribution subject [{$entityType}].");
         }
 
-        DB::transaction(function () use ($entityType, $entityId, $changes, $writeMedia): void {
+        DB::transaction(function () use ($actor, $entityType, $entityId, $changes, $writeMedia, $changeConfirmation): void {
             $entity = ContributionModel::query($entityType)->whereKey($entityId)->lockForUpdate()->firstOrFail();
             $this->pendingRequests->ensureNoPending($entityType, $entityId);
 
-            if ($changes !== []) {
+            if ($entityType === 'event' && $entity instanceof Event && $changes !== []) {
+                $this->eventChangeCoordinator->applyContribution($entity, $changes, $actor, $changeConfirmation ?? new EventChangeConfirmation);
+            } elseif ($changes !== []) {
                 $this->writeChanges($entityType, $entityId, $changes);
             }
 
@@ -83,16 +86,11 @@ final readonly class ApplyDirectContributionUpdateAction implements Contribution
     /** @param array<string, mixed> $changes */
     private function writeChanges(string $entityType, string $entityId, array $changes): void
     {
-        $dirty = match ($entityType) {
-            'event' => $this->eventAuthoring->applyContributionUpdate($entityId, $changes),
+        match ($entityType) {
             'institution' => $this->institutions->applyContribution($entityId, $changes),
             'person' => $this->persons->applyContribution($entityId, $changes),
             'reference' => $this->references->applyContribution($entityId, $changes),
             default => throw new InvalidArgumentException("Unsupported contribution subject [{$entityType}]."),
         };
-
-        if ($entityType === 'event' && $dirty !== []) {
-            $this->eventModeration->handleSensitiveChange($entityId, $dirty);
-        }
     }
 }

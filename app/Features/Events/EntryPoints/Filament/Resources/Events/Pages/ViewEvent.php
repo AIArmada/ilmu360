@@ -6,6 +6,7 @@ namespace App\Features\Events\EntryPoints\Filament\Resources\Events\Pages;
 
 use AIArmada\FilamentEvents\Pages\EventPublicPreview;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
+use App\Features\Events\EntryPoints\Filament\Support\EventChangeActions;
 use App\Features\Events\EntryPoints\Filament\Support\EventModerationActions;
 use App\Features\Events\Models\Event;
 use Filament\Actions\Action;
@@ -37,6 +38,7 @@ final class ViewEvent extends ViewRecord
             EventModerationActions::reconsiderAction($refreshRecord),
             EventModerationActions::revertToDraftAction($refreshRecord),
             EventModerationActions::returnToPendingAction($refreshRecord),
+            EventChangeActions::group(),
             Action::make('publicPreview')
                 ->label('Public Preview')
                 ->icon('heroicon-o-eye')

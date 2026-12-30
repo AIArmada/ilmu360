@@ -15,7 +15,6 @@ use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
-use App\Platform\Admin\AdminResourceLink;
 use App\Platform\Ui\InteractsWithToasts;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
@@ -361,16 +360,10 @@ final class PersonDashboard extends Component
                 continue;
             }
 
-            $eventEditUrl = AdminResourceLink::to(
-                'event',
-                'edit',
-                $event->id,
-                panel: 'ahli',
-            );
-
-            if ($eventEditUrl !== null) {
-                $eventEditUrls[$event->id] = $eventEditUrl;
-            }
+            $eventEditUrls[$event->id] = route('dashboard.events.edit', [
+                'event' => $event->id,
+                'return_to' => route('dashboard.persons', ['person' => $person->slug]),
+            ]);
         }
 
         return view('livewire.pages.dashboard.person-dashboard', [

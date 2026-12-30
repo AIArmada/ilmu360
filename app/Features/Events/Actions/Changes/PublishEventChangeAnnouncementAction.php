@@ -9,6 +9,8 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Contracts\EventChangeNoticeNotifier;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\EventChangeCoordinator;
+use App\Features\Events\Services\PackageEventChangeGuard;
 use App\Features\ShareTracking\Api\ParticipationOutcomeReversals;
 use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonImmutable;
@@ -28,6 +30,8 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 {
     public function __construct(
         private EventAuthoring $authoring,
+        private EventChangeCoordinator $coordinator,
+        private PackageEventChangeGuard $guard,
         private ParticipationOutcomeReversals $participationReversals,
         private EventChangeNoticeNotifier $notifier,
     ) {}
@@ -61,6 +65,10 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             : EventChangeType::from($type);
 
         return DB::transaction(function () use ($eventId, $actor, $type, $publicMessage, $internalNote, $replacementEventId, $changes, $severity, $notify): string {
+            if ($replacementEventId !== null) {
+                DB::selectOne('SELECT pg_advisory_xact_lock(hashtext(?))', ['event-replacement-link']);
+            }
+
             $ids = $replacementEventId === null ? [$eventId] : array_values(array_unique([$eventId, $replacementEventId]));
             $events = Event::query()->withoutOwnerScope()->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $event = $events->get($eventId);
@@ -68,6 +76,16 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             abort_unless($event instanceof Event && ($replacementEventId === null || $replacementEvent instanceof Event), 404);
             Gate::forUser($actor)->authorize('publishChange', $event);
+            if ($replacementEvent instanceof Event) {
+                Gate::forUser($actor)->authorize('linkReplacement', $event);
+                Gate::forUser($actor)->authorize('update', $replacementEvent);
+            }
+
+            if (($type === EventChangeType::ReplacementLinked && $replacementEvent === null)
+                || ($replacementEvent !== null && ! in_array($type, [EventChangeType::ReplacementLinked, EventChangeType::Cancelled, EventChangeType::Postponed], true))) {
+                throw ValidationException::withMessages(['replacement_event_id' => __('Choose a valid replacement and original event outcome.')]);
+            }
+
             $this->validateReplacementEvent($event, $replacementEvent);
 
             $severity = is_string($severity) && $severity !== ''
@@ -79,17 +97,27 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             }
 
             $event->loadMissing($this->snapshotRelations());
+            if ($changes !== [] && in_array($type, [EventChangeType::Cancelled, EventChangeType::Postponed, EventChangeType::ReplacementLinked], true)) {
+                throw ValidationException::withMessages(['changes' => __('Publish event edits separately from lifecycle changes.')]);
+            }
 
+            $before = $this->coordinator->prepare($event);
             $beforeSnapshot = $this->snapshot($event);
-            $changedFields = $this->authoring->applyChangeAnnouncementMutations(
+            $changedFields = $this->guard->duringReviewedChange($event, fn (): array => $this->authoring->applyChangeAnnouncementMutations(
                 (string) $event->getKey(),
                 $type->value,
                 $changes,
-            );
+            ));
             $event->refresh();
             $event->loadMissing($this->snapshotRelations());
 
-            if ($type === EventChangeType::Cancelled) {
+            if ($changes !== []) {
+                $assessment = $this->coordinator->assessPersisted($event, $before, $this->coordinator->prepare($event));
+                $this->coordinator->assertAllowed($assessment, confirmed: true);
+                $changedFields = array_merge($changedFields, $assessment->changedFields);
+            }
+
+            if ($type === EventChangeType::Cancelled && ($beforeSnapshot['status'] ?? null) !== 'cancelled') {
                 $this->participationReversals->reverse(
                     'event',
                     (string) $event->getKey(),
@@ -111,7 +139,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
                 'update_type' => $type->value,
                 'severity' => $severity,
                 'message' => $message,
-                'title' => $message,
+                'title' => mb_substr($message, 0, 255),
                 'notes' => $internalNote,
                 'metadata' => [
                     'changed_fields' => $changedFields,
@@ -142,30 +170,41 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             return;
         }
 
-        if ((string) $event->getKey() !== (string) $replacementEvent->getKey()) {
-            if (! $this->isReplacementEventPubliclyReachable($replacementEvent)) {
-                throw ValidationException::withMessages([
-                    'replacement_event_id' => __('The replacement event must be active and publicly reachable.'),
-                ]);
-            }
+        if ((string) $event->getKey() === (string) $replacementEvent->getKey()) {
+            throw ValidationException::withMessages([
+                'replacement_event_id' => __('An event cannot replace itself.'),
+            ]);
+        }
 
-            if (! $this->replacementChainContains($replacementEvent, (string) $event->getKey())) {
-                return;
-            }
+        if (! $this->isReplacementEventPubliclyReachable($replacementEvent)) {
+            throw ValidationException::withMessages([
+                'replacement_event_id' => __('The replacement event must be a public approved event with an eligible future schedule.'),
+            ]);
+        }
 
+        if (($event->owner_type !== $replacementEvent->owner_type)
+            || ((string) ($event->owner_id ?? '') !== (string) ($replacementEvent->owner_id ?? ''))) {
+            throw ValidationException::withMessages([
+                'replacement_event_id' => __('The replacement event must belong to the same owner as the original event.'),
+            ]);
+        }
+
+        if ($event->hasFinalizedReplacement()) {
+            throw ValidationException::withMessages([
+                'replacement_event_id' => __('This event already has a finalized replacement link. Link the latest replacement from that chain instead.'),
+            ]);
+        }
+
+        if ($this->replacementChainContains($replacementEvent, (string) $event->getKey())) {
             throw ValidationException::withMessages([
                 'replacement_event_id' => __('This replacement would create a loop. Choose the latest replacement event instead.'),
             ]);
         }
-
-        throw ValidationException::withMessages([
-            'replacement_event_id' => __('An event cannot replace itself.'),
-        ]);
     }
 
     private function isReplacementEventPubliclyReachable(Event $event): bool
     {
-        return $event->isPubliclyReachable();
+        return $event->isEligibleReplacementTarget();
     }
 
     private function replacementChainContains(Event $replacementEvent, string $eventId): bool
@@ -181,7 +220,14 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             $visited[(string) $current->getKey()] = true;
 
-            $nextId = $current->latestPublishedReplacementAnnouncement()->value('replacement_event_id');
+            $nextId = \App\Features\Events\Models\EventChangeAnnouncement::query()
+                ->where('event_id', (string) $current->getKey())
+                ->whereNotNull('replacement_event_id')
+                ->whereNotNull('published_at')
+                ->orderByDesc('published_at')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->value('replacement_event_id');
             $nextReplacement = is_string($nextId) && Str::isUuid($nextId)
                 ? Event::query()->withoutOwnerScope()->whereKey($nextId)->lockForUpdate()->first()
                 : null;

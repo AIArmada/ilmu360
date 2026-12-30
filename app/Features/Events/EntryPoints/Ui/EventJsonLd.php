@@ -159,8 +159,12 @@ class EventJsonLd extends Component
             return 'https://schema.org/EventCancelled';
         }
 
-        if ($this->event->primaryOccurrence && in_array((string) $this->event->primaryOccurrence->status, ['postponed', 'rescheduled'], true)) {
+        if ($this->event->primaryOccurrence && (string) $this->event->primaryOccurrence->status === 'postponed') {
             return 'https://schema.org/EventPostponed';
+        }
+
+        if ($this->event->primaryOccurrence && (string) $this->event->primaryOccurrence->status === 'rescheduled') {
+            return 'https://schema.org/EventRescheduled';
         }
 
         $notice = $this->event->latestPublishedChangeAnnouncement;
@@ -195,7 +199,7 @@ class EventJsonLd extends Component
             return 'https://schema.org/Discontinued';
         }
 
-        if ($event->primaryOccurrence && in_array((string) $event->primaryOccurrence->status, ['postponed', 'rescheduled'], true)) {
+        if ($event->primaryOccurrence && in_array((string) $event->primaryOccurrence->status, ['cancelled', 'postponed', 'completed', 'archived'], true)) {
             return 'https://schema.org/Discontinued';
         }
 

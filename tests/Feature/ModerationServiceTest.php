@@ -4,9 +4,13 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Moderation\Enums\ModerationActionType;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
+use App\Features\Events\Api\Enums\EventChangeDecision;
+use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Notifications\EventSubmittedNotification;
+use App\Features\Events\Services\EventChangeCoordinator;
 use App\Features\Events\Services\ModerationService;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
@@ -274,54 +278,69 @@ describe('Event Cancellation', function () {
             'recipient_id' => $savedUser->id,
             'trigger' => 'event_cancelled',
         ]);
+        expect(EventChangeAnnouncement::query()
+            ->where('event_id', $event->id)
+            ->where('update_type', EventChangeType::Cancelled->value)
+            ->count())->toBe(1)
+            ->and(AIArmada\Communications\Features\Inbox\Models\NotificationInbox::query()
+                ->where('recipient_id', $goingUser->id)
+                ->where('trigger', 'event_cancelled')
+                ->count())->toBe(1);
     });
 });
 
-describe('Sensitive Change Handling', function () {
-    it('keeps approved events approved when sensitive changes are saved without an announcement', function () {
-        Notification::fake();
+describe('Event Change Classification', function () {
+    it('requires replacement when a published event changes venue', function () {
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'published_at' => now(),
+            'starts_at' => now()->addDays(3),
+            'ends_at' => now()->addDays(3)->addHours(2),
+        ]);
+        $venue = Venue::factory()->create();
 
-        $moderator = User::factory()->create();
-        $moderator->assignRole('moderator');
+        $assessment = app(EventChangeCoordinator::class)->preview($event, [
+            'venue_id' => (string) $venue->getKey(),
+        ]);
 
+        expect($assessment->decision)->toBe(EventChangeDecision::ReplacementRequired)
+            ->and((string) $event->fresh()->status)->toBe('approved');
+    });
+
+    it('requires review and notice for a small same-day time shift', function () {
+        $startsAt = now()->addDays(3)->startOfHour();
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'published_at' => now(),
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->copy()->addHours(2),
+            'timezone' => 'Asia/Kuala_Lumpur',
+        ]);
+
+        $assessment = app(EventChangeCoordinator::class)->preview($event, [
+            'starts_at' => $startsAt->copy()->addMinutes(15)->utc()->toIso8601String(),
+            'ends_at' => $startsAt->copy()->addHours(2)->addMinutes(15)->utc()->toIso8601String(),
+        ]);
+
+        $review = ModerationReview::query()->where('actionable_id', $event->id)->where('actionable_type', (new Event)->getMorphClass())->latest()->first();
+
+        expect($assessment->decision)->toBe(EventChangeDecision::NotifyInPlace)
+            ->and($review)->toBeNull();
+    });
+
+    it('does not mutate a published event when previewing a title change', function () {
         $event = Event::factory()->create([
             'status' => 'approved',
             'published_at' => now(),
         ]);
 
-        $this->service->handleSensitiveChange($event, [
-            'default_venue_id' => 'new-venue-id',
-        ]);
-
-        expect((string) $event->fresh()->status)->toBe('approved');
-
-        Notification::assertNotSentTo($moderator, EventSubmittedNotification::class);
-    });
-
-    it('does not create remoderation review records for sensitive ordinary saves', function () {
-        $event = Event::factory()->create([
-            'status' => 'approved',
-        ]);
-
-        $this->service->handleSensitiveChange($event, [
-            'starts_at' => now()->addDays(1),
-        ]);
-
-        $review = ModerationReview::query()->where('actionable_id', $event->id)->where('actionable_type', (new Event)->getMorphClass())->latest()->first();
-
-        expect($review)->toBeNull();
-    });
-
-    it('ignores non-sensitive changes', function () {
-        $event = Event::factory()->create([
-            'status' => 'approved',
-        ]);
-
-        $this->service->handleSensitiveChange($event, [
+        $assessment = app(EventChangeCoordinator::class)->preview($event, [
             'title' => 'New Title',
         ]);
 
-        expect((string) $event->fresh()->status)->toBe('approved');
+        expect($assessment->decision)->toBe(EventChangeDecision::ClarificationRequired)
+            ->and($event->fresh()->title)->not->toBe('New Title')
+            ->and((string) $event->fresh()->status)->toBe('approved');
     });
 });
 

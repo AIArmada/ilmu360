@@ -27,11 +27,15 @@ use App\Features\Contributions\EntryPoints\Ui\ContributionSubjectPresenter;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Support\DonationQrFormUploads;
 use App\Features\DonationChannels\Api\DonationQrWorkflow;
+use App\Features\Events\Actions\Changes\CreateReplacementDraftAction;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Features\Events\Api\EventContributionStateMapper;
 use App\Features\Events\Api\Filament\EventContributionFormContext;
 use App\Features\Events\Api\Filament\EventContributionFormMode;
 use App\Features\Events\Api\Filament\EventContributionFormSchema;
+use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\EventChangeCoordinator;
 use App\Features\Institutions\Api\InstitutionMapsSelection;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -108,6 +112,25 @@ class SuggestUpdate extends Component implements HasActions, HasForms
 
     #[Locked]
     public ?string $verifiedMapsSelectionToken = null;
+
+    /** @var array<string, mixed>|null */
+    #[Locked]
+    public ?array $changeReview = null;
+
+    #[Locked]
+    public ?string $changeReviewDecision = null;
+
+    /** @var array<string, mixed> */
+    #[Locked]
+    public array $pendingEventChanges = [];
+
+    private bool $changeReviewApproved = false;
+
+    public string $changePublicMessage = '';
+
+    public string $changeInternalNote = '';
+
+    public string $changeResolution = 'same_event';
 
     public function mount(
         string $subjectType,
@@ -399,31 +422,79 @@ class SuggestUpdate extends Component implements HasActions, HasForms
                 }
 
                 if ($publishDirectly) {
-                    $writeMedia = $hasDirectEditMediaChange || $mediaUploads !== [] || $donationQrUploads !== [];
+                    $confirmation = null;
 
-                    $directUpdates->apply(
-                        (string) $user->getKey(),
-                        $this->entity->getMorphClass(),
-                        (string) $this->entity->getKey(),
-                        $changes,
-                        $writeMedia ? function () use ($hasDirectEditMediaChange, $mediaUploads, $donationQrUploads, $submittedDonationRows): void {
-                            $this->entity->refresh();
+                    if ($this->entity instanceof Event && $changes !== []) {
+                        $assessment = app(EventChangeCoordinator::class)->preview($this->entity, $changes);
+                        $requiresReview = $assessment->decision->requiresReview() || $assessment->decision->blocksInPlace();
 
-                            if ($hasDirectEditMediaChange || $mediaUploads !== []) {
-                                $this->saveDirectEditMediaChanges();
+                        if ($requiresReview && (! $this->changeReviewApproved
+                            || $assessment->blocksInPlace()
+                            || $assessment->decision->value !== $this->changeReviewDecision
+                            || $assessment->diff !== ($this->changeReview['diff'] ?? null))) {
+                            $this->openChangeReview($assessment->toArray(), $assessment->decision->value, $assessment->recommendedMessage, $changes);
+
+                            return;
+                        }
+
+                        if ($this->changeReviewApproved) {
+                            if ($assessment->decision->value === 'clarification_required' && $this->changeResolution === 'different_event') {
+                                $this->openChangeReview($assessment->toArray(), $assessment->decision->value, $assessment->recommendedMessage, $changes);
+
+                                return;
                             }
 
-                            if ($donationQrUploads !== []) {
-                                app(DonationQrWorkflow::class)->attachDonationQrUploads(
-                                    $this->entity->getMorphClass(),
-                                    (string) $this->entity->getKey(),
-                                    $submittedDonationRows,
-                                    DonationQrFormUploads::prepare($donationQrUploads),
+                            if ($requiresReview) {
+                                $confirmation = new EventChangeConfirmation(
+                                    confirmed: true,
+                                    notify: true,
+                                    publicMessage: $this->changePublicMessage,
+                                    internalNote: $this->changeInternalNote,
+                                    resolution: $this->changeResolution,
+                                    reviewedDiff: $assessment->diff,
                                 );
                             }
-                        } : null,
-                    );
+                        }
+                    }
 
+                    $writeMedia = $hasDirectEditMediaChange || $mediaUploads !== [] || $donationQrUploads !== [];
+
+                    try {
+                        $directUpdates->apply(
+                            (string) $user->getKey(),
+                            $this->entity->getMorphClass(),
+                            (string) $this->entity->getKey(),
+                            $changes,
+                            $writeMedia ? function () use ($hasDirectEditMediaChange, $mediaUploads, $donationQrUploads, $submittedDonationRows): void {
+                                $this->entity->refresh();
+
+                                if ($hasDirectEditMediaChange || $mediaUploads !== []) {
+                                    $this->saveDirectEditMediaChanges();
+                                }
+
+                                if ($donationQrUploads !== []) {
+                                    app(DonationQrWorkflow::class)->attachDonationQrUploads(
+                                        $this->entity->getMorphClass(),
+                                        (string) $this->entity->getKey(),
+                                        $submittedDonationRows,
+                                        DonationQrFormUploads::prepare($donationQrUploads),
+                                    );
+                                }
+                            } : null,
+                            $confirmation,
+                        );
+                    } catch (EventChangeReviewRequiredException $exception) {
+                        $this->openChangeReview(
+                            $exception->assessment->toArray(),
+                            $exception->assessment->decision->value,
+                            $exception->assessment->recommendedMessage,
+                            $changes,
+                        );
+
+                        return;
+                    }
+
+                    $this->resetChangeReview();
                     $this->clearVerifiedMapsSelection();
                     $this->redirect($this->subjectPresentation['redirect_url'], navigate: true);
 
@@ -464,6 +535,94 @@ class SuggestUpdate extends Component implements HasActions, HasForms
 
             $persist();
         });
+    }
+
+    public function confirmChangeReview(ContributionDirectUpdates $directUpdates): void
+    {
+        if (! $this->entity instanceof Event || $this->changeReview === null) {
+            return;
+        }
+
+        if (in_array($this->changeReviewDecision, ['replacement_required', 'blocked'], true)) {
+            $this->addError('data', __('This change cannot be saved in place. Use the replacement workflow or correct the blocked fields.'));
+
+            return;
+        }
+
+        if ($this->changeReviewDecision === 'clarification_required' && $this->changeResolution !== 'same_event') {
+            $this->addError('data', __('A different event requires the replacement workflow.'));
+
+            return;
+        }
+
+        $this->changeReviewApproved = true;
+
+        $this->submit(
+            $directUpdates,
+            app(ContributionSubmissionPreparation::class),
+            app(ContributionRequestLifecycle::class),
+            app(ContributionRequestGuard::class),
+            app(MapsIdentityLock::class),
+        );
+    }
+
+    public function createReplacementDraft(CreateReplacementDraftAction $createReplacement): void
+    {
+        if (! $this->entity instanceof Event || $this->changeReview === null) {
+            return;
+        }
+
+        if (! in_array($this->changeReviewDecision, ['replacement_required', 'clarification_required'], true)) {
+            $this->addError('data', __('This change does not require a replacement event.'));
+
+            return;
+        }
+
+        if ($this->changeReviewDecision === 'clarification_required' && $this->changeResolution !== 'different_event') {
+            $this->addError('data', __('Choose different event before creating a replacement draft.'));
+
+            return;
+        }
+
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        $replacement = $createReplacement->handle($this->entity, $user, $this->pendingEventChanges);
+        $this->resetChangeReview();
+        $this->redirectRoute('dashboard.events.edit', ['event' => $replacement], navigate: true);
+    }
+
+    public function dismissChangeReview(): void
+    {
+        $this->resetChangeReview();
+    }
+
+    /**
+     * @param  array<string, mixed>  $assessment
+     * @param  array<string, mixed>  $changes
+     */
+    private function openChangeReview(array $assessment, string $decision, string $recommendedMessage, array $changes): void
+    {
+        $this->changeReview = $assessment;
+        $this->changeReviewDecision = $decision;
+        $this->changePublicMessage = $recommendedMessage;
+        $this->changeInternalNote = '';
+        $this->changeResolution = 'same_event';
+        $this->changeReviewApproved = false;
+        $this->pendingEventChanges = $changes;
+        $this->resetValidation('data');
+    }
+
+    private function resetChangeReview(): void
+    {
+        $this->changeReview = null;
+        $this->changeReviewDecision = null;
+        $this->changeReviewApproved = false;
+        $this->pendingEventChanges = [];
+        $this->changePublicMessage = '';
+        $this->changeInternalNote = '';
+        $this->changeResolution = 'same_event';
     }
 
     public function rendering(object $view): void
