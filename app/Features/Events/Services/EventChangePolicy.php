@@ -13,9 +13,9 @@ use App\Features\Events\Api\EventChangeSeverity;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-final class EventChangePolicy
+final readonly class EventChangePolicy
 {
-    public function __construct(private readonly ?int $replacementShiftMinutes = null) {}
+    public function __construct(private ?int $replacementShiftMinutes = null) {}
 
     /**
      * @var list<string>
@@ -92,7 +92,9 @@ final class EventChangePolicy
         }
 
         $decision = EventChangeDecision::Silent;
+        /** @var list<array{code: string, reason: string, fields: list<string>, decision: string}> $rules */
         $rules = [];
+        /** @param list<string> $fields */
         $consider = function (EventChangeDecision $candidate, string $code, string $reason, array $fields = []) use (&$decision, &$rules): void {
             if ($candidate->rank() > $decision->rank()) {
                 $decision = $candidate;
@@ -101,7 +103,7 @@ final class EventChangePolicy
             $rules[] = [
                 'code' => $code,
                 'reason' => $reason,
-                'fields' => $fields,
+                'fields' => array_values(array_map(static fn (mixed $field): string => (string) $field, $fields)),
                 'decision' => $candidate->value,
             ];
         };
@@ -272,7 +274,7 @@ final class EventChangePolicy
             changedFields: $changedFields,
             diff: $diff,
             audience: $audience,
-            recommendedMessage: $this->recommendedMessage($decision, $changeType, $after),
+            recommendedMessage: $this->recommendedMessage($decision, $changeType),
             allowedActions: $allowedActions,
             protected: true,
         );
@@ -402,7 +404,7 @@ final class EventChangePolicy
                 ['ends_at', 'local_date'],
             );
         } elseif ($endsChanged) {
-            $material = $before->endsAt !== null && $after->endsAt !== null
+            $material = $before->endsAt instanceof CarbonImmutable && $after->endsAt instanceof CarbonImmutable
                 && abs($after->endsAt->getTimestamp() - $before->endsAt->getTimestamp()) >= $this->replacementShiftMinutes() * 60;
 
             $consider(
@@ -573,7 +575,7 @@ final class EventChangePolicy
         }
 
         if ($changed('children_allowed') && $before->childrenAllowed !== $after->childrenAllowed) {
-            if ($before->childrenAllowed && ! $after->childrenAllowed) {
+            if ($before->childrenAllowed) {
                 $consider(
                     EventChangeDecision::ReplacementRequired,
                     'audience_eligibility_narrowed',
@@ -591,7 +593,7 @@ final class EventChangePolicy
         }
 
         if ($changed('is_muslim_only') && $before->isMuslimOnly !== $after->isMuslimOnly) {
-            if (! $before->isMuslimOnly && $after->isMuslimOnly) {
+            if (! $before->isMuslimOnly) {
                 $consider(
                     EventChangeDecision::ReplacementRequired,
                     'audience_eligibility_narrowed',
@@ -826,7 +828,7 @@ final class EventChangePolicy
         };
     }
 
-    private function recommendedMessage(EventChangeDecision $decision, EventChangeType $type, EventCommitmentSnapshot $after): string
+    private function recommendedMessage(EventChangeDecision $decision, EventChangeType $type): string
     {
         if ($decision === EventChangeDecision::ReplacementRequired) {
             return 'This event changed in a way that requires a replacement event. Please use the linked replacement for the latest details.';

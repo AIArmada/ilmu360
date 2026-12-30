@@ -266,7 +266,8 @@ it('accepts helper-shaped event timing updates on public contribution suggestion
         'status' => 'verified',
     ]);
     $event = Event::factory()->for($institution)->create([
-        'status' => 'approved',
+        'status' => 'draft',
+        'published_at' => null,
         'visibility' => 'public',
         'institution_id' => $institution->getKey(),
         'starts_at' => now()->addDays(2)->setTime(19, 0),
@@ -860,7 +861,8 @@ it('maps public event organizer values back to persistence classes during direct
         'status' => 'verified',
     ]);
     $event = Event::factory()->for($institution)->create([
-        'status' => 'approved',
+        'status' => 'draft',
+        'published_at' => null,
         'starts_at' => now()->setTimezone('Asia/Kuala_Lumpur')->startOfDay()->addHours(10)->utc(),
         'ends_at' => now()->setTimezone('Asia/Kuala_Lumpur')->startOfDay()->addHours(12)->utc(),
         'timezone' => 'Asia/Kuala_Lumpur',

@@ -100,7 +100,7 @@ final readonly class CaptureEventCommitmentSnapshot
             ->sort()
             ->values()
             ->all();
-
+        /** @var list<string> $spaceIds */
         $languageIds = $event->languageRecords
             ->pluck('language_code')
             ->filter(static fn (mixed $code): bool => is_string($code) && $code !== '')
@@ -108,7 +108,7 @@ final readonly class CaptureEventCommitmentSnapshot
             ->sort()
             ->values()
             ->all();
-
+        /** @var list<string> $languageIds */
         $referenceIds = $event->references
             ->pluck('id')
             ->filter(static fn (mixed $id): bool => is_scalar($id))
@@ -117,7 +117,7 @@ final readonly class CaptureEventCommitmentSnapshot
             ->sort()
             ->values()
             ->all();
-
+        /** @var list<string> $referenceIds */
         $ticketTypes = [];
 
         foreach ($event->ticketTypes as $ticketType) {
@@ -159,7 +159,7 @@ final readonly class CaptureEventCommitmentSnapshot
             childrenAllowed: (bool) ($event->children_allowed ?? false),
             isMuslimOnly: (bool) ($event->is_muslim_only ?? false),
             registrationMode: $registrationMode->value,
-            registrationRequired: (bool) ($accessPolicy?->registration_required ?? false),
+            registrationRequired: (bool) $accessPolicy?->registration_required,
             pricingMode: $this->enumValue($event->getAttribute('pricing_mode')),
             visibility: $this->enumValue($event->getAttribute('visibility')),
             languageIds: $languageIds,
@@ -195,7 +195,7 @@ final readonly class CaptureEventCommitmentSnapshot
         if (is_array($value)) {
             $encoded = json_encode($value);
 
-            return is_string($encoded) && $encoded !== '' ? $encoded : null;
+            return is_string($encoded) ? $encoded : null;
         }
 
         return $this->contentStringValue($value);

@@ -221,7 +221,7 @@ it('requires replacement for registration or pricing changes and blocks capacity
     $assessmentBelowDemand = eventChangePolicyAssess(
         $before,
         eventChangePolicySnapshot(['capacity' => 5]),
-        new EventChangeAudienceSummary(registrationCount: 8, goingCount: 8, totalRecipientCount: 8),
+        new EventChangeAudienceSummary(goingCount: 8, registrationCount: 8, totalRecipientCount: 8),
     );
 
     expect(eventChangePolicyAssess($before, $registrationChanged)->decision)->toBe(EventChangeDecision::ReplacementRequired)

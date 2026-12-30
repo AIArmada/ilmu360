@@ -187,9 +187,6 @@ final readonly class EventCommitmentSnapshot
         return self::fromArray(array_merge($this->toArray(), $overrides));
     }
 
-    /**
-     * @param  array<string, mixed>  $diff
-     */
     private static function stringOrNull(mixed $value): ?string
     {
         if ($value === null) {
@@ -246,7 +243,7 @@ final readonly class EventCommitmentSnapshot
         $map = [];
 
         foreach ($value as $key => $item) {
-            if (is_scalar($key) && is_scalar($item)) {
+            if (is_scalar($item)) {
                 $map[(string) $key] = (string) $item;
             }
         }

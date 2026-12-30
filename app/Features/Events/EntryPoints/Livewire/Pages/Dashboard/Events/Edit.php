@@ -81,7 +81,7 @@ class Edit extends SuggestUpdate
             $candidatePort,
             request()->getScheme(),
             request()->getHost(),
-            request()->getPort(),
+            (int) request()->getPort(),
         )) {
             return true;
         }

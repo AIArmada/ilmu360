@@ -87,7 +87,7 @@ final readonly class FinalizeEventReplacementAction
                 ? EventChangeType::Postponed
                 : EventChangeType::Cancelled;
 
-            $message = trim((string) ($publicMessage ?? ''));
+            $message = trim($publicMessage ?? '');
             $message = $message !== ''
                 ? $message
                 : ($disposition === 'postponed'

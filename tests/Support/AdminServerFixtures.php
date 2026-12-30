@@ -195,6 +195,7 @@ function adminMcpStableEvent(array $overrides = []): Event
         'delivery_mode' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'status' => 'draft',
+        'published_at' => null,
         'live_url' => null,
         'recording_url' => null,
         'is_muslim_only' => true,

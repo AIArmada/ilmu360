@@ -9,6 +9,7 @@ use App\Features\Events\Actions\Schedule\SaveSessionAction;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Models\Event;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -90,13 +91,23 @@ final readonly class CreateReplacementDraftAction
             $originalStart = $primary?->starts_at;
             $this->authoring->applyContributionUpdate($cloneId, $proposedChanges);
 
-            if ($originalStart !== null && $primary->refresh()->starts_at !== null) {
-                $offset = $primary->starts_at->getTimestamp() - $originalStart->getTimestamp();
+            $currentStart = $primary?->refresh()->starts_at;
+
+            if ($originalStart instanceof CarbonImmutable && $currentStart instanceof CarbonImmutable) {
+                $offset = $currentStart->getTimestamp() - $originalStart->getTimestamp();
                 if ($offset !== 0) {
                     foreach ($primary->sessions()->whereNotNull('starts_at')->get() as $session) {
+                        $sessionStart = $session->getAttribute('starts_at');
+
+                        if (! $sessionStart instanceof CarbonImmutable) {
+                            continue;
+                        }
+
+                        $sessionEnd = $session->getAttribute('ends_at');
+
                         $this->saveSession->handle($clone, (string) $primary->getKey(), [
-                            'starts_at' => $session->starts_at->addSeconds($offset),
-                            'ends_at' => $session->ends_at?->addSeconds($offset),
+                            'starts_at' => $sessionStart->addSeconds($offset),
+                            'ends_at' => $sessionEnd instanceof CarbonImmutable ? $sessionEnd->addSeconds($offset) : null,
                         ], (string) $session->getKey());
                     }
                 }

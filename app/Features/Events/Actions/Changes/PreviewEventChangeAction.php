@@ -32,7 +32,7 @@ final readonly class PreviewEventChangeAction
     public function handle(Event $event, array $changes): EventChangeAssessment
     {
         $baseline = $this->protection->baseline($event);
-        $protected = $baseline !== null || $this->protection->isProtected($event);
+        $protected = $baseline instanceof EventCommitmentSnapshot || $this->protection->isProtected($event);
         $before = $this->capture->capture($event, $baseline, $protected);
         $after = $this->projector->project($before, $changes);
 

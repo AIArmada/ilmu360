@@ -32,6 +32,7 @@ use Illuminate\Validation\ValidationException;
 
 it('sets cancelled_at when cancelling an event', function () {
     $moderator = User::factory()->create();
+    $moderator->assignRole(Role::findOrCreate('admin', 'web'));
     $event = Event::factory()->create([
         'status' => Pending::class,
         'visibility' => EventVisibility::Public,

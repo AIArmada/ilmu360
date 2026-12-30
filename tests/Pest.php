@@ -521,25 +521,32 @@ function rewritePrayerExpressionOffset(Event $event, PrayerOffset $offset, Carbo
         ? $scheduleKind
         : (ScheduleKind::tryFrom((string) $scheduleKind) ?? ScheduleKind::Single);
 
-    app(SyncEventScheduleAction::class)->execute(
-        event: $event->fresh() ?? $event,
-        scheduleKind: $scheduleKind,
-        startsAt: $starts,
-        endsAt: $starts->addHours(2),
-        timezone: is_string($event->timezone) && $event->timezone !== '' ? $event->timezone : 'Asia/Kuala_Lumpur',
-        timingMode: TimingMode::PrayerRelative,
-        prayerReference: $expression->anchor_code,
-        prayerOffset: $offset->minutes(),
-        prayerDisplayText: $offset->displayText(PrayerReference::from((string) $expression->anchor_code)),
-        prayerSource: $meta['source'] ?? null,
-        prayerFetchedAt: $meta['fetched_at'] ?? null,
-        prayerZone: $meta['zone'] ?? null,
-        prayerDate: $meta['prayer_date'] ?? null,
-        prayerLat: isset($meta['lat']) && is_numeric($meta['lat']) ? (float) $meta['lat'] : null,
-        prayerLng: isset($meta['lng']) && is_numeric($meta['lng']) ? (float) $meta['lng'] : null,
-        prayerVenueId: $meta['venue_id'] ?? null,
-        prayerInstitutionId: $meta['institution_id'] ?? null,
-        prayerCountry: $meta['country'] ?? null,
+    $freshEvent = $event->fresh() ?? $event;
+
+    app(App\Features\Events\Services\PackageEventChangeGuard::class)->duringReviewedChange(
+        $freshEvent,
+        function () use ($freshEvent, $scheduleKind, $starts, $offset, $expression, $meta): void {
+            app(SyncEventScheduleAction::class)->execute(
+                event: $freshEvent,
+                scheduleKind: $scheduleKind,
+                startsAt: $starts,
+                endsAt: $starts->addHours(2),
+                timezone: is_string($freshEvent->timezone) && $freshEvent->timezone !== '' ? $freshEvent->timezone : 'Asia/Kuala_Lumpur',
+                timingMode: TimingMode::PrayerRelative,
+                prayerReference: $expression->anchor_code,
+                prayerOffset: $offset->minutes(),
+                prayerDisplayText: $offset->displayText(PrayerReference::from((string) $expression->anchor_code)),
+                prayerSource: $meta['source'] ?? null,
+                prayerFetchedAt: $meta['fetched_at'] ?? null,
+                prayerZone: $meta['zone'] ?? null,
+                prayerDate: $meta['prayer_date'] ?? null,
+                prayerLat: isset($meta['lat']) && is_numeric($meta['lat']) ? (float) $meta['lat'] : null,
+                prayerLng: isset($meta['lng']) && is_numeric($meta['lng']) ? (float) $meta['lng'] : null,
+                prayerVenueId: $meta['venue_id'] ?? null,
+                prayerInstitutionId: $meta['institution_id'] ?? null,
+                prayerCountry: $meta['country'] ?? null,
+            );
+        },
     );
 
     return $starts;

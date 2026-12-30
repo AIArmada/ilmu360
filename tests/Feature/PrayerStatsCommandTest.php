@@ -18,7 +18,10 @@ beforeEach(function () {
 });
 
 it('reports provenance distribution, mappings, breakers, and queue depth', function () {
-    $event = Event::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'draft',
+        'published_at' => null,
+    ]);
 
     app(SyncEventScheduleAction::class)->execute(
         event: $event,

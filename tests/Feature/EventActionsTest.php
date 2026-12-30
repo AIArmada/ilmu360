@@ -211,9 +211,8 @@ it('rejects direct calendar date changes without mutating the approved event', f
     expect(fn () => app(ContributionDirectUpdates::class)->apply((string) $actor->getKey(), $event->getMorphClass(), (string) $event->getKey(), [
         'starts_at' => now()->addDays(8)->toDateTimeString(),
         'ends_at' => now()->addDays(8)->addHour()->toDateTimeString(),
-    ]))->toThrow(EventChangeReviewRequiredException::class);
-
-    expect($event->fresh()->starts_at->equalTo($originalStart))->toBeTrue()
+    ]))->toThrow(EventChangeReviewRequiredException::class)
+        ->and($event->fresh()->starts_at->equalTo($originalStart))->toBeTrue()
         ->and((string) $event->fresh()->status)->toBe('approved')
         ->and(EventChangeAnnouncement::query()->where('event_id', $event->id)->exists())->toBeFalse();
 });

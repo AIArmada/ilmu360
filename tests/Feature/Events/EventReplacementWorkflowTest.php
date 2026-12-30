@@ -272,7 +272,7 @@ it('delivers one durable in-app change notice to committed users and excludes th
         ->filter(fn (NotificationInbox $inbox): bool => ($inbox->data['meta']['fingerprint'] ?? null) === 'event-change:'.$announcementId);
 
     expect($committedInbox)->toHaveCount(1)
-        ->and($adminInbox)->toHaveCount(0);
+        ->and($adminInbox)->toBeEmpty();
 });
 
 it('blocks package-level occurrence schedule edits from bypassing the change policy', function (): void {
@@ -309,9 +309,8 @@ it('rejects a second outgoing replacement and unused duplicate replacement paylo
         publicMessage: 'Ganti kedua.',
         replacementEventId: (string) $second->getKey(),
         notify: false,
-    ))->toThrow(ValidationException::class);
-
-    expect(DB::table('event_updates')->where('event_id', $source->id)->whereNotNull('replacement_event_id')->count())->toBe(1);
+    ))->toThrow(ValidationException::class)
+        ->and(DB::table('event_updates')->where('event_id', $source->id)->whereNotNull('replacement_event_id')->count())->toBe(1);
 });
 
 it('preserves distinct session schedules without copying private links or cancelled sessions', function (): void {

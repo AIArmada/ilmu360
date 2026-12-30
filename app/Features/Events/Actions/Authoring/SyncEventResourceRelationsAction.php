@@ -58,8 +58,11 @@ class SyncEventResourceRelationsAction
         $requestedRegistrationRequired = array_key_exists('registration_required', $state)
             ? (filter_var($state['registration_required'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? $currentRegistrationRequired)
             : $currentRegistrationRequired;
-        $requestedRegistrationMode = array_key_exists('registration_mode', $state) && is_string($state['registration_mode'])
-            ? $state['registration_mode']
+        $explicitRegistrationMode = array_key_exists('registration_mode', $state) && is_string($state['registration_mode'])
+            ? RegistrationMode::tryFrom($state['registration_mode'])
+            : null;
+        $requestedRegistrationMode = $explicitRegistrationMode instanceof RegistrationMode
+            ? $explicitRegistrationMode->value
             : ($requestedRegistrationRequired === $currentRegistrationRequired
                 ? $currentRegistrationMode
                 : ($requestedRegistrationRequired ? RegistrationMode::Required->value : RegistrationMode::None->value));

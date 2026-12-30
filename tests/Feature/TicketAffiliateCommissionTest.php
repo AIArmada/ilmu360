@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
 use AIArmada\Affiliates\Features\Payouts\Actions\UpdatePayoutStatus;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Events\EventRegistrationCancelled;
@@ -229,6 +230,7 @@ it('reverses pending ticket commissions when the event is cancelled', function (
     expect(app(TicketAffiliateCommissions::class)->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))->toHaveCount(2);
 
     $moderator = User::factory()->create();
+    $moderator->assignRole(Role::findOrCreate('admin', 'web'));
     new CancelEvent($event, $moderator)->handle();
 
     foreach ($registrationIds as $registrationId) {
@@ -373,7 +375,9 @@ it('does not award new ticket commissions after the event has been cancelled', f
     $event = Event::query()->findOrFail($fixture['registrations'][0]->event_id);
     $event->forceFill(['status' => EventApproved::class])->save();
 
-    new CancelEvent($event, User::factory()->create())->handle();
+    $moderator = User::factory()->create();
+    $moderator->assignRole(Role::findOrCreate('admin', 'web'));
+    new CancelEvent($event, $moderator)->handle();
 
     expect($event->fresh()->status->getValue())->toBe('cancelled')
         ->and($fixture['registrations'][0]->fresh()->status->getValue())->toBe('confirmed')

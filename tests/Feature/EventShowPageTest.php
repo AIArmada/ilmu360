@@ -173,7 +173,11 @@ describe('Event Show Page Going Feature', function () {
     it('treats events without ends_at as past once the fallback window has elapsed', function () {
         Carbon::setTestNow(Carbon::parse('2026-04-02 21:30:00', 'Asia/Kuala_Lumpur'));
 
-        $event = Event::factory()->create(['timezone' => 'Asia/Kuala_Lumpur']);
+        $event = Event::factory()->create([
+            'timezone' => 'Asia/Kuala_Lumpur',
+            'status' => 'draft',
+            'published_at' => null,
+        ]);
         app(SyncEventScheduleAction::class)->execute(
             $event,
             ScheduleKind::Single,
@@ -193,7 +197,11 @@ describe('Event Show Page Going Feature', function () {
     it('treats events without ends_at as happening now within the fallback window', function () {
         Carbon::setTestNow(Carbon::parse('2026-04-02 20:30:00', 'Asia/Kuala_Lumpur'));
 
-        $event = Event::factory()->create(['timezone' => 'Asia/Kuala_Lumpur']);
+        $event = Event::factory()->create([
+            'timezone' => 'Asia/Kuala_Lumpur',
+            'status' => 'draft',
+            'published_at' => null,
+        ]);
         app(SyncEventScheduleAction::class)->execute(
             $event,
             ScheduleKind::Single,

@@ -77,7 +77,7 @@ final readonly class EventChangeCoordinator
         return $this->capture->capture(
             $event,
             $baseline,
-            $baseline !== null,
+            $baseline instanceof EventCommitmentSnapshot,
         );
     }
 
@@ -135,7 +135,7 @@ final readonly class EventChangeCoordinator
 
         Gate::forUser($actor)->authorize('publishChange', $event);
 
-        $message = trim((string) ($publicMessage ?? ''));
+        $message = trim($publicMessage ?? '');
         $message = $message !== '' ? $message : $assessment->recommendedMessage;
         $now = now();
 

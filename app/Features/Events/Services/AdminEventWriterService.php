@@ -55,7 +55,7 @@ final readonly class AdminEventWriterService implements AdminEventWriter
             });
         }
 
-        $result = $this->authoring->saveAdminEvent($data, null);
+        $result = $this->authoring->saveAdminEvent($data);
 
         if ($result->requestedStatus === 'pending') {
             $this->moderation->submitForModeration($result->eventId);

@@ -17,6 +17,9 @@ use Illuminate\Support\Str;
 
 final readonly class ProjectEventCommitmentChanges
 {
+    /**
+     * @param  array<string, mixed>  $payload
+     */
     public function project(EventCommitmentSnapshot $current, array $payload): EventCommitmentSnapshot
     {
         $timezone = array_key_exists('timezone', $payload) && is_string($payload['timezone']) && trim($payload['timezone']) !== ''
@@ -299,7 +302,7 @@ final readonly class ProjectEventCommitmentChanges
         if (is_array($value)) {
             $encoded = json_encode($value);
 
-            return is_string($encoded) && $encoded !== '' ? $encoded : null;
+            return is_string($encoded) ? $encoded : null;
         }
 
         return $value === null ? null : (is_scalar($value) ? trim((string) $value) : null);

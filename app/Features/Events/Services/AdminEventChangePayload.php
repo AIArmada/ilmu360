@@ -62,7 +62,7 @@ final readonly class AdminEventChangePayload
             'references' => is_array($state['references'] ?? null) ? $state['references'] : [],
             'registration_required' => array_key_exists('registration_required', $state)
                 ? filter_var($state['registration_required'], FILTER_VALIDATE_BOOL)
-                : (bool) ($event->accessPolicy?->registration_required ?? false),
+                : (bool) $event->accessPolicy?->registration_required,
             'registration_mode' => $state['registration_mode'] ?? $event->resolvedRegistrationMode()->value,
             'pricing_mode' => array_key_exists('pricing_mode', $state) ? $state['pricing_mode'] : $event->getAttribute('pricing_mode'),
         ];

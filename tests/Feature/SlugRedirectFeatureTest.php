@@ -726,7 +726,8 @@ function createSlugRedirectEvent(string $id, string $title, string $slug, Carbon
         'children_allowed' => true,
         'delivery_mode' => 'in_person',
         'visibility' => 'public',
-        'status' => 'approved',
+        'status' => 'draft',
+        'published_at' => null,
     ]);
 }
 
