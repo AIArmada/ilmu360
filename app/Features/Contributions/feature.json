@@ -14,6 +14,7 @@
         "EntryPoints/Livewire/Pages/SubmitPerson.php",
         "EntryPoints/Livewire/Pages/SubmitReference.php",
         "EntryPoints/Livewire/Pages/SuggestUpdate.php",
+        "EntryPoints/Ui/ContributionSubjectPresenter.php",
         "Exceptions/ContributionRequestNotPendingException.php",
         "FeatureServiceProvider.php",
         "Models/ContributionRequest.php"

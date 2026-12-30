@@ -451,7 +451,6 @@ new
 
                     <a
                         href="{{ route('contributions.submit-reference') }}"
-                        wire:navigate
                         data-signal-event="submission.reference_suggested"
                         data-signal-category="submission"
                         data-signal-component="references_index_cta"

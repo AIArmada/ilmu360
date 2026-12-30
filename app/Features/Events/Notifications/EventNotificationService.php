@@ -157,33 +157,28 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         ));
     }
 
-    public function notifySubmissionCancelled(Event $event, ?string $note = null): void
+    public function notifySubmissionCancelled(Event $event, string $actorId, string $announcementId): void
     {
-        $recipients = $this->submissionRecipients($event);
+        $recipients = $this->submissionRecipients($event)
+            ->whereNotIn('id', $this->trackedUsers($event)->pluck('id')->push($actorId))
+            ->values();
 
         if ($recipients->isEmpty()) {
             return;
         }
-
-        $bodyKey = filled($note)
-            ? 'notifications.messages.submission_cancelled.body_with_note'
-            : 'notifications.messages.submission_cancelled.body';
-
-        $bodyParams = filled($note) ? ['note' => $note] : [];
 
         $this->dispatchForUsers($recipients, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
             user: $user,
             trigger: NotificationTrigger::SubmissionCancelled,
             titleKey: 'notifications.messages.submission_cancelled.title',
             titleParams: ['title' => $event->title],
-            bodyKey: $bodyKey,
-            bodyParams: $bodyParams,
+            bodyKey: 'notifications.messages.submission_cancelled.body',
             actionUrl: route('notifications'),
             entityType: Event::class,
             entityId: $event->id,
             priority: NotificationPriority::Urgent,
-            fingerprint: 'submission-cancelled:'.$event->id.':'.sha1((string) $note),
-            meta: ['note' => $note],
+            fingerprint: 'event-change:'.$announcementId,
+            meta: ['event_change_announcement_id' => $announcementId],
         ));
     }
 
@@ -228,41 +223,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         $this->notifyTrackedEventApproved($event);
     }
 
-    public function notifyTrackedEventCancelled(Event $event, ?string $note = null): void
-    {
-        $trackedUsers = $this->trackedUsers($event);
-
-        if ($trackedUsers->isEmpty()) {
-            return;
-        }
-
-        $bodyKey = filled($note)
-            ? 'notifications.messages.event_cancelled.body_with_note'
-            : 'notifications.messages.event_cancelled.body';
-
-        $bodyParams = ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)];
-
-        if (filled($note)) {
-            $bodyParams['note'] = $note;
-        }
-
-        $this->dispatchForUsers($trackedUsers, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
-            user: $user,
-            trigger: NotificationTrigger::EventCancelled,
-            titleKey: 'notifications.messages.event_cancelled.title',
-            titleParams: ['title' => $event->title],
-            bodyKey: $bodyKey,
-            bodyParams: $bodyParams,
-            actionUrl: route('events.show', $event),
-            entityType: Event::class,
-            entityId: $event->id,
-            priority: NotificationPriority::Urgent,
-            fingerprint: 'event-cancelled:'.$event->id.':'.sha1((string) $event->updated_at?->toIso8601String()),
-            meta: ['note' => $note],
-            bypassQuietHours: $this->startsWithinHours($event, 24),
-        ));
-    }
-
     public function notifyEventChangeAnnouncement(EventChangeAnnouncement $announcement): void
     {
         $announcement->loadMissing(['event', 'replacementEvent']);
@@ -272,7 +232,10 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             return;
         }
 
-        $recipients = $this->changeAnnouncementRecipients($event);
+        $recipients = $this->trackedUsers($event)
+            ->reject(static fn (User $user): bool => $announcement->created_by_id !== null
+                && (string) $user->getKey() === (string) $announcement->created_by_id)
+            ->values();
 
         if ($recipients->isEmpty()) {
             return;
@@ -309,64 +272,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             ],
             bypassQuietHours: $priority === NotificationPriority::Urgent,
         ));
-    }
-
-    /**
-     * @param  array<int, string>  $changedFields
-     */
-    public function notifyMaterialEventChange(Event $event, array $changedFields): void
-    {
-        if (! $this->isPublicFutureEvent($event)) {
-            return;
-        }
-
-        $trigger = $this->materialChangeTrigger($changedFields);
-
-        if (! $trigger instanceof NotificationTrigger) {
-            return;
-        }
-
-        $trackedUsers = $this->trackedUsers($event);
-        $registeredUsers = $this->registeredUsers($event);
-        $trackedExcludingRegistered = $trackedUsers
-            ->reject(fn (User $user): bool => $registeredUsers->contains('id', $user->id))
-            ->values();
-
-        if ($trackedExcludingRegistered->isNotEmpty()) {
-            [$bodyKey, $bodyParams] = $this->materialChangeBodyDefinition($event, $trigger);
-
-            $this->dispatchForUsers($trackedExcludingRegistered, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
-                user: $user,
-                trigger: $trigger,
-                titleKey: 'notifications.messages.event_update.title',
-                titleParams: ['title' => $event->title],
-                bodyKey: $bodyKey,
-                bodyParams: $bodyParams,
-                actionUrl: route('events.show', $event),
-                entityType: Event::class,
-                entityId: $event->id,
-                priority: $this->materialChangePriority($trigger),
-                fingerprint: 'event-update:'.$trigger->value.':'.$event->id.':'.sha1(implode('|', $changedFields).':'.$event->updated_at?->toIso8601String()),
-                bypassQuietHours: $this->startsWithinHours($event, 24),
-            ));
-        }
-
-        if ($registeredUsers->isNotEmpty()) {
-            $this->dispatchForUsers($registeredUsers, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
-                user: $user,
-                trigger: NotificationTrigger::RegistrationEventChanged,
-                titleKey: 'notifications.messages.registration_event_changed.title',
-                titleParams: ['title' => $event->title],
-                bodyKey: 'notifications.messages.registration_event_changed.body',
-                bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
-                actionUrl: route('events.show', $event),
-                entityType: Event::class,
-                entityId: $event->id,
-                priority: NotificationPriority::High,
-                fingerprint: 'registration-event-changed:'.$event->id.':'.sha1(implode('|', $changedFields).':'.$event->updated_at?->toIso8601String()),
-                bypassQuietHours: $this->startsWithinHours($event, 24),
-            ));
-        }
     }
 
     public function registrationConfirmed(string $registrationId): void
@@ -476,65 +381,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     /**
      * @return Collection<int, User>
      */
-    protected function changeAnnouncementRecipients(Event $event): Collection
-    {
-        $event->loadMissing(['institution', 'primaryOrganizerInvolvement.involveable', 'persons']);
-
-        $recipients = collect()
-            ->merge($this->trackedUsers($event))
-            ->merge($this->submissionRecipients($event))
-            ->merge($this->usersWithSubjectPermission(MemberSubjectType::Event, (string) $event->getKey(), 'event.update'))
-            ->merge(User::query()->whereHas('globalRoles', fn ($query) => $query->whereIn('name', ['moderator', 'super_admin']))->get());
-
-        if ($event->institution instanceof Institution) {
-            $recipients = $recipients->merge(
-                $this->usersWithSubjectPermission(
-                    MemberSubjectType::Institution,
-                    (string) $event->institution->getKey(),
-                    'event.update',
-                )
-            );
-        }
-
-        if ($event->organizer instanceof Institution) {
-            $recipients = $recipients->merge(
-                $this->usersWithSubjectPermission(
-                    MemberSubjectType::Institution,
-                    (string) $event->organizer->getKey(),
-                    'event.update',
-                )
-            );
-        }
-
-        if ($event->organizer instanceof Person) {
-            $recipients = $recipients->merge(
-                $this->usersWithSubjectPermission(
-                    MemberSubjectType::Person,
-                    (string) $event->organizer->getKey(),
-                    'event.update',
-                )
-            );
-        }
-
-        foreach ($event->persons as $person) {
-            $recipients = $recipients->merge(
-                $this->usersWithSubjectPermission(
-                    MemberSubjectType::Person,
-                    (string) $person->getKey(),
-                    'event.update',
-                )
-            );
-        }
-
-        return $recipients
-            ->filter(fn (mixed $user): bool => $user instanceof User)
-            ->unique('id')
-            ->values();
-    }
-
-    /**
-     * @return Collection<int, User>
-     */
     protected function trackedUsers(Event $event): Collection
     {
         $registrationUserIds = $this->registrationNotifications->activeRegistrantUserIds((string) $event->id);
@@ -553,22 +399,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         }
 
         return $users->unique('id')->values();
-    }
-
-    /**
-     * @return Collection<int, User>
-     */
-    protected function registeredUsers(Event $event): Collection
-    {
-        $registrationUserIds = $this->registrationNotifications->activeRegistrantUserIds((string) $event->id);
-
-        if ($registrationUserIds === []) {
-            return collect();
-        }
-
-        return $this->usersByIds($registrationUserIds)
-            ->unique('id')
-            ->values();
     }
 
     protected function notifyTrackedEventApproved(Event $event): void
@@ -814,46 +644,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         return NotificationCadence::Off;
     }
 
-    /**
-     * @param  array<int, string>  $changedFields
-     */
-    protected function materialChangeTrigger(array $changedFields): ?NotificationTrigger
-    {
-        if (in_array('venue_id', $changedFields, true) || in_array('space_id', $changedFields, true)) {
-            return NotificationTrigger::EventVenueChanged;
-        }
-
-        if (array_intersect($changedFields, ['starts_at', 'ends_at', 'timezone', 'title'])) {
-            return NotificationTrigger::EventScheduleChanged;
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array{0: string, 1: array<string, mixed>}
-     */
-    protected function materialChangeBodyDefinition(Event $event, NotificationTrigger $trigger): array
-    {
-        return match ($trigger) {
-            NotificationTrigger::EventVenueChanged => [
-                'notifications.messages.event_venue_changed.body',
-                ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
-            ],
-            default => [
-                'notifications.messages.event_schedule_changed.body',
-                ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
-            ],
-        };
-    }
-
-    protected function materialChangePriority(NotificationTrigger $trigger): NotificationPriority
-    {
-        return $trigger === NotificationTrigger::EventVenueChanged
-            ? NotificationPriority::High
-            : NotificationPriority::High;
-    }
-
     protected function announcementTrigger(EventChangeAnnouncement $announcement): NotificationTrigger
     {
         return match ($announcement->update_type) {
@@ -886,9 +676,11 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
      */
     protected function announcementOldNewSummary(EventChangeAnnouncement $announcement): array
     {
+        $fields = array_flip(['title', 'starts_at', 'ends_at', 'timezone', 'status']);
+
         return [
-            'before' => data_get($announcement->metadata, 'before_snapshot'),
-            'after' => data_get($announcement->metadata, 'after_snapshot'),
+            'before' => array_intersect_key((array) data_get($announcement->metadata, 'before_snapshot'), $fields),
+            'after' => array_intersect_key((array) data_get($announcement->metadata, 'after_snapshot'), $fields),
         ];
     }
 
@@ -898,7 +690,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         CarbonImmutable $windowEnd,
     ): void {
         $matchingOccurrences = fn ($query) => $query
-            ->whereIn('status', ['scheduled', 'published', 'live', 'delayed'])
+            ->whereIn('status', ['scheduled', 'published', 'live', 'delayed', 'rescheduled'])
             ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
             ->whereBetween('starts_at', [$windowStart->utc(), $windowEnd->utc()]);
 

@@ -17,7 +17,7 @@ beforeEach(function () {
 });
 
 it('rolls back the occurrence write when the prayer expression fails', function () {
-    $event = Event::factory()->create(['status' => 'draft']);
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
     $event->forceFill(['schedule_kind' => ScheduleKind::MultiDay->value])->save();
 
     $occurrenceId = (string) $event->fresh()->primaryOccurrence->getKey();
@@ -48,7 +48,7 @@ it('rolls back the occurrence write when the prayer expression fails', function 
 });
 
 it('leaves occurrence and session scoped expressions untouched', function () {
-    $event = Event::factory()->create(['status' => 'draft']);
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
     $occurrence = $event->fresh()->primaryOccurrence;
 
     $session = app(CreateEventSessionAction::class)->handle($occurrence, [
@@ -131,7 +131,7 @@ it('leaves occurrence and session scoped expressions untouched', function () {
 });
 
 it('refreshes the passed event model with the synced schedule', function () {
-    $event = Event::factory()->create(['status' => 'draft']);
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
     $event->forceFill(['schedule_kind' => ScheduleKind::MultiDay->value])->save();
     $event = $event->fresh();
 

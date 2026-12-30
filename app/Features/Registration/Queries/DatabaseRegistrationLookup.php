@@ -118,7 +118,7 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
         return array_values(Registration::query()
             ->where('event_id', $eventId)
-            ->active()
+            ->whereIn('status', [...self::ACTIVE_STATUSES, ...self::WAITLIST_STATUSES])
             ->where('registrant_type', (new User)->getMorphClass())
             ->whereNotNull('registrant_id')
             ->distinct()

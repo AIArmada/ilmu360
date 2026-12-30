@@ -2,6 +2,8 @@
 
 namespace App\Features\Events\States\EventStatus\Transitions;
 
+use App\Features\Events\Api\Enums\EventChangeType;
+use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Notifications\EventNotificationService;
 use App\Features\Events\Persistence\EventStatusWriter;
@@ -58,33 +60,23 @@ class CancelEvent extends Transition implements HasColor, HasIcon, HasLabel
             $this->event->resolveEscalations();
             app(ParticipationOutcomeReversals::class)->reverse('event', (string) $this->event->getKey(), (string) $moderator->getKey(), 'event_cancelled');
 
+            $announcementId = app(EventChangePublisher::class)->publish(
+                eventId: (string) $this->event->getKey(),
+                actorId: (string) $moderator->getKey(),
+                type: EventChangeType::Cancelled,
+                publicMessage: null,
+                internalNote: $this->note,
+                notify: true,
+            );
+
             $event = $this->event;
-            $note = $this->note;
             $moderatorId = $moderator->id;
 
-            DB::afterCommit(function () use ($event, $note, $moderatorId): void {
+            DB::afterCommit(function () use ($event, $announcementId, $moderatorId): void {
                 try {
-                    $event->searchable();
-                } catch (Throwable $exception) {
-                    Log::warning('Search index update failed after cancellation.', [
-                        'event_id' => (string) $event->getKey(),
-                        'exception' => $exception,
-                    ]);
-                }
-
-                try {
-                    app(EventNotificationService::class)->notifySubmissionCancelled($event, $note);
+                    app(EventNotificationService::class)->notifySubmissionCancelled($event, $moderatorId, $announcementId);
                 } catch (Throwable $exception) {
                     Log::warning('Submission-cancelled notification failed after cancellation.', [
-                        'event_id' => (string) $event->getKey(),
-                        'exception' => $exception,
-                    ]);
-                }
-
-                try {
-                    app(EventNotificationService::class)->notifyTrackedEventCancelled($event, $note);
-                } catch (Throwable $exception) {
-                    Log::warning('Tracked-event cancellation notification failed.', [
                         'event_id' => (string) $event->getKey(),
                         'exception' => $exception,
                     ]);

@@ -33,12 +33,16 @@ final readonly class SaveOccurrenceAction
             });
         }
 
-        $occurrence = $event->occurrences()
-            ->whereKey($occurrenceId)
-            ->firstOrFail();
+        return DB::transaction(function () use ($event, $attributes, $occurrenceId): EventOccurrence {
+            $event = $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+            $occurrence = $event->occurrences()
+                ->whereKey($occurrenceId)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $result = $this->updateOccurrence->handle($occurrence, $attributes);
+            $result = $this->updateOccurrence->handle($occurrence, $attributes);
 
-        return $result['occurrence'];
+            return $result['occurrence'];
+        });
     }
 }

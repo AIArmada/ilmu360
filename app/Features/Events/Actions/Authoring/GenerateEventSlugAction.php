@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\StableModelOrder;
 use AIArmada\CommerceSupport\Support\UniqueSlug;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\EventExposureProtection;
 use App\Features\Events\Support\AdminEventTimeMapper;
 use App\Features\Persons\Models\Person;
 use Carbon\CarbonInterface;
@@ -101,8 +102,20 @@ class GenerateEventSlugAction
         return $this->syncEventSlugsForTitles($titles);
     }
 
+    public function isFrozen(Model $event): bool
+    {
+        return $event instanceof Event
+            && $event->exists
+            && filled($event->slug)
+            && ($event->published_at !== null || app(EventExposureProtection::class)->isProtected($event));
+    }
+
     public function syncEventSlug(Model $event): bool
     {
+        if ($this->isFrozen($event)) {
+            return false;
+        }
+
         $slug = $this->forEvent($event);
 
         return CanonicalSlug::persist($event, $slug, $this->slugRedirectRecorder);

@@ -353,7 +353,7 @@
             <p class="mx-auto mt-4 max-w-[64ch] text-sm leading-relaxed text-[#49574e] sm:text-[15px] lg:text-base text-pretty">{{ data_get($closing, 'body', data_get($content, 'meta.description')) }}</p>
             <div class="mt-7 flex flex-wrap justify-center gap-3">
                 <a href="{{ route('events.index') }}" wire:navigate class="{{ $primaryButton }}">{{ data_get($closing, 'primary', 'Explore majlis now') }} <svg class="h-4 w-4 rtl:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg></a>
-                <a href="{{ route('submit-event.create') }}" wire:navigate class="{{ $secondaryButton }}">{{ data_get($closing, 'secondary', 'Submit a majlis') }}</a>
+                <a href="{{ route('submit-event.create') }}" class="{{ $secondaryButton }}">{{ data_get($closing, 'secondary', 'Submit a majlis') }}</a>
             </div>
         </div>
     </section>

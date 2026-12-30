@@ -647,7 +647,6 @@
                             @elseif($occurrenceDirectCheckoutUrl !== null)
                                 <a
                                     href="{{ $occurrenceDirectCheckoutUrl }}"
-                                    wire:navigate
                                     data-signal-event="commerce.event_checkout_started"
                                     data-signal-category="commerce"
                                     data-signal-component="event_detail_registration"
@@ -992,8 +991,8 @@
                         $feedbackSubjectType = \App\Features\Contributions\Api\Enums\ContributionSubjectType::Event->publicRouteSegment();
                     @endphp
                     <div class="mt-4 grid grid-cols-2 gap-2">
-                        <a href="{{ route('contributions.suggest-update', ['subjectType' => $feedbackSubjectType, 'subjectId' => $event->slug]) }}" wire:navigate class="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#e6dccb] bg-white px-3 py-2 text-[12px] font-semibold text-[#14342e] transition duration-300 hover:border-[#c9962f]/50 hover:bg-[#f8f3e8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14342e]">{{ __('Cadang kemaskini') }}</a>
-                        <a href="{{ route('reports.create', ['subjectType' => $feedbackSubjectType, 'subjectId' => $event->slug]) }}" wire:navigate class="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#e6dccb] bg-white px-3 py-2 text-[12px] font-semibold text-[#14342e] transition duration-300 hover:border-[#c9962f]/50 hover:bg-[#f8f3e8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14342e]">{{ __('Lapor isu') }}</a>
+                        <a href="{{ route('contributions.suggest-update', ['subjectType' => $feedbackSubjectType, 'subjectId' => $event->slug]) }}" class="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#e6dccb] bg-white px-3 py-2 text-[12px] font-semibold text-[#14342e] transition duration-300 hover:border-[#c9962f]/50 hover:bg-[#f8f3e8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14342e]">{{ __('Cadang kemaskini') }}</a>
+                        <a href="{{ route('reports.create', ['subjectType' => $feedbackSubjectType, 'subjectId' => $event->slug]) }}" class="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#e6dccb] bg-white px-3 py-2 text-[12px] font-semibold text-[#14342e] transition duration-300 hover:border-[#c9962f]/50 hover:bg-[#f8f3e8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14342e]">{{ __('Lapor isu') }}</a>
                     </div>
                 </section>
 

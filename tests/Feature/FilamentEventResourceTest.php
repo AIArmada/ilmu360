@@ -246,6 +246,8 @@ it('syncs the event primary location when the admin form changes the venue', fun
     $newVenue = Venue::factory()->create();
     $organizer = Institution::factory()->create();
     $event = Event::factory()->create([
+        'status' => 'draft',
+        'published_at' => null,
         'default_venue_id' => $oldVenue->getKey(),
     ]);
     $event->setPrimaryOrganizer($organizer);
@@ -279,6 +281,8 @@ it('clears the event primary location when the admin form removes the venue', fu
     $institution = Institution::factory()->create();
     $venue = Venue::factory()->create();
     $event = Event::factory()->create([
+        'status' => 'draft',
+        'published_at' => null,
         'institution_id' => $institution->getKey(),
         'default_venue_id' => $venue->getKey(),
         'timing_mode' => 'absolute',
@@ -303,6 +307,39 @@ it('clears the event primary location when the admin form removes the venue', fu
     expect($event->default_venue_id)->toBeNull()
         ->and($event->primaryLocation()->exists())->toBeFalse()
         ->and($event->resolvedLocationName())->toBe($institution->name);
+});
+
+it('blocks changing the venue of a published event through the Filament edit page', function (): void {
+    Filament::setCurrentPanel('admin');
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
+    $oldVenue = Venue::factory()->create();
+    $newVenue = Venue::factory()->create();
+    $organizer = Institution::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'published_at' => now()->subDay(),
+        'default_venue_id' => $oldVenue->getKey(),
+    ]);
+    $event->setPrimaryOrganizer($organizer);
+    $event->syncLocation((string) $oldVenue->getKey());
+
+    OwnerContext::withOwner(null, function () use ($administrator, $event, $newVenue): void {
+        Livewire::actingAs($administrator)
+            ->test(EditEvent::class, ['record' => $event->getRouteKey()])
+            ->fillForm([
+                'venue_id' => $newVenue->getKey(),
+                'prayer_time' => EventPrayerTime::LainWaktu->value,
+                'gender' => EventGenderRestriction::All->value,
+                'age_group' => [EventAgeGroup::AllAges->value],
+            ])
+            ->call('save');
+    });
+
+    expect($event->fresh()?->default_venue_id)->toBe((string) $oldVenue->getKey())
+        ->and($event->fresh()?->primaryLocationVenueId())->toBe((string) $oldVenue->getKey());
 });
 
 it('exposes the moderation workflow actions on the events table without lifecycle actions', function (): void {

@@ -61,7 +61,7 @@ final readonly class ResolveAttendanceState implements AttendanceState
 
         $primaryOccurrence = $event->primaryOccurrence;
 
-        if ($primaryOccurrence !== null && in_array((string) $primaryOccurrence->getAttribute('status'), ['postponed', 'rescheduled'], true)) {
+        if ($primaryOccurrence !== null && (string) $primaryOccurrence->getAttribute('status') === 'postponed') {
             return [
                 'available' => false,
                 'reason' => __('Tarikh majlis belum disahkan untuk check-in.'),

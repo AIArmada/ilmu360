@@ -77,7 +77,7 @@ class EventGoingController extends Controller
     )]
     public function store(Request $request, Event $event, EventGoingCommands $eventGoingCommands): JsonResponse
     {
-        $isPostponed = $event->primaryOccurrence && in_array((string) $event->primaryOccurrence->status, ['postponed', 'rescheduled'], true);
+        $isPostponed = $event->primaryOccurrence && (string) $event->primaryOccurrence->status === 'postponed';
 
         if (! $event->hasOccurrences()
             || $event->published_at === null

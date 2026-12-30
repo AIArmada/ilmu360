@@ -328,7 +328,7 @@ final readonly class EventDetailPresenter
     public function scopeActionsDisabled(Event|EventOccurrence|EventSession $scope): bool
     {
         if (in_array((string) $this->event->status, ['cancelled', 'archived'], true)
-            || (! $scope instanceof Event && in_array((string) $scope->status, ['cancelled', 'postponed', 'rescheduled', 'completed', 'archived'], true))) {
+            || (! $scope instanceof Event && in_array((string) $scope->status, ['cancelled', 'postponed', 'completed', 'archived'], true))) {
             return true;
         }
 

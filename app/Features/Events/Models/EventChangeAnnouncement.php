@@ -35,6 +35,9 @@ class EventChangeAnnouncement extends EventUpdate
         'notes',
         'severity',
         'visibility',
+        'is_pinned',
+        'starts_showing_at',
+        'stops_showing_at',
         'published_at',
         'archived_at',
         'created_by_type',
@@ -89,8 +92,22 @@ class EventChangeAnnouncement extends EventUpdate
     #[Scope]
     protected function published(Builder $query): void
     {
+        $now = now();
+
         $query
+            ->where('visibility', 'public')
             ->whereNotNull('published_at')
-            ->whereNull('archived_at');
+            ->where('published_at', '<=', $now)
+            ->whereNull('archived_at')
+            ->where(function (Builder $windowQuery) use ($now): void {
+                $windowQuery
+                    ->whereNull('starts_showing_at')
+                    ->orWhere('starts_showing_at', '<=', $now);
+            })
+            ->where(function (Builder $windowQuery) use ($now): void {
+                $windowQuery
+                    ->whereNull('stops_showing_at')
+                    ->orWhere('stops_showing_at', '>', $now);
+            });
     }
 }

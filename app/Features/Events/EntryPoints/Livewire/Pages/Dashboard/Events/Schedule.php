@@ -11,6 +11,7 @@ use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Actions\Schedule\SaveOccurrenceAction;
 use App\Features\Events\Actions\Schedule\SaveSessionAction;
 use App\Features\Events\Actions\Schedule\SubmitScheduleOccurrenceForReviewAction;
+use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Support\EventModel;
 use App\Models\User;
 use App\Platform\Ui\InteractsWithToasts;
@@ -117,10 +118,15 @@ final class Schedule extends Component
         $validated = $this->validate($this->occurrenceRules());
         $data = $validated['occurrenceForm'];
         $timezone = $this->validTimezone((string) $data['timezone']);
+        $existingOccurrence = $this->editingOccurrenceId !== null
+            ? $this->occurrenceForEvent($event, $this->editingOccurrenceId)
+            : null;
         $attributes = [
             'title' => (string) $data['title'],
-            'starts_at' => $this->toUtcString((string) $data['starts_at'], $timezone),
-            'ends_at' => filled($data['ends_at'] ?? null) ? $this->toUtcString((string) $data['ends_at'], $timezone) : null,
+            'starts_at' => $this->toUtcStringUnlessUnchanged($existingOccurrence?->starts_at, (string) $data['starts_at'], $timezone),
+            'ends_at' => filled($data['ends_at'] ?? null)
+                ? $this->toUtcStringUnlessUnchanged($existingOccurrence?->ends_at, (string) $data['ends_at'], $timezone)
+                : null,
             'timezone' => $timezone,
             'capacity' => filled($data['capacity'] ?? null) ? (int) $data['capacity'] : null,
         ];
@@ -163,6 +169,10 @@ final class Schedule extends Component
                 ]);
                 $message = __('Occurrence added successfully.');
             }
+        } catch (EventChangeReviewRequiredException $exception) {
+            $this->errorToast($exception->getMessage());
+
+            return;
         } catch (Throwable $throwable) {
             report($throwable);
             $this->errorToast(__('The occurrence could not be saved. Please check the details and try again.'));
@@ -244,12 +254,17 @@ final class Schedule extends Component
         $validated = $this->validate($this->sessionRules());
         $data = $validated['sessionForm'];
         $timezone = $this->validTimezone((string) $data['timezone']);
+        $existingSession = $this->editingSessionId !== null
+            ? $this->sessionForEvent($event, $this->editingSessionId)
+            : null;
         $attributes = [
             'title' => (string) $data['title'],
             'summary' => filled($data['summary'] ?? null) ? (string) $data['summary'] : null,
             'description' => filled($data['description'] ?? null) ? (string) $data['description'] : null,
-            'starts_at' => $this->toUtcString((string) $data['starts_at'], $timezone),
-            'ends_at' => filled($data['ends_at'] ?? null) ? $this->toUtcString((string) $data['ends_at'], $timezone) : null,
+            'starts_at' => $this->toUtcStringUnlessUnchanged($existingSession?->starts_at, (string) $data['starts_at'], $timezone),
+            'ends_at' => filled($data['ends_at'] ?? null)
+                ? $this->toUtcStringUnlessUnchanged($existingSession?->ends_at, (string) $data['ends_at'], $timezone)
+                : null,
             'timezone' => $timezone,
             'capacity' => filled($data['capacity'] ?? null) ? (int) $data['capacity'] : null,
         ];
@@ -294,6 +309,10 @@ final class Schedule extends Component
                 ]);
                 $message = __('Session added successfully.');
             }
+        } catch (EventChangeReviewRequiredException $exception) {
+            $this->errorToast($exception->getMessage());
+
+            return;
         } catch (Throwable $throwable) {
             report($throwable);
             $this->errorToast(__('The session could not be saved. Please check the details and try again.'));
@@ -462,6 +481,15 @@ final class Schedule extends Component
     private function toUtcString(string $value, string $timezone): string
     {
         return CarbonImmutable::parse($value, $timezone)->utc()->toIso8601String();
+    }
+
+    private function toUtcStringUnlessUnchanged(mixed $existing, string $input, string $timezone): string
+    {
+        if ($existing instanceof CarbonImmutable && $this->toLocalInput($existing, $timezone) === $input) {
+            return $existing->utc()->toIso8601String();
+        }
+
+        return $this->toUtcString($input, $timezone);
     }
 
     private function toLocalInput(mixed $value, string $timezone): string

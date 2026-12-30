@@ -758,7 +758,10 @@ it('only shows duplicate event links on the institution dashboard to users who c
         'starts_at' => now()->addDays(4),
     ]);
 
-    $editEventUrl = e(EventResource::getUrl('edit', ['record' => $event], panel: 'ahli'));
+    $editEventUrl = e(route('dashboard.events.edit', [
+        'event' => $event->id,
+        'return_to' => route('dashboard.institutions', ['institution' => $institution->id]),
+    ]));
     $duplicateEventUrl = e(route('dashboard.institutions.submit-event', ['institution' => $institution->id, 'duplicate' => $event->id]));
 
     $this->withSession(['locale' => 'en'])
@@ -792,7 +795,10 @@ it('hides scoped submit and duplicate links for inactive institution dashboards'
         'starts_at' => now()->addDays(4),
     ]);
 
-    $editEventUrl = e(EventResource::getUrl('edit', ['record' => $event], panel: 'ahli'));
+    $editEventUrl = e(route('dashboard.events.edit', [
+        'event' => $event->id,
+        'return_to' => route('dashboard.institutions', ['institution' => $institution->id]),
+    ]));
     $submitEventUrl = e(route('dashboard.institutions.submit-event', ['institution' => $institution->id]));
     $duplicateEventUrl = e(route('dashboard.institutions.submit-event', ['institution' => $institution->id, 'duplicate' => $event->id]));
 

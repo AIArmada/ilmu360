@@ -2,8 +2,11 @@
     $statusValue = (string) $event->status;
     $isAwaitingApproval = $statusValue === 'pending';
     $canEditEvent = auth()->user()?->can('update', $event) ?? false;
-    $ahliEventEditUrl = $canEditEvent
-        ? \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('edit', ['record' => $event], panel: 'ahli')
+    $returnUrl = filled($selectedInstitutionId)
+        ? route('dashboard.institutions.events', ['institution' => $selectedInstitutionId])
+        : route('dashboard.institutions.events');
+    $eventEditUrl = $canEditEvent
+        ? route('dashboard.events.edit', ['event' => $event->id, 'return_to' => $returnUrl])
         : null;
     $duplicateEventUrl = $canEditEvent && $canUseSelectedInstitutionForScopedSubmission && filled($selectedInstitutionId)
         ? route('dashboard.institutions.submit-event', ['institution' => $selectedInstitutionId, 'duplicate' => $event->id])
@@ -41,11 +44,11 @@
         </div>
     @endif
 
-    @if($ahliEventEditUrl || $duplicateEventUrl || $scheduleUrl || $registrationQuestionsUrl || $participantsUrl || $offlineAdmissionsUrl)
+    @if($eventEditUrl || $duplicateEventUrl || $scheduleUrl || $registrationQuestionsUrl || $participantsUrl || $offlineAdmissionsUrl)
         <div class="mt-2 flex flex-wrap items-center gap-2">
-            @if($ahliEventEditUrl)
+            @if($eventEditUrl)
                 <a
-                    href="{{ $ahliEventEditUrl }}"
+                    href="{{ $eventEditUrl }}"
                     title="{{ $isAwaitingApproval ? __('Review') : __('Edit') }}"
                     aria-label="{{ $isAwaitingApproval ? __('Review') : __('Edit') }}"
                     class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"

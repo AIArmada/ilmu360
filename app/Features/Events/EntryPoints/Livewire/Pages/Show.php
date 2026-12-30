@@ -533,14 +533,13 @@ class Show extends Component
     {
         $session = $this->selectedSession();
 
-        if ($session instanceof EventSession && in_array((string) $session->status, ['postponed', 'rescheduled'], true)) {
+        if ($session instanceof EventSession && (string) $session->status === 'postponed') {
             return true;
         }
 
         $occurrence = $this->selectedOccurrence() ?? $this->event->primaryOccurrence;
 
-        return $occurrence !== null
-            && in_array((string) $occurrence->status, ['postponed', 'rescheduled'], true);
+        return $occurrence !== null && (string) $occurrence->status === 'postponed';
     }
 
     #[Computed]

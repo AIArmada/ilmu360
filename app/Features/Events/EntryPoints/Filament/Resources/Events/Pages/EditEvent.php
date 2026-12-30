@@ -8,10 +8,14 @@ use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\AdminEventWriter;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
+use App\Features\Events\EntryPoints\Filament\Support\EventChangeActions;
+use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Models\User;
 use App\Shared\Contributions\Support\RedirectsDirectoryEditsForReview;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -45,9 +49,33 @@ final class EditEvent extends EditRecord
         return ContributionSubjectType::Event->publicRouteSegment();
     }
 
+    #[\Override]
+    public function save(bool $shouldRedirect = true, bool $shouldSendSavedNotification = true): void
+    {
+        try {
+            parent::save($shouldRedirect, $shouldSendSavedNotification);
+        } catch (EventChangeReviewRequiredException $exception) {
+            $record = $this->getRecord();
+
+            Notification::make()
+                ->title(__('Change review required'))
+                ->body($exception->getMessage())
+                ->warning()
+                ->persistent()
+                ->actions([
+                    Action::make('review')
+                        ->label(__('Open Change Review'))
+                        ->url($record instanceof Event ? route('dashboard.events.edit', ['event' => $record]) : null),
+                ])
+                ->send();
+        }
+    }
+
+    #[\Override]
     protected function getHeaderActions(): array
     {
         return [
+            EventChangeActions::group(),
             DeleteAction::make(),
         ];
     }

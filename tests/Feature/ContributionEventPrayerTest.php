@@ -11,6 +11,7 @@ use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
+use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
@@ -36,6 +37,7 @@ use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2026-02-15 12:00:00', 'Asia/Kuala_Lumpur'));
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
     $this->seed(EventRoleSeeder::class);
@@ -69,7 +71,7 @@ function contributionOvernightIsyaDto(): PrayerTimesDTO
     );
 }
 
-function contributionProviderEvent(User $actor, Institution $institution, string $prayerTime, string $eventDate, ?PrayerTimesDTO $feb20Dto = null): Event
+function contributionProviderEvent(User $actor, Institution $institution, string $prayerTime, string $eventDate, ?PrayerTimesDTO $feb20Dto = null, bool $published = true): Event
 {
     eventCategoryId('komuniti_kebajikan');
     EventTaxonomy::query()->where('code', 'event_category')->update([
@@ -96,11 +98,13 @@ function contributionProviderEvent(User $actor, Institution $institution, string
         'timezone' => 'Asia/Kuala_Lumpur',
     ], $actor);
 
-    $event->forceFill([
-        'status' => 'approved',
-        'visibility' => 'public',
-        'published_at' => now()->subDay(),
-    ])->save();
+    if ($published) {
+        $event->forceFill([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+        ])->save();
+    }
 
     app(SyncEventClassificationsAction::class)->handle($event, [
         'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
@@ -113,7 +117,7 @@ function contributionProviderEvent(User $actor, Institution $institution, string
     return $event->fresh();
 }
 
-function contributionOnlineMyEvent(User $actor): Event
+function contributionOnlineMyEvent(User $actor, bool $published = true): Event
 {
     eventCategoryId('komuniti_kebajikan');
     EventTaxonomy::query()->where('code', 'event_category')->update([
@@ -139,11 +143,13 @@ function contributionOnlineMyEvent(User $actor): Event
         'timezone' => 'Asia/Kuala_Lumpur',
     ], $actor);
 
-    $event->forceFill([
-        'status' => 'approved',
-        'visibility' => 'public',
-        'published_at' => now()->subDay(),
-    ])->save();
+    if ($published) {
+        $event->forceFill([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+        ])->save();
+    }
 
     app(SyncEventClassificationsAction::class)->handle($event, [
         'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
@@ -236,6 +242,10 @@ it('preserves the provider instant and provenance on a UI direct title-only edit
         ->test(SuggestUpdate::class, contributionSuggestParams($event))
         ->set('data.title', 'Provider Prayer Event Renamed')
         ->call('submit')
+        ->assertHasNoFormErrors()
+        ->assertSet('changeReviewDecision', 'clarification_required')
+        ->set('changeResolution', 'same_event')
+        ->call('confirmChangeReview')
         ->assertHasNoFormErrors();
 
     $event->refresh();
@@ -254,7 +264,7 @@ it('preserves the provider instant and provenance on an API direct title-only ed
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
-    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20', published: false);
 
     $expectedStart = CarbonImmutable::parse('2026-02-20 19:07:00', 'Asia/Kuala_Lumpur')->utc()->toIso8601String();
     $beforeMeta = contributionPrayerExpression($event)?->metadata['prayer'] ?? null;
@@ -316,7 +326,7 @@ it('re-resolves a changed anchor through cached provider data after a title-only
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
-    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20', published: false);
 
     $owner->assignRole('admin');
 
@@ -380,7 +390,7 @@ it('accepts valid prayer calendar counterparts on the contribution API', functio
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
-    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20', published: false);
 
     $owner->assignRole('admin');
     Sanctum::actingAs($owner);
@@ -396,9 +406,7 @@ it('accepts valid prayer calendar counterparts on the contribution API', functio
     'in-ramadan tarawih' => ['2026-02-20', EventPrayerTime::SelepasTarawih->value],
 ]);
 
-it('nulls the anchor on a direct isyak to tarawih contribution update', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-02-15 12:00:00', 'Asia/Kuala_Lumpur'));
-
+it('requires a replacement for a direct isyak to tarawih contribution update', function () {
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
@@ -410,25 +418,23 @@ it('nulls the anchor on a direct isyak to tarawih contribution update', function
         ->test(SuggestUpdate::class, contributionSuggestParams($event))
         ->set('data.prayer_time', EventPrayerTime::SelepasTarawih->value)
         ->call('submit')
-        ->assertHasNoFormErrors();
+        ->assertHasNoFormErrors()
+        ->assertSet('changeReviewDecision', 'replacement_required')
+        ->assertSee(__('Change Review'));
 
     $event->refresh();
     $expression = contributionPrayerExpression($event);
 
-    expect($expression?->anchor_code)->toBeNull()
-        ->and($expression?->display_label)->toBe('Selepas Tarawih')
-        ->and($event->prayer_reference)->toBeNull();
-
-    $form = app(AdminEventFormStateBuilder::class)->formStateForRecord($event);
-
-    expect($form['prayer_time'])->toBe(EventPrayerTime::SelepasTarawih->value)
-        ->and(contributionPostgresTitles(EventPrayerTime::SelepasTarawih->value))->toContain($event->title)
-        ->and(contributionPostgresTitles(EventPrayerTime::SelepasIsyak->value))->not->toContain($event->title)
-        ->and(contributionScheduleTitles(EventPrayerTime::SelepasTarawih->value))->toContain($event->title)
-        ->and(contributionScheduleTitles(EventPrayerTime::SelepasIsyak->value))->not->toContain($event->title);
+    expect($expression?->anchor_code)->toBe('isha')
+        ->and($event->prayer_reference)->toBe('isha')
+        ->and(app(AdminEventFormStateBuilder::class)->formStateForRecord($event)['prayer_time'])->toBe(EventPrayerTime::SelepasIsyak->value)
+        ->and(contributionPostgresTitles(EventPrayerTime::SelepasIsyak->value))->toContain($event->title)
+        ->and(contributionPostgresTitles(EventPrayerTime::SelepasTarawih->value))->not->toContain($event->title)
+        ->and(contributionScheduleTitles(EventPrayerTime::SelepasIsyak->value))->toContain($event->title)
+        ->and(contributionScheduleTitles(EventPrayerTime::SelepasTarawih->value))->not->toContain($event->title);
 });
 
-it('nulls the anchor when a reviewed isyak to tarawih proposal is approved', function () {
+it('blocks approval of an isyak to tarawih proposal that requires replacement', function () {
     $owner = User::factory()->create();
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
@@ -447,18 +453,14 @@ it('nulls the anchor when a reviewed isyak to tarawih proposal is approved', fun
 
     $request = ContributionRequest::query()->where('entity_id', $event->getKey())->latest()->firstOrFail();
 
-    app(ApproveContributionRequestAction::class)->handle($request->fresh(), $reviewer);
+    expect(fn () => app(ApproveContributionRequestAction::class)->handle($request->fresh(), $reviewer))
+        ->toThrow(EventChangeReviewRequiredException::class);
 
     $event->refresh();
     $expression = contributionPrayerExpression($event);
 
-    expect($expression?->anchor_code)->toBeNull()
-        ->and($expression?->display_label)->toBe('Selepas Tarawih')
-        ->and($event->prayer_reference)->toBeNull();
-
-    $form = app(AdminEventFormStateBuilder::class)->formStateForRecord($event);
-
-    expect($form['prayer_time'])->toBe(EventPrayerTime::SelepasTarawih->value);
+    expect($expression?->anchor_code)->toBe('isha')
+        ->and($event->prayer_reference)->toBe('isha');
 });
 
 it('preserves the overnight instant on a UI direct title-only edit', function () {
@@ -478,6 +480,10 @@ it('preserves the overnight instant on a UI direct title-only edit', function ()
         ->test(SuggestUpdate::class, contributionSuggestParams($event))
         ->set('data.title', 'Provider Prayer Event Renamed')
         ->call('submit')
+        ->assertHasNoFormErrors()
+        ->assertSet('changeReviewDecision', 'clarification_required')
+        ->set('changeResolution', 'same_event')
+        ->call('confirmChangeReview')
         ->assertHasNoFormErrors();
 
     $event->refresh();
@@ -494,7 +500,7 @@ it('preserves the overnight instant on an API direct title-only edit', function 
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
-    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20', contributionOvernightIsyaDto());
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20', contributionOvernightIsyaDto(), published: false);
 
     $expectedStart = CarbonImmutable::parse('2026-02-21 00:03:00', 'Asia/Kuala_Lumpur')->utc()->toIso8601String();
     $beforeMeta = contributionPrayerExpression($event)?->metadata['prayer'] ?? null;
@@ -553,7 +559,7 @@ it('resolves the intended prayer day on an intentional overnight date change', f
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
-    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20', contributionOvernightIsyaDto());
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20', contributionOvernightIsyaDto(), published: false);
 
     $owner->assignRole('admin');
 
@@ -615,7 +621,7 @@ it('updates tarawih options when the contribution location changes country', fun
 it('accepts and rejects tarawih consistently on the contribution API for an address-less event', function () {
     $owner = User::factory()->create();
     $owner->assignRole('super_admin');
-    $event = contributionOnlineMyEvent($owner);
+    $event = contributionOnlineMyEvent($owner, published: false);
 
     Sanctum::actingAs($owner);
 
@@ -647,6 +653,10 @@ it('preserves non-default prayer offsets on UI direct title-only edits', functio
         ->test(SuggestUpdate::class, contributionSuggestParams($event->fresh()))
         ->set('data.title', 'Provider Prayer Event Renamed')
         ->call('submit')
+        ->assertHasNoFormErrors()
+        ->assertSet('changeReviewDecision', 'clarification_required')
+        ->set('changeResolution', 'same_event')
+        ->call('confirmChangeReview')
         ->assertHasNoFormErrors();
 
     $event = $event->fresh();
@@ -669,7 +679,7 @@ it('preserves non-default prayer offsets on API direct title-only edits', functi
     $owner = User::factory()->create();
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
-    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20', published: false);
 
     $expectedStart = CarbonImmutable::parse('2026-02-20 19:02:00', 'Asia/Kuala_Lumpur')->addMinutes($offset->minutes());
 

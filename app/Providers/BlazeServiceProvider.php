@@ -19,6 +19,7 @@ class BlazeServiceProvider extends ServiceProvider
                 ->in(resource_path('views/components/pages'), compile: false)
                 ->in(resource_path('views/components/home'), compile: false)
                 ->in(resource_path('views/components/event-json-ld.blade.php'), compile: false)
+                ->in(resource_path('views/components/events/render-schedule-card.blade.php'), compile: false)
                 ->in(resource_path('views/components/sidebar-inspiration.blade.php'), compile: false)
                 ->in(resource_path('views/components/app-logo-icon.blade.php'), memo: true);
         };

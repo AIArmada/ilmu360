@@ -121,7 +121,9 @@ final readonly class AdminEventInputPreparer
             'published_at' => $creating ? null : $event->published_at,
         ];
 
-        $attributes['slug'] = $this->generateSlug($attributes, $state, $event, $creating, $startsAt instanceof CarbonInterface ? (string) $startsAt : null);
+        $attributes['slug'] = $this->generateEventSlugAction->isFrozen($event)
+            ? $event->slug
+            : $this->generateSlug($attributes, $state, $event, $creating, $startsAt instanceof CarbonInterface ? (string) $startsAt : null);
 
         return $attributes;
     }

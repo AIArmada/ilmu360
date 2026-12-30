@@ -26,6 +26,11 @@ return [
         'adapter' => App\Features\Events\Services\EventModerationAdapter::class,
     ],
 
+    'changes' => [
+        'replacement_shift_minutes' => (int) env('EVENTS_CHANGE_REPLACEMENT_SHIFT_MINUTES', 60),
+        'urgent_window_hours' => (int) env('EVENTS_CHANGE_URGENT_WINDOW_HOURS', 24),
+    ],
+
     'time_expressions' => [
         'resolver' => App\Features\Prayer\Services\PrayerTimeExpressionResolver::class,
     ],

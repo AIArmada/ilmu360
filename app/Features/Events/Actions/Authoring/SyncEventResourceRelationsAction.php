@@ -53,17 +53,19 @@ class SyncEventResourceRelationsAction
     private function syncLocked(PackageEvent $event, array $state, bool $lockRegistrationMode, bool $syncKeyPeople): array
     {
         $eventHasRegistrations = $this->admissionFacts->hasRegistrations((string) $event->getKey());
-        $requestedRegistrationRequired = filter_var(
-            $state['registration_required'] ?? false,
-            FILTER_VALIDATE_BOOL,
-            FILTER_NULL_ON_FAILURE,
-        ) ?? false;
-        $requestedRegistrationMode = $requestedRegistrationRequired
-            ? RegistrationMode::Required->value
-            : RegistrationMode::None->value;
-
         $currentRegistrationMode = $this->resolveRegistrationMode($event)->value;
         $currentRegistrationRequired = $this->resolveRegistrationRequired($event);
+        $requestedRegistrationRequired = array_key_exists('registration_required', $state)
+            ? (filter_var($state['registration_required'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? $currentRegistrationRequired)
+            : $currentRegistrationRequired;
+        $explicitRegistrationMode = array_key_exists('registration_mode', $state) && is_string($state['registration_mode'])
+            ? RegistrationMode::tryFrom($state['registration_mode'])
+            : null;
+        $requestedRegistrationMode = $explicitRegistrationMode instanceof RegistrationMode
+            ? $explicitRegistrationMode->value
+            : ($requestedRegistrationRequired === $currentRegistrationRequired
+                ? $currentRegistrationMode
+                : ($requestedRegistrationRequired ? RegistrationMode::Required->value : RegistrationMode::None->value));
         $registrationModeLocked = $lockRegistrationMode
             && $eventHasRegistrations
             && $requestedRegistrationMode !== $currentRegistrationMode;
@@ -85,35 +87,41 @@ class SyncEventResourceRelationsAction
 
         if (! $policy->fill([
             'registration_required' => $registrationRequiredToPersist,
-            'walk_in_allowed' => ! $registrationRequiredToPersist,
+            'walk_in_allowed' => $policy->exists && $registrationRequiredToPersist === $currentRegistrationRequired
+                ? $policy->walk_in_allowed
+                : ! $registrationRequiredToPersist,
         ])->save()) {
             throw new RuntimeException('Event access policy was not saved.');
         }
 
-        $rawLanguageIds = is_array($state['languages'] ?? null) ? $state['languages'] : [];
-
-        $languageIds = array_values(array_filter($rawLanguageIds, is_string(...)));
-
-        $event->syncLanguages($languageIds);
-
-        $classificationState = [
-            'domain_tags' => is_array($state['domain_tags'] ?? null) ? array_values($state['domain_tags']) : [],
-            'discipline_tags' => is_array($state['discipline_tags'] ?? null) ? array_values($state['discipline_tags']) : [],
-            'source_tags' => is_array($state['source_tags'] ?? null) ? array_values($state['source_tags']) : [],
-            'issue_tags' => is_array($state['issue_tags'] ?? null) ? array_values($state['issue_tags']) : [],
-            'taxonomy_term_ids' => is_array($state['taxonomy_term_ids'] ?? null) ? array_values($state['taxonomy_term_ids']) : [],
-        ];
-        if (array_key_exists('event_category_ids', $state)) {
-            $classificationState['event_category_ids'] = is_array($state['event_category_ids']) ? array_values($state['event_category_ids']) : [];
+        if (array_key_exists('languages', $state)) {
+            $rawLanguageIds = is_array($state['languages'] ?? null) ? $state['languages'] : [];
+            $languageIds = array_values(array_filter($rawLanguageIds, is_string(...)));
+            $event->syncLanguages($languageIds);
         }
-        $this->classifications->handle($event, $classificationState);
+
+        $classificationState = array_intersect_key($state, array_flip([
+            'event_category_ids',
+            'domain_tags',
+            'discipline_tags',
+            'source_tags',
+            'issue_tags',
+            'taxonomy_term_ids',
+        ]));
+
+        if ($classificationState !== []) {
+            $this->classifications->handle($event, $classificationState);
+        }
 
         if ($syncKeyPeople) {
-            $this->syncKeyPeople->syncEvent(
-                $event,
-                is_array($state['persons'] ?? null) ? array_values(array_filter($state['persons'], is_string(...))) : [],
-                $this->canonicalKeyPeople($state['other_key_people'] ?? []),
-            );
+            $personIds = array_key_exists('persons', $state) && is_array($state['persons'])
+                ? array_values(array_filter($state['persons'], is_string(...)))
+                : null;
+            $otherKeyPeople = array_key_exists('other_key_people', $state) && is_array($state['other_key_people'])
+                ? $this->canonicalKeyPeople($state['other_key_people'])
+                : null;
+
+            $this->syncKeyPeople->syncEvent($event, $personIds, $otherKeyPeople);
         }
 
         return [

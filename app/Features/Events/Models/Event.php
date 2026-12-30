@@ -1032,6 +1032,25 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->isPubliclyPublished() && $this->hasOccurrences();
     }
 
+    public function isEligibleReplacementTarget(): bool
+    {
+        if ($this->published_at === null
+            || $this->published_at->isFuture()
+            || $this->visibility !== EventVisibility::Public
+            || (string) $this->status !== 'approved') {
+            return false;
+        }
+
+        $occurrenceTable = (new EventOccurrence)->getTable();
+
+        return $this->occurrences()
+            ->whereIn("{$occurrenceTable}.status", ['scheduled', 'published', 'rescheduled', 'delayed', 'live'])
+            ->where("{$occurrenceTable}.visibility", EventVisibility::Public->value)
+            ->whereNotNull("{$occurrenceTable}.starts_at")
+            ->where("{$occurrenceTable}.starts_at", '>=', now())
+            ->exists();
+    }
+
     public function isPubliclyPublished(): bool
     {
         return $this->published_at !== null
@@ -1134,13 +1153,18 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         while (! isset($visited[(string) $current->getKey()])) {
             $visited[(string) $current->getKey()] = true;
 
-            if ($current->isPubliclyReachable()) {
-                $latestReachable = $current;
-            }
-
             $current->loadMissing('latestPublishedReplacementAnnouncement.replacementEvent');
 
             $nextAnnouncement = $current->latestPublishedReplacementAnnouncement;
+            if ($current->isEligibleReplacementTarget()
+                || ($nextAnnouncement instanceof EventChangeAnnouncement
+                    && (string) $current->status === 'cancelled'
+                    && $current->visibility === EventVisibility::Public
+                    && $current->isPubliclyReachable()
+                    && $current->published_at?->isFuture() === false)) {
+                $latestReachable = $current;
+            }
+
             $nextReplacement = $nextAnnouncement?->replacementEvent;
 
             if (! $nextAnnouncement instanceof EventChangeAnnouncement || ! $nextReplacement instanceof self) {
@@ -2068,6 +2092,14 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         });
     }
 
+    public function hasFinalizedReplacement(): bool
+    {
+        return $this->changeAnnouncements()
+            ->whereNotNull('replacement_event_id')
+            ->whereNotNull('published_at')
+            ->exists();
+    }
+
     /**
      * @return HasMany<EventChangeAnnouncement, $this>
      */
@@ -2141,9 +2173,23 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         string $table,
         ?\Closure $extraConstraint = null,
     ): void {
+        $now = now();
+
         $query
+            ->where("{$table}.visibility", 'public')
             ->whereNotNull("{$table}.published_at")
+            ->where("{$table}.published_at", '<=', $now)
             ->whereNull("{$table}.archived_at")
+            ->where(function (Builder|QueryBuilder $windowQuery) use ($now, $table): void {
+                $windowQuery
+                    ->whereNull("{$table}.starts_showing_at")
+                    ->orWhere("{$table}.starts_showing_at", '<=', $now);
+            })
+            ->where(function (Builder|QueryBuilder $windowQuery) use ($now, $table): void {
+                $windowQuery
+                    ->whereNull("{$table}.stops_showing_at")
+                    ->orWhere("{$table}.stops_showing_at", '>', $now);
+            })
             ->whereIn("{$table}.update_type", array_map(
                 static fn (EventChangeType $type): string => $type->value,
                 EventChangeType::cases(),
@@ -2198,7 +2244,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function goingBy(): MorphMany
     {
-        return $this->responses()->where('response_type', 'going');
+        return $this->responses()->where('response_type', 'going')->where('status', 'active');
     }
 
     public function bookmarkTitle(): string
@@ -2660,7 +2706,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $this->userHasScopedEventPermission($user, 'event.approve', includeEventScope: false);
     }
 
-    public function userHasScopedEventPermission(AccountActor $user, string $permission, bool $includeEventScope = true): bool
+    public function userHasScopedEventPermission(AccountActor $user, string $permission, bool $includeEventScope = true, bool $includePersonSubject = true): bool
     {
         $memberPermissions = app(MemberPermissions::class);
 
@@ -2668,7 +2714,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return true;
         }
 
-        if ($memberPermissions->canThroughPersonSubject($user->actorId(), $permission, (string) $this->getKey())) {
+        if ($includePersonSubject && $memberPermissions->canThroughPersonSubject($user->actorId(), $permission, (string) $this->getKey())) {
             return true;
         }
 

@@ -85,11 +85,6 @@ final readonly class EventModerationAdapter implements EventModeration
         return true;
     }
 
-    public function handleSensitiveChange(string $eventId, array $changes): void
-    {
-        $this->moderation->handleSensitiveChange($this->event($eventId), $changes);
-    }
-
     public function deleteReviewsForEvent(string $eventId): void
     {
         $event = Event::query()->withoutOwnerScope()->find($eventId);

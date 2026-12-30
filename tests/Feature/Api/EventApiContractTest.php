@@ -923,18 +923,27 @@ it('serializes event change notices and latest reachable replacement targets on 
         'visibility' => EventVisibility::Public,
         'title' => 'API Change Surface Original',
         'slug' => 'api-change-surface-original',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
     ]);
     $firstReplacement = Event::factory()->create([
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
         'title' => 'API Change Surface First Replacement',
         'slug' => 'api-change-surface-first-replacement',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
     ]);
     $finalReplacement = Event::factory()->create([
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
         'title' => 'API Change Surface Final Replacement',
         'slug' => 'api-change-surface-final-replacement',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
     ]);
 
     EventChangeAnnouncement::unguarded(function () use ($actor, $original, $firstReplacement, $finalReplacement): void {

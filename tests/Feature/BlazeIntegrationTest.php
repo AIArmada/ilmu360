@@ -14,6 +14,8 @@ it('applies safe blaze optimization paths', function (): void {
 
     expect($config->shouldCompile(resource_path('views/components/auth-header.blade.php')))->toBeTrue()
         ->and($config->shouldCompile(resource_path('views/components/layouts/auth.blade.php')))->toBeTrue()
+        ->and($config->shouldCompile(resource_path('views/components/events/render-schedule-card.blade.php')))->toBeFalse()
+        ->and($config->shouldCompile(resource_path('views/components/events/schedule-card.blade.php')))->toBeTrue()
         ->and($config->shouldMemoize(resource_path('views/components/app-logo-icon.blade.php')))->toBeTrue()
         ->and($config->shouldCompile(resource_path('views/components/event-json-ld.blade.php')))->toBeFalse()
         ->and($pageComponentPath)->not->toBeNull()

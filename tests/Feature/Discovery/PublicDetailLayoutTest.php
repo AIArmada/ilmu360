@@ -44,7 +44,25 @@ it('serves public detail pages without Filament workspace assets', function (): 
     foreach ($urls as $url) {
         $this->get($url)
             ->assertSuccessful()
+            ->assertDontSee(route('submit-event.create').'" wire:navigate', false)
             ->assertDontSee('/css/filament/filament/app.css', false)
             ->assertDontSee('filament-actions::modals', false);
     }
+
+    $claimUrl = route('membership-applications.create', [
+        'subjectType' => App\Features\Membership\Api\MemberSubjectType::Institution->publicRouteSegment(),
+        'subjectId' => $institution->getKey(),
+    ]);
+
+    $institutionResponse = $this->get(route('institutions.show', $institution))
+        ->assertSuccessful()
+        ->assertSee('href="'.$claimUrl.'"', false);
+
+    expect(preg_match('/'.preg_quote($claimUrl, '/').'"[^>]*wire:navigate/s', $institutionResponse->getContent()))->toBe(0);
+
+    $this->actingAs($owner)
+        ->get(route('dashboard'))
+        ->assertSuccessful()
+        ->assertSee('/js/filament/support/support.js', false)
+        ->assertSee(route('submit-event.create').'" wire:navigate', false);
 });

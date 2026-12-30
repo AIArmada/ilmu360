@@ -71,6 +71,7 @@
     $institutionEventsUrl = $selectedInstitution !== null
         ? route('dashboard.institutions.events', ['institution' => $selectedInstitution->id])
         : route('dashboard.institutions.events');
+    $institutionEventReturnUrl = $isEventListPage ? $institutionEventsUrl : $institutionDashboardUrl;
     $institutionImageUrl = $selectedInstitution?->public_cover_url ?: asset('images/default-mosque-hero.png');
     $dashboardStats = [
         [
@@ -327,10 +328,10 @@
                                 @foreach($recentEvents as $event)
                                     @php
                                         $statusValue = $event->status;
-                                        $ahliEventEditUrl = $event->canEdit
-                                            ? \App\Platform\Admin\AdminResourceLink::to('event', 'edit', $event->id, panel: 'ahli')
+                                        $eventEditUrl = $event->canEdit
+                                            ? route('dashboard.events.edit', ['event' => $event->id, 'return_to' => $institutionEventReturnUrl])
                                             : null;
-                                        $duplicateEventUrl = $ahliEventEditUrl !== null && $canUseSelectedInstitutionForScopedSubmission
+                                        $duplicateEventUrl = $eventEditUrl !== null && $canUseSelectedInstitutionForScopedSubmission
                                             ? route('dashboard.institutions.submit-event', ['institution' => $selectedInstitution->id, 'duplicate' => $event->id])
                                             : null;
                                     @endphp
@@ -374,8 +375,8 @@
                                                 </div>
 
                                                 <div class="flex shrink-0 flex-wrap gap-2">
-                                                    @if($ahliEventEditUrl)
-                                                        <a href="{{ $ahliEventEditUrl }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50">
+                                                    @if($eventEditUrl)
+                                                        <a href="{{ $eventEditUrl }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50">
                                                             <x-filament::icon icon="heroicon-o-pencil-square" class="h-4 w-4" />
                                                             {{ __('Edit') }}
                                                         </a>
@@ -431,8 +432,8 @@
                                 @foreach($pendingEvents as $event)
                                     @php
                                         $statusValue = $event->status;
-                                        $ahliEventEditUrl = $event->canEdit
-                                            ? \App\Platform\Admin\AdminResourceLink::to('event', 'edit', $event->id, panel: 'ahli')
+                                        $eventEditUrl = $event->canEdit
+                                            ? route('dashboard.events.edit', ['event' => $event->id, 'return_to' => $institutionEventReturnUrl])
                                             : null;
                                     @endphp
 
@@ -453,8 +454,8 @@
                                         </div>
 
                                         <div class="mt-4 flex flex-wrap gap-2">
-                                            @if($ahliEventEditUrl)
-                                                <a href="{{ $ahliEventEditUrl }}" class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-3 text-sm font-semibold text-white transition hover:bg-emerald-900">
+                                            @if($eventEditUrl)
+                                                <a href="{{ $eventEditUrl }}" class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-3 text-sm font-semibold text-white transition hover:bg-emerald-900">
                                                     <x-filament::icon icon="heroicon-o-check-circle" class="h-4 w-4" />
                                                     {{ __('Review') }}
                                                 </a>

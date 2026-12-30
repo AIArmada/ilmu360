@@ -503,7 +503,11 @@ it('uses event timezone for poster prompt date and time context', function (): v
 
     [$event] = eventImageGenerationEventFixture();
 
-    $event->forceFill(['timezone' => 'Asia/Kuala_Lumpur'])->save();
+    $event->forceFill([
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'status' => 'draft',
+        'published_at' => null,
+    ])->save();
     app(SyncEventScheduleAction::class)->execute(
         event: $event,
         scheduleKind: ScheduleKind::Single,

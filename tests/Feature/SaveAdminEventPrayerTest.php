@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Contributions\Api\ContributionOrganizer;
@@ -35,7 +36,7 @@ beforeEach(function () {
 it('saves a localized admin date with providers enabled', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -61,7 +62,7 @@ it('saves a localized admin date with providers enabled', function () {
 it('resolves an online event from the organizer institution like frontend submit', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $organizer = Institution::factory()->create(['status' => 'verified']);
     $organizer->primaryAddress()->update(['latitude' => 1.4927, 'longitude' => 103.7414]);
     $person = Person::factory()->create(['status' => 'verified']);
@@ -123,7 +124,7 @@ it('resolves an online event from the organizer institution like frontend submit
 it('preserves resolved timing on a title-only edit during provider unavailability', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -163,7 +164,7 @@ it('preserves resolved timing on a title-only edit during provider unavailabilit
 it('rejects prayer timings outside their calendar eligibility', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -230,7 +231,7 @@ it('rejects prayer timings outside their calendar eligibility', function () {
 it('rejects unrelated edits when persisted timing violates calendar eligibility', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -264,7 +265,7 @@ it('rejects unrelated edits when persisted timing violates calendar eligibility'
 it('preserves complete provenance including country on a title-only edit during an outage', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -332,7 +333,7 @@ it('preserves complete provenance including country on a title-only edit during 
 it('preserves start, end, and provenance on a title-only edit when the fallback overruns the end', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -377,7 +378,7 @@ it('preserves start, end, and provenance on a title-only edit when the fallback 
 it('reopens a midnight-rolled event on its original prayer day', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -432,7 +433,7 @@ it('reopens a midnight-rolled event on its original prayer day', function () {
 it('stores admin Tarawih label-only and hydrates it back', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -479,7 +480,7 @@ it('stores admin Tarawih label-only and hydrates it back', function () {
 it('preserves non-default prayer offsets on title-only admin saves', function (PrayerOffset $offset) {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -549,7 +550,7 @@ function adminPrayerCountry(Event $event): ?string
 it('derives ID country when an admin moves an event to an ID target without country input', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $malaysia = adminAddressedInstitution('MY', 'Malaysia');
     $indonesia = adminAddressedInstitution('ID', 'Indonesia');
     $person = Person::factory()->create(['status' => 'verified']);
@@ -587,7 +588,7 @@ it('derives ID country when an admin moves an event to an ID target without coun
 it('derives ID country when an admin moves an online organizer to ID without country input', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $malaysia = adminAddressedInstitution('MY', 'Malaysia');
     $indonesia = adminAddressedInstitution('ID', 'Indonesia');
     $person = Person::factory()->create(['status' => 'verified']);
@@ -625,7 +626,7 @@ it('derives ID country when an admin moves an online organizer to ID without cou
 it('rejects explicit admin country input conflicting with the event location', function () {
     config(['prayer.enabled' => true]);
 
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $malaysia = adminAddressedInstitution('MY', 'Malaysia');
     $indonesia = adminAddressedInstitution('ID', 'Indonesia');
     $person = Person::factory()->create(['status' => 'verified']);
@@ -661,7 +662,7 @@ it('rejects explicit admin country input conflicting with the event location', f
 
 it('does not retry a vetoed prayer expression write and rolls back event authoring', function (): void {
     config(['prayer.enabled' => true]);
-    $actor = User::factory()->create();
+    $actor = prayerAdminActor();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $person = Person::factory()->create(['status' => 'verified']);
     app(PrayerTimesCache::class)->putMonthly('WLY01', '2026-02', [
@@ -705,3 +706,11 @@ it('updates an existing prayer expression in one checked write', function (): vo
         ->and($expression->offset_minutes)->toBe(30)
         ->and(EventTimeExpression::query()->where('event_id', $event->getKey())->where('anchor_type', 'prayer')->count())->toBe(1);
 });
+
+function prayerAdminActor(): User
+{
+    $actor = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate('admin', 'web'));
+
+    return $actor;
+}

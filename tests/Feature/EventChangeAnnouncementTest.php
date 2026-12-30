@@ -124,11 +124,10 @@ it('publishes repeat cancellation notices without reapplying occurrence transiti
             ->count())->toBe(2);
 });
 
-it('applies venue and space changes through the event location boundary', function () {
+it('applies room changes within the same published venue through the event location boundary', function () {
     $administrator = eventChangeAdministrator();
-    $originalInstitution = Institution::factory()->create();
-    $event = eventChangeApprovedEvent(['institution_id' => (string) $originalInstitution->getKey()]);
     $venue = Venue::factory()->create();
+    $event = eventChangeApprovedEvent(['institution_id' => null, 'default_venue_id' => $venue->id]);
     $space = Space::factory()->create(['venue_id' => $venue->getKey()]);
 
     $announcement = publishEventChangeForTest(
@@ -150,28 +149,21 @@ it('applies venue and space changes through the event location boundary', functi
         ->and($event->default_venue_id)->toBe((string) $venue->getKey())
         ->and($primaryLocation?->venue_id)->toBe((string) $venue->getKey())
         ->and($primaryLocation?->venue_space_id)->toBe((string) $space->getKey())
-        ->and(data_get($announcement->metadata, 'changed_fields'))->toContain('institution_id', 'venue_id', 'space_ids');
+        ->and(data_get($announcement->metadata, 'changed_fields'))->toContain('venue_id', 'space_ids');
 
-    $newInstitution = Institution::factory()->create();
-
-    $institutionAnnouncement = publishEventChangeForTest(
+    $cleared = publishEventChangeForTest(
         event: $event,
         actor: $administrator,
         type: EventChangeType::LocationChanged,
-        publicMessage: 'The event moved back to an institution location.',
-        changes: [
-            'institution_id' => (string) $newInstitution->getKey(),
-            'space_ids' => [],
-        ],
+        publicMessage: 'No room assigned.',
+        changes: ['space_ids' => []],
         notify: false,
     );
 
     $event->refresh();
-
-    expect($event->institution_id)->toBe((string) $newInstitution->getKey())
-        ->and($event->default_venue_id)->toBeNull()
-        ->and($event->primaryLocation)->toBeNull()
-        ->and(data_get($institutionAnnouncement->metadata, 'changed_fields'))->toContain('institution_id', 'venue_id', 'space_ids');
+    expect($event->default_venue_id)->toBe($venue->id)
+        ->and($event->primaryLocation?->venue_space_id)->toBeNull()
+        ->and(data_get($cleared->metadata, 'changed_fields'))->toContain('space_ids');
 });
 
 it('rejects invalid venue and space selections in change announcements', function () {
@@ -491,7 +483,7 @@ it('rejects replacement events that are not publicly reachable', function () {
         ->and(EventChangeAnnouncement::query()->where('event_id', $original->id)->exists())->toBeFalse();
 });
 
-it('allows person members for listed event persons to publish change announcements', function () {
+it('rejects person members for listed event persons from publishing change announcements', function () {
     eventChangeSeedScopedRoles();
 
     $editor = User::factory()->create();
@@ -508,16 +500,14 @@ it('allows person members for listed event persons to publish change announcemen
     $person->members()->syncWithoutDetaching([$editor->id]);
     $person->members()->updateExistingPivot($editor->id, ['role' => 'admin']);
 
-    $announcement = publishEventChangeForTest(
+    expect(fn () => publishEventChangeForTest(
         event: $event,
         actor: $editor,
         type: EventChangeType::TopicChanged,
         publicMessage: 'Tajuk majlis dikemas kini.',
         notify: false,
-    );
-
-    expect($announcement->event_id)->toBe($event->id)
-        ->and($announcement->update_type)->toBe(EventChangeType::TopicChanged);
+    ))->toThrow(AuthorizationException::class)
+        ->and(EventChangeAnnouncement::query()->where('event_id', $event->id)->exists())->toBeFalse();
 });
 
 it('rejects unauthorized actors from publishing change announcements', function () {
@@ -741,8 +731,8 @@ it('marks schedule changes into the next 24 hours as urgent', function () {
     $administrator = eventChangeAdministrator();
     $event = eventChangeApprovedEvent([
         'title' => 'Kuliah Hampir',
-        'starts_at' => $now->copy()->addDays(3),
-        'ends_at' => $now->copy()->addDays(3)->addHours(2),
+        'starts_at' => $now->copy()->addHours(12)->addMinutes(30),
+        'ends_at' => $now->copy()->addHours(14)->addMinutes(30),
     ]);
 
     try {
@@ -781,6 +771,7 @@ it('does not send reminders for unknown postponed events using their last known 
         'ends_at' => $now->addHours(4),
     ]);
 
+    $event->primaryOccurrence->postpone();
     $goingUser->respond($event, 'going');
 
     try {
@@ -827,6 +818,7 @@ function eventChangeApprovedEvent(array $attributes = []): Event
 {
     return Event::factory()->create(array_replace([
         'status' => 'approved',
+        'published_at' => now()->subMinute(),
         'visibility' => 'public',
         'starts_at' => now()->addDays(7),
         'ends_at' => now()->addDays(7)->addHours(2),

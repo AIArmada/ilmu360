@@ -587,7 +587,6 @@
                         </p>
                         <a
                             href="{{ route('membership-applications.create', ['subjectType' => \App\Features\Membership\Api\MemberSubjectType::Person->publicRouteSegment(), 'subjectId' => $person->slug]) }}"
-                            wire:navigate
                             class="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-600/15"
                         >
                             {{ __('Claim Membership') }}

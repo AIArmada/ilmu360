@@ -244,7 +244,8 @@ it('applies structured event associations and languages through approval', funct
     $reviewer = User::factory()->create();
     $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $event = Event::factory()->create([
-        'status' => 'approved',
+        'status' => 'draft',
+        'published_at' => null,
         'visibility' => 'public',
     ]);
     $malayId = languageId('ms');

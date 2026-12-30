@@ -15,6 +15,7 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventSearchCache;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\PackageEventChangeGuard;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
@@ -512,7 +513,10 @@ it('invalidates public schedule generations inside package involvement and sched
             expect($session[$index])->not->toBe($cleared[$index]);
         }
 
-        app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['visibility' => 'private']);
+        app(PackageEventChangeGuard::class)->duringReviewedChange(
+            $event->fresh() ?? $event,
+            fn () => app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['capacity' => 40]),
+        );
 
         foreach ($keys as $index => $key) {
             expect($cache->version($key))->not->toBe($session[$index]);

@@ -14,8 +14,13 @@ final readonly class EventChangeNoticeNotificationAdapter implements EventChange
     public function notify(string $announcementId): void
     {
         $announcement = EventChangeAnnouncement::query()
+            ->published()
             ->with(['event', 'replacementEvent'])
-            ->findOrFail($announcementId);
+            ->find($announcementId);
+
+        if (! $announcement instanceof EventChangeAnnouncement) {
+            return;
+        }
 
         $this->notifications->notifyEventChangeAnnouncement($announcement);
     }

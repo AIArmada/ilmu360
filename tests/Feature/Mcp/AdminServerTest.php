@@ -658,18 +658,27 @@ it('surfaces public event change projections on admin event record detail throug
     $original = Event::factory()->create([
         'title' => 'Admin MCP Change Surface Original',
         'slug' => 'admin-mcp-change-surface-original',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);
     $firstReplacement = Event::factory()->create([
         'title' => 'Admin MCP Change Surface First Replacement',
         'slug' => 'admin-mcp-change-surface-first-replacement',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);
     $finalReplacement = Event::factory()->create([
         'title' => 'Admin MCP Change Surface Final Replacement',
         'slug' => 'admin-mcp-change-surface-final-replacement',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);

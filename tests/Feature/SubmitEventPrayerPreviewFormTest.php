@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
@@ -177,6 +178,7 @@ it('preserves a frontend Tarawih expression across an admin title-only save', fu
     expect($expression->anchor_code)->toBeNull();
 
     $actor = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate('admin', 'web'));
     $updated = saveAdminEventForTest(['title' => 'Renamed Tarawih Event'], $actor, $occurrence->event->fresh());
 
     $expression = EventTimeExpression::query()
@@ -194,6 +196,7 @@ it('duplicates a midnight-rolled event on its original prayer day', function () 
     Bus::fake();
 
     $actor = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate('admin', 'web'));
     $institution = Institution::factory()->create(['status' => 'verified', 'allow_public_event_submission' => true]);
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -285,6 +288,7 @@ it('matches frontend country and start for an address-less online event', functi
         ->firstOrFail()->metadata['prayer'];
 
     $actor = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate('admin', 'web'));
     $person = Person::factory()->create(['status' => 'verified']);
 
     $admin = saveAdminEventForTest([

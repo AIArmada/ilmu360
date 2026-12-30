@@ -625,7 +625,7 @@
                                         </svg>
                                         {{ __('Copy Link') }}
                                     </button>
-                                    <a href="{{ route('saved-searches.index', $savedSearchQuery) }}" wire:navigate
+                                    <a href="{{ route('saved-searches.index', $savedSearchQuery) }}"
                                         data-signal-event="saved_search.create_intent"
                                         data-signal-category="retention"
                                         data-signal-component="events_index_filters"
@@ -693,7 +693,6 @@
 
                     <a
                         href="{{ route('submit-event.create') }}"
-                        wire:navigate
                         data-signal-event="submission.event_start_clicked"
                         data-signal-category="submission"
                         data-signal-component="events_index_cta"

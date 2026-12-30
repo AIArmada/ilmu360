@@ -542,18 +542,27 @@ it('surfaces public event change projections on admin event detail payloads', fu
     $original = Event::factory()->create([
         'title' => 'Admin API Change Surface Original',
         'slug' => 'admin-api-change-surface-original',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);
     $firstReplacement = Event::factory()->create([
         'title' => 'Admin API Change Surface First Replacement',
         'slug' => 'admin-api-change-surface-first-replacement',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);
     $finalReplacement = Event::factory()->create([
         'title' => 'Admin API Change Surface Final Replacement',
         'slug' => 'admin-api-change-surface-final-replacement',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+        'published_at' => now()->subDay(),
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);

@@ -17,6 +17,7 @@ use AIArmada\Events\Features\Governance\States\EventModerationStatus\Rejected as
 use App\Features\Events\Actions\Schedule\SaveOccurrenceAction;
 use App\Features\Events\Actions\Schedule\SaveSessionAction;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\PackageEventChangeGuard;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
@@ -29,6 +30,7 @@ final readonly class ReviewOccurrenceSubmissionAction
     public function __construct(
         private SaveOccurrenceAction $saveOccurrence,
         private SaveSessionAction $saveSession,
+        private PackageEventChangeGuard $guard,
     ) {}
 
     /**
@@ -186,7 +188,13 @@ final readonly class ReviewOccurrenceSubmissionAction
         }
 
         if ($kind === 'occurrence') {
-            $this->saveOccurrence->handle($event, $values, (string) $occurrence->getKey());
+            $this->guard->duringTitleReview((string) $occurrence->getKey(), fn () => $this->saveOccurrence->handle($event, $values, (string) $occurrence->getKey()));
+
+            return;
+        }
+
+        if (is_string($sessionId)) {
+            $this->guard->duringTitleReview($sessionId, fn () => $this->saveSession->handle($event, (string) $occurrence->getKey(), $values, $sessionId));
 
             return;
         }
@@ -196,7 +204,7 @@ final readonly class ReviewOccurrenceSubmissionAction
             $values['delivery_mode'] = (string) $occurrence->delivery_mode;
         }
 
-        $this->saveSession->handle($event, (string) $occurrence->getKey(), $values, is_string($sessionId) ? $sessionId : null);
+        $this->saveSession->handle($event, (string) $occurrence->getKey(), $values);
     }
 
     /**

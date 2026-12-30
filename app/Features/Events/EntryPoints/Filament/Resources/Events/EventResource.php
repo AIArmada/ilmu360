@@ -17,6 +17,7 @@ use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\CreateEvent;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\EditEvent;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ListEvents;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
+use App\Features\Events\EntryPoints\Filament\Support\EventChangeActions;
 use App\Features\Events\EntryPoints\Filament\Support\EventModerationActions;
 use App\Features\Events\Models\Event;
 use Filament\Actions\Action;
@@ -228,6 +229,7 @@ final class EventResource extends PackageEventResource
                     redirect(self::getUrl('edit', ['record' => $cloneId]));
                 })
                 ->requiresConfirmation(),
+            EventChangeActions::group(),
         ];
     }
 

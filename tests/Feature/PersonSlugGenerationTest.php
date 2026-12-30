@@ -307,7 +307,8 @@ it('updates related event slugs when a person address change changes the person 
         'children_allowed' => true,
         'delivery_mode' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
-        'status' => 'approved',
+        'status' => 'draft',
+        'published_at' => null,
     ]);
 
     app(SyncEventKeyPeopleAction::class)->syncEvent($event, [$person->id]);
