@@ -315,7 +315,7 @@
                             </div>
                         </div>
 
-                        <a href="{{ route('submit-event.create') }}" wire:navigate
+                        <a href="{{ route('submit-event.create') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                             data-signal-event="submission.event_start_clicked"
                             data-signal-category="submission"
                             data-signal-component="site_header"
@@ -358,35 +358,35 @@
                                     </div>
                                     <div class="border-b border-slate-50 pb-1">
                                         <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{{ $homeMenuHeading }}</p>
-                                        <a href="{{ route('dashboard') }}" wire:navigate
+                                        <a href="{{ route('dashboard') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                             {{ $dashboardMenuLabel }}
                                         </a>
-                                        <a href="{{ route('dakwah') }}" wire:navigate
+                                        <a href="{{ route('dakwah') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                             {{ __('Dakwah') }}
                                         </a>
                                     </div>
                                     <div class="border-b border-slate-50 py-1">
                                         <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{{ $workspaceMenuHeading }}</p>
-                                        <a href="{{ route('contributions.index') }}" wire:navigate
+                                        <a href="{{ route('contributions.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                             {{ $contributionsMenuLabel }}
                                         </a>
                                         @if($hasInstitutionDashboardAccess)
-                                            <a href="{{ route('dashboard.institutions') }}" wire:navigate
+                                            <a href="{{ route('dashboard.institutions') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                                 class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                                 {{ $institutionDashboardMenuLabel }}
                                             </a>
                                         @endif
                                         @if($hasOrganizationDashboardAccess)
-                                            <a href="{{ route('dashboard.organizations.index') }}" wire:navigate
+                                            <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                                 class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                                 {{ $organizationDashboardMenuLabel }}
                                             </a>
                                         @endif
                                         @if($hasManagedWorkspaceAccess && ! $hasOrganizationDashboardAccess)
-                                            <a href="{{ route('dashboard.organizations.index') }}" wire:navigate
+                                            <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                                 class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                                 {{ __('Manage Workspaces') }}
                                             </a>
@@ -394,11 +394,11 @@
                                     </div>
                                     <div class="pt-1">
                                         <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{{ $accountMenuHeading }}</p>
-                                        <a href="{{ route('account-settings') }}" wire:navigate
+                                        <a href="{{ route('account-settings') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                             {{ $settingsMenuLabel }}
                                         </a>
-                                        <a href="{{ route('app-feedback.index', ['dari' => request()->path()]) }}" wire:navigate
+                                        <a href="{{ route('app-feedback.index', ['dari' => request()->path()]) }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                             {{ __('app-feedback.title') }}
                                         </a>
@@ -479,7 +479,7 @@
                             </a>
                         </div>
                         <div class="mt-3 flex flex-col gap-3 border-t pt-3 {{ $mobileMenuDividerClass }}">
-                            <a href="{{ route('submit-event.create') }}" wire:navigate
+                            <a href="{{ route('submit-event.create') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                 data-signal-event="submission.event_start_clicked"
                                 data-signal-category="submission"
                                 data-signal-component="site_header"
@@ -523,35 +523,35 @@
                                 </div>
                                 <div class="space-y-1 border-t pt-3 {{ $mobileMenuDividerClass }}">
                                     <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.18em] {{ $mobileMenuSectionLabelClass }}">{{ $homeMenuHeading }}</p>
-                                    <a href="{{ route('dashboard') }}" wire:navigate
+                                    <a href="{{ route('dashboard') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                         {{ $dashboardMenuLabel }}
                                     </a>
-                                    <a href="{{ route('dakwah') }}" wire:navigate
+                                    <a href="{{ route('dakwah') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                         {{ __('Dakwah') }}
                                     </a>
                                 </div>
                                 <div class="space-y-1 border-t pt-3 {{ $mobileMenuDividerClass }}">
                                     <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.18em] {{ $mobileMenuSectionLabelClass }}">{{ $workspaceMenuHeading }}</p>
-                                    <a href="{{ route('contributions.index') }}" wire:navigate
+                                    <a href="{{ route('contributions.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                         {{ $contributionsMenuLabel }}
                                     </a>
                                     @if($hasInstitutionDashboardAccess)
-                                        <a href="{{ route('dashboard.institutions') }}" wire:navigate
+                                        <a href="{{ route('dashboard.institutions') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                             {{ $institutionDashboardMenuLabel }}
                                         </a>
                                     @endif
                                     @if($hasOrganizationDashboardAccess)
-                                        <a href="{{ route('dashboard.organizations.index') }}" wire:navigate
+                                        <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                             {{ $organizationDashboardMenuLabel }}
                                         </a>
                                     @endif
                                     @if($hasManagedWorkspaceAccess && ! $hasOrganizationDashboardAccess)
-                                        <a href="{{ route('dashboard.organizations.index') }}" wire:navigate
+                                        <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                             class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                             {{ __('Manage Workspaces') }}
                                         </a>
@@ -559,11 +559,11 @@
                                 </div>
                                 <div class="space-y-1 border-t pt-3 {{ $mobileMenuDividerClass }}">
                                     <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.18em] {{ $mobileMenuSectionLabelClass }}">{{ $accountMenuHeading }}</p>
-                                    <a href="{{ route('account-settings') }}" wire:navigate
+                                    <a href="{{ route('account-settings') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                         {{ $settingsMenuLabel }}
                                     </a>
-                                    <a href="{{ route('app-feedback.index', ['dari' => request()->path()]) }}" wire:navigate
+                                    <a href="{{ route('app-feedback.index', ['dari' => request()->path()]) }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                         {{ __('app-feedback.title') }}
                                     </a>
@@ -724,11 +724,11 @@
                                 <li><a href="{{ route('about') }}" wire:navigate
                                         class="transition-colors duration-200 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/60">{{ __('About Us') }}</a>
                                 </li>
-                                <li><a href="{{ route('submit-event.create') }}" wire:navigate
+                                <li><a href="{{ route('submit-event.create') }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="transition-colors duration-200 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/60">{{ __('Add Event') }}</a>
                                 </li>
                                 <li>
-                                    <a href="{{ route('app-feedback.index', ['dari' => request()->path()]) }}" wire:navigate
+                                    <a href="{{ route('app-feedback.index', ['dari' => request()->path()]) }}" @if($workspaceAssets ?? true)wire:navigate @endif
                                         class="transition-colors duration-200 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/60">{{ __('app-feedback.title') }}</a>
                                 </li>
                                 <li>
