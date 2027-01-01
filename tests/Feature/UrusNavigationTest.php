@@ -69,7 +69,7 @@ it('scopes the Urus institution resource to the selected institution and denies 
     $institution = Institution::factory()->create();
     $other = Institution::factory()->create();
     $member = User::factory()->create();
-    addTestMember($institution, $member, \AIArmada\Membership\Enums\MemberRole::Admin);
+    addTestMember($institution, $member, AIArmada\Membership\Enums\MemberRole::Admin);
 
     $tenant = activateUrusTenant($institution);
 

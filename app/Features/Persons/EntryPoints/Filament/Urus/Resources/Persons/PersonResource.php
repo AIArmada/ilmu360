@@ -3,15 +3,15 @@
 namespace App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons;
 
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\Pages\EditPerson;
-use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\Pages\ListPersons;
-use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\Pages\ViewPerson;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource as AdminPersonResource;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers\MemberInvitationsRelationManager;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers\MembersRelationManager;
-use App\Platform\Admin\Filament\UrusTenantContext;
-use App\Platform\Admin\Filament\RelationManagers\EventRecordsRelationManager;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\Pages\EditPerson;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\Pages\ListPersons;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\Pages\ViewPerson;
 use App\Features\Persons\Models\Person;
+use App\Platform\Admin\Filament\RelationManagers\EventRecordsRelationManager;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use App\Platform\Auditing\AuditsRelationManager;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;

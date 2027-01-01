@@ -2,9 +2,6 @@
 
 namespace App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions;
 
-use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\Pages\EditInstitution;
-use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\Pages\ListInstitutions;
-use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\Pages\ViewInstitution;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\RelationManagers\DonationChannelsRelationManager;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\RelationManagers\EventsRelationManager;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\RelationManagers\MemberInvitationsRelationManager;
@@ -12,6 +9,9 @@ use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Relati
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Schemas\InstitutionForm;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Schemas\InstitutionInfolist;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Tables\InstitutionsTable;
+use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\Pages\EditInstitution;
+use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\Pages\ListInstitutions;
+use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\Pages\ViewInstitution;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Models\User;
