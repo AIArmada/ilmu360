@@ -7,6 +7,7 @@ namespace App\Features\Organizations\EntryPoints\Filament\Urus\Pages;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Organizations\Models\Organization;
 use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Api\Data\EventChangeConfirmation;
@@ -27,6 +28,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -101,7 +103,25 @@ final class OrganizationWorkspace extends Page implements HasTable
                 TextColumn::make('title')->searchable()->sortable()->wrap(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('visibility')->badge(),
-                TextColumn::make('starts_at')->dateTime()->sortable(),
+                TextColumn::make('starts_at')
+                    ->dateTime()
+                    ->sortable(query: static function (Builder $query, string $direction): Builder {
+                        $occurrenceTable = (new EventOccurrence)->getTable();
+                        $eventTable = (new Event)->getTable();
+                        $sortDirection = $direction === 'desc' ? 'desc' : 'asc';
+
+                        return $query->orderBy(
+                            EventOccurrence::query()
+                                ->withoutGlobalScopes()
+                                ->select("{$occurrenceTable}.starts_at")
+                                ->whereColumn("{$occurrenceTable}.event_id", "{$eventTable}.id")
+                                ->orderBy("{$occurrenceTable}.starts_at")
+                                ->orderBy("{$occurrenceTable}.created_at")
+                                ->orderBy("{$occurrenceTable}.id")
+                                ->limit(1),
+                            $sortDirection,
+                        );
+                    }),
             ])
             ->defaultSort('created_at', 'desc')
             ->headerActions([
@@ -116,8 +136,8 @@ final class OrganizationWorkspace extends Page implements HasTable
                         abort_unless($user instanceof User, 403);
 
                         $categoryIds = array_values(array_map(strval(...), (array) ($data['event_category_ids'] ?? [])));
-                        $startsAt = Carbon::parse((string) $data['starts_at'], (string) $data['timezone']);
-                        $endsAt = Carbon::parse((string) $data['ends_at'], (string) $data['timezone']);
+                        $startsAt = Carbon::parse((string) $data['starts_at'], 'UTC')->utc();
+                        $endsAt = Carbon::parse((string) $data['ends_at'], 'UTC')->utc();
                         $price = number_format(max(0, (float) ($data['price'] ?? 0)), 2, '.', '');
 
                         app(OrganizationEventCreator::class)->create(
@@ -253,19 +273,27 @@ final class OrganizationWorkspace extends Page implements HasTable
     {
         $timezone = (string) config('app.default_user_timezone', 'Asia/Kuala_Lumpur');
         $startsAt = now($timezone)->addDays(7)->setTime(20, 0);
+        $pickerTimezone = static function (Get $get) use ($timezone): string {
+            $selected = $get('timezone');
+
+            return is_string($selected) && trim($selected) !== '' ? $selected : $timezone;
+        };
 
         return [
             TextInput::make('title')->required()->maxLength(255),
             Textarea::make('description')->rows(4),
             DateTimePicker::make('starts_at')
                 ->required()
+                ->timezone($pickerTimezone)
                 ->default($startsAt),
             DateTimePicker::make('ends_at')
                 ->required()
+                ->timezone($pickerTimezone)
                 ->after('starts_at')
                 ->default($startsAt->copy()->addHours(2)),
             TextInput::make('timezone')
                 ->required()
+                ->live()
                 ->default($timezone)
                 ->maxLength(64),
             Select::make('delivery_mode')

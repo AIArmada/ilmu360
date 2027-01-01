@@ -11,6 +11,7 @@ use App\Features\Events\Actions\Schedule\SaveSessionAction;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventReplacementDraft;
+use App\Features\Events\Support\UrusEventVisibility;
 use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -37,6 +38,12 @@ final readonly class CreateReplacementDraftAction
      */
     public function handle(Event $source, User $actor, array $proposedChanges = [], ?string $idempotencyKey = null): Event
     {
+        if (UrusEventVisibility::isDirectEventWorkspace()) {
+            throw ValidationException::withMessages([
+                'replacement' => __('Replacement workflows are unavailable in direct event workspaces.'),
+            ]);
+        }
+
         $idempotencyKey = $this->resolveIdempotencyKey($source, $actor, $proposedChanges, $idempotencyKey);
 
         return DB::transaction(function () use ($source, $actor, $proposedChanges, $idempotencyKey): Event {

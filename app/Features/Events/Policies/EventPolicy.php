@@ -134,7 +134,17 @@ class EventPolicy
     public function delete(User $user, Event $event): bool
     {
         if (UrusEventVisibility::isUrusPanel()) {
-            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.delete');
+            if (! UrusEventVisibility::eventAllowsUser($event, $user, 'event.delete')) {
+                return false;
+            }
+
+            if (UrusEventVisibility::isDirectEventWorkspace()) {
+                $status = $event->getAttribute('status');
+
+                return $status !== null && $status->equals(Draft::class);
+            }
+
+            return true;
         }
 
         if ($user->hasAnyGlobalRole(['super_admin'])) {

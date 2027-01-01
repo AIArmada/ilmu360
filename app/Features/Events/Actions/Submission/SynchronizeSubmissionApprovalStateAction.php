@@ -69,6 +69,27 @@ final readonly class SynchronizeSubmissionApprovalStateAction
         $this->synchronizeEvent($event, 'changes_requested', $notes, $reason);
     }
 
+    public function cancelForEvent(Event $event, ?string $notes = null): void
+    {
+        OwnerContext::withOwner($event->owner, function () use ($event, $notes): void {
+            $submissionClass = ModelResolver::submissionClass();
+            $submissionIds = $submissionClass::query()
+                ->where('event_id', (string) $event->getKey())
+                ->lockForUpdate()
+                ->pluck('id')
+                ->all();
+            $submissionIds = array_values(array_map(static fn (mixed $id): string => (string) $id, $submissionIds));
+
+            $this->updateRequests(
+                (new $submissionClass)->getMorphClass(),
+                $submissionIds,
+                'cancelled',
+                $notes,
+                'event_cancelled',
+            );
+        });
+    }
+
     public function approveRequestsForSubmission(string $submissionId, ?string $notes = null): void
     {
         $this->synchronizeRequestsForSubmission($submissionId, 'approved', $notes, null);

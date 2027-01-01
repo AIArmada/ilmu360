@@ -11,6 +11,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use App\Features\Events\Actions\Submission\EnsureSubmissionApprovalRequestAction;
+use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\EditEvent;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Institutions\Models\Institution;
@@ -18,6 +19,7 @@ use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
 function urusOperationPass(Event $event, string $name, string $email): Pass
@@ -205,4 +207,44 @@ it('keeps public submission approvals hidden from event and reference workspaces
 
     expect(fn () => app(EventApprovalWorkflow::class)->approve((string) $approval['request']->getKey(), $actor))
         ->toThrow(ModelNotFoundException::class);
+});
+
+it('allows direct event owners to delete only draft events through the urus edit page', function (): void {
+    $actor = User::factory()->create();
+    $events = [];
+
+    foreach (['approved', 'pending', 'draft'] as $status) {
+        $event = Event::factory()->create([
+            'title' => 'Delete Scope '.ucfirst($status),
+            'status' => $status,
+            'visibility' => 'public',
+            'published_at' => $status === 'approved' ? now()->subDay() : null,
+        ]);
+        addTestMember($event, $actor, MemberRole::Owner);
+        $events[$status] = $event;
+    }
+
+    foreach (['approved', 'pending'] as $status) {
+        activateUrusTenant($events[$status]);
+        $this->actingAs($actor);
+
+        expect(Gate::forUser($actor)->allows('delete', $events[$status]))->toBeFalse();
+
+        Livewire::actingAs($actor)
+            ->test(EditEvent::class, ['record' => $events[$status]->getRouteKey()])
+            ->assertActionHidden('delete');
+    }
+
+    activateUrusTenant($events['draft']);
+    $this->actingAs($actor);
+
+    expect(Gate::forUser($actor)->allows('delete', $events['draft']))->toBeTrue();
+
+    Livewire::actingAs($actor)
+        ->test(EditEvent::class, ['record' => $events['draft']->getRouteKey()])
+        ->assertActionVisible('delete')
+        ->callAction('delete')
+        ->assertRedirect();
+
+    expect($events['draft']->fresh())->toBeNull();
 });

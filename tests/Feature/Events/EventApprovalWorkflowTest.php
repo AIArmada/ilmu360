@@ -916,3 +916,62 @@ it('shows only reviewable scoped approval requests in the Urus approval queue', 
         ->assertCanSeeTableRecords([$requests['visible']])
         ->assertCanNotSeeTableRecords([$requests['incidental'], $requests['hidden'], $requests['viewer']]);
 });
+
+it('closes pending approval requests on cancellation and creates a fresh request on remoderation', function (): void {
+    $moderator = User::factory()->create();
+    grantApprovalWorkflowGlobalRole($moderator, 'moderator');
+
+    $event = Event::factory()->create([
+        'status' => 'pending',
+        'visibility' => 'public',
+    ]);
+    $submission = EventSubmission::query()->create([
+        'event_id' => (string) $event->getKey(),
+        'event_occurrence_id' => (string) $event->primaryOccurrence()->value('id'),
+        'event_session_id' => null,
+        'status' => SubmissionPending::class,
+        'submitted_at' => now(),
+        'submission_data' => ['submitter_name' => 'Cancelled Submitter', 'submission_kind' => 'event'],
+        'submitter_type' => (new User)->getMorphClass(),
+        'submitter_id' => (string) User::factory()->create()->getKey(),
+    ]);
+    $request = app(EnsureSubmissionApprovalRequestAction::class)->handle((string) $submission->getKey());
+    expect($request)->not->toBeNull();
+
+    app(ModerationService::class)->cancel($event->fresh(), $moderator, 'Cancelled before review.');
+
+    expect((string) $event->fresh()->status)->toBe('cancelled')
+        ->and($request->fresh()->status)->toBe('cancelled')
+        ->and(fn () => app(AIArmada\Events\Contracts\EventApprovalWorkflow::class)->approve(
+            (string) $request->getKey(),
+            $moderator,
+            'Should not approve a cancelled event.',
+        ))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(AIArmada\Events\Contracts\EventApprovalWorkflow::class)->reject(
+            (string) $request->getKey(),
+            $moderator,
+            'inappropriate',
+            'Should not reject a cancelled event.',
+        ))->toThrow(InvalidArgumentException::class);
+
+    app(ModerationService::class)->remoderate($event->fresh(), $moderator, 'Returning cancelled event to review.');
+
+    $pendingRequests = EventApprovalRequest::query()
+        ->where('approvable_type', $morphType = (new (ModelResolver::submissionClass()))->getMorphClass())
+        ->where('approvable_id', (string) $submission->getKey())
+        ->where('status', 'pending')
+        ->get();
+
+    expect((string) $event->fresh()->status)->toBe('pending')
+        ->and($request->fresh()->status)->toBe('cancelled')
+        ->and($pendingRequests)->toHaveCount(1);
+
+    app(AIArmada\Events\Contracts\EventApprovalWorkflow::class)->approve(
+        (string) $pendingRequests->firstOrFail()->getKey(),
+        $moderator,
+        'Approved after remoderation.',
+    );
+
+    expect((string) $event->fresh()->status)->toBe('approved')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionApproved::name());
+});

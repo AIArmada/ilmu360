@@ -17,9 +17,11 @@ use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Governance\Models\EventApprovalRequest;
 use AIArmada\Events\Features\Governance\Models\EventSubmissionLog;
+use AIArmada\Events\Features\Governance\States\EventModerationStatus\Approved as SubmissionApproved;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
@@ -1094,4 +1096,48 @@ it('rejects the whole pending parent when a grouped append request is rejected',
         ->and($requests['first']->fresh()->status)->toBe('rejected')
         ->and($requests['first']->fresh()->reason)->toBe('inaccurate_details')
         ->and($requests['second']->fresh()->status)->toBe('rejected');
+});
+
+it('auto-publishes an authorized grouped occurrence append without creating a pending approval request', function (): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $submitter = User::factory()->create();
+    addTestMember($institution, $submitter, MemberRole::Admin);
+
+    $first = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution, [
+            'title' => 'Authorized Grouped First',
+            'event_date' => now()->addDays(8)->toDateString(),
+        ]),
+        request: publicOccurrenceGroupingRequest(),
+        submitter: $submitter,
+        scopedInstitutionId: (string) $institution->getKey(),
+    );
+
+    expect((string) $first['event']->fresh()->status)->toBe('approved');
+
+    $second = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution, [
+            'title' => 'Authorized Grouped Second',
+            'description' => 'Second authorized grouped occurrence.',
+            'event_date' => now()->addDays(10)->toDateString(),
+        ]),
+        request: publicOccurrenceGroupingRequest(),
+        submitter: $submitter,
+        scopedInstitutionId: (string) $institution->getKey(),
+    );
+
+    $submission = $second['submission']->fresh();
+    $occurrence = $second['occurrence']->fresh();
+    $morphType = (new (ModelResolver::submissionClass()))->getMorphClass();
+
+    expect($second['parent_created'])->toBeFalse()
+        ->and((string) $second['event']->getKey())->toBe((string) $first['event']->getKey())
+        ->and($second['auto_approved'])->toBeTrue()
+        ->and((string) $occurrence?->status)->toBe(EventOccurrence::SCHEDULED)
+        ->and((string) $submission?->status)->toBe(SubmissionApproved::name())
+        ->and(EventApprovalRequest::query()
+            ->where('approvable_type', $morphType)
+            ->where('approvable_id', (string) $submission?->getKey())
+            ->where('status', 'pending')
+            ->exists())->toBeFalse();
 });

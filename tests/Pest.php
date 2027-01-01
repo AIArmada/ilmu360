@@ -269,7 +269,8 @@ function urusTenantForSubject(Model $subject): App\Platform\Admin\Filament\UrusT
         default => throw new InvalidArgumentException('Unsupported Urus tenancy subject model.'),
     };
 
-    $label = (string) ($subject->getAttribute('name') ?? $subject->getAttribute('title') ?? $subject->getAttribute('slug') ?? $subject->getKey());
+    $attributes = $subject->getAttributes();
+    $label = (string) ($attributes['name'] ?? $attributes['title'] ?? $attributes['slug'] ?? $subject->getKey());
 
     return App\Platform\Admin\Filament\UrusTenant::forSubject($type, (string) $subject->getKey(), $label);
 }

@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Models\Organization;
+use App\Features\Events\Actions\Changes\CreateReplacementDraftAction;
+use App\Features\Events\Actions\Changes\FinalizeEventReplacementAction;
 use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\EditEvent;
@@ -12,15 +15,20 @@ use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventChangeNoticeDelivery;
+use App\Features\Events\Models\EventReplacementDraft;
 use App\Features\Events\Services\EventChangeCoordinator;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Organizations\EntryPoints\Filament\Urus\Pages\OrganizationWorkspace;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\ScopedMemberRolesSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -206,4 +214,112 @@ it('rolls back event updates, announcements, and outbox rows when notice persist
     expect($event->fresh()->title)->toBe('Atomic Change Original')
         ->and(EventChangeAnnouncement::query()->where('event_id', (string) $event->getKey())->exists())->toBeFalse()
         ->and(EventChangeNoticeDelivery::query()->where('event_id', (string) $event->getKey())->exists())->toBeFalse();
+});
+
+it('disables replacement workflows inside direct event workspaces', function (): void {
+    $actor = User::factory()->create();
+    $source = eventChangeReviewEvent(['title' => 'Direct Event Replacement Source']);
+    $candidate = eventChangeReviewEvent(['title' => 'Direct Event Replacement Candidate']);
+    addTestMember($source, $actor, MemberRole::Owner);
+    addTestMember($candidate, $actor, MemberRole::Owner);
+
+    activateUrusTenant($source);
+    $this->actingAs($actor);
+
+    expect(fn () => app(CreateReplacementDraftAction::class)->handle($source, $actor))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(FinalizeEventReplacementAction::class)->handle($source, $candidate, $actor))
+        ->toThrow(ValidationException::class)
+        ->and(EventReplacementDraft::query()->count())->toBe(0);
+
+    Livewire::actingAs($actor)
+        ->test(EditEvent::class, ['record' => $source->getRouteKey()])
+        ->assertActionHidden('createReplacement')
+        ->assertActionHidden('linkReplacement')
+        ->assertActionVisible('postpone');
+});
+
+it('creates organization events using the event timezone without double conversion', function (string $viewerTimezone): void {
+    $owner = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Timezone Org '.$viewerTimezone]);
+    $title = 'Organization Timezone Event '.$viewerTimezone;
+    $date = now('Asia/Kuala_Lumpur')->addDays(5)->toDateString();
+
+    activateUrusTenant($organization);
+    FilamentTimezone::set($viewerTimezone);
+    $this->actingAs($owner);
+
+    try {
+        Livewire::actingAs($owner)
+            ->test(OrganizationWorkspace::class)
+            ->callAction(TestAction::make('createOrganizationEvent')->table(), data: [
+                'title' => $title,
+                'description' => 'Timezone regression event.',
+                'timezone' => 'Asia/Kuala_Lumpur',
+                'starts_at' => $date.' 20:00',
+                'ends_at' => $date.' 22:00',
+                'delivery_mode' => 'in_person',
+                'visibility' => 'public',
+                'registration_mode' => 'required',
+                'pricing_mode' => 'free',
+                'price' => 0,
+                'event_category_ids' => [eventCategoryId('lain_lain')],
+            ])
+            ->assertHasNoActionErrors();
+    } finally {
+        FilamentTimezone::set();
+    }
+
+    $event = OwnerContext::withOwner(
+        $organization,
+        fn (): Event => Event::query()->withoutOwnerScope()->where('title', $title)->sole(),
+    );
+    $occurrence = $event->primaryOccurrence()->first();
+
+    expect($occurrence)->not->toBeNull()
+        ->and($occurrence?->starts_at?->utc()->toDateTimeString())
+        ->toBe(CarbonImmutable::parse($date.' 20:00', 'Asia/Kuala_Lumpur')->utc()->toDateTimeString())
+        ->and($occurrence?->ends_at?->utc()->toDateTimeString())
+        ->toBe(CarbonImmutable::parse($date.' 22:00', 'Asia/Kuala_Lumpur')->utc()->toDateTimeString());
+})->with([
+    'Asia/Kuala_Lumpur',
+    'America/New_York',
+]);
+
+it('sorts organization workspace events by their primary occurrence start', function (): void {
+    $owner = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Sorted Organization Workspace']);
+    $later = Event::factory()->create([
+        'title' => 'Later Organization Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'owner_type' => $organization->getMorphClass(),
+        'owner_id' => (string) $organization->getKey(),
+    ]);
+    $earlier = Event::factory()->create([
+        'title' => 'Earlier Organization Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'owner_type' => $organization->getMorphClass(),
+        'owner_id' => (string) $organization->getKey(),
+    ]);
+
+    $later->primaryOccurrence()->firstOrFail()->forceFill([
+        'starts_at' => now()->addDays(10),
+        'ends_at' => now()->addDays(10)->addHour(),
+    ])->save();
+    $earlier->primaryOccurrence()->firstOrFail()->forceFill([
+        'starts_at' => now()->addDays(5),
+        'ends_at' => now()->addDays(5)->addHour(),
+    ])->save();
+
+    activateUrusTenant($organization);
+    $this->actingAs($owner);
+
+    Livewire::actingAs($owner)
+        ->test(OrganizationWorkspace::class)
+        ->sortTable('starts_at', 'asc')
+        ->assertCanSeeTableRecords([$earlier, $later], inOrder: true);
 });

@@ -168,7 +168,7 @@
     $viewerUser = auth()->user();
     if ($viewerUser instanceof \App\Models\User && \Illuminate\Support\Facades\Gate::forUser($viewerUser)->allows('update', $event)) {
         $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
-        $editTenant = $urusUrl->forEvent($event, $viewerUser);
+        $editTenant = $urusUrl->forEvent($event, $viewerUser, 'event.update');
         if ($editTenant instanceof \App\Platform\Admin\Filament\UrusTenant) {
             $editEventUrl = $urusUrl->resourceUrl(
                 $editTenant,

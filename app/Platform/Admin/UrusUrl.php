@@ -13,6 +13,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Admin\Filament\UrusTenant;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use App\Platform\Admin\Filament\UrusTenantResolver;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
@@ -215,7 +216,7 @@ final readonly class UrusUrl
         return null;
     }
 
-    public function forEvent(Event $event, ?User $user = null): ?UrusTenant
+    public function forEvent(Event $event, ?User $user = null, ?string $permission = null): ?UrusTenant
     {
         $user ??= auth()->user();
 
@@ -223,10 +224,20 @@ final readonly class UrusUrl
             return null;
         }
 
+        $context = app(UrusTenantContext::class);
+
         foreach ($this->tenants->forUser($user) as $tenant) {
-            if (UrusEventVisibility::eventIsInSelectedWorkspace($event, $tenant)) {
-                return $tenant;
+            if (! UrusEventVisibility::eventIsInSelectedWorkspace($event, $tenant)) {
+                continue;
             }
+
+            if ($permission !== null
+                && (! $context->canAccessFor($user, $tenant)
+                    || ! $context->canForActor($user, $tenant->subjectType(), $tenant->subjectId(), $permission))) {
+                continue;
+            }
+
+            return $tenant;
         }
 
         return null;

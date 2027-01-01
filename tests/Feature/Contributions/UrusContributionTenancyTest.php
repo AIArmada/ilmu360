@@ -257,3 +257,60 @@ it('checks contribution ownership against the explicit workspace member and refr
         ->and($proposer->can('view', $request))->toBeFalse()
         ->and($reviewer->can('review', $request))->toBeTrue();
 });
+
+it('matches person workspace contribution review sql with organizer-only event publishing', function (): void {
+    $reviewer = User::factory()->create();
+    $proposer = User::factory()->create();
+    $person = Person::factory()->create(['name' => 'Review Parity Speaker', 'status' => 'verified']);
+    addTestMember($person, $reviewer, MemberRole::Admin);
+
+    $direct = ContributionRequest::factory()->create([
+        'type' => ContributionRequestType::Update,
+        'subject_type' => ContributionSubjectType::Person,
+        'entity_type' => $person->getMorphClass(),
+        'entity_id' => (string) $person->getKey(),
+        'proposer_id' => $proposer->id,
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+
+    $organizerEvent = Event::factory()->create([
+        'title' => 'Review Parity Organizer Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+    ]);
+    OwnerContext::withOwner(null, fn () => $organizerEvent->setPrimaryOrganizer($person));
+    $organizerContribution = ContributionRequest::factory()->create([
+        'type' => ContributionRequestType::Update,
+        'subject_type' => ContributionSubjectType::Event,
+        'entity_type' => $organizerEvent->getMorphClass(),
+        'entity_id' => (string) $organizerEvent->getKey(),
+        'proposer_id' => $proposer->id,
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+
+    $speakerEvent = Event::factory()->create([
+        'title' => 'Review Parity Speaker Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+    ]);
+    OwnerContext::withOwner(null, fn () => $speakerEvent->persons()->attach((string) $person->getKey(), ['sort_order' => 1]));
+    $speakerContribution = ContributionRequest::factory()->create([
+        'type' => ContributionRequestType::Update,
+        'subject_type' => ContributionSubjectType::Event,
+        'entity_type' => $speakerEvent->getMorphClass(),
+        'entity_id' => (string) $speakerEvent->getKey(),
+        'proposer_id' => $proposer->id,
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+
+    activateUrusTenant($person);
+    $this->actingAs($reviewer);
+    $access = app(App\Features\Contributions\Api\ContributionReviewAccess::class);
+
+    expect($access->pendingRequestIds((string) $reviewer->getKey()))
+        ->toEqualCanonicalizing([(string) $direct->getKey(), (string) $organizerContribution->getKey()])
+        ->and($access->pendingRequestCount((string) $reviewer->getKey()))->toBe(2)
+        ->and($reviewer->can('review', $direct))->toBeTrue()
+        ->and($reviewer->can('review', $organizerContribution))->toBeTrue()
+        ->and($reviewer->can('review', $speakerContribution))->toBeFalse();
+});

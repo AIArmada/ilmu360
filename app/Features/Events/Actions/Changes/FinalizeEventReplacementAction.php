@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventReplacementDraft;
+use App\Features\Events\Support\UrusEventVisibility;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,12 @@ final readonly class FinalizeEventReplacementAction
         ?string $internalNote = null,
         bool $notify = true,
     ): string {
+        if (UrusEventVisibility::isDirectEventWorkspace()) {
+            throw ValidationException::withMessages([
+                'replacement' => __('Replacement workflows are unavailable in direct event workspaces.'),
+            ]);
+        }
+
         if (! in_array($disposition, ['cancelled', 'postponed'], true)) {
             throw ValidationException::withMessages([
                 'disposition' => __('The original event must be cancelled or postponed before linking a replacement.'),

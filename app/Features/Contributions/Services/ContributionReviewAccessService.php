@@ -6,9 +6,14 @@ namespace App\Features\Contributions\Services;
 
 use App\Features\Contributions\Api\ContributionReviewAccess;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Support\ContributionModel;
+use App\Models\User;
+use App\Platform\Admin\Filament\UrusTenant;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -23,17 +28,78 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
             return $this->collectPendingRequestIds($this->reviewer($reviewerId));
         }
 
-        $context = app(\App\Platform\Admin\Filament\UrusTenantContext::class);
+        $context = app(UrusTenantContext::class);
         $tenant = $context->tenant();
 
-        if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant || ! $context->canAccessTenant($tenant)) {
+        if (! $tenant instanceof UrusTenant || ! $context->canAccessTenant($tenant)) {
             return [];
         }
 
         return $context->remember(
             'contribution-review-ids:'.$reviewerId.':'.$tenant->getKey(),
-            fn (): array => $this->collectPendingRequestIds($this->reviewer($reviewerId)),
+            function () use ($reviewerId, $tenant): array {
+                $actor = $this->reviewer($reviewerId);
+
+                return $actor instanceof User
+                    ? $this->collectUrusPendingRequestIds($actor, $tenant)
+                    : [];
+            },
         );
+    }
+
+    public function pendingRequestCount(string $reviewerId): int
+    {
+        if (! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return count($this->pendingRequestIds($reviewerId));
+        }
+
+        $context = app(UrusTenantContext::class);
+        $tenant = $context->tenant();
+
+        if (! $tenant instanceof UrusTenant || ! $context->canAccessTenant($tenant)) {
+            return 0;
+        }
+
+        return $context->remember(
+            'contribution-review-count:'.$reviewerId.':'.$tenant->getKey(),
+            function () use ($reviewerId, $tenant): int {
+                $actor = $this->reviewer($reviewerId);
+
+                if (! $actor instanceof User) {
+                    return 0;
+                }
+
+                return app(ContributionWorkspaceQuery::class)
+                    ->applyReviewableScope($this->contributionRequestQuery(), $actor, $tenant)
+                    ->count();
+            },
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectUrusPendingRequestIds(User $actor, UrusTenant $tenant): array
+    {
+        $ids = app(ContributionWorkspaceQuery::class)
+            ->applyReviewableScope($this->contributionRequestQuery(), $actor, $tenant)
+            ->latest('created_at')
+            ->orderByDesc('id')
+            ->pluck('id')
+            ->all();
+
+        return array_values(array_map(static fn (mixed $id): string => (string) $id, $ids));
+    }
+
+    /**
+     * @return Builder<ContributionRequest>
+     */
+    private function contributionRequestQuery(): Builder
+    {
+        /** @var Builder<ContributionRequest> $query */
+        $query = ContributionModel::query('contribution_request');
+
+        return $query;
     }
 
     /**
@@ -56,6 +122,34 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
 
     public function pendingRequestIdsPage(string $reviewerId, int $page, int $perPage): array
     {
+        if (\App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            $context = app(UrusTenantContext::class);
+            $tenant = $context->tenant();
+            $actor = $this->reviewer($reviewerId);
+
+            if (! $tenant instanceof UrusTenant || ! $context->canAccessTenant($tenant) || ! $actor instanceof User) {
+                return ['ids' => [], 'has_more' => false];
+            }
+
+            $skip = max(0, ($page - 1) * $perPage);
+            $ids = app(ContributionWorkspaceQuery::class)
+                ->applyReviewableScope($this->contributionRequestQuery(), $actor, $tenant)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->skip($skip)
+                ->take($perPage + 1)
+                ->pluck('id')
+                ->all();
+            $ids = array_values(array_map(static fn (mixed $id): string => (string) $id, $ids));
+
+            $hasMore = count($ids) > $perPage;
+
+            return [
+                'ids' => array_slice($ids, 0, $perPage),
+                'has_more' => $hasMore,
+            ];
+        }
+
         $actor = $this->reviewer($reviewerId);
         $skip = ($page - 1) * $perPage;
         $ids = [];
@@ -86,16 +180,16 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
         return ['ids' => $ids, 'has_more' => false];
     }
 
-    private function workspaceQuery(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    private function workspaceQuery(Builder $query): Builder
     {
         if (! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
             return $query;
         }
 
-        $context = app(\App\Platform\Admin\Filament\UrusTenantContext::class);
+        $context = app(UrusTenantContext::class);
         $tenant = $context->tenant();
 
-        if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant || ! $context->canAccessTenant($tenant)) {
+        if (! $tenant instanceof UrusTenant || ! $context->canAccessTenant($tenant)) {
             return $query->whereRaw('1 = 0');
         }
 

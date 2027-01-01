@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Governance\Models\EventApprovalRequest;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
 use AIArmada\Events\Platform\ModelResolver;
@@ -71,7 +72,17 @@ final readonly class EnsureSubmissionApprovalRequestAction
         }
 
         if ($status === 'approved') {
-            return SubmissionReviewScope::isPendingOccurrenceSubmission($submission);
+            if (! SubmissionReviewScope::isPendingOccurrenceSubmission($submission)) {
+                return false;
+            }
+
+            if (is_array(data_get($submission->submission_data, 'schedule_change'))) {
+                return true;
+            }
+
+            $occurrence = $submission->occurrence;
+
+            return $occurrence instanceof EventOccurrence && (string) $occurrence->status === EventOccurrence::DRAFT;
         }
 
         return false;

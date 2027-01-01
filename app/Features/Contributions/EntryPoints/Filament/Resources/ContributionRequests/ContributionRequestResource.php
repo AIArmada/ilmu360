@@ -92,18 +92,15 @@ class ContributionRequestResource extends Resource
             return $query->whereRaw('1 = 0');
         }
 
-        $query = app(\App\Features\Contributions\Services\ContributionWorkspaceQuery::class)
-            ->applyEntityScope($query, $tenant);
+        $workspace = app(\App\Features\Contributions\Services\ContributionWorkspaceQuery::class);
+        $query = $workspace->applyEntityScope($query, $tenant);
 
-        $reviewableIds = app(ContributionReviewAccess::class)->pendingRequestIds((string) $user->getKey());
-
-        return $query->where(static function (Builder $scoped) use ($user, $reviewableIds): void {
+        return $query->where(static function (Builder $scoped) use ($user, $tenant, $workspace): void {
             $scoped->where('proposer_id', (string) $user->getKey())
-                ->orWhere('reviewer_id', (string) $user->getKey());
-
-            if ($reviewableIds !== []) {
-                $scoped->orWhereIn('id', $reviewableIds);
-            }
+                ->orWhere('reviewer_id', (string) $user->getKey())
+                ->orWhere(static function (Builder $reviewable) use ($user, $tenant, $workspace): void {
+                    $workspace->applyReviewableScope($reviewable, $user, $tenant);
+                });
         });
     }
 
@@ -133,7 +130,7 @@ class ContributionRequestResource extends Resource
                 return null;
             }
 
-            $count = count(app(ContributionReviewAccess::class)->pendingRequestIds((string) $user->getKey()));
+            $count = app(ContributionReviewAccess::class)->pendingRequestCount((string) $user->getKey());
 
             return $count > 0 ? (string) $count : null;
         }

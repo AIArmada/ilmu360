@@ -44,6 +44,17 @@ final class UrusEventVisibility
         return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
+    public static function isDirectEventWorkspace(?UrusTenant $tenant = null): bool
+    {
+        if (! self::isUrusPanel()) {
+            return false;
+        }
+
+        $tenant ??= self::tenant();
+
+        return $tenant instanceof UrusTenant && $tenant->subjectType() === MemberSubjectType::Event;
+    }
+
     public static function canUseBulkEventActions(): bool
     {
         if (! self::isUrusPanel()) {

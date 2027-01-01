@@ -2,6 +2,7 @@
 
 namespace App\Features\Events\States\EventStatus\Transitions;
 
+use App\Features\Events\Actions\Submission\SynchronizeSubmissionApprovalStateAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Models\Event;
@@ -57,6 +58,7 @@ class CancelEvent extends Transition implements HasColor, HasIcon, HasLabel
                 'cancelled_at' => now(),
                 'last_state_change_at' => now(),
             ]);
+            app(SynchronizeSubmissionApprovalStateAction::class)->cancelForEvent($this->event, $this->note);
             $this->event->resolveEscalations();
             app(ParticipationOutcomeReversals::class)->reverse('event', (string) $this->event->getKey(), (string) $moderator->getKey(), 'event_cancelled');
 
