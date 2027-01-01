@@ -6,6 +6,7 @@ namespace App\Shared\Contributions\Support;
 
 use App\Features\Events\Models\Event;
 use App\Models\User;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use Illuminate\Database\Eloquent\Model;
 
 trait RedirectsDirectoryEditsForReview
@@ -46,6 +47,10 @@ trait RedirectsDirectoryEditsForReview
     {
         if ($actor->canPublishDirectoryUpdates()) {
             return true;
+        }
+
+        if (! app(UrusTenantContext::class)->isUrusPanel()) {
+            return false;
         }
 
         if (! $actor->can('update', $record)) {

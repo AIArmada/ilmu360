@@ -42,7 +42,7 @@ final readonly class ApplyDirectContributionUpdateAction implements Contribution
         ?EventChangeConfirmation $changeConfirmation = null,
     ): void {
         $actor = User::query()->find($actorId);
-        abort_unless($actor instanceof User, 403);
+        abort_unless($actor instanceof User && $actor->canPublishDirectoryUpdates(), 403);
 
         if (ContributionSubjectType::tryFrom($entityType) === null) {
             throw new InvalidArgumentException("Unsupported contribution subject [{$entityType}].");

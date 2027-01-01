@@ -182,6 +182,12 @@ class Create extends Component implements HasActions, HasForms
         $this->eventId = $this->requestedEventId(request()->query('event'));
         $this->duplicateEventId = $this->requestedEventId(request()->query('duplicate'));
         $this->prefillPersonId = $this->resolvePrefilledPersonId(request()->query('person'));
+        $requestedInstitutionId = request()->query('institution');
+
+        if ($requestedInstitutionId !== null && $requestedInstitutionId !== '') {
+            abort_unless(is_string($requestedInstitutionId) && Str::isUuid($requestedInstitutionId), 404);
+        }
+
         $defaultLanguageId = Language::where('code', 'ms')->value('id');
         $mountOptions = app(SubmitEventOptionsProvider::class);
         $defaultCategoryId = $mountOptions->defaultEventTermId(EventCategoryCatalog::TAXONOMY_CODE, 'kuliah_ceramah');

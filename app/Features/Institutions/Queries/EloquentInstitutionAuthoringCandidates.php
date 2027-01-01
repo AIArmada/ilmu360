@@ -118,8 +118,10 @@ final readonly class EloquentInstitutionAuthoringCandidates implements Instituti
         $roles = array_values(array_unique([
             MemberRole::Owner->spatieRoleName(),
             MemberRole::Admin->spatieRoleName(),
+            MemberRole::Editor->spatieRoleName(),
             MemberRole::Owner->value,
             MemberRole::Admin->value,
+            MemberRole::Editor->value,
         ]));
 
         return Institution::query()

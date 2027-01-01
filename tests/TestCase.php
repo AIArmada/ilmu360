@@ -78,8 +78,15 @@ abstract class TestCase extends BaseTestCase
     protected function tearDown(): void
     {
         if (app()->bound('filament')) {
-            \Filament\Facades\Filament::setCurrentPanel(null);
-            \Filament\Facades\Filament::setTenant(null, isQuiet: true);
+            $filament = \Filament\Facades\Filament::getFacadeRoot();
+
+            if (is_object($filament) && method_exists($filament, 'setCurrentPanel')) {
+                \Filament\Facades\Filament::setCurrentPanel(null);
+            }
+
+            if (is_object($filament) && method_exists($filament, 'setTenant')) {
+                \Filament\Facades\Filament::setTenant(null, isQuiet: true);
+            }
         }
 
         parent::tearDown();

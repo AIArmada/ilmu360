@@ -5,6 +5,7 @@ use AIArmada\Events\Data\RegistrationMode as PackageRegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Contributions\Api\ContributionDirectUpdates;
 use App\Features\Events\Actions\Authoring\SyncEventResourceRelationsAction;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
@@ -32,8 +33,8 @@ it('prepares advanced parent program submissions with utc timestamps and resolve
     $person = Person::factory()->create(['status' => 'verified']);
     $locationInstitution = Institution::factory()->create(['status' => 'verified']);
 
-    $person->members()->syncWithoutDetaching([$user->id]);
-    $locationInstitution->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($person, $user, MemberRole::Admin);
+    addTestMember($locationInstitution, $user, MemberRole::Editor);
 
     $prepared = app(AdvancedProgramPreparation::class)->prepare((string) $user->getKey(), [
         'timezone' => 'Asia/Kuala_Lumpur',
@@ -57,8 +58,8 @@ it('resolves advanced builder context with requested institution defaults', func
     $preferredInstitution = Institution::factory()->create(['name' => 'Masjid Pilihan', 'status' => 'verified']);
     $secondaryInstitution = Institution::factory()->create(['name' => 'Masjid Kedua', 'status' => 'verified']);
 
-    $secondaryInstitution->members()->syncWithoutDetaching([$user->id]);
-    $preferredInstitution->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($secondaryInstitution, $user, MemberRole::Editor);
+    addTestMember($preferredInstitution, $user, MemberRole::Editor);
 
     $context = app(AdvancedBuilderContext::class)->forAccount((string) $user->getKey(), $preferredInstitution->id);
 
@@ -75,8 +76,8 @@ it('publishes the advanced event contract with the primary organizer field and g
     $institution = Institution::factory()->create(['name' => 'Masjid Kontrak', 'status' => 'verified']);
     $person = Person::factory()->create(['name' => 'Penceramah Kontrak', 'status' => 'verified']);
 
-    $institution->members()->syncWithoutDetaching([$user->id]);
-    $person->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($institution, $user, MemberRole::Editor);
+    addTestMember($person, $user, MemberRole::Admin);
 
     $contract = app(FrontendFormContractService::class)->advancedEvent($user);
 
@@ -96,10 +97,10 @@ it('resolves advanced builder membership options from active member organizers o
     $activePerson = Person::factory()->create(['name' => 'Person Aktif', 'status' => 'verified']);
     $inactivePerson = Person::factory()->create(['name' => 'Person Pasif', 'status' => 'inactive']);
 
-    $activeInstitution->members()->syncWithoutDetaching([$user->id]);
-    $inactiveInstitution->members()->syncWithoutDetaching([$user->id]);
-    $activePerson->members()->syncWithoutDetaching([$user->id]);
-    $inactivePerson->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($activeInstitution, $user, MemberRole::Editor);
+    addTestMember($inactiveInstitution, $user, MemberRole::Editor);
+    addTestMember($activePerson, $user, MemberRole::Admin);
+    addTestMember($inactivePerson, $user, MemberRole::Admin);
 
     $options = app(AdvancedBuilderMembershipOptions::class)->forAccount((string) $user->getKey());
 

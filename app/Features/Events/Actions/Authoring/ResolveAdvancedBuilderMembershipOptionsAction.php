@@ -18,8 +18,15 @@ final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements Ad
 
     public function forAccount(string $accountId): array
     {
-        $institutionIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Institution);
-        $personIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Person);
+        $institutionIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Institution, [
+            MemberRole::Owner,
+            MemberRole::Admin,
+            MemberRole::Editor,
+        ]);
+        $personIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Person, [
+            MemberRole::Owner,
+            MemberRole::Admin,
+        ]);
 
         return [
             'institution_options' => $institutionIds === []
@@ -46,21 +53,20 @@ final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements Ad
     }
 
     /**
+     * @param  list<MemberRole>  $roles
      * @return list<string>
      */
-    private function authoringSubjectIds(string $accountId, MemberSubjectType $subjectType): array
+    private function authoringSubjectIds(string $accountId, MemberSubjectType $subjectType, array $roles): array
     {
-        $roles = array_values(array_unique([
-            MemberRole::Owner->spatieRoleName(),
-            MemberRole::Admin->spatieRoleName(),
-            MemberRole::Owner->value,
-            MemberRole::Admin->value,
-        ]));
+        $roleNames = array_values(array_unique(array_merge(
+            array_map(static fn (MemberRole $role): string => $role->spatieRoleName(), $roles),
+            array_map(static fn (MemberRole $role): string => $role->value, $roles),
+        )));
 
         $ids = [];
 
         foreach ($this->memberships->membershipsFor($accountId, $subjectType) as $membership) {
-            if (in_array($membership->role, $roles, true)) {
+            if (in_array($membership->role, $roleNames, true)) {
                 $ids[] = $membership->subjectId;
             }
         }

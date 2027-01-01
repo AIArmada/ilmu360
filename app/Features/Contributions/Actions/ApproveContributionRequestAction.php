@@ -365,7 +365,10 @@ class ApproveContributionRequestAction
                 $entity,
                 $payload,
                 $actor,
-                $confirmation ?? new EventChangeConfirmation,
+                $confirmation ?? new EventChangeConfirmation(
+                    confirmed: true,
+                    resolution: 'same_event',
+                ),
             );
         } else {
             $this->applyDirectoryUpdate($entity, $payload);
