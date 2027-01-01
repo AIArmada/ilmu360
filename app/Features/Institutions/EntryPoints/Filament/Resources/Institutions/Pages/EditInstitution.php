@@ -92,6 +92,11 @@ class EditInstitution extends EditRecord
             abort(403);
         }
 
+        if (! $actor->canPublishDirectoryUpdates()) {
+            $data['status'] = $record->getRawOriginal('status') ?? $record->status->value;
+            $data['allow_public_event_submission'] = (bool) $record->getRawOriginal('allow_public_event_submission');
+        }
+
         if (array_key_exists('address', $data) && is_array($data['address'])) {
             $data['address']['state_id'] ??= null;
             $data['address']['city_id'] ??= null;

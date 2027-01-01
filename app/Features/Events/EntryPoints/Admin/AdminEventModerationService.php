@@ -8,9 +8,11 @@ use App\Features\Events\Api\AdminEventModeration;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\Models\Event;
+use App\Models\User;
 use App\Platform\Api\Admin\AdminResourceRegistry;
 use App\Platform\Api\Admin\Concerns\ProvidesWorkflowResponse;
 use App\Shared\Auth\AccountActor;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -34,9 +36,14 @@ final readonly class AdminEventModerationService implements AdminEventModeration
     public function schema(string $recordKey, ?AccountActor $actor = null): array
     {
         abort_unless($this->canModerate($actor), 403);
+        abort_unless($actor instanceof AccountActor, 403);
 
         $event = $this->resolveEvent($recordKey);
-        $availableActions = $this->eventModeration->availableActions((string) $event->getKey());
+        $availableActions = $this->filterAvailableActions(
+            $actor,
+            $event,
+            $this->eventModeration->availableActions((string) $event->getKey()),
+        );
         $defaultAction = array_key_first($availableActions);
 
         return [
@@ -122,6 +129,8 @@ final readonly class AdminEventModerationService implements AdminEventModeration
         ])->validate();
 
         $action = (string) $validated['action'];
+        $this->authorizeAction($actor, $event, $action);
+
         $eventId = (string) $event->getKey();
         $actorId = $actor->actorId();
         $note = filled($validated['note'] ?? null) ? (string) $validated['note'] : null;
@@ -150,5 +159,28 @@ final readonly class AdminEventModerationService implements AdminEventModeration
         $event = $this->registry->resolveRecord(EventResource::class, $recordKey);
 
         return $event;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $actions
+     * @return array<string, array<string, mixed>>
+     */
+    private function filterAvailableActions(AccountActor $actor, Event $event, array $actions): array
+    {
+        if ($actor instanceof User && Gate::forUser($actor)->allows('approve', $event)) {
+            return $actions;
+        }
+
+        return array_diff_key($actions, array_flip(['approve', 'request_changes', 'reject']));
+    }
+
+    private function authorizeAction(AccountActor $actor, Event $event, string $action): void
+    {
+        if (! in_array($action, ['approve', 'request_changes', 'reject'], true)) {
+            return;
+        }
+
+        abort_unless($actor instanceof User, 403);
+        Gate::forUser($actor)->authorize('approve', $event);
     }
 }

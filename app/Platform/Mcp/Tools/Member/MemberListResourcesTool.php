@@ -21,7 +21,7 @@ class MemberListResourcesTool extends AbstractMemberTool
     protected string $name = 'member-list-resources';
 
     #[\Override]
-    protected string $description = 'Use this when you need to discover which Ahli-scoped resources are available on this server. Returns a compact summary by default; set verbose=true for full field and filter metadata.';
+    protected string $description = 'Use this when you need to discover which urus-scoped resources are available on this server. Returns a compact summary by default; set verbose=true for full field and filter metadata.';
 
     public function __construct(
         private readonly MemberResourceService $resourceService,

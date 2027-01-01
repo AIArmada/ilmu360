@@ -29,9 +29,24 @@
     </div>
 
     @if($viewer['manages_institution'])
+        @php
+            $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+            $urusInstitutionTenant = $urusUrl->firstTenantWithPermission(
+                auth()->user(),
+                'institution.view',
+                [\App\Features\Membership\Api\MemberSubjectType::Institution],
+            );
+            $urusInstitutionsUrl = $urusInstitutionTenant !== null
+                ? ($urusUrl->resourceUrl(
+                    $urusInstitutionTenant,
+                    \App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::class,
+                    'index',
+                ) ?? $urusUrl->rootOr())
+                : $urusUrl->rootOr();
+        @endphp
         <p class="mt-4 rounded-2xl border border-[#e5ded8] bg-white/85 px-4 py-3 text-sm leading-6 text-[#3f3b37]">
             {{ __('Events submitted for institutions you manage appear in your institution dashboard.') }}
-            <a href="{{ route('dashboard.institutions') }}" wire:navigate
+            <a href="{{ $urusInstitutionsUrl }}"
                 class="font-semibold text-[#047857] underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#047857]">
                 {{ __('Manage Institution') }}
             </a>

@@ -2100,6 +2100,29 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->exists();
     }
 
+    public function matchingFinalizedReplacement(string $replacementEventId, string $disposition): ?EventChangeAnnouncement
+    {
+        $announcement = $this->changeAnnouncements()
+            ->where('replacement_event_id', $replacementEventId)
+            ->whereNotNull('published_at')
+            ->orderByDesc('published_at')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $announcement instanceof EventChangeAnnouncement) {
+            return null;
+        }
+
+        $matchesDisposition = match ($disposition) {
+            'postponed' => $announcement->update_type === EventChangeType::Postponed,
+            'cancelled' => in_array($announcement->update_type, [EventChangeType::Cancelled, EventChangeType::ReplacementLinked], true),
+            default => false,
+        };
+
+        return $matchesDisposition ? $announcement : null;
+    }
+
     /**
      * @return HasMany<EventChangeAnnouncement, $this>
      */
@@ -2695,11 +2718,39 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return false;
         }
 
-        if (! $this->submissions()->exists()) {
+        $submissions = $this->relationLoaded('submissions') ? $this->getRelation('submissions') : null;
+
+        if ($submissions instanceof \Illuminate\Database\Eloquent\Collection ? $submissions->isEmpty() : ! $this->submissions()->exists()) {
             return false;
         }
 
-        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
+        if ($user instanceof Model
+            && ($submissions instanceof \Illuminate\Database\Eloquent\Collection
+                ? $submissions->contains(static fn (Model $submission): bool => $submission->getAttribute('submitter_type') === $user->getMorphClass()
+                    && (string) $submission->getAttribute('submitter_id') === (string) $user->getKey())
+                : $this->submissions()
+                    ->where('submitter_type', $user->getMorphClass())
+                    ->where('submitter_id', (string) $user->getKey())
+                    ->exists())) {
+            return false;
+        }
+
+        return $this->userCanReviewSubmission($user);
+    }
+
+    public function userCanReviewSubmission(AccountActor $user): bool
+    {
+        if (\App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return \App\Features\Events\Support\UrusEventVisibility::eventAllowsUser(
+                $this,
+                $user,
+                'event.approve',
+                includeEventScope: false,
+                includePersonSubject: true,
+            );
+        }
+
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -2708,6 +2759,16 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
 
     public function userHasScopedEventPermission(AccountActor $user, string $permission, bool $includeEventScope = true, bool $includePersonSubject = true): bool
     {
+        if (\App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return \App\Features\Events\Support\UrusEventVisibility::eventAllowsUser(
+                $this,
+                $user,
+                $permission,
+                $includeEventScope,
+                $includePersonSubject,
+            );
+        }
+
         $memberPermissions = app(MemberPermissions::class);
 
         if ($includeEventScope && $memberPermissions->canSubject($user, $permission, MemberSubjectType::Event, (string) $this->getKey())) {

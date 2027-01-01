@@ -400,8 +400,12 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
             'attributes' => $this->recordAttributes($record),
             'abilities' => $this->recordAbilitiesFor($resolvedUser, $record),
             'panel_routes' => [
-                'view' => array_key_exists('view', $pages) ? $this->resourceClass::getUrl('view', ['record' => $record], panel: 'ahli') : null,
-                'edit' => array_key_exists('edit', $pages) ? $this->resourceClass::getUrl('edit', ['record' => $record], panel: 'ahli') : null,
+                'view' => ($tenant = app(\App\Platform\Admin\UrusUrl::class)->forModel($record, $resolvedUser)) instanceof \App\Platform\Admin\Filament\UrusTenant && array_key_exists('view', $pages)
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl($tenant, $this->resourceClass, 'view', ['record' => $record])
+                    : null,
+                'edit' => ($tenant = app(\App\Platform\Admin\UrusUrl::class)->forModel($record, $resolvedUser)) instanceof \App\Platform\Admin\Filament\UrusTenant && array_key_exists('edit', $pages)
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl($tenant, $this->resourceClass, 'edit', ['record' => $record])
+                    : null,
             ],
         ];
     }
@@ -420,8 +424,12 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
             'attributes' => $this->recordAttributes($record),
             'abilities' => $this->recordAbilitiesFor($resolvedUser, $record),
             'panel_routes' => [
-                'view' => array_key_exists('view', $pages) ? $this->resourceClass::getUrl('view', ['record' => $record], panel: 'ahli') : null,
-                'edit' => array_key_exists('edit', $pages) ? $this->resourceClass::getUrl('edit', ['record' => $record], panel: 'ahli') : null,
+                'view' => ($tenant = app(\App\Platform\Admin\UrusUrl::class)->forModel($record, $resolvedUser)) instanceof \App\Platform\Admin\Filament\UrusTenant && array_key_exists('view', $pages)
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl($tenant, $this->resourceClass, 'view', ['record' => $record])
+                    : null,
+                'edit' => ($tenant = app(\App\Platform\Admin\UrusUrl::class)->forModel($record, $resolvedUser)) instanceof \App\Platform\Admin\Filament\UrusTenant && array_key_exists('edit', $pages)
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl($tenant, $this->resourceClass, 'edit', ['record' => $record])
+                    : null,
             ],
         ];
     }

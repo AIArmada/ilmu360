@@ -28,7 +28,7 @@ final class SurfaceSyncPolicy
                 [
                     'key' => 'panel_only',
                     'description' => 'Operational or destructive capabilities that stay in Filament unless a later product and security decision promotes them.',
-                    'default_surfaces' => ['admin_panel', 'ahli_panel'],
+                    'default_surfaces' => ['admin_panel', 'urus_panel'],
                     'implementation_rule' => 'Do not mirror these capabilities to API or MCP by default.',
                 ],
                 [
@@ -40,19 +40,19 @@ final class SurfaceSyncPolicy
                 [
                     'key' => 'member_scoped_crud',
                     'description' => 'Scoped edit capabilities for member-owned or member-linked records.',
-                    'default_surfaces' => ['ahli_panel', 'member_mcp'],
-                    'implementation_rule' => 'Keep member scope and permission checks aligned with Ahli resources.',
+                    'default_surfaces' => ['urus_panel', 'member_mcp'],
+                    'implementation_rule' => 'Keep member scope and permission checks aligned with urus resources.',
                 ],
                 [
                     'key' => 'workflow_api',
                     'description' => 'Public or authenticated workflow contracts such as contributions, membership applications, account settings, and workspace actions.',
                     'default_surfaces' => ['public_api', 'authenticated_api'],
-                    'implementation_rule' => 'Mirror into Ahli panel or Member MCP only when the flow is genuine member self-service, not merely because generic CRUD exists.',
+                    'implementation_rule' => 'Mirror into the urus panel or Member MCP only when the flow is genuine member self-service, not merely because generic CRUD exists.',
                 ],
                 [
                     'key' => 'workflow_action',
                     'description' => 'Explicit review, moderation, approval, or state-transition actions.',
-                    'default_surfaces' => ['admin_panel', 'admin_api', 'admin_mcp', 'ahli_panel', 'member_mcp'],
+                    'default_surfaces' => ['admin_panel', 'admin_api', 'admin_mcp', 'urus_panel', 'member_mcp'],
                     'implementation_rule' => 'Expose these as named actions on eligible surfaces instead of overloading generic create or update.',
                 ],
             ],
@@ -134,7 +134,7 @@ final class SurfaceSyncPolicy
                 'Does the admin panel surface change?',
                 'Does the admin API surface change?',
                 'Does the admin MCP surface change?',
-                'Does the Ahli panel surface change?',
+                'Does the urus panel surface change?',
                 'Does the member MCP surface change?',
                 'Does the public or authenticated workflow API surface change?',
                 'If a surface does not change, is the gap intentional and documented?',

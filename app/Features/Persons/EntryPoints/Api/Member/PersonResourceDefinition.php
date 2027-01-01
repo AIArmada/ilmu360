@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Persons\EntryPoints\Api\Member;
 
 use App\Features\Persons\EntryPoints\Admin\Member\PersonMemberResourceHooks;
-use App\Features\Persons\EntryPoints\Filament\Ahli\Resources\Persons\PersonResource as AhliPersonResource;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\PersonResource as UrusPersonResource;
 use App\Platform\Api\Member\AbstractMemberResourceDefinition;
 use App\Platform\Api\Member\MemberResourceContext;
 
@@ -15,6 +15,6 @@ final class PersonResourceDefinition extends AbstractMemberResourceDefinition
         MemberResourceContext $members,
         PersonMemberResourceHooks $hooks,
     ) {
-        parent::__construct($members, $hooks, AhliPersonResource::class);
+        parent::__construct($members, $hooks, UrusPersonResource::class);
     }
 }

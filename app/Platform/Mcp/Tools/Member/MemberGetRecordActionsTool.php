@@ -21,7 +21,7 @@ class MemberGetRecordActionsTool extends AbstractMemberTool
     protected string $name = 'member-get-record-actions';
 
     #[\Override]
-    protected string $description = 'Use this when you need to discover the next available workflow actions or follow-up MCP tool calls for one Ahli-scoped member record. Returns only actions valid for the record\'s current state.';
+    protected string $description = 'Use this when you need to discover the next available workflow actions or follow-up MCP tool calls for one urus-scoped member record. Returns only actions valid for the record\'s current state.';
 
     public function __construct(
         private readonly MemberRecordActionService $recordActionService,

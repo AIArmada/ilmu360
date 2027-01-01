@@ -21,7 +21,7 @@ class MemberGetResourceMetaTool extends AbstractMemberTool
     protected string $name = 'member-get-resource-meta';
 
     #[\Override]
-    protected string $description = 'Use this when you need to discover field definitions, available filter options, or sort options for one Ahli-scoped member resource. Do not use for listing records; use member-list-records for that.';
+    protected string $description = 'Use this when you need to discover field definitions, available filter options, or sort options for one urus-scoped member resource. Do not use for listing records; use member-list-records for that.';
 
     public function __construct(
         private readonly MemberResourceService $resourceService,

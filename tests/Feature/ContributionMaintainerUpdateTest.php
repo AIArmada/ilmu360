@@ -425,6 +425,56 @@ it('requires replacement and preserves the original date when an administrator p
         ->and(ContributionRequest::query()->count())->toBe(0);
 });
 
+it('redirects replacement drafts to the scoped urus event editor', function () {
+    config(['events.features.owner.enabled' => false]);
+    $user = User::factory()->create();
+    $user->assignRole('admin');
+    $institution = Institution::factory()->create([
+        'status' => 'verified',
+    ]);
+    $event = Event::factory()->for($institution)->create([
+        'title' => 'Majlis Sensitif Redirect',
+        'status' => 'approved',
+        'published_at' => now()->subMinute(),
+        'delivery_mode' => EventFormat::InPerson,
+        'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
+        'starts_at' => now()->addDays(4)->setTime(20, 0),
+        'ends_at' => now()->addDays(4)->setTime(21, 0),
+    ]);
+    $event->setPrimaryOrganizer($institution);
+    $event->syncLanguages([languageId('ms')]);
+
+    assignInstitutionOwner($user, $institution);
+    $this->actingAs($user);
+
+    $component = Livewire::test(SuggestUpdate::class, [
+        'subjectType' => ContributionSubjectType::Event->publicRouteSegment(),
+        'subjectId' => $event->slug,
+    ])
+        ->set('data.event_date', now()->addDays(8)->toDateString())
+        ->set('data.prayer_time', EventPrayerTime::LainWaktu->value)
+        ->set('data.custom_time', '20:00')
+        ->set('data.end_time', '21:00')
+        ->set('data.language_ids', [languageId('ms')])
+        ->set('data.domain_tags', [submitEventTerm('domain')->getKey()])
+        ->call('submit')
+        ->assertHasNoErrors()
+        ->assertSet('changeReviewDecision', 'replacement_required');
+
+    $component->call('createReplacementDraft');
+
+    $replacement = App\Features\Events\Models\EventReplacementDraft::query()
+        ->where('source_event_id', (string) $event->getKey())
+        ->sole();
+    $tenant = urusTenantForSubject($institution);
+
+    $component->assertRedirect(App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('edit', [
+        'record' => (string) $replacement->draft_event_id,
+    ], panel: 'urus', tenant: $tenant));
+
+    expect(Route::has('dashboard.events.edit'))->toBeFalse();
+});
+
 it('shows the richer event update controls for maintainers', function () {
     $user = User::factory()->create();
     $institution = Institution::factory()->create([

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Authoring;
 
+use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Api\AdvancedBuilderMembershipOptions;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Membership\Api\MembershipDirectory;
@@ -17,8 +18,8 @@ final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements Ad
 
     public function forAccount(string $accountId): array
     {
-        $institutionIds = $this->memberships->subjectIdsFor($accountId, MemberSubjectType::Institution);
-        $personIds = $this->memberships->subjectIdsFor($accountId, MemberSubjectType::Person);
+        $institutionIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Institution);
+        $personIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Person);
 
         return [
             'institution_options' => $institutionIds === []
@@ -42,5 +43,28 @@ final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements Ad
                     ->pluck('persons.name', 'persons.id')
                     ->all(),
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function authoringSubjectIds(string $accountId, MemberSubjectType $subjectType): array
+    {
+        $roles = array_values(array_unique([
+            MemberRole::Owner->spatieRoleName(),
+            MemberRole::Admin->spatieRoleName(),
+            MemberRole::Owner->value,
+            MemberRole::Admin->value,
+        ]));
+
+        $ids = [];
+
+        foreach ($this->memberships->membershipsFor($accountId, $subjectType) as $membership) {
+            if (in_array($membership->role, $roles, true)) {
+                $ids[] = $membership->subjectId;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 }

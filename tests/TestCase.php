@@ -74,4 +74,14 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
     }
+
+    protected function tearDown(): void
+    {
+        if (app()->bound('filament')) {
+            \Filament\Facades\Filament::setCurrentPanel(null);
+            \Filament\Facades\Filament::setTenant(null, isQuiet: true);
+        }
+
+        parent::tearDown();
+    }
 }

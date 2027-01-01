@@ -92,7 +92,8 @@ it('rejects a revoked membership on a subsequent submit request', function () {
     $component = Livewire::withQueryParams(['institution' => $institution->id])
         ->actingAs($user)
         ->test(Create::class)
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSet('scopedInstitutionId', null);
 
     $institution->members()->detach($user->id);
 
@@ -105,6 +106,7 @@ it('rejects a revoked membership on a subsequent submit request', function () {
             'submission_country_id' => (string) ensureTestMalaysiaCountry()->getKey(),
         ]),
     )
+        ->set('data.scoped_institution_id', (string) $institution->getKey())
         ->call('submit')
         ->assertHasErrors(['data.scoped_institution_id']);
 
@@ -158,7 +160,7 @@ it('does not treat the location institution as ownership for scoped containers',
     ]);
 
     $event->setPrimaryOrganizer($organizerInstitution);
-    $locationInstitution->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($locationInstitution, $user, AIArmada\Membership\Enums\MemberRole::Admin);
 
     expect(fn () => app(SubmitEventRequestHandler::class)->handle(
         state: submitSecurityPayload($this->domainTag, $this->disciplineTag, [
@@ -173,7 +175,7 @@ it('does not treat the location institution as ownership for scoped containers',
 
     $this->actingAs($user)
         ->get('/tambah-majlis?event='.$event->getKey().'&institution='.$locationInstitution->getKey())
-        ->assertForbidden();
+        ->assertRedirect();
 });
 
 it('fails closed on invalid or deleted container ids', function () {

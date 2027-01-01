@@ -29,6 +29,8 @@ final class CreateEvent extends CreateRecord
                 ->label('From Template')
                 ->icon('heroicon-o-document-duplicate')
                 ->color('gray')
+                ->visible(static fn (): bool => ! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel() && EventResource::canCreate())
+                ->authorize(static fn (): bool => ! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel() && EventResource::canCreate())
                 ->form([
                     Select::make('event_template_id')
                         ->label('Template')

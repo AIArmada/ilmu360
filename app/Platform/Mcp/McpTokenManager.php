@@ -35,7 +35,7 @@ class McpTokenManager
             $servers[self::MEMBER_SERVER] = [
                 'label' => 'Member MCP',
                 'endpoint' => url('/mcp/member'),
-                'description' => 'Ahli-scoped MCP server for institution, person, reference, and related event access.',
+                'description' => 'urus-scoped MCP server for institution, person, reference, and related event access.',
                 'ability' => self::MEMBER_ABILITY,
             ];
         }

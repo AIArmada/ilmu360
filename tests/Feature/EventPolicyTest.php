@@ -111,10 +111,35 @@ describe('view', function () {
 });
 
 describe('create', function () {
-    it('allows any authenticated user to create events', function () {
+    it('denies users without scoped event creation access', function () {
         $user = User::factory()->create();
 
-        expect($user->can('create', Event::class))->toBeTrue();
+        expect($user->can('create', Event::class))->toBeFalse();
+    });
+
+    it('allows global moderators to create events', function () {
+        $moderator = User::factory()->create();
+        setPermissionsTeamId(null);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $moderator->assignRole('moderator');
+
+        expect($moderator->can('create', Event::class))->toBeTrue();
+    });
+
+    it('allows institution admins to create events', function () {
+        $admin = User::factory()->create();
+        $institution = Institution::factory()->create();
+        addTestMember($institution, $admin, MemberRole::Admin);
+
+        expect($admin->can('create', Event::class))->toBeTrue();
+    });
+
+    it('denies institution viewers from creating events', function () {
+        $viewer = User::factory()->create();
+        $institution = Institution::factory()->create();
+        addTestMember($institution, $viewer, MemberRole::Viewer);
+
+        expect($viewer->can('create', Event::class))->toBeFalse();
     });
 });
 

@@ -2,6 +2,7 @@
 
 namespace App\Features\Membership\Services;
 
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Models\Event;
@@ -62,7 +63,7 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
 
     private const array PERMISSION_THRESHOLD = [
         'view' => 10,
-        'create' => 10,
+        'create' => 50,
         'update' => 80,
         'delete' => 100,
         'transferOwnership' => 100,
@@ -70,7 +71,7 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
         'approve' => 80,
         'manageDonationChannels' => 80,
         'viewRegistrations' => 10,
-        'manageAttendance' => 10,
+        'manageAttendance' => 80,
         'manageAdmissions' => 80,
         'exportRegistrations' => 80,
     ];
@@ -439,10 +440,12 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
             return [];
         }
 
-        return array_keys(array_filter(
-            self::ROLE_WEIGHT,
-            static fn (int $weight): bool => $weight >= $threshold,
-        ));
+        $roles = array_filter(
+            MemberRole::cases(),
+            static fn (MemberRole $role): bool => self::ROLE_WEIGHT[$role->value] >= $threshold,
+        );
+
+        return array_values(array_map(static fn (MemberRole $role): string => $role->spatieRoleName(), $roles));
     }
 
     private function permissionThreshold(string $permission): ?int

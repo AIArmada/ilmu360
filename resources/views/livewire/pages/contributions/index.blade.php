@@ -99,18 +99,43 @@
             </div>
         @endif
 
-        @if($viewer['has_any_workspace_access'])
+        @if($viewer['can_create_event'] || $viewer['manages_institution'])
+            @php
+                $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+                $createEventTenant = $urusUrl->tenantCanCreateEvent(auth()->user());
+                $createEventUrl = $createEventTenant !== null
+                    ? ($urusUrl->resourceUrl(
+                        $createEventTenant,
+                        \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::class,
+                        'create',
+                    ) ?? $urusUrl->rootOr())
+                    : $urusUrl->rootOr();
+                $institutionTenant = $urusUrl->firstTenantWithPermission(
+                    auth()->user(),
+                    'institution.view',
+                    [\App\Features\Membership\Api\MemberSubjectType::Institution],
+                );
+                $institutionsUrl = $institutionTenant !== null
+                    ? ($urusUrl->resourceUrl(
+                        $institutionTenant,
+                        \App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::class,
+                        'index',
+                    ) ?? $urusUrl->rootOr())
+                    : $urusUrl->rootOr();
+            @endphp
             <div class="mt-6 flex flex-col gap-3 rounded-3xl border border-emerald-100 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
                     <p class="text-sm font-semibold text-[#065f46]">{{ __('Managed workspace') }}</p>
                     <p class="mt-0.5 text-sm text-[#3f3b37]">{{ __('You are an organizer here — jump straight to your workspace tools.') }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('dashboard.events.create-advanced') }}" wire:navigate class="{{ $pillEmeraldOutline }}">
-                        {{ __('Advanced Event Creator') }}
-                    </a>
+                    @if($viewer['can_create_event'])
+                        <a href="{{ $createEventUrl }}" class="{{ $pillEmeraldOutline }}">
+                            {{ __('Advanced Event Creator') }}
+                        </a>
+                    @endif
                     @if($viewer['manages_institution'])
-                        <a href="{{ route('dashboard.institutions') }}" wire:navigate class="{{ $pillEmeraldOutline }}">
+                        <a href="{{ $institutionsUrl }}" class="{{ $pillEmeraldOutline }}">
                             {{ __('Manage Institution') }}
                         </a>
                     @endif

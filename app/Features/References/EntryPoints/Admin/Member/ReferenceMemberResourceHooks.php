@@ -15,7 +15,7 @@ final readonly class ReferenceMemberResourceHooks implements MemberResourceHooks
 {
     public function resources(): array
     {
-        return [\App\Features\References\EntryPoints\Filament\Ahli\Resources\References\ReferenceResource::class];
+        return [\App\Features\References\EntryPoints\Filament\Urus\Resources\References\ReferenceResource::class];
     }
 
     public function supports(string $resourceClass): bool

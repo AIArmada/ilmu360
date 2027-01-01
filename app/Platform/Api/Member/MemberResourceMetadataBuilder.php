@@ -78,10 +78,16 @@ final class MemberResourceMetadataBuilder
             ],
             'mcp_tools' => $this->mcpTools($resourceClass, $key, $canWrite, $dateSemantics, $relations, $hook),
             'panel_routes' => [
-                'index' => array_key_exists('index', $pages) ? $resourceClass::getUrl('index', panel: 'ahli') : null,
+                'index' => array_key_exists('index', $pages) && app(\App\Platform\Admin\UrusUrl::class)->current() instanceof \App\Platform\Admin\Filament\UrusTenant
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl(app(\App\Platform\Admin\UrusUrl::class)->current(), $resourceClass, 'index')
+                    : null,
                 'create' => null,
-                'view_template' => array_key_exists('view', $pages) ? $resourceClass::getUrl('view', ['record' => 'record'], panel: 'ahli') : null,
-                'edit_template' => array_key_exists('edit', $pages) ? $resourceClass::getUrl('edit', ['record' => 'record'], panel: 'ahli') : null,
+                'view_template' => array_key_exists('view', $pages) && app(\App\Platform\Admin\UrusUrl::class)->current() instanceof \App\Platform\Admin\Filament\UrusTenant
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl(app(\App\Platform\Admin\UrusUrl::class)->current(), $resourceClass, 'view', ['record' => 'record'])
+                    : null,
+                'edit_template' => array_key_exists('edit', $pages) && app(\App\Platform\Admin\UrusUrl::class)->current() instanceof \App\Platform\Admin\Filament\UrusTenant
+                    ? app(\App\Platform\Admin\UrusUrl::class)->resourceUrl(app(\App\Platform\Admin\UrusUrl::class)->current(), $resourceClass, 'edit', ['record' => 'record'])
+                    : null,
             ],
             'timezone_sensitive' => $dateSemantics !== null,
             'date_semantics' => $dateSemantics,

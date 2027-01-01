@@ -94,6 +94,7 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
         $data = [
             'submitter_name' => $actor->name,
             'occurrence_title' => $occurrence->title,
+            'submission_kind' => 'occurrence',
             'notes' => $note,
         ];
 

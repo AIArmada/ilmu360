@@ -11,7 +11,7 @@ final class FilamentResourceRegistry
 {
     public const string PANEL_ADMIN = 'admin';
 
-    public const string PANEL_AHLI = 'ahli';
+    public const string PANEL_URUS = 'urus';
 
     /** @var array<string, list<class-string<resource>>> */
     private array $resources = [];

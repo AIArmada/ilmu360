@@ -26,6 +26,13 @@ interface MembershipSubjectCatalog
     public function find(MemberSubjectType $subjectType, string $subjectId): ?MembershipSubject;
 
     /**
+     * All membership subjects for the account across every subject type.
+     *
+     * @return list<MembershipSubject>
+     */
+    public function allForAccount(string $accountId): array;
+
+    /**
      * @param  list<string>  $ids
      * @return array<string, MembershipSubject>
      */

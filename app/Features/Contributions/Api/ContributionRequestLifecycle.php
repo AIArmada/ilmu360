@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Contributions\Api;
 
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 
 /**
  * Public contribution-request lifecycle boundary.
@@ -42,7 +43,12 @@ interface ContributionRequestLifecycle
         ?callable $stageMedia = null,
     ): string;
 
-    public function approve(string $requestId, string $reviewerId, ?string $reviewerNote = null): void;
+    public function approve(
+        string $requestId,
+        string $reviewerId,
+        ?string $reviewerNote = null,
+        ?EventChangeConfirmation $confirmation = null,
+    ): void;
 
     public function reject(string $requestId, string $reviewerId, string $reasonCode, ?string $reviewerNote = null): void;
 

@@ -21,10 +21,10 @@ use App\Features\References\EntryPoints\Admin\Resources\ReferenceAdminHooks;
 use App\Features\References\EntryPoints\Admin\Resources\ReferenceMutationHooks;
 use App\Features\References\EntryPoints\Api\Admin\ReferenceResourceDefinition;
 use App\Features\References\EntryPoints\Api\Member\ReferenceResourceDefinition as ReferenceMemberResourceDefinition;
-use App\Features\References\EntryPoints\Filament\Ahli\Resources\References\ReferenceResource as AhliReferenceResource;
 use App\Features\References\EntryPoints\Filament\Forms\ReferenceFormSchema;
 use App\Features\References\EntryPoints\Filament\Resources\References\ReferenceResource;
 use App\Features\References\EntryPoints\Filament\Stats\PendingReferencesStat;
+use App\Features\References\EntryPoints\Filament\Urus\Resources\References\ReferenceResource as UrusReferenceResource;
 use App\Features\References\Models\Reference;
 use App\Features\References\Observers\ReferenceContributorObserver;
 use App\Features\References\Observers\ReferenceObserver;
@@ -78,7 +78,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $resources = $this->app->make(FilamentResourceRegistry::class);
         $resources->register(ReferenceResource::class, FilamentResourceRegistry::PANEL_ADMIN);
-        $resources->register(AhliReferenceResource::class, FilamentResourceRegistry::PANEL_AHLI);
+        $resources->register(UrusReferenceResource::class, FilamentResourceRegistry::PANEL_URUS);
     }
 
     public function boot(): void

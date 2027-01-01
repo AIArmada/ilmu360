@@ -34,10 +34,10 @@ use App\Features\Persons\EntryPoints\Admin\Resources\PersonAdminHooks;
 use App\Features\Persons\EntryPoints\Admin\Resources\PersonMutationHooks;
 use App\Features\Persons\EntryPoints\Api\Admin\PersonResourceDefinition;
 use App\Features\Persons\EntryPoints\Api\Member\PersonResourceDefinition as PersonMemberResourceDefinition;
-use App\Features\Persons\EntryPoints\Filament\Ahli\Resources\Persons\PersonResource as AhliPersonResource;
 use App\Features\Persons\EntryPoints\Filament\Forms\PersonFormSchema;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
 use App\Features\Persons\EntryPoints\Filament\Stats\PendingPersonsStat;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\PersonResource as UrusPersonResource;
 use App\Features\Persons\EntryPoints\Sitemap\PersonSitemapUrls;
 use App\Features\Persons\Listeners\PersonMediaCacheListener;
 use App\Features\Persons\Models\Person;
@@ -109,7 +109,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $resources = $this->app->make(FilamentResourceRegistry::class);
         $resources->register(PersonResource::class, FilamentResourceRegistry::PANEL_ADMIN);
-        $resources->register(AhliPersonResource::class, FilamentResourceRegistry::PANEL_AHLI);
+        $resources->register(UrusPersonResource::class, FilamentResourceRegistry::PANEL_URUS);
     }
 
     public function boot(): void

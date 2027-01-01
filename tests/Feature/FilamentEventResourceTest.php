@@ -87,7 +87,7 @@ it('exposes the event domain graph on the admin edit resource', function (): voi
 
 it('registers only the app event resource in both panels and exposes the authoring field contract', function (): void {
     $adminResources = Filament::getPanel('admin')->getResources();
-    $memberResources = Filament::getPanel('ahli')->getResources();
+    $memberResources = Filament::getPanel('urus')->getResources();
 
     expect($adminResources)
         ->toContain(EventResource::class)

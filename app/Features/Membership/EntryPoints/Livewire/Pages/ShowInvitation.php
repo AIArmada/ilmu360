@@ -240,7 +240,11 @@ class ShowInvitation extends Component
                 $subject instanceof Institution => route('institutions.show', $subject),
                 $subject instanceof Person => route('persons.show', $subject),
                 $subject instanceof Reference => route('references.show', $subject),
-                $subject instanceof Organization => route('dashboard.organizations.show', $subject),
+                $subject instanceof Organization => app(\App\Platform\Admin\UrusUrl::class)->routeFor(
+                    MemberSubjectType::Organization,
+                    (string) $subject->getKey(),
+                    'organization/'.$subject->getKey(),
+                ),
                 default => route('home'),
             },
         ];

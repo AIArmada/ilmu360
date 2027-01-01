@@ -8,6 +8,7 @@ use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventReplacementDraft;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -57,15 +58,23 @@ final readonly class FinalizeEventReplacementAction
             Gate::forUser($actor)->authorize('linkReplacement', $source);
             Gate::forUser($actor)->authorize('update', $replacement);
 
+            $matching = $source->matchingFinalizedReplacement((string) $replacement->getKey(), $disposition);
+
+            if ($matching instanceof \App\Features\Events\Models\EventChangeAnnouncement) {
+                return (string) $matching->getKey();
+            }
+
             if ($source->hasFinalizedReplacement()) {
                 throw ValidationException::withMessages([
                     'replacement_event_id' => __('This event already has a finalized replacement link.'),
                 ]);
             }
 
-            if (in_array((string) $replacement->status, ['draft', 'pending'], true)) {
-                Gate::forUser($actor)->authorize('moderate', $replacement);
-            }
+            $isActorReplacementDraft = EventReplacementDraft::query()
+                ->where('source_event_id', (string) $source->getKey())
+                ->where('draft_event_id', (string) $replacement->getKey())
+                ->where('requested_by_id', (string) $actor->getKey())
+                ->exists();
 
             if ((string) $replacement->status === 'draft') {
                 $this->moderation->submitForModeration((string) $replacement->getKey());
@@ -73,6 +82,10 @@ final readonly class FinalizeEventReplacementAction
             }
 
             if ((string) $replacement->status === 'pending') {
+                if (! $isActorReplacementDraft) {
+                    Gate::forUser($actor)->authorize('approve', $replacement);
+                }
+
                 $this->moderation->approve((string) $replacement->getKey(), (string) $actor->getKey());
                 $replacement->refresh();
             }

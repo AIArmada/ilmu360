@@ -186,6 +186,11 @@ class InstitutionForm
                     ->components([
                         Select::make('status')
                             ->options(InstitutionStatus::class)
+                            ->disabled(static function (): bool {
+                                $user = auth()->user();
+
+                                return ! $user instanceof User || ! $user->canPublishDirectoryUpdates();
+                            })
                             ->required(),
                         Toggle::make('allow_public_event_submission')
                             ->label('Allow Public Event Submission')

@@ -67,6 +67,130 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
     }
 
     /**
+     * @return list<MembershipSubject>
+     */
+    public function allForAccount(string $accountId): array
+    {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
+        $subjects = [];
+
+        foreach ([
+            MemberSubjectType::Institution,
+            MemberSubjectType::Person,
+            MemberSubjectType::Reference,
+            MemberSubjectType::Event,
+            MemberSubjectType::Organization,
+        ] as $subjectType) {
+            $ids = array_values(array_unique(array_filter(
+                $this->memberships->subjectIdsFor($accountId, $subjectType),
+                Str::isUuid(...),
+            )));
+
+            if ($ids === []) {
+                continue;
+            }
+
+            foreach ($this->batchSubjects($accountId, $subjectType, $ids) as $subject) {
+                $subjects[] = $subject;
+            }
+        }
+
+        return $subjects;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return list<MembershipSubject>
+     */
+    private function batchSubjects(string $accountId, MemberSubjectType $subjectType, array $ids): array
+    {
+        $subjects = [];
+
+        if ($subjectType === MemberSubjectType::Institution) {
+            $summaries = $this->institutions->summariesByIds($ids);
+
+            foreach ($ids as $id) {
+                $subject = $this->fromSummary($subjectType, $summaries[$id] ?? null);
+
+                if ($subject instanceof MembershipSubject) {
+                    $subjects[] = $subject;
+                }
+            }
+
+            return $subjects;
+        }
+
+        if ($subjectType === MemberSubjectType::Person) {
+            $summaries = $this->persons->summariesByIds($ids);
+
+            foreach ($ids as $id) {
+                $subject = $this->fromSummary($subjectType, $summaries[$id] ?? null);
+
+                if ($subject instanceof MembershipSubject) {
+                    $subjects[] = $subject;
+                }
+            }
+
+            return $subjects;
+        }
+
+        if ($subjectType === MemberSubjectType::Reference) {
+            $summaries = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                foreach ($this->references->referencesByIds($batch) as $summary) {
+                    $summaries[$summary->id] = $summary;
+                }
+            }
+
+            foreach ($ids as $id) {
+                $subject = $this->fromSummary($subjectType, $summaries[$id] ?? null);
+
+                if ($subject instanceof MembershipSubject) {
+                    $subjects[] = $subject;
+                }
+            }
+
+            return $subjects;
+        }
+
+        if ($subjectType === MemberSubjectType::Organization) {
+            foreach ($this->organizations->accessibleFor($accountId) as $summary) {
+                if (in_array($summary->id, $ids, true)) {
+                    $subjects[] = $this->fromOrganizationSummary($summary);
+                }
+            }
+
+            return $subjects;
+        }
+
+        $modelClass = MorphModelResolver::resolve('event');
+        $query = $modelClass::query()
+            ->whereKey($ids)
+            ->withoutGlobalScope('urus_member_visibility')
+            ->withoutGlobalScope('urus_reviewer_visibility');
+
+        if (method_exists($query, 'withoutOwnerScope')) {
+            $query->withoutOwnerScope();
+        }
+
+        $events = $query->get()->keyBy(static fn (Model $model): string => (string) $model->getKey());
+
+        foreach ($ids as $id) {
+            $event = $events->get($id);
+
+            if ($event instanceof Model) {
+                $subjects[] = $this->eventSubject($event);
+            }
+        }
+
+        return $subjects;
+    }
+
+    /**
      * @param  list<string>  $ids
      * @return array<string, MembershipSubject>
      */
@@ -143,11 +267,20 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
             return null;
         }
 
+        return $this->fromOrganizationSummary($summary);
+    }
+
+    private function fromOrganizationSummary(OrganizationSummary $summary): MembershipSubject
+    {
         return new MembershipSubject(
             type: MemberSubjectType::Organization,
             id: $summary->id,
             label: $summary->name,
-            publicUrl: route('dashboard.organizations.show', ['organization' => $summary->id]),
+            publicUrl: app(\App\Platform\Admin\UrusUrl::class)->routeFor(
+                MemberSubjectType::Organization,
+                $summary->id,
+                'organization/'.$summary->id,
+            ),
             status: $summary->status,
         );
     }
@@ -159,12 +292,20 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
         }
 
         $modelClass = MorphModelResolver::resolve('event');
-        $event = $modelClass::query()->find($subjectId);
+        $event = $modelClass::query()
+            ->withoutGlobalScope('urus_member_visibility')
+            ->whereKey($subjectId)
+            ->first();
 
         if (! $event instanceof Model) {
             return null;
         }
 
+        return $this->eventSubject($event);
+    }
+
+    private function eventSubject(Model $event): MembershipSubject
+    {
         $slug = $event->getAttribute('slug');
 
         return new MembershipSubject(

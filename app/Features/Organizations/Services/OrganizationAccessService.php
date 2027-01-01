@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\Services;
 
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Models\Organization;
 use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver;
-use App\Features\Membership\Api\MembershipDirectory;
-use App\Features\Membership\Api\MemberSubjectType;
+use AIArmada\Organizations\Resolvers\DefaultOrganizationAuthorization;
 use App\Features\Organizations\Api\OrganizationAccess;
 use App\Features\Organizations\Api\OrganizationSummary;
 use App\Platform\Models\MorphModelResolver;
@@ -21,7 +21,6 @@ use Illuminate\Support\Str;
 final readonly class OrganizationAccessService implements OrganizationAccess
 {
     public function __construct(
-        private MembershipDirectory $memberships,
         private CurrentOrganizationResolver $currentOrganization,
         private OrganizationAuthorization $authorization,
     ) {}
@@ -82,20 +81,18 @@ final readonly class OrganizationAccessService implements OrganizationAccess
             return [];
         }
 
-        $organizationIds = $this->memberships->subjectIdsFor(
-            $accountId,
-            MemberSubjectType::Organization,
-        );
-
-        if ($organizationIds === []) {
-            return [];
-        }
+        $membersTable = (new Organization)->membersTable();
+        $roles = array_map(static fn (MemberRole $role): string => $role->spatieRoleName(), MemberRole::cases());
 
         return array_values($this->query()
-            ->whereKey($organizationIds)
+            ->whereHas('members', static fn (Builder $members): Builder => $members
+                ->whereKey($accountId)
+                ->whereIn("{$membersTable}.role", $roles))
             ->withCount('members')
             ->orderBy('name')
             ->get()
+            ->filter(fn (Organization $organization): bool => $this->authorization instanceof DefaultOrganizationAuthorization
+                || $this->can($accountId, (string) $organization->getKey(), 'organization.view'))
             ->map(fn (Organization $organization): OrganizationSummary => $this->summary($organization))
             ->all());
     }
@@ -123,9 +120,17 @@ final readonly class OrganizationAccessService implements OrganizationAccess
         $account = $this->account($accountId);
         $organization = $this->organization($organizationId);
 
-        return $account instanceof Model
-            && $organization instanceof Organization
-            && $organization->status === OrganizationStatus::Active
+        if (! $account instanceof Model || ! $organization instanceof Organization) {
+            return false;
+        }
+
+        try {
+            $this->authorization->authorize($account, $organization, 'organization.update');
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return $organization->status === OrganizationStatus::Active
             && $organization->members()->whereKey($account->getKey())->exists();
     }
 

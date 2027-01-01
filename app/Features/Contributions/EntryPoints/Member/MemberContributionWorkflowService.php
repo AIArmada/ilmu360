@@ -10,6 +10,7 @@ use App\Features\Contributions\Api\ContributionReviewAccess;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Support\ContributionRequestPresenter;
 use App\Features\Contributions\EntryPoints\Ui\ContributionSubjectPresenter;
 use App\Features\Contributions\Models\ContributionRequest;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -110,15 +111,22 @@ final readonly class MemberContributionWorkflowService
     {
         $validated = Validator::make($payload, [
             'reviewer_note' => ['nullable', 'string', 'max:2000'],
+            'confirm_change' => ['sometimes', 'boolean'],
+            'public_message' => ['nullable', 'string', 'max:2000'],
+            'internal_note' => ['nullable', 'string', 'max:2000'],
+            'change_resolution' => ['nullable', 'string', Rule::in(['same_event', 'different_event'])],
+            'reviewed_diff' => ['nullable', 'array'],
         ])->validate();
 
         $request = ContributionRequest::query()->with('entity')->findOrFail(
             $this->contributionReviewAccess->reviewableRequestId((string) $actor->getKey(), $requestId)
         );
+        $confirmation = self::eventChangeConfirmation($validated);
         $this->contributionRequestLifecycle->approve(
             (string) $request->getKey(),
             (string) $actor->getKey(),
             $validated['reviewer_note'] ?? null,
+            $confirmation,
         );
 
         $request->refresh();
@@ -128,6 +136,28 @@ final readonly class MemberContributionWorkflowService
                 'request' => $this->requestData($request, $actor),
             ],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private static function eventChangeConfirmation(array $validated): ?EventChangeConfirmation
+    {
+        $confirmationKeys = ['confirm_change', 'public_message', 'internal_note', 'change_resolution', 'reviewed_diff'];
+
+        foreach ($confirmationKeys as $key) {
+            if (array_key_exists($key, $validated)) {
+                return new EventChangeConfirmation(
+                    confirmed: (bool) ($validated['confirm_change'] ?? false),
+                    publicMessage: filled($validated['public_message'] ?? null) ? (string) $validated['public_message'] : null,
+                    internalNote: filled($validated['internal_note'] ?? null) ? (string) $validated['internal_note'] : null,
+                    resolution: filled($validated['change_resolution'] ?? null) ? (string) $validated['change_resolution'] : null,
+                    reviewedDiff: is_array($validated['reviewed_diff'] ?? null) ? $validated['reviewed_diff'] : null,
+                );
+            }
+        }
+
+        return null;
     }
 
     /**

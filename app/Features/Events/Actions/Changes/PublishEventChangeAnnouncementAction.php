@@ -7,10 +7,11 @@ use App\Features\Events\Actions\Discovery\SyncEventSearchIndexAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventChangePublisher;
-use App\Features\Events\Contracts\EventChangeNoticeNotifier;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
+use App\Features\Events\Models\EventChangeNoticeDelivery;
 use App\Features\Events\Services\EventChangeCoordinator;
+use App\Features\Events\Services\EventChangeNoticeOutbox;
 use App\Features\Events\Services\PackageEventChangeGuard;
 use App\Features\ShareTracking\Api\ParticipationOutcomeReversals;
 use App\Platform\Models\MorphModelResolver;
@@ -34,7 +35,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
         private EventChangeCoordinator $coordinator,
         private PackageEventChangeGuard $guard,
         private ParticipationOutcomeReversals $participationReversals,
-        private EventChangeNoticeNotifier $notifier,
+        private EventChangeNoticeOutbox $noticeOutbox,
     ) {}
 
     /**
@@ -85,6 +86,15 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             if (($type === EventChangeType::ReplacementLinked && $replacementEvent === null)
                 || ($replacementEvent !== null && ! in_array($type, [EventChangeType::ReplacementLinked, EventChangeType::Cancelled, EventChangeType::Postponed], true))) {
                 throw ValidationException::withMessages(['replacement_event_id' => __('Choose a valid replacement and original event outcome.')]);
+            }
+
+            if ($replacementEvent instanceof Event) {
+                $disposition = $type === EventChangeType::Postponed ? 'postponed' : 'cancelled';
+                $matching = $event->matchingFinalizedReplacement((string) $replacementEvent->getKey(), $disposition);
+
+                if ($matching instanceof EventChangeAnnouncement) {
+                    return (string) $matching->getKey();
+                }
             }
 
             $this->validateReplacementEvent($event, $replacementEvent);
@@ -172,7 +182,14 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             DB::afterCommit(static fn () => app(SyncEventSearchIndexAction::class)->handle($eventId));
 
             if ($notify) {
-                DB::afterCommit(fn () => $this->notifier->notify($announcementId));
+                $deliveryId = $this->noticeOutbox->schedule(
+                    announcementId: $announcementId,
+                    eventId: $eventId,
+                    ownerType: $event->owner_type,
+                    ownerId: $event->owner_id,
+                    kind: EventChangeNoticeDelivery::KIND_ANNOUNCEMENT,
+                );
+                $this->noticeOutbox->dispatchAfterCommit($deliveryId);
             }
 
             return $announcementId;

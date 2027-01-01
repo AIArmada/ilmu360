@@ -19,9 +19,31 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
 
     public function pendingRequestIds(string $reviewerId): array
     {
-        $actor = $this->reviewer($reviewerId);
+        if (! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return $this->collectPendingRequestIds($this->reviewer($reviewerId));
+        }
 
-        return array_values(ContributionModel::query('contribution_request')
+        $context = app(\App\Platform\Admin\Filament\UrusTenantContext::class);
+        $tenant = $context->tenant();
+
+        if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant || ! $context->canAccessTenant($tenant)) {
+            return [];
+        }
+
+        return $context->remember(
+            'contribution-review-ids:'.$reviewerId.':'.$tenant->getKey(),
+            fn (): array => $this->collectPendingRequestIds($this->reviewer($reviewerId)),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectPendingRequestIds(Authenticatable $actor): array
+    {
+        $query = $this->workspaceQuery(ContributionModel::query('contribution_request'));
+
+        return array_values($query
             ->where('status', ContributionRequestStatus::Pending)
             ->with(['entity', 'proposer'])
             ->latest('created_at')
@@ -38,7 +60,7 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
         $skip = ($page - 1) * $perPage;
         $ids = [];
 
-        foreach (ContributionModel::query('contribution_request')
+        foreach ($this->workspaceQuery(ContributionModel::query('contribution_request'))
             ->where('status', ContributionRequestStatus::Pending)
             ->with(['entity', 'proposer'])
             ->orderByDesc('created_at')
@@ -62,6 +84,22 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
         }
 
         return ['ids' => $ids, 'has_more' => false];
+    }
+
+    private function workspaceQuery(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        if (! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return $query;
+        }
+
+        $context = app(\App\Platform\Admin\Filament\UrusTenantContext::class);
+        $tenant = $context->tenant();
+
+        if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant || ! $context->canAccessTenant($tenant)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return app(ContributionWorkspaceQuery::class)->applyEntityScope($query, $tenant);
     }
 
     public function reviewableRequestId(string $reviewerId, string $requestId): string

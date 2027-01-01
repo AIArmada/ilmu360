@@ -11,7 +11,7 @@
     "exports": [
         "EntryPoints/ApiDocumentation/PersonsSchemasContributor.php",
         "EntryPoints/Http/PersonDirectoryController.php",
-        "EntryPoints/Livewire/Pages/PersonDashboard.php",
+        "EntryPoints/Filament/Urus/Resources/Persons/PersonResource.php",
         "EntryPoints/Livewire/Pages/Show.php",
         "Extensions/PersonMemberSubjectReader.php",
         "FeatureServiceProvider.php",

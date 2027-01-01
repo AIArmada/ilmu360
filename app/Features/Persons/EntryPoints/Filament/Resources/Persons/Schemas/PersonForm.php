@@ -329,13 +329,23 @@ class PersonForm
                                                 'rejected' => __('Rejected'),
                                                 'inactive' => __('Inactive'),
                                             ])
+                                            ->disabled(static function (): bool {
+                                                $user = auth()->user();
+
+                                                return ! $user instanceof User || ! $user->canPublishDirectoryUpdates();
+                                            })
                                             ->required(),
                                         Select::make('speaker_status')
                                             ->label(__('Speaker Status'))
                                             ->placeholder(__('Not a speaker'))
                                             ->options(SpeakerStatus::class)
-                                            ->helperText(__('Mark as active speaker to feature on the penceramah directory.')),
-                                        ...((Filament::getCurrentPanel()?->getId() !== 'ahli'
+                                            ->helperText(__('Mark as active speaker to feature on the penceramah directory.'))
+                                            ->disabled(static function (): bool {
+                                                $user = auth()->user();
+
+                                                return ! $user instanceof User || ! $user->canPublishDirectoryUpdates();
+                                            }),
+                                        ...((Filament::getCurrentPanel()?->getId() !== 'urus'
                                             && auth()->user() instanceof User && auth()->user()->hasGlobalAdminAccess()) ? [
                                                 PackagePersonForm::featuredToggle()
                                                     ->label(__('Featured on homepage'))

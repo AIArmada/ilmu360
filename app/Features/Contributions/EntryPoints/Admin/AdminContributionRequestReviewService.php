@@ -9,6 +9,7 @@ use App\Features\Contributions\Api\ContributionReviewAccess;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\ContributionRequestResource;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Support\ContributionRequestPresenter;
 use App\Features\Contributions\Models\ContributionRequest;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Models\User;
 use App\Platform\Api\Admin\AdminResourceRegistry;
 use App\Platform\Api\Admin\Concerns\ProvidesWorkflowResponse;
@@ -105,13 +106,19 @@ final readonly class AdminContributionRequestReviewService
                 Rule::requiredIf(static fn (): bool => ($payload['action'] ?? null) === 'reject'),
             ],
             'reviewer_note' => ['nullable', 'string', 'max:2000'],
+            'confirm_change' => ['sometimes', 'boolean'],
+            'public_message' => ['nullable', 'string', 'max:2000'],
+            'internal_note' => ['nullable', 'string', 'max:2000'],
+            'change_resolution' => ['nullable', 'string', Rule::in(['same_event', 'different_event'])],
+            'reviewed_diff' => ['nullable', 'array'],
         ])->validate();
 
         $action = (string) $validated['action'];
         $reviewerNote = filled($validated['reviewer_note'] ?? null) ? (string) $validated['reviewer_note'] : null;
+        $confirmation = self::eventChangeConfirmation($validated);
 
         match ($action) {
-            'approve' => $this->contributionRequestLifecycle->approve((string) $request->getKey(), (string) $actor->getKey(), $reviewerNote),
+            'approve' => $this->contributionRequestLifecycle->approve((string) $request->getKey(), (string) $actor->getKey(), $reviewerNote, $confirmation),
             'reject' => $this->contributionRequestLifecycle->reject((string) $request->getKey(), (string) $actor->getKey(), (string) $validated['reason_code'], $reviewerNote),
             default => throw new \InvalidArgumentException('Unsupported contribution-request review action.'),
         };
@@ -119,6 +126,28 @@ final readonly class AdminContributionRequestReviewService
         $request->refresh();
 
         return $this->workflowResponse(ContributionRequestResource::class, $request);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private static function eventChangeConfirmation(array $validated): ?EventChangeConfirmation
+    {
+        $confirmationKeys = ['confirm_change', 'public_message', 'internal_note', 'change_resolution', 'reviewed_diff'];
+
+        foreach ($confirmationKeys as $key) {
+            if (array_key_exists($key, $validated)) {
+                return new EventChangeConfirmation(
+                    confirmed: (bool) ($validated['confirm_change'] ?? false),
+                    publicMessage: filled($validated['public_message'] ?? null) ? (string) $validated['public_message'] : null,
+                    internalNote: filled($validated['internal_note'] ?? null) ? (string) $validated['internal_note'] : null,
+                    resolution: filled($validated['change_resolution'] ?? null) ? (string) $validated['change_resolution'] : null,
+                    reviewedDiff: is_array($validated['reviewed_diff'] ?? null) ? $validated['reviewed_diff'] : null,
+                );
+            }
+        }
+
+        return null;
     }
 
     private function resolveContributionRequest(string $recordKey, User $actor): ContributionRequest

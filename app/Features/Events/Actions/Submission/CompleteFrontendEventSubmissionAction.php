@@ -35,6 +35,8 @@ final readonly class CompleteFrontendEventSubmissionAction implements EventSubmi
         );
 
         if ($sessionSubmission || ! $parentCreated) {
+            app(EnsureSubmissionApprovalRequestAction::class)->handle($submissionId);
+
             return;
         }
 
@@ -46,6 +48,7 @@ final readonly class CompleteFrontendEventSubmissionAction implements EventSubmi
             );
         } elseif ($moderationAction === 'submit') {
             $this->moderation->submitForModeration($eventId);
+            app(EnsureSubmissionApprovalRequestAction::class)->handle($submissionId);
         }
     }
 }

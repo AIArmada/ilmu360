@@ -61,7 +61,7 @@ php artisan migrate --force --ansi --no-interaction
 echo "==> Synchronizing Authz catalog and panel permissions"
 php artisan authz:sync --flush-cache --no-interaction --ansi
 php artisan authz:discover --panel=admin --create --no-interaction --ansi
-php artisan authz:discover --panel=ahli --create --no-interaction --ansi
+php artisan authz:discover --panel=urus --create --no-interaction --ansi
 
 echo "==> Publishing Filament assets for the installed packages"
 php artisan filament:assets --no-interaction --ansi

@@ -7,19 +7,13 @@ use App\Features\Contributions\EntryPoints\Livewire\Pages\SubmitPerson;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\SubmitReference;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\SuggestUpdate as SuggestContributionUpdate;
 use App\Features\Events\EntryPoints\Http\ShareCardController;
-use App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events\CreateAdvanced;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Identity\EntryPoints\Livewire\Pages\Dashboard\UserDashboard;
-use App\Features\Institutions\EntryPoints\Livewire\Pages\InstitutionDashboard;
-use App\Features\Persons\EntryPoints\Livewire\Pages\PersonDashboard;
 use App\Features\Referrals\EntryPoints\Http\ReferralInviteLandingController;
 use App\Features\Referrals\EntryPoints\Livewire\Pages\ReferralMemberIndex;
 use App\Features\Registration\EntryPoints\Http\EventCheckoutResultController;
 use App\Features\Registration\EntryPoints\Http\EventPassController;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Checkout as EventCheckout;
-use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions as EventOfflineAdmissions;
-use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\Participants as EventParticipants;
-use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\Refunds as EventRefunds;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Refund as EventRefund;
 use App\Features\ShareTracking\EntryPoints\Http\ShareClaimController;
 use App\Features\ShareTracking\EntryPoints\Http\ShareController;
@@ -110,14 +104,6 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/dakwah/links', DakwahIndex::class)->name('dakwah.links');
     Route::livewire('/dakwah/links/{link}', DakwahLinkShow::class)->name('dakwah.links.show');
     Route::livewire('/dashboard/ajak-kawan', ReferralMemberIndex::class)->name('dashboard.referrals');
-    Route::livewire('/dashboard/institusi', InstitutionDashboard::class)->name('dashboard.institutions');
-    Route::livewire('/dashboard/institusi/senarai-majlis', InstitutionDashboard::class)->name('dashboard.institutions.events');
-    Route::livewire('/dashboard/institusi/tambah-majlis', Create::class)->name('dashboard.institutions.submit-event');
-    Route::livewire('/dashboard/penceramah/{person:slug}', PersonDashboard::class)->name('dashboard.persons');
-    Route::livewire('/dashboard/majlis/cipta-lanjutan', CreateAdvanced::class)->name('dashboard.events.create-advanced');
-    Route::livewire('/dashboard/majlis/{event}/peserta', EventParticipants::class)->name('dashboard.events.participants');
-    Route::livewire('/dashboard/majlis/{event}/kemasukan', EventOfflineAdmissions::class)->name('dashboard.events.offline-admissions');
-    Route::livewire('/dashboard/majlis/{event}/bayaran-balik', EventRefunds::class)->name('dashboard.events.refunds');
     Route::livewire('/majlis/{event:slug}/pendaftaran/{registration}/refund', EventRefund::class)
         ->middleware('verified')
         ->name('events.registration.refund');

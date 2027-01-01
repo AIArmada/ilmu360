@@ -87,6 +87,7 @@ class FeatureServiceProvider extends FeatureModule
         ], AccountLifecycleContributor::TAG);
 
         $this->app->make(FilamentResourceRegistry::class)->register(ContributionRequestResource::class);
+        $this->app->make(FilamentResourceRegistry::class)->register(ContributionRequestResource::class, FilamentResourceRegistry::PANEL_URUS);
     }
 
     public function boot(): void

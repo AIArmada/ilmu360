@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecordedData;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecorder;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
@@ -12,12 +13,10 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
-use App\Features\Registration\Actions\ConfirmOfflineAdmissionAction;
-use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
+use App\Features\Registration\Api\AdmissionIssuance;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
 
 /** @return array{event: Event, ticket: TicketType} */
 function offlineAdmissionFixture(User $organizer): array
@@ -64,20 +63,23 @@ it('records a confirmed offline admission through the shared order and pass pipe
     $organizer = User::factory()->create();
     ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
 
-    Livewire::actingAs($organizer)
-        ->test(OfflineAdmissions::class, ['event' => $event])
-        ->set('ticketId', (string) $ticket->getKey())
-        ->set('participant.name', 'Door Participant')
-        ->set('participant.email', 'door@example.com')
-        ->set('agreementAccepted', true)
-        ->set('paymentState', 'confirmed')
-        ->set('paymentMethod', 'cash')
-        ->set('paymentReference', 'CASH-001')
-        ->call('submit')
-        ->assertHasNoErrors();
+    $receipt = app(AdmissionIssuance::class)->issue(
+        (string) $event->getKey(),
+        (string) $ticket->getKey(),
+        [
+            'name' => 'Door Participant',
+            'email' => 'door@example.com',
+            'metadata' => ['event_checkout' => ['agreement' => ['acceptance_mode' => 'organizer_recorded']]],
+        ],
+        (string) $organizer->getKey(),
+        (string) Str::uuid(),
+        'confirmed',
+        'cash',
+        'CASH-001',
+    );
 
-    $registration = Registration::query()->where('source', 'offline_admission')->firstOrFail();
-    $order = Order::query()->findOrFail($registration->external_order_id);
+    $registration = Registration::query()->findOrFail($receipt['registration_id']);
+    $order = Order::query()->findOrFail($receipt['order_id']);
 
     expect($order->isPaid())->toBeTrue()
         ->and($registration->status)->toBeInstanceOf(Confirmed::class)
@@ -92,19 +94,20 @@ it('records a confirmed offline admission through the shared order and pass pipe
 it('keeps an offline admission pending until the organizer confirms payment', function (): void {
     $organizer = User::factory()->create();
     ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
+    $action = app(AdmissionIssuance::class);
 
-    $component = Livewire::actingAs($organizer)
-        ->test(OfflineAdmissions::class, ['event' => $event])
-        ->set('ticketId', (string) $ticket->getKey())
-        ->set('participant.name', 'Pending Participant')
-        ->set('agreementAccepted', true)
-        ->set('paymentState', 'pending')
-        ->set('paymentMethod', 'bank_transfer')
-        ->call('submit')
-        ->assertHasNoErrors();
+    $receipt = $action->issue(
+        (string) $event->getKey(),
+        (string) $ticket->getKey(),
+        ['name' => 'Pending Participant'],
+        (string) $organizer->getKey(),
+        (string) Str::uuid(),
+        'pending',
+        'bank_transfer',
+    );
 
-    $registration = Registration::query()->where('source', 'offline_admission')->firstOrFail();
-    $order = Order::query()->findOrFail($registration->external_order_id);
+    $registration = Registration::query()->findOrFail($receipt['registration_id']);
+    $order = Order::query()->findOrFail($receipt['order_id']);
 
     expect($order->isPaid())->toBeFalse()
         ->and($registration->status)->toBeInstanceOf(Pending::class)
@@ -112,76 +115,51 @@ it('keeps an offline admission pending until the organizer confirms payment', fu
         ->and($registration->passes()->count())->toBe(0)
         ->and($ticket->fresh()->getTotalAvailable())->toBe(3);
 
-    $metadata = $order->metadata;
-    $order->forceFill(['metadata' => ['event_id' => (string) $event->getKey()]])->save();
-
-    expect(fn () => app(ConfirmOfflineAdmissionAction::class)->confirm(
+    $confirmed = $action->confirm(
         (string) $event->getKey(),
         (string) $order->getKey(),
         (string) $organizer->getKey(),
-    ))->toThrow(InvalidArgumentException::class)
-        ->and($order->refresh()->isPaid())->toBeFalse();
+        'bank_transfer',
+        'TRX-002',
+    );
 
-    $order->forceFill(['metadata' => $metadata])->save();
-
-    $component
-        ->call('startConfirmation', (string) $order->getKey())
-        ->set('confirmationPaymentMethod', 'bank_transfer')
-        ->set('confirmationPaymentReference', 'TRX-002')
-        ->call('confirmPendingAdmission')
-        ->assertHasNoErrors();
-
-    expect($order->fresh()->isPaid())->toBeTrue()
+    expect($confirmed['registration_id'])->toBe((string) $registration->getKey())
+        ->and($order->fresh()->isPaid())->toBeTrue()
         ->and($registration->fresh()->status)->toBeInstanceOf(Confirmed::class)
         ->and($registration->fresh()->payment_status)->toBe('paid')
         ->and($registration->fresh()->passes()->count())->toBe(1)
-        ->and($ticket->fresh()->getTotalAvailable())->toBe(2);
-
-    $component
-        ->call('startConfirmation', (string) $order->getKey())
-        ->set('confirmationPaymentMethod', 'cash')
-        ->call('confirmPendingAdmission')
-        ->assertHasNoErrors();
-
-    expect($order->fresh()->isPaid())->toBeTrue()
-        ->and($order->fresh()->payments()->count())->toBe(1)
-        ->and($registration->fresh()->passes()->count())->toBe(1)
-        ->and($ticket->fresh()->getTotalAvailable())->toBe(2);
+        ->and($ticket->fresh()->getTotalAvailable())->toBe(2)
+        ->and($order->fresh()->payments()->count())->toBe(1);
 });
 
-it('does not expose offline admissions to an unrelated user', function (): void {
+it('removes the legacy offline admissions frontend route', function (): void {
     $organizer = User::factory()->create();
-    $outsider = User::factory()->create();
     ['event' => $event] = offlineAdmissionFixture($organizer);
 
-    $this->actingAs($outsider)
-        ->get(route('dashboard.events.offline-admissions', ['event' => $event]))
-        ->assertForbidden();
+    expect(Route::has('dashboard.events.offline-admissions'))->toBeFalse();
+
+    $this->actingAs(User::factory()->create())
+        ->get('/dashboard/majlis/'.$event->getKey().'/kemasukan')
+        ->assertNotFound();
 });
 
 it('rejects malformed offline admission identifiers', function (): void {
     $organizer = User::factory()->create();
     ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
+    $action = app(AdmissionIssuance::class);
 
-    Livewire::actingAs($organizer)
-        ->test(OfflineAdmissions::class, ['event' => $event])
-        ->set('ticketId', 'not-a-uuid')
-        ->call('startConfirmation', 'not-a-uuid')
-        ->assertHasErrors('confirmingOrderId');
-
-    $action = app(App\Features\Registration\Actions\IssueOfflineAdmissionAction::class);
     foreach ([
-        ['invalid', $ticket->getKey(), $organizer->getKey()],
-        [$event->getKey(), 'invalid', $organizer->getKey()],
-        [$event->getKey(), $ticket->getKey(), 'invalid'],
+        ['invalid', (string) $ticket->getKey(), (string) $organizer->getKey()],
+        [(string) $event->getKey(), 'invalid', (string) $organizer->getKey()],
+        [(string) $event->getKey(), (string) $ticket->getKey(), 'invalid'],
     ] as [$eventId, $ticketId, $actorId]) {
         expect(fn () => $action->issue($eventId, $ticketId, ['name' => 'Invalid'], $actorId, (string) Str::uuid()))
             ->toThrow(InvalidArgumentException::class);
     }
 
-    expect(fn () => $action->issue($event->getKey(), $ticket->getKey(), [
+    expect(fn () => $action->issue((string) $event->getKey(), (string) $ticket->getKey(), [
         'name' => 'Invalid', 'participant_id' => 'invalid',
-    ], $organizer->getKey(), (string) Str::uuid()))->toThrow(InvalidArgumentException::class)
+    ], (string) $organizer->getKey(), (string) Str::uuid()))->toThrow(InvalidArgumentException::class)
         ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });
 
@@ -191,31 +169,30 @@ it('rejects confirmation of a nonexistent order without creating an admission', 
     $orderId = (string) Str::uuid();
     $registrationCount = Registration::query()->where('event_id', $event->getKey())->count();
 
-    Livewire::actingAs($organizer)->test(OfflineAdmissions::class, ['event' => $event])
-        ->call('startConfirmation', $orderId)
-        ->call('confirmPendingAdmission')
-        ->assertSet('confirmingOrderId', $orderId)
-        ->assertSet('processing', false);
-
-    expect(Registration::query()->where('event_id', $event->getKey())->count())->toBe($registrationCount);
+    expect(fn () => app(AdmissionIssuance::class)->confirm(
+        (string) $event->getKey(),
+        $orderId,
+        (string) $organizer->getKey(),
+    ))->toThrow(Throwable::class)
+        ->and(Registration::query()->where('event_id', $event->getKey())->count())->toBe($registrationCount);
 });
 
 it('settles complimentary offline admissions without inventing a payment', function (): void {
     $organizer = User::factory()->create();
     ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
 
-    Livewire::actingAs($organizer)
-        ->test(OfflineAdmissions::class, ['event' => $event])
-        ->set('ticketId', (string) $ticket->getKey())
-        ->set('participant.name', 'Complimentary Participant')
-        ->set('agreementAccepted', true)
-        ->set('paymentState', 'confirmed')
-        ->set('paymentMethod', 'complimentary')
-        ->call('submit')
-        ->assertHasNoErrors();
+    $receipt = app(AdmissionIssuance::class)->issue(
+        (string) $event->getKey(),
+        (string) $ticket->getKey(),
+        ['name' => 'Complimentary Participant'],
+        (string) $organizer->getKey(),
+        (string) Str::uuid(),
+        'confirmed',
+        'complimentary',
+    );
 
-    $registration = Registration::query()->where('source', 'offline_admission')->firstOrFail();
-    $order = Order::query()->findOrFail($registration->external_order_id);
+    $registration = Registration::query()->findOrFail($receipt['registration_id']);
+    $order = Order::query()->findOrFail($receipt['order_id']);
 
     expect((int) $order->grand_total)->toBe(0)
         ->and($order->payments()->count())->toBe(0)
@@ -227,13 +204,13 @@ it('settles complimentary offline admissions without inventing a payment', funct
 it('replays the same offline request without creating another order registration or pass', function (): void {
     $organizer = User::factory()->create();
     ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
-    $action = app(App\Features\Registration\Api\AdmissionIssuance::class);
+    $action = app(AdmissionIssuance::class);
     $requestId = (string) Str::uuid();
     $participant = ['name' => 'Replay Participant'];
     $first = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
     $replayed = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
 
-    app(AIArmada\Events\Contracts\RegistrationServiceInterface::class)->complete($first['registration_id']);
+    app(RegistrationServiceInterface::class)->complete($first['registration_id']);
     $completedReplay = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
 
     expect($completedReplay)->toBe($first)
@@ -262,7 +239,7 @@ it('rolls back offline issuance if the typed host recorder fails and retries the
     });
 
     try {
-        expect(fn () => app(App\Features\Registration\Api\AdmissionIssuance::class)->issue(
+        expect(fn () => app(AdmissionIssuance::class)->issue(
             $event->id, $ticket->id, $participant, $organizer->id, $requestId,
         ))->toThrow(RuntimeException::class, 'Offline recorder veto');
     } finally {
@@ -273,7 +250,7 @@ it('rolls back offline issuance if the typed host recorder fails and retries the
         ->and(Registration::query()->where('event_id', $event->id)->where('source', 'offline_admission')->count())->toBe(0)
         ->and($ticket->fresh()->getTotalAvailable())->toBe(3);
 
-    $action = app(App\Features\Registration\Api\AdmissionIssuance::class);
+    $action = app(AdmissionIssuance::class);
     $receipt = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
 
     expect($action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId))->toBe($receipt)

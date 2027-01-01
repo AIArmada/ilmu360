@@ -163,7 +163,24 @@
     // ── Actions ──────────────────────────────────────────────────────
     $eventActionsDisabled = $this->eventActionsDisabled();
     $checkInOffered = $this->checkInOffered;
-    $canEditEvent = auth()->user()?->hasAnyRole(['super_admin', 'admin']) ?? false;
+    $canEditEvent = false;
+    $editEventUrl = null;
+    $viewerUser = auth()->user();
+    if ($viewerUser instanceof \App\Models\User && \Illuminate\Support\Facades\Gate::forUser($viewerUser)->allows('update', $event)) {
+        $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+        $editTenant = $urusUrl->forEvent($event, $viewerUser);
+        if ($editTenant instanceof \App\Platform\Admin\Filament\UrusTenant) {
+            $editEventUrl = $urusUrl->resourceUrl(
+                $editTenant,
+                \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::class,
+                'edit',
+                ['record' => $event->getKey()],
+            );
+        } elseif ($viewerUser->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'))) {
+            $editEventUrl = \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('edit', ['record' => $event->getKey()], panel: 'admin');
+        }
+        $canEditEvent = $editEventUrl !== null;
+    }
     $scheduleLeaves = $this->scheduleLeaves;
     $savedEventIds = $this->isSaved ? [(string) $event->getKey()] : [];
     $changeNotice = $this->activeChangeNotice;
@@ -308,6 +325,7 @@
         'eventActionsDisabled' => $eventActionsDisabled,
         'checkInOffered' => $checkInOffered,
         'canEditEvent' => $canEditEvent,
+        'editEventUrl' => $editEventUrl,
     ])
 
     @if($changeNotice)

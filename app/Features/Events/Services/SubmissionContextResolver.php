@@ -17,6 +17,7 @@ use App\Features\Persons\Api\PersonLookup;
 use App\Features\Prayer\Api\PrayerTargetSelector;
 use App\Models\User;
 use App\Shared\Submission\SpaceSelectionEligibility;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -132,7 +133,7 @@ final readonly class SubmissionContextResolver
             ]);
         }
 
-        if (! $submitter->canPublishDirectoryUpdates()) {
+        if (! Gate::forUser($submitter)->allows('publishChange', $persisted)) {
             throw ValidationException::withMessages([
                 SubmissionValues::prefixedKey('event_id', $validationKeyPrefix) => __('Only administrators can add a session to an existing event. Use the event\'s Suggest an Update page to send changes for review.'),
             ]);

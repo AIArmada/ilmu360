@@ -388,10 +388,9 @@ it('shows the event edit action to admins', function (): void {
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDay(),
     ]);
-    $editUrl = e(route('dashboard.events.edit', [
-        'event' => $event->id,
-        'return_to' => route('events.show', $event),
-    ]));
+    $editUrl = e(App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('edit', [
+        'record' => $event->id,
+    ], panel: 'admin'));
 
     $this->actingAs($admin)
         ->get(route('events.show', $event))
@@ -410,16 +409,10 @@ it('does not show the event edit action to non-admin viewers', function (): void
         'starts_at' => now()->addDay(),
     ]);
 
-    $editUrl = e(route('dashboard.events.edit', [
-        'event' => $event->id,
-        'return_to' => route('events.show', $event),
-    ]));
-
     $this->actingAs($viewer)
         ->get(route('events.show', $event))
         ->assertSuccessful()
-        ->assertDontSee('data-testid="event-admin-edit-button"', false)
-        ->assertDontSee($editUrl, false);
+        ->assertDontSee('data-testid="event-admin-edit-button"', false);
 });
 
 it('renders occurrence sessions with session timing expressions and roles', function (): void {

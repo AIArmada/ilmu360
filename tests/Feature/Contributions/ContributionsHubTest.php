@@ -598,13 +598,36 @@ it('shows the managed workspace shortcuts to institution members', function (): 
     $institution = Institution::factory()->create(['status' => 'verified']);
 
     addTestMember($institution, $user, MemberRole::Admin);
+    $tenant = urusTenantForSubject($institution);
 
     Livewire::actingAs($user)->test(ContributionsIndex::class)
         ->assertSee(__('Managed workspace'))
-        ->assertSee(route('dashboard.events.create-advanced'), false)
-        ->assertSee(route('dashboard.institutions'), false)
+        ->assertSee(App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('create', panel: 'urus', tenant: $tenant), false)
+        ->assertSee(App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::getUrl('index', panel: 'urus', tenant: $tenant), false)
         ->assertSee(__('Advanced Event Creator'))
         ->assertSee(__('Manage Institution'));
+});
+
+it('hides inaccessible workspace shortcuts from read-only and editor institution members', function (): void {
+    $viewer = User::factory()->create();
+    $editor = User::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified']);
+
+    addTestMember($institution, $viewer, MemberRole::Viewer);
+    addTestMember($institution, $editor, MemberRole::Editor);
+    $tenant = urusTenantForSubject($institution);
+
+    Livewire::actingAs($viewer)->test(ContributionsIndex::class)
+        ->assertDontSee(__('Managed workspace'))
+        ->assertDontSee(__('Advanced Event Creator'))
+        ->assertDontSee(__('Manage Institution'))
+        ->assertDontSee(App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('create', panel: 'urus', tenant: $tenant), false);
+
+    Livewire::actingAs($editor)->test(ContributionsIndex::class)
+        ->assertSee(__('Managed workspace'))
+        ->assertSee(__('Advanced Event Creator'))
+        ->assertDontSee(__('Manage Institution'))
+        ->assertSee(App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('create', panel: 'urus', tenant: $tenant), false);
 });
 
 it('renders the hub cleanly in both supported locales', function (): void {

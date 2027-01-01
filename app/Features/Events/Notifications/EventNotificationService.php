@@ -22,6 +22,7 @@ use App\Features\Events\Contracts\EventReminderNotificationDispatch;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\Series;
+use App\Features\Events\Support\SubmissionReviewScope;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MemberPermissions;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -353,7 +354,11 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     {
         $recipients = collect();
 
-        $submission = EventSubmission::where('event_id', $event->id)->latest('created_at')->first();
+        $submission = SubmissionReviewScope::constrainToInitialEventSubmissions(
+            EventSubmission::query()->where('event_id', $event->id),
+        )
+            ->latest('created_at')
+            ->first();
 
         if ($submission !== null && $submission->submitter_type === (new User)->getMorphClass() && Str::isUuid((string) $submission->submitter_id)) {
             $submitter = User::query()->find($submission->submitter_id);

@@ -10,6 +10,8 @@
         "store:homepage-event-stats",
         "store:moderation-queue-badge",
         "store:product-signals-dashboard",
+        "table:event_change_notice_deliveries",
+        "table:event_replacement_drafts",
         "table:media_links"
     ],
     "exports": [
@@ -17,13 +19,13 @@
         "EntryPoints/ApiDocumentation/EventsSchemasContributor.php",
         "EntryPoints/Filament/Resources/EventOccurrences/EventOccurrenceFeaturedFormExtension.php",
         "EntryPoints/Filament/Resources/Events/EventAdminContextFormExtension.php",
+        "EntryPoints/Filament/Resources/Events/EventResource.php",
         "EntryPoints/Http/AdvancedEventController.php",
         "EntryPoints/Http/EventController.php",
         "EntryPoints/Http/EventModerationController.php",
         "EntryPoints/Http/EventSubmissionController.php",
         "EntryPoints/Http/SeriesDirectoryController.php",
         "EntryPoints/Http/ShareCardController.php",
-        "EntryPoints/Livewire/Pages/Dashboard/Events/CreateAdvanced.php",
         "EntryPoints/Livewire/Pages/Index.php",
         "EntryPoints/Livewire/Pages/Occurrence.php",
         "EntryPoints/Livewire/Pages/Session.php",
@@ -38,6 +40,7 @@
         "Models/EventReferencePivot.php",
         "Queries/EventCardRelationshipProvider.php",
         "Services/EventChangeCoordinator.php",
-        "Services/EventModerationAdapter.php"
+        "Services/EventModerationAdapter.php",
+        "Support/UrusEventVisibility.php"
     ]
 }

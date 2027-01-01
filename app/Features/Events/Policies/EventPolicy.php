@@ -5,17 +5,37 @@ namespace App\Features\Events\Policies;
 use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Draft;
+use App\Features\Events\Support\UrusEventVisibility;
+use App\Features\Membership\Api\MemberPermissions;
+use App\Features\Organizations\Api\OrganizationAccess;
 use App\Models\User;
+use App\Platform\Admin\Filament\UrusTenantContext;
 
 class EventPolicy
 {
     public function viewAny(?User $user): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            if (! $user instanceof User) {
+                return false;
+            }
+
+            $context = app(UrusTenantContext::class);
+
+            return $context->canAccessFor($user)
+                && UrusEventVisibility::hasAnyScopedViewPermission($user);
+        }
+
         return true;
     }
 
     public function view(?User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return $user instanceof User
+                && UrusEventVisibility::eventAllowsUser($event, $user, 'event.view');
+        }
+
         if ($event->visibility === EventVisibility::Public && $event->isPubliclyReachable()) {
             return true;
         }
@@ -45,11 +65,53 @@ class EventPolicy
 
     public function create(User $user): bool
     {
-        return true;
+        if (UrusEventVisibility::isUrusPanel()) {
+            $context = app(UrusTenantContext::class);
+            $tenant = $context->tenant();
+
+            if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant || ! $context->canAccessFor($user, $tenant)) {
+                return false;
+            }
+
+            return match ($tenant->subjectType()) {
+                \App\Features\Membership\Api\MemberSubjectType::Institution => $context->canForActor(
+                    $user,
+                    $tenant->subjectType(),
+                    $tenant->subjectId(),
+                    'event.create',
+                ),
+                \App\Features\Membership\Api\MemberSubjectType::Person => $context->canForActor(
+                    $user,
+                    $tenant->subjectType(),
+                    $tenant->subjectId(),
+                    'event.update',
+                ),
+                \App\Features\Membership\Api\MemberSubjectType::Organization => app(OrganizationAccess::class)->canCreateEvent(
+                    (string) $user->getKey(),
+                    $tenant->subjectId(),
+                ),
+                \App\Features\Membership\Api\MemberSubjectType::Event,
+                \App\Features\Membership\Api\MemberSubjectType::Reference => false,
+            };
+        }
+
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
+            return true;
+        }
+
+        $permissions = app(MemberPermissions::class);
+
+        return $permissions->hasAnyEventPermission($user, 'event.create')
+            || $permissions->hasAnyInstitutionPermission($user, 'event.create')
+            || $permissions->hasAnyPersonPermission($user, 'event.update');
     }
 
     public function update(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.update');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
@@ -71,6 +133,10 @@ class EventPolicy
 
     public function delete(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.delete');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
@@ -95,16 +161,39 @@ class EventPolicy
 
     public function moderate(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.approve');
+        }
+
         return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function approve(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            if (! $event->userCanApprovePublicSubmission($user)) {
+                return false;
+            }
+
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.approve', includeEventScope: false);
+        }
+
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
+            return ! $event->submissions()
+                ->where('submitter_type', $user->getMorphClass())
+                ->where('submitter_id', (string) $user->getKey())
+                ->exists();
+        }
+
         return $event->userCanApprovePublicSubmission($user);
     }
 
     public function viewRegistrations(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.viewRegistrations');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
@@ -114,6 +203,10 @@ class EventPolicy
 
     public function exportRegistrations(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.exportRegistrations');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
@@ -123,6 +216,10 @@ class EventPolicy
 
     public function manageMembers(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.manageMembers');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
@@ -132,6 +229,10 @@ class EventPolicy
 
     public function manageAttendance(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.manageAttendance');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
@@ -141,6 +242,10 @@ class EventPolicy
 
     public function manageAdmissions(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.manageAdmissions');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
@@ -150,6 +255,10 @@ class EventPolicy
 
     public function publishChange(User $user, Event $event): bool
     {
+        if (UrusEventVisibility::isUrusPanel()) {
+            return UrusEventVisibility::eventAllowsUser($event, $user, 'event.update', includePersonSubject: false);
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }

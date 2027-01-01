@@ -16,11 +16,14 @@ final readonly class ManagedNotificationDispatchRequest
         public string $idempotencyKey,
         public string $category,
         public string $priority,
-        public string $timezone,
+        public ?string $timezone,
         public array $metadata,
         public ManagedNotificationMessage $message,
         public ManagedNotificationMessage $redriveMessage,
         public CarbonImmutable $now,
         public int $stalledMinutes,
+        public ?string $purpose = null,
+        public ?string $subjectType = null,
+        public ?string $subjectId = null,
     ) {}
 }

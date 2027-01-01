@@ -37,7 +37,8 @@ final readonly class EventMemberResourceHooks implements MemberResourceHooks
 
         return $memberships->subjectIdsFor($accountId, MemberSubjectType::Institution) !== []
             || $memberships->subjectIdsFor($accountId, MemberSubjectType::Person) !== []
-            || $memberships->subjectIdsFor($accountId, MemberSubjectType::Event) !== [];
+            || $memberships->subjectIdsFor($accountId, MemberSubjectType::Event) !== []
+            || $memberships->subjectIdsFor($accountId, MemberSubjectType::Organization) !== [];
     }
 
     public function adminResourceClass(string $resourceClass): ?string
@@ -185,11 +186,18 @@ final readonly class EventMemberResourceHooks implements MemberResourceHooks
         $organizationIds = $memberships->subjectIdsFor($accountId, MemberSubjectType::Organization);
         $institutionMorph = $this->morphType('institution');
         $personMorph = $this->morphType('person');
+        $creatorType = $user->getMorphClass();
+        $creatorId = $accountId;
 
-        $query->where(function (Builder $eventQuery) use ($institutionIds, $personIds, $eventIds, $organizationIds, $institutionMorph, $personMorph): void {
+        $query->where(function (Builder $eventQuery) use ($institutionIds, $personIds, $eventIds, $organizationIds, $institutionMorph, $personMorph, $creatorType, $creatorId): void {
             $eventQuery
                 ->whereIn('institution_id', $institutionIds)
                 ->orWhereIn('events.id', $eventIds)
+                ->orWhere(function (Builder $draftQuery) use ($creatorType, $creatorId): void {
+                    $draftQuery->where('events.status', 'draft')
+                        ->where('events.created_by_type', $creatorType)
+                        ->where('events.created_by_id', $creatorId);
+                })
                 ->orWhere(function (Builder $organizationEventQuery) use ($organizationIds): void {
                     $organizationEventQuery
                         ->where('events.owner_type', (new Organization)->getMorphClass())

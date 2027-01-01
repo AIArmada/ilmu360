@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace App\Features\Events;
 
 use AIArmada\Checkout\Runtime\StepContributor;
+use AIArmada\Events\Contracts\EventApprovalWorkflow;
 use AIArmada\Events\Contracts\EventChangeGuard;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\FilamentEvents\Pages\ApprovalQueue;
+use AIArmada\FilamentEvents\Pages\CheckInConsole;
+use AIArmada\FilamentEvents\Pages\EventPublicPreview;
 use AIArmada\FilamentEvents\Resources\EventAttendanceResource;
 use AIArmada\FilamentEvents\Resources\EventChangeLogResource;
 use AIArmada\FilamentEvents\Resources\EventOccurrenceResource;
@@ -92,7 +98,6 @@ use App\Features\Events\Api\Frontend\AdvancedEventFormContractContributor;
 use App\Features\Events\Api\Frontend\SubmitEventFormContractContributor;
 use App\Features\Events\Api\GuestEventSubmissionClaims;
 use App\Features\Events\Api\GuestSubmissionClaims;
-use App\Features\Events\Api\InstitutionEventTable;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\Api\OrganizerLookup;
 use App\Features\Events\Api\ProductSignalsDashboardCache;
@@ -196,6 +201,7 @@ use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Queries\PublicScheduleVisibilityQuery;
 use App\Features\Events\Services\AdminEventWriterService;
 use App\Features\Events\Services\EventAccountOwnershipService;
+use App\Features\Events\Services\EventApprovalWorkflowService;
 use App\Features\Events\Services\EventAuthoringService;
 use App\Features\Events\Services\EventCategoryCatalog;
 use App\Features\Events\Services\EventCategoryPolicy;
@@ -216,8 +222,10 @@ use App\Features\Events\Services\ProductSignalsInsightsService;
 use App\Features\Events\Services\PublicSubmissionLockService;
 use App\Features\Events\Services\SeriesAuthoringService;
 use App\Features\Events\Services\ShareCards\ShareCardService;
+use App\Features\Events\Support\EventModerationWriteContext;
 use App\Features\Events\Support\SubmissionTimingPolicy;
 use App\Features\Events\Support\Telemetry\EventsSignalSchemaContributor;
+use App\Features\Events\Support\UrusEventVisibility;
 use App\Features\Events\Support\VenueAddressResolver;
 use App\Platform\Admin\FilamentPageRegistry;
 use App\Platform\Admin\FilamentResourceRegistry;
@@ -234,6 +242,8 @@ use App\Platform\Mcp\McpSurfaceRegistry;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use App\Platform\Telemetry\ProductSignalsClientContext;
+use Filament\Actions\ExportAction;
+use Filament\Actions\ImportAction;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
@@ -252,7 +262,6 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(EventEngagementEligibility::class, EventEngagementEligibilityService::class);
         $this->app->bind(EventSchedulePageData::class, EventSchedulePageDataService::class);
         $this->app->bind(EventPageSchedule::class, EventPageScheduleService::class);
-        $this->app->bind(InstitutionEventTable::class, EntryPoints\Filament\Support\InstitutionEventTableBuilder::class);
         $this->app->bind(EventCollections::class, PostgresEventDiscovery::class);
         $this->app->bind(AdminEventSearch::class, McpEventSearchService::class);
         $this->app->bind(EventScheduleSql::class, PrimaryOccurrenceScheduleSql::class);
@@ -292,6 +301,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(ShareCardWarmScheduler::class, ScheduleShareCardWarmAction::class);
         $this->app->bind(ProductSignalsInsights::class, ProductSignalsInsightsService::class);
         $this->commands([
+            EntryPoints\Console\Commands\DispatchEventChangeNotices::class,
             EntryPoints\Console\Commands\IndexEventsToTypesense::class,
             EntryPoints\Console\Commands\PruneShareCards::class,
             EntryPoints\Console\Commands\SyncPublicSubmissionLocks::class,
@@ -313,6 +323,8 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(AdminEventWriter::class, AdminEventWriterService::class);
         $this->app->scoped(PackageEventChangeGuard::class);
         $this->app->alias(PackageEventChangeGuard::class, EventChangeGuard::class);
+        $this->app->scoped(EventModerationWriteContext::class);
+        $this->app->scoped(Support\EventCreationWriteContext::class);
         $this->app->bind(AdvancedEventCreator::class, CreateEventWithInitialOccurrenceAction::class);
         $this->app->bind(AdmissionEventCreator::class, CreateEventWithRegistrationAction::class);
         $this->app->bind(EventAccountOwnership::class, EventAccountOwnershipService::class);
@@ -323,6 +335,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(EventSubmissions::class, EventSubmissionsService::class);
         $this->app->bind(EventSubmissionCompletion::class, CompleteFrontendEventSubmissionAction::class);
         $this->app->bind(OccurrenceSubmissionReviews::class, ModerateEventOccurrenceSubmissionAction::class);
+        $this->app->bind(EventApprovalWorkflow::class, EventApprovalWorkflowService::class);
         $this->app->bind(EventLocations::class, SyncEventLocationsAction::class);
         $this->app->bind(EventMedia::class, EventMediaService::class);
         $this->app->bind(EventMediaExtraction::class, EventMediaExtractionService::class);
@@ -355,14 +368,25 @@ class FeatureServiceProvider extends FeatureModule
 
         $resources = $this->app->make(FilamentResourceRegistry::class);
         $resources->register(EventResource::class, FilamentResourceRegistry::PANEL_ADMIN);
-        $resources->register(EventResource::class, FilamentResourceRegistry::PANEL_AHLI);
+        $resources->register(EventResource::class, FilamentResourceRegistry::PANEL_URUS);
         $resources->register(SeriesResource::class);
 
         $pages = $this->app->make(FilamentPageRegistry::class);
         $pages->register(ModerationQueue::class);
         $pages->register(ProductSignals::class);
 
-        $this->app->make(FilamentWidgetRegistry::class)->register(PendingApprovalEventsWidget::class, FilamentWidgetRegistry::PANEL_AHLI);
+        $resources->register(EventOccurrenceResource::class, FilamentResourceRegistry::PANEL_URUS);
+        $resources->register(EventSessionResource::class, FilamentResourceRegistry::PANEL_URUS);
+        $resources->register(EventRegistrationResource::class, FilamentResourceRegistry::PANEL_URUS);
+        $resources->register(EventRegistrationParticipantResource::class, FilamentResourceRegistry::PANEL_URUS);
+        $resources->register(EventAttendanceResource::class, FilamentResourceRegistry::PANEL_URUS);
+        $resources->register(EventChangeLogResource::class, FilamentResourceRegistry::PANEL_URUS);
+
+        $pages->register(ApprovalQueue::class, FilamentPageRegistry::PANEL_URUS);
+        $pages->register(CheckInConsole::class, FilamentPageRegistry::PANEL_URUS);
+        $pages->register(EventPublicPreview::class, FilamentPageRegistry::PANEL_URUS);
+
+        $this->app->make(FilamentWidgetRegistry::class)->register(PendingApprovalEventsWidget::class, FilamentWidgetRegistry::PANEL_URUS);
         $this->app->make(FilamentWidgetRegistry::class)->register(EventInventoryOverview::class);
     }
 
@@ -375,6 +399,155 @@ class FeatureServiceProvider extends FeatureModule
 
         Gate::policy(Event::class, EventPolicy::class);
         Gate::policy(EventTerm::class, EventTermPolicy::class);
+
+        $eventClass = ModelResolver::eventClass();
+        $eventClass::addGlobalScope(UrusEventVisibility::EVENT_SCOPE, static function (\Illuminate\Database\Eloquent\Builder $query): void {
+            UrusEventVisibility::applyGlobalScope($query);
+
+            if (UrusEventVisibility::isUrusPanel()
+                && app(\App\Platform\Admin\Filament\UrusTenantContext::class)->hasTenant()) {
+                $query->with(['involvements', 'persons']);
+            }
+        });
+
+        foreach (UrusEventVisibility::childEventModels() as $childEventModelClass) {
+            $childEventModelClass::addGlobalScope(UrusEventVisibility::CHILD_SCOPE, static function (\Illuminate\Database\Eloquent\Builder $query): void {
+                UrusEventVisibility::applyChildScope($query);
+            });
+        }
+
+        $approvalRequestClass = ModelResolver::approvalRequestClass();
+        $approvalRequestClass::addGlobalScope(UrusEventVisibility::APPROVAL_REQUEST_SCOPE, static function (\Illuminate\Database\Eloquent\Builder $query): void {
+            UrusEventVisibility::applyApprovalRequestScope($query);
+        });
+
+        Gate::before(static function (mixed $user, string $ability, array $arguments = []): ?bool {
+            $subject = $arguments[0] ?? null;
+
+            if (! $user instanceof \App\Models\User) {
+                return null;
+            }
+
+            if ($ability === 'viewAny' && is_string($subject) && is_a($subject, PackageEventSubmission::class, true)) {
+                if (UrusEventVisibility::isUrusPanel()) {
+                    return UrusEventVisibility::hasAnyScopedApprovePermission($user);
+                }
+
+                return UrusEventVisibility::isGlobalEventAdmin($user)
+                    || UrusEventVisibility::hasAnyScopedApprovePermission($user);
+            }
+
+            if ($subject instanceof PackageEventSubmission) {
+                $isSubmitter = $subject->submitter_type === $user->getMorphClass()
+                    && (string) $subject->submitter_id === (string) $user->getKey();
+
+                if (UrusEventVisibility::isUrusPanel()) {
+                    $event = UrusEventVisibility::resolveEventForSubject($subject);
+
+                    if (! $event instanceof Event || ! UrusEventVisibility::canViewEvent($user, $event)) {
+                        return false;
+                    }
+
+                    if ($ability === 'view') {
+                        return $isSubmitter || $event->userCanReviewSubmission($user);
+                    }
+
+                    if (in_array($ability, ['update', 'delete'], true)) {
+                        if ($isSubmitter) {
+                            return false;
+                        }
+
+                        return $event->userCanReviewSubmission($user);
+                    }
+
+                    return null;
+                }
+
+                if ($ability === 'view') {
+                    if ($isSubmitter || UrusEventVisibility::isGlobalEventAdmin($user)) {
+                        return true;
+                    }
+
+                    $event = UrusEventVisibility::resolveEventForSubject($subject);
+
+                    return $event instanceof Event && $event->userCanReviewSubmission($user);
+                }
+
+                if (in_array($ability, ['update', 'delete'], true)) {
+                    if ($isSubmitter) {
+                        return false;
+                    }
+
+                    if (UrusEventVisibility::isGlobalEventAdmin($user)) {
+                        return true;
+                    }
+
+                    $event = UrusEventVisibility::resolveEventForSubject($subject);
+
+                    return $event instanceof Event && $event->userCanReviewSubmission($user);
+                }
+
+                return null;
+            }
+
+            if (! UrusEventVisibility::isUrusPanel()) {
+                return null;
+            }
+
+            $childClasses = UrusEventVisibility::childEventModels();
+
+            if (is_string($subject) && in_array($subject, $childClasses, true)) {
+                if ($ability === 'viewAny') {
+                    return UrusEventVisibility::hasAnyScopedViewPermission($user);
+                }
+
+                if ($ability === 'create') {
+                    return UrusEventVisibility::hasAnyScopedUpdatePermission($user);
+                }
+
+                return null;
+            }
+
+            if (! $subject instanceof \Illuminate\Database\Eloquent\Model
+                || ! in_array($subject::class, $childClasses, true)) {
+                return null;
+            }
+
+            $event = UrusEventVisibility::resolveEventForSubject($subject);
+
+            if (! $event instanceof Event || ! UrusEventVisibility::canViewEvent($user, $event)) {
+                return false;
+            }
+
+            return match ($ability) {
+                'view' => true,
+                'update' => UrusEventVisibility::canManageEvent($user, $event),
+                'delete' => Gate::forUser($user)->allows('delete', $event),
+                default => null,
+            };
+        });
+
+        foreach (UrusEventVisibility::childEventModels() as $childEventModelClass) {
+            $childEventModelClass::creating(static function (\Illuminate\Database\Eloquent\Model $model): void {
+                UrusEventVisibility::assertCanWriteChildModel($model, 'create');
+            });
+            $childEventModelClass::updating(static function (\Illuminate\Database\Eloquent\Model $model): void {
+                UrusEventVisibility::assertCanWriteChildModel($model, 'update');
+            });
+            $childEventModelClass::deleting(static function (\Illuminate\Database\Eloquent\Model $model): void {
+                UrusEventVisibility::assertCanWriteChildModel($model, 'delete');
+            });
+        }
+
+        ExportAction::configureUsing(static function (ExportAction $action): void {
+            $action->hidden(static fn (): bool => ! UrusEventVisibility::canUseBulkEventActions());
+            $action->authorize(static fn (): bool => UrusEventVisibility::canUseBulkEventActions());
+        });
+
+        ImportAction::configureUsing(static function (ImportAction $action): void {
+            $action->hidden(static fn (): bool => ! UrusEventVisibility::canUseBulkEventActions());
+            $action->authorize(static fn (): bool => UrusEventVisibility::canUseBulkEventActions());
+        });
         Blade::component(EventJsonLd::class, 'event-json-ld');
 
         Relation::morphMap([

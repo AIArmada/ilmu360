@@ -12,6 +12,8 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Platform\Admin\AdminResourceLink;
+use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -69,6 +71,22 @@ class ContributionRequestPresenter
     public static function entityAdminUrl(ContributionRequest $request): ?string
     {
         $entity = $request->entity;
+
+        if (Filament::getCurrentPanel()?->getId() === 'urus') {
+            if (! $entity instanceof Model) {
+                return null;
+            }
+
+            $record = ['record' => (string) $entity->getKey()];
+
+            return match (true) {
+                $entity instanceof Institution => \App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::getUrl('edit', $record, panel: 'urus'),
+                $entity instanceof Person => \App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\PersonResource::getUrl('view', $record, panel: 'urus'),
+                $entity instanceof Event => \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('view', $record, panel: 'urus'),
+                $entity instanceof Reference => \App\Features\References\EntryPoints\Filament\Urus\Resources\References\ReferenceResource::getUrl('edit', $record, panel: 'urus'),
+                default => null,
+            };
+        }
 
         return match (true) {
             $entity instanceof Institution => AdminResourceLink::to('institution', 'view', (string) $entity->getKey()),

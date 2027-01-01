@@ -33,8 +33,8 @@ use App\Features\References\Models\Reference;
 use App\Features\Registration\Actions\RecordEventParticipantCheckInAction;
 use App\Features\Registration\Actions\UpdateEventParticipantAttendanceAction;
 use App\Features\Registration\Api\AdmissionCheckout;
+use App\Features\Registration\Api\AdmissionIssuance;
 use App\Features\Registration\Api\AdmissionRegistration;
-use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
@@ -672,18 +672,22 @@ it('freezes staff-issued offline admissions unattributed without leaking the sta
     $link = wp2lcLink($this->sharer, route('events.show', $event));
     $cookie = wp2lcLandingCookie($this, route('events.show', $event).'?share='.$link->custom_slug);
 
-    Livewire::withCookie((string) config('share-tracking.cookie.name'), $cookie)
-        ->actingAs($organizer)
-        ->test(OfflineAdmissions::class, ['event' => $event])
-        ->set('ticketId', (string) $ticket->getKey())
-        ->set('participant.name', 'Door Participant')
-        ->set('participant.email', 'door-wp2@example.com')
-        ->set('agreementAccepted', true)
-        ->set('paymentState', 'confirmed')
-        ->set('paymentMethod', 'cash')
-        ->set('paymentReference', 'CASH-WP2')
-        ->call('submit')
-        ->assertHasNoErrors();
+    $this->actingAs($organizer);
+    app('request')->cookies->set((string) config('share-tracking.cookie.name'), $cookie);
+
+    app(AdmissionIssuance::class)->issue(
+        (string) $event->getKey(),
+        (string) $ticket->getKey(),
+        [
+            'name' => 'Door Participant',
+            'email' => 'door-wp2@example.com',
+        ],
+        (string) $organizer->getKey(),
+        (string) Str::uuid(),
+        'confirmed',
+        'cash',
+        'CASH-WP2',
+    );
 
     $registration = Registration::query()->where('source', 'offline_admission')->firstOrFail();
     $receipt = ShareSourceAttributionReceipt::query()

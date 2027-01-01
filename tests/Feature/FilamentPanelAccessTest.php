@@ -4,6 +4,7 @@ use AIArmada\Authz\Facades\Authz;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Organizations\Api\OrganizationCommands;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
@@ -18,7 +19,7 @@ beforeEach(function (): void {
 it('denies ahli panel access to users without any institution, person, reference, or event membership', function () {
     $user = User::factory()->create();
 
-    expect($user->canAccessPanel(Panel::make()->id('ahli')))->toBeFalse();
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeFalse();
 });
 
 it('allows ahli panel access to institution members', function () {
@@ -27,7 +28,7 @@ it('allows ahli panel access to institution members', function () {
 
     $institution->members()->syncWithoutDetaching([$user->id]);
 
-    expect($user->canAccessPanel(Panel::make()->id('ahli')))->toBeTrue();
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeTrue();
 });
 
 it('allows ahli panel access to person members', function () {
@@ -36,7 +37,7 @@ it('allows ahli panel access to person members', function () {
 
     $person->members()->syncWithoutDetaching([$user->id]);
 
-    expect($user->canAccessPanel(Panel::make()->id('ahli')))->toBeTrue();
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeTrue();
 });
 
 it('allows ahli panel access to reference members', function () {
@@ -45,16 +46,35 @@ it('allows ahli panel access to reference members', function () {
 
     $reference->members()->syncWithoutDetaching([$user->id]);
 
-    expect($user->canAccessPanel(Panel::make()->id('ahli')))->toBeTrue();
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeTrue();
 });
 
-it('allows ahli panel access to event members', function () {
+it('allows urus panel access to event members', function () {
     $user = User::factory()->create();
     $event = Event::factory()->create();
 
     $event->members()->syncWithoutDetaching([$user->id => ['joined_at' => now()]]);
 
-    expect($user->canAccessPanel(Panel::make()->id('ahli')))->toBeTrue();
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeTrue();
+});
+
+it('allows urus panel access to organization members', function () {
+    $user = User::factory()->create();
+    app(OrganizationCommands::class)->create((string) $user->getKey(), ['name' => 'Access Org']);
+
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeTrue();
+});
+
+it('denies urus panel access to global administrators without memberships', function () {
+    $user = User::factory()->create();
+
+    Authz::withScope(null, function () use ($user): void {
+        Role::findOrCreate('admin', 'web');
+        $user->syncRoles(['admin']);
+    }, $user);
+
+    expect($user->canAccessPanel(Panel::make()->id('urus')))->toBeFalse()
+        ->and($user->canAccessPanel(Panel::make()->id('admin')))->toBeTrue();
 });
 
 it('denies admin panel access when user has no global role assignment', function () {

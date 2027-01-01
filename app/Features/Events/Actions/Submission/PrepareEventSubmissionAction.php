@@ -16,6 +16,8 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Services\SubmissionContextResolver;
 use App\Features\Events\Support\SubmissionTimingPolicy;
 use App\Features\Events\Support\SubmitterContactRules;
+use App\Features\Membership\Api\MemberPermissions;
+use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -122,7 +124,15 @@ final readonly class PrepareEventSubmissionAction
 
         $occurrenceId = $this->context->resolveSelectedOccurrenceIdFor($validated, $eventContainer, $validationKeyPrefix);
 
-        $autoApproved = $scopedInstitutionId !== null;
+        $autoApproved = $scopedInstitutionId !== null
+            && $submitter instanceof User
+            && ($submitter->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])
+                || app(MemberPermissions::class)->canSubject(
+                    $submitter,
+                    'event.approve',
+                    MemberSubjectType::Institution,
+                    $scopedInstitutionId,
+                ));
         $personSlugSegments = $this->authoring->personSlugSegmentsForState(
             is_array($validated['persons'] ?? null) ? array_values($validated['persons']) : [],
             $organizerKind,

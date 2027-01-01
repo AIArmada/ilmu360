@@ -33,14 +33,9 @@ new class extends Component {};
             $publicUrl = route('events.show', session('event_slug'));
         }
     }
-    $submitAnotherRoute = session('submission_institution_id')
-        ? route('dashboard.institutions.submit-event', array_filter([
-            'institution' => session('submission_institution_id'),
-            'event' => session('event_container_id'),
-        ]))
-        : (session('event_container_id')
-            ? route('submit-event.create', ['event' => session('event_container_id')])
-            : route('submit-event.create'));
+    $submitAnotherRoute = session('event_container_id')
+        ? route('submit-event.create', ['event' => session('event_container_id')])
+        : route('submit-event.create');
 @endphp
 
 <div class="bg-slate-50 min-h-screen py-20 pb-32">
@@ -150,16 +145,48 @@ new class extends Component {};
                     {{ session('event_container_id') ? __('Add Another Session') : __('Submit Another Event') }}
                 </a>
                 @if(session('event_container_id'))
-                    <a href="{{ \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::getUrl('view', ['record' => session('event_container_id')], panel: 'ahli') }}"
-                        class="inline-flex h-12 items-center justify-center rounded-xl bg-white border border-emerald-200 px-6 font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
-                        {{ __('Back to Event') }}
-                    </a>
+                    @php
+                        $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+                        $successEventTenant = $urusUrl->forEventId((string) session('event_container_id'), auth()->user());
+                        $successEventUrl = $successEventTenant !== null
+                            ? $urusUrl->resourceUrl(
+                                $successEventTenant,
+                                \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::class,
+                                'view',
+                                ['record' => session('event_container_id')],
+                            )
+                            : null;
+                    @endphp
+                    @if($successEventUrl !== null)
+                        <a href="{{ $successEventUrl }}"
+                            class="inline-flex h-12 items-center justify-center rounded-xl bg-white border border-emerald-200 px-6 font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
+                            {{ __('Back to Event') }}
+                        </a>
+                    @endif
                 @endif
                 @if(session('submission_institution_id'))
-                    <a href="{{ route('dashboard.institutions', ['institution' => session('submission_institution_id')]) }}" wire:navigate
-                        class="inline-flex h-12 items-center justify-center rounded-xl bg-white border border-emerald-200 px-6 font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
-                        {{ __('Back to Institution Dashboard') }}
-                    </a>
+                    @php
+                        $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+                        $successInstitutionTenant = $urusUrl->forSubjectId(
+                            \App\Features\Membership\Api\MemberSubjectType::Institution,
+                            (string) session('submission_institution_id'),
+                            auth()->user(),
+                        );
+                        $successInstitutionUrl = $successInstitutionTenant !== null
+                            ? $urusUrl->resourceUrl(
+                                $successInstitutionTenant,
+                                \App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::class,
+                                'view',
+                                ['record' => session('submission_institution_id')],
+                            )
+                            : null;
+                    @endphp
+                    @if($successInstitutionUrl !== null)
+                        <a href="{{ $successInstitutionUrl }}"
+                            class="inline-flex h-12 items-center justify-center rounded-xl bg-white border border-emerald-200 px-6 font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">
+                            {{ __('Back to Institution') }}
+                        </a>
+                    @endif
                 @endif
                 <a href="{{ route('events.index') }}" wire:navigate
                     class="inline-flex h-12 items-center justify-center rounded-xl bg-white border border-slate-200 px-6 font-semibold text-slate-700 hover:bg-slate-50 transition-colors">

@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Prompts\Argument;
 
 #[Name('member-event-cover-image-prompt')]
 #[Title('Event Cover Image Prompt')]
-#[Description('Builds a 16:9 cover image prompt for an accessible Ahli event with the event data and brand reference images attached. Use the returned prompt and images with ChatGPT image generation, then upload the result with member-upload-event-cover-image.')]
+#[Description('Builds a 16:9 cover image prompt for an accessible urus event with the event data and brand reference images attached. Use the returned prompt and images with ChatGPT image generation, then upload the result with member-upload-event-cover-image.')]
 class MemberEventCoverImagePrompt extends Prompt
 {
     use BuildsEventImagePrompt;

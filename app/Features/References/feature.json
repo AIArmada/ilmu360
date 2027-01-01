@@ -9,6 +9,7 @@
     ],
     "exports": [
         "EntryPoints/ApiDocumentation/ReferencesSchemasContributor.php",
+        "EntryPoints/Filament/Urus/Resources/References/ReferenceResource.php",
         "EntryPoints/Http/ReferenceDirectoryController.php",
         "EntryPoints/Livewire/Pages/Show.php",
         "Extensions/ReferenceMemberSubjectReader.php",

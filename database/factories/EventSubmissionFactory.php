@@ -23,6 +23,7 @@ class EventSubmissionFactory extends PackageEventSubmissionFactory
             'submitter_id' => User::factory(),
             'submission_data' => [
                 'submitter_name' => fake()->name(),
+                'submission_kind' => 'event',
             ],
         ]);
     }
