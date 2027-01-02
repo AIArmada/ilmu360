@@ -353,6 +353,19 @@ it('sorts organization workspace events using the same occurrence selection as d
         'starts_at' => now()->subDays(2),
         'ends_at' => now()->subDays(2)->addHour(),
     ]);
+    $groupedPast = Event::factory()->create([
+        'title' => 'Grouped Past Only Organization Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'owner_type' => $organization->getMorphClass(),
+        'owner_id' => (string) $organization->getKey(),
+        'metadata' => ['public_submission_group' => ['key' => 'grouped-past-only']],
+        'starts_at' => now()->subDays(5)->toImmutable(),
+        'ends_at' => now()->subDays(5)->addHour()->toImmutable(),
+    ]);
+
+    expect($groupedPast->fresh()->starts_at)->toBeNull();
 
     activateUrusTenant($organization);
     $this->actingAs($owner);
@@ -360,9 +373,9 @@ it('sorts organization workspace events using the same occurrence selection as d
     $component = Livewire::actingAs($owner)
         ->test(OrganizationWorkspace::class)
         ->sortTable('starts_at', 'asc')
-        ->assertCanSeeTableRecords([$oneDay, $withPast, $withHiddenDraft], inOrder: true);
+        ->assertCanSeeTableRecords([$oneDay, $withPast, $withHiddenDraft, $groupedPast], inOrder: true);
 
     $component
         ->sortTable('starts_at', 'desc')
-        ->assertCanSeeTableRecords([$withHiddenDraft, $withPast, $oneDay], inOrder: true);
+        ->assertCanSeeTableRecords([$groupedPast, $withHiddenDraft, $withPast, $oneDay], inOrder: true);
 });

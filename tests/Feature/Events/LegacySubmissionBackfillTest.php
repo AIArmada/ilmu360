@@ -228,12 +228,14 @@ it('classifies legacy occurrence submissions independently of parent moderation 
     expect($request->metadata['submission_kind'] ?? null)->toBe('occurrence')
         ->and($request->metadata['event_id'] ?? null)->toBe((string) $event->getKey());
 
-    if ($mode === 'draft') {
-        app(EventApprovalWorkflow::class)->approve((string) $request->getKey(), $moderator, 'Occurrence approved.');
+    app(EventApprovalWorkflow::class)->approve((string) $request->getKey(), $moderator, 'Occurrence approved.');
 
-        expect((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
-            ->and((string) $occurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED)
-            ->and($request->fresh()->status)->toBe('approved');
+    expect((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
+        ->and((string) $occurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED)
+        ->and($request->fresh()->status)->toBe('approved');
+
+    if ($mode === 'schedule_change') {
+        expect((string) $occurrence->fresh()->title)->toBe('Updated Legacy Schedule Title');
     }
 })->with(['draft', 'schedule_change']);
 
@@ -288,44 +290,189 @@ it('preserves and approves pending legacy session approval requests', function (
         ->and($request->fresh()->status)->toBe('approved');
 });
 
-it('finalizes historical auto-published occurrence submissions and requests', function (): void {
+it('classifies and finalizes unkinded historical grouped auto-published submissions', function (): void {
     $event = Event::factory()->create([
-        'title' => 'Historical Auto Published Parent',
+        'title' => 'Historical Grouped Auto Published Parent',
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
+        'metadata' => ['public_submission_group' => ['key' => 'legacy-group-key']],
     ]);
     $occurrence = EventOccurrence::factory()->create([
         'event_id' => (string) $event->getKey(),
         'status' => 'scheduled',
         'visibility' => 'public',
     ]);
-    $submission = EventSubmission::query()->create([
-        'event_id' => (string) $event->getKey(),
-        'event_occurrence_id' => (string) $occurrence->getKey(),
-        'event_session_id' => null,
-        'status' => SubmissionPending::class,
-        'submitted_at' => now(),
-        'submission_data' => ['submitter_name' => 'Auto Published Submitter', 'submission_kind' => 'occurrence'],
-        'submitter_type' => (new User)->getMorphClass(),
-        'submitter_id' => (string) User::factory()->create()->getKey(),
-    ]);
+    $submission = createLegacySubmission(
+        $event,
+        [
+            'submitter_name' => 'Auto Published Grouped Submitter',
+            'submission_group_key' => 'legacy-group-key',
+        ],
+        (string) $occurrence->getKey(),
+    );
     $request = EventApprovalRequest::query()->create([
         'approvable_type' => legacySubmissionMorphType(),
         'approvable_id' => (string) $submission->getKey(),
         'requested_by_type' => $submission->submitter_type,
         'requested_by_id' => $submission->submitter_id,
         'status' => 'pending',
-        'metadata' => ['submission_kind' => 'occurrence'],
+        'metadata' => ['legacy' => true],
     ]);
 
     runLegacySubmissionBackfillMigration();
 
-    expect((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('occurrence')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
         ->and($submission->fresh()->reviewed_at)->not->toBeNull()
         ->and((string) $occurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED)
         ->and($request->fresh()->status)->toBe('approved')
-        ->and($request->fresh()->approved_at)->not->toBeNull();
+        ->and($request->fresh()->approved_at)->not->toBeNull()
+        ->and($request->fresh()->metadata['submission_kind'] ?? null)->toBe('occurrence')
+        ->and($request->fresh()->metadata['event_id'] ?? null)->toBe((string) $event->getKey());
+});
+
+it('does not create requests for non-array legacy schedule changes', function (): void {
+    foreach ([null, 'not-an-array', 42] as $index => $scheduleChange) {
+        $event = Event::factory()->create([
+            'title' => 'Malformed Legacy Schedule '.$index,
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+        ]);
+        $occurrence = EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'status' => 'scheduled',
+            'visibility' => 'public',
+        ]);
+        $submission = createLegacySubmission(
+            $event,
+            [
+                'submitter_name' => 'Malformed Schedule Submitter',
+                'schedule_change' => $scheduleChange,
+            ],
+            (string) $occurrence->getKey(),
+        );
+        $request = EventApprovalRequest::query()->create([
+            'approvable_type' => legacySubmissionMorphType(),
+            'approvable_id' => (string) $submission->getKey(),
+            'requested_by_type' => $submission->submitter_type,
+            'requested_by_id' => $submission->submitter_id,
+            'status' => 'pending',
+            'metadata' => [],
+        ]);
+
+        runLegacySubmissionBackfillMigration();
+
+        expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+            ->and($request->fresh()->status)->toBe('cancelled')
+            ->and(EventApprovalRequest::query()
+                ->where('approvable_type', legacySubmissionMorphType())
+                ->where('approvable_id', (string) $submission->getKey())
+                ->where('status', 'pending')
+                ->exists())->toBeFalse();
+    }
+});
+
+it('does not treat cancelled or archived occurrences as auto-published evidence', function (): void {
+    foreach (['cancelled', 'archived'] as $status) {
+        $event = Event::factory()->create([
+            'title' => 'Non Published Occurrence '.$status,
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+        ]);
+        $occurrence = EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'status' => $status,
+            'visibility' => 'public',
+        ]);
+        $submission = EventSubmission::query()->create([
+            'event_id' => (string) $event->getKey(),
+            'event_occurrence_id' => (string) $occurrence->getKey(),
+            'event_session_id' => null,
+            'status' => SubmissionPending::class,
+            'submitted_at' => now(),
+            'submission_data' => ['submitter_name' => 'Occurrence Submitter', 'submission_kind' => 'occurrence'],
+            'submitter_type' => (new User)->getMorphClass(),
+            'submitter_id' => (string) User::factory()->create()->getKey(),
+        ]);
+        $request = EventApprovalRequest::query()->create([
+            'approvable_type' => legacySubmissionMorphType(),
+            'approvable_id' => (string) $submission->getKey(),
+            'requested_by_type' => $submission->submitter_type,
+            'requested_by_id' => $submission->submitter_id,
+            'status' => 'pending',
+            'metadata' => ['submission_kind' => 'occurrence'],
+        ]);
+
+        runLegacySubmissionBackfillMigration();
+
+        expect((string) $submission->fresh()->status)->toBe(SubmissionPending::name())
+            ->and($request->fresh()->status)->toBe('cancelled');
+    }
+});
+
+it('keeps grouped submissions on unpublished parents and initial grouped parents as event submissions', function (): void {
+    $pendingEvent = Event::factory()->create([
+        'title' => 'Pending Grouped Parent',
+        'status' => 'pending',
+        'visibility' => 'public',
+        'published_at' => null,
+    ]);
+    $firstOccurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $pendingEvent->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    $firstSubmission = createLegacySubmission(
+        $pendingEvent,
+        ['submitter_name' => 'Initial Grouped Parent', 'submission_group_key' => 'pending-group-key'],
+        (string) $firstOccurrence->getKey(),
+    );
+    $secondOccurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $pendingEvent->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    $secondSubmission = createLegacySubmission(
+        $pendingEvent,
+        ['submitter_name' => 'Pending Grouped Append', 'submission_group_key' => 'pending-group-key'],
+        (string) $secondOccurrence->getKey(),
+    );
+
+    $approvedEvent = Event::factory()->create([
+        'title' => 'Initial Approved Grouped Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->addHour(),
+    ]);
+    $initialOccurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $approvedEvent->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    $initialSubmission = createLegacySubmission(
+        $approvedEvent,
+        ['submitter_name' => 'Initial Approved Group', 'submission_group_key' => 'initial-group-key'],
+        (string) $initialOccurrence->getKey(),
+    );
+
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($firstSubmission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+        ->and(data_get($secondSubmission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+        ->and(data_get($initialSubmission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+        ->and(EventApprovalRequest::query()
+            ->where('approvable_type', legacySubmissionMorphType())
+            ->whereIn('approvable_id', [(string) $firstSubmission->getKey(), (string) $secondSubmission->getKey()])
+            ->where('status', 'pending')
+            ->count())->toBe(2)
+        ->and(EventApprovalRequest::query()
+            ->where('approvable_type', legacySubmissionMorphType())
+            ->where('approvable_id', (string) $initialSubmission->getKey())
+            ->where('status', 'pending')
+            ->exists())->toBeFalse();
 });
 
 it('normalizes non-object legacy payloads idempotently during backfill', function (): void {

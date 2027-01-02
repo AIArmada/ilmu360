@@ -127,7 +127,14 @@ final class OrganizationWorkspace extends Page implements HasTable
                                         AND event_occurrences.status NOT IN ('draft', 'archived')
                                     )
                                 )
-                                SQL)
+                                AND (
+                                    ((events.metadata -> 'public_submission_group' ->> 'key') IS NULL)
+                                    OR (
+                                        event_occurrences.starts_at >= ?
+                                        AND event_occurrences.status IN ('scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled')
+                                    )
+                                )
+                                SQL, [now()])
                             ->orderByRaw(<<<'SQL'
                                 CASE
                                     WHEN event_occurrences.starts_at >= ?
@@ -148,7 +155,6 @@ final class OrganizationWorkspace extends Page implements HasTable
                                             )
                                         )
                                     THEN 0
-                                    WHEN ((events.metadata -> 'public_submission_group' ->> 'key') IS NOT NULL) THEN 2
                                     ELSE 1
                                 END,
                                 event_occurrences.starts_at ASC,

@@ -42,9 +42,25 @@ return new class extends Migration
                 ELSE ar.metadata
             END
             SQL;
-        $hasScheduleChange = "(jsonb_typeof(es.submission_data) = 'object' AND jsonb_exists(es.submission_data, 'schedule_change'))";
+        $hasScheduleChange = "(jsonb_typeof(es.submission_data) = 'object' AND COALESCE(jsonb_typeof(es.submission_data -> 'schedule_change'), '') IN ('array', 'object'))";
         $hasDraftOccurrence = "EXISTS (SELECT 1 FROM {$occurrences} AS eo WHERE eo.id = es.event_occurrence_id AND eo.status = 'draft')";
-        $hasNonDraftOccurrence = "EXISTS (SELECT 1 FROM {$occurrences} AS eo WHERE eo.id = es.event_occurrence_id AND eo.status <> 'draft')";
+        $hasPublishedOccurrence = "EXISTS (SELECT 1 FROM {$occurrences} AS eo WHERE eo.id = es.event_occurrence_id AND eo.status IN ('scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled', 'completed'))";
+        $isGroupedAutoPublished = <<<SQL
+            (
+                jsonb_typeof(es.submission_data -> 'submission_group_key') = 'string'
+                AND es.event_occurrence_id IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM {$events} AS e
+                    WHERE e.id = es.event_id
+                        AND e.published_at IS NOT NULL
+                        AND es.created_at > e.published_at
+                        AND (
+                            e.status = 'approved'
+                            OR (e.last_state_change_at IS NOT NULL AND es.created_at < e.last_state_change_at)
+                        )
+                )
+            )
+            SQL;
 
         DB::statement(<<<SQL
             UPDATE {$submissions} AS es
@@ -53,7 +69,7 @@ return new class extends Migration
                 CASE
                     WHEN es.event_session_id IS NOT NULL THEN 'session'
                     WHEN es.event_occurrence_id IS NOT NULL
-                        AND ({$hasScheduleChange} OR {$hasDraftOccurrence})
+                        AND ({$hasScheduleChange} OR {$hasDraftOccurrence} OR {$isGroupedAutoPublished})
                     THEN 'occurrence'
                     ELSE 'event'
                 END
@@ -73,7 +89,7 @@ return new class extends Migration
                 AND es.submission_data ->> 'submission_kind' = 'occurrence'
                 AND es.event_occurrence_id IS NOT NULL
                 AND NOT {$hasScheduleChange}
-                AND {$hasNonDraftOccurrence}
+                AND {$hasPublishedOccurrence}
             SQL);
 
         DB::statement(<<<SQL
@@ -81,6 +97,10 @@ return new class extends Migration
             SET status = 'approved',
                 approved_at = COALESCE(ar.approved_at, now()),
                 reason = NULL,
+                metadata = ({$normalizedMetadata}) || jsonb_build_object(
+                    'event_id', es.event_id,
+                    'submission_kind', es.submission_data ->> 'submission_kind'
+                ),
                 updated_at = now()
             FROM {$submissions} AS es
             WHERE ar.approvable_type = ?
@@ -90,7 +110,7 @@ return new class extends Migration
                 AND es.submission_data ->> 'submission_kind' = 'occurrence'
                 AND es.event_occurrence_id IS NOT NULL
                 AND NOT {$hasScheduleChange}
-                AND {$hasNonDraftOccurrence}
+                AND {$hasPublishedOccurrence}
             SQL, [$submissionMorph]);
 
         DB::statement(<<<SQL
