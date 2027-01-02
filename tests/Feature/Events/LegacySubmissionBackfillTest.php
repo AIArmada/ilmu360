@@ -450,6 +450,70 @@ it('does not classify grouped submissions made during remoderation after a later
         ->and($request->fresh()->status)->toBe('cancelled');
 });
 
+it('resolves same-second moderation history before a grouped append', function (): void {
+    $sameSecond = now()->startOfSecond();
+    $event = Event::factory()->create([
+        'title' => 'Same Second Remoderated Grouped Parent',
+        'status' => 'pending',
+        'visibility' => 'public',
+        'published_at' => $sameSecond->copy()->subMinutes(10),
+        'last_state_change_at' => $sameSecond,
+        'metadata' => ['public_submission_group' => ['key' => 'same-second-pending-group']],
+    ]);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $event->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    createLegacyModerationRecord($event, 'approve', $sameSecond->copy()->subMinutes(5));
+    createLegacyModerationRecord($event, 'remoderated', $sameSecond);
+    $submission = createLegacySubmission(
+        $event,
+        [
+            'submitter_name' => 'Same Second Pending Append',
+            'submission_group_key' => 'same-second-pending-group',
+        ],
+        (string) $occurrence->getKey(),
+    );
+    timestampLegacySubmission($submission, $sameSecond);
+
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionPending::name());
+});
+
+it('resolves same-second approval history before a grouped append', function (): void {
+    $sameSecond = now()->startOfSecond();
+    $event = Event::factory()->create([
+        'title' => 'Same Second Approved Grouped Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => $sameSecond,
+        'metadata' => ['public_submission_group' => ['key' => 'same-second-approved-group']],
+    ]);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $event->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    createLegacyModerationRecord($event, 'approve', $sameSecond);
+    $submission = createLegacySubmission(
+        $event,
+        [
+            'submitter_name' => 'Same Second Approved Append',
+            'submission_group_key' => 'same-second-approved-group',
+        ],
+        (string) $occurrence->getKey(),
+    );
+    timestampLegacySubmission($submission, $sameSecond);
+
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('occurrence')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionApproved::name());
+});
+
 it('does not create requests for non-array legacy schedule changes', function (): void {
     foreach ([null, 'not-an-array', 42] as $index => $scheduleChange) {
         $event = Event::factory()->create([

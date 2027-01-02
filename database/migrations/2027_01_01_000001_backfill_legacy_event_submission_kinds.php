@@ -60,7 +60,10 @@ return new class extends Migration
                             FROM {$moderationActions} AS latest
                             WHERE latest.actionable_type = ?
                                 AND latest.actionable_id = e.id
-                                AND latest.created_at < es.created_at
+                                AND (
+                                    latest.created_at < es.created_at
+                                    OR (latest.created_at = es.created_at AND latest.id < es.id)
+                                )
                             ORDER BY latest.created_at DESC, latest.id DESC
                             LIMIT 1
                         ) = 'approve'
