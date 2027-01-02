@@ -25,6 +25,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -134,11 +135,23 @@ it('accepts a member invitation and routes membership through the shared scoped 
         now()->addWeek(),
     );
 
-    acceptMemberInvitation($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
+    $tenant = urusTenantForSubject($institution);
+    $panel = Filament\Facades\Filament::getPanel('urus');
+    expect($invitee->canAccessTenant($tenant))->toBeFalse()
+        ->and($invitee->getTenants($panel))->toBeEmpty();
+
+    DB::transaction(function () use ($invitation, $invitee, $tenant, $panel): void {
+        acceptMemberInvitation($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
+
+        expect($invitee->canAccessTenant($tenant))->toBeTrue()
+            ->and($invitee->getTenants($panel))->toHaveCount(1);
+    });
 
     $invitation->refresh();
 
     expect($institution->members()->whereKey($invitee->getKey())->exists())->toBeTrue()
+        ->and($invitee->canAccessTenant($tenant))->toBeTrue()
+        ->and($invitee->getTenants($panel))->toHaveCount(1)
         ->and(app(MemberRoleCatalog::class)->roleNamesFor($invitee, MemberSubjectType::Institution))->toBe(['admin'])
         ->and($invitation->status)->toBe(InvitationStatus::Accepted)
         ->and($invitation->accepted_at)->not->toBeNull()

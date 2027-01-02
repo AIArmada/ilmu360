@@ -21,5 +21,6 @@ interface EventSubmissionCompletion
         bool $sessionSubmission,
         bool $autoApproved,
         bool $parentCreated,
+        bool $occurrencePendingReview = false,
     ): void;
 }

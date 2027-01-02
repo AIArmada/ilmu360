@@ -19,21 +19,21 @@ use App\Features\Events\Models\Series;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\InspirationResource;
 use App\Features\Inspirations\Models\Inspiration;
-use App\Features\Institutions\EntryPoints\Filament\Ahli\Resources\Institutions\InstitutionResource as AhliInstitutionResource;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\InstitutionResource;
+use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource as UrusInstitutionResource;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\MembershipApplicationResource;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Moderation\Models\ModerationReview;
-use App\Features\Persons\EntryPoints\Filament\Ahli\Resources\Persons\PersonResource as AhliPersonResource;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\PersonResource as UrusPersonResource;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
-use App\Features\References\EntryPoints\Filament\Ahli\Resources\References\ReferenceResource as AhliReferenceResource;
 use App\Features\References\EntryPoints\Filament\Resources\References\ReferenceResource;
+use App\Features\References\EntryPoints\Filament\Urus\Resources\References\ReferenceResource as UrusReferenceResource;
 use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
@@ -75,9 +75,9 @@ it('registers the audits relation manager on audited admin and ahli resources', 
         AiModelPricingResource::class,
         InspirationResource::class,
         UserResource::class,
-        AhliInstitutionResource::class,
-        AhliPersonResource::class,
-        AhliReferenceResource::class,
+        UrusInstitutionResource::class,
+        UrusPersonResource::class,
+        UrusReferenceResource::class,
     ];
 
     foreach ($resources as $resource) {

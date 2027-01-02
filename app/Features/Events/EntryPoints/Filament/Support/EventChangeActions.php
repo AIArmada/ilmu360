@@ -10,6 +10,7 @@ use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Support\UrusEventVisibility;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -45,7 +46,9 @@ final class EventChangeActions
             ->requiresConfirmation()
             ->modalHeading(__('Create replacement draft'))
             ->modalDescription(__('The original event will remain untouched and a new draft replacement will be created.'))
-            ->authorize(fn (Event $record): bool => self::user() instanceof User
+            ->visible(fn (Event $record): bool => self::replacementWorkflowAvailable())
+            ->authorize(fn (Event $record): bool => self::replacementWorkflowAvailable()
+                && self::user() instanceof User
                 && Gate::forUser(self::user())->allows('createReplacement', $record))
             ->action(function (Event $record): void {
                 $user = self::requireUser();
@@ -94,9 +97,10 @@ final class EventChangeActions
                     ->label(__('Internal note'))
                     ->rows(2),
             ])
-            ->authorize(fn (Event $record): bool => self::user() instanceof User
+            ->visible(fn (Event $record): bool => self::replacementWorkflowAvailable() && ! $record->hasFinalizedReplacement())
+            ->authorize(fn (Event $record): bool => self::replacementWorkflowAvailable()
+                && self::user() instanceof User
                 && Gate::forUser(self::user())->allows('linkReplacement', $record))
-            ->visible(fn (Event $record): bool => ! $record->hasFinalizedReplacement())
             ->action(function (Event $record, array $data): void {
                 $user = self::requireUser();
                 $replacement = Event::query()->withoutOwnerScope()->findOrFail((string) $data['replacement_event_id']);
@@ -192,6 +196,11 @@ final class EventChangeActions
     private static function user(): mixed
     {
         return auth()->user();
+    }
+
+    private static function replacementWorkflowAvailable(): bool
+    {
+        return ! UrusEventVisibility::isDirectEventWorkspace();
     }
 
     private static function requireUser(): User

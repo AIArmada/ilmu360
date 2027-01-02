@@ -51,6 +51,12 @@ return [
         'auto_assign_on_create' => env('EVENTS_OWNER_AUTO_ASSIGN'),
     ],
 
+    'change_notices' => [
+        'queue' => env('EVENTS_CHANGE_NOTICE_QUEUE', 'default'),
+        'max_attempts' => (int) env('EVENTS_CHANGE_NOTICE_MAX_ATTEMPTS', 5),
+        'stale_minutes' => (int) env('EVENTS_CHANGE_NOTICE_STALE_MINUTES', 10),
+    ],
+
     'features' => [
         'auto_issue_passes' => env('EVENTS_AUTO_ISSUE_PASSES', true),
         'auto_allocate_seats' => env('EVENTS_AUTO_ALLOCATE_SEATS', true),

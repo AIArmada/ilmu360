@@ -10,12 +10,14 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventRole;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\References\Enums\ReferenceType;
 use AIArmada\Seating\Contracts\SeatingMode;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\PublicScheduleSlug;
+use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Livewire\Pages\Show;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -23,6 +25,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
 use App\Models\User;
+use App\Platform\Admin\UrusUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -388,10 +391,9 @@ it('shows the event edit action to admins', function (): void {
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDay(),
     ]);
-    $editUrl = e(route('dashboard.events.edit', [
-        'event' => $event->id,
-        'return_to' => route('events.show', $event),
-    ]));
+    $editUrl = e(EventResource::getUrl('edit', [
+        'record' => $event->id,
+    ], panel: 'admin'));
 
     $this->actingAs($admin)
         ->get(route('events.show', $event))
@@ -410,16 +412,97 @@ it('does not show the event edit action to non-admin viewers', function (): void
         'starts_at' => now()->addDay(),
     ]);
 
-    $editUrl = e(route('dashboard.events.edit', [
-        'event' => $event->id,
-        'return_to' => route('events.show', $event),
-    ]));
+    $this->actingAs($viewer)
+        ->get(route('events.show', $event))
+        ->assertSuccessful()
+        ->assertDontSee('data-testid="event-admin-edit-button"', false);
+});
+
+it('resolves the public event edit link to a workspace where the viewer can edit', function (): void {
+    $viewer = User::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    addTestMember($institution, $viewer, MemberRole::Viewer);
+
+    $event = Event::factory()->create([
+        'title' => 'Mixed Workspace Edit Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'institution_id' => (string) $institution->getKey(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    addTestMember($event, $viewer, MemberRole::Owner);
+
+    $eventTenant = urusTenantForSubject($event);
+    $institutionTenant = urusTenantForSubject($institution);
+    $expectedUrl = app(UrusUrl::class)->resourceUrl(
+        $eventTenant,
+        EventResource::class,
+        'edit',
+        ['record' => $event->getKey()],
+    );
+    $wrongUrl = app(UrusUrl::class)->resourceUrl(
+        $institutionTenant,
+        EventResource::class,
+        'edit',
+        ['record' => $event->getKey()],
+    );
+
+    expect($expectedUrl)->toBeString()
+        ->and($wrongUrl)->toBeString();
 
     $this->actingAs($viewer)
         ->get(route('events.show', $event))
         ->assertSuccessful()
-        ->assertDontSee('data-testid="event-admin-edit-button"', false)
-        ->assertDontSee($editUrl, false);
+        ->assertSee('data-testid="event-admin-edit-button"', false)
+        ->assertSee(e($expectedUrl), false)
+        ->assertDontSee(e($wrongUrl), false);
+});
+
+it('resolves public edit links to the direct event workspace for speaker admins who also own the event', function (): void {
+    $viewer = User::factory()->create();
+    $person = Person::factory()->create(['name' => 'Speaker Admin Owner', 'status' => 'verified']);
+    addTestMember($person, $viewer, MemberRole::Admin);
+
+    $event = Event::factory()->create([
+        'title' => 'Speaker Admin Direct Event Owner',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    OwnerContext::withOwner(null, fn () => $event->persons()->attach((string) $person->getKey(), ['sort_order' => 1]));
+    addTestMember($event, $viewer, MemberRole::Owner);
+
+    $eventTenant = urusTenantForSubject($event);
+    $personTenant = urusTenantForSubject($person);
+    $expectedUrl = app(UrusUrl::class)->resourceUrl(
+        $eventTenant,
+        EventResource::class,
+        'edit',
+        ['record' => $event->getKey()],
+    );
+    $wrongUrl = app(UrusUrl::class)->resourceUrl(
+        $personTenant,
+        EventResource::class,
+        'edit',
+        ['record' => $event->getKey()],
+    );
+
+    expect($expectedUrl)->toBeString()
+        ->and($wrongUrl)->toBeString();
+
+    $this->actingAs($viewer)
+        ->get(route('events.show', $event))
+        ->assertSuccessful()
+        ->assertSee(e($expectedUrl), false)
+        ->assertDontSee(e($wrongUrl), false);
+
+    $this->actingAs($viewer)
+        ->get($expectedUrl)
+        ->assertSuccessful();
 });
 
 it('renders occurrence sessions with session timing expressions and roles', function (): void {

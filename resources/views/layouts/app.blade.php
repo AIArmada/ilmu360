@@ -148,6 +148,25 @@
                 $hasPersonDashboardAccess = $membershipAccess[\App\Features\Membership\Api\MemberSubjectType::Person->value] ?? false;
                 $hasOrganizationDashboardAccess = $membershipAccess[\App\Features\Membership\Api\MemberSubjectType::Organization->value] ?? false;
                 $hasManagedWorkspaceAccess = $hasInstitutionDashboardAccess || $hasPersonDashboardAccess || $hasOrganizationDashboardAccess;
+                $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+                $urusInstitutionTenant = $urusUrl->firstForUser($authenticatedUser, \App\Features\Membership\Api\MemberSubjectType::Institution);
+                $urusOrganizationTenant = $urusUrl->firstForUser($authenticatedUser, \App\Features\Membership\Api\MemberSubjectType::Organization);
+                $urusDefaultTenant = $urusUrl->firstForUser($authenticatedUser);
+                $urusPanelUrl = $urusUrl->rootOr($urusDefaultTenant);
+                $urusInstitutionsUrl = $hasInstitutionDashboardAccess && $urusInstitutionTenant !== null
+                    ? $urusUrl->resourceUrl(
+                        $urusInstitutionTenant,
+                        \App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::class,
+                        'index',
+                    ) ?? $urusPanelUrl
+                    : $urusPanelUrl;
+                $urusOrganizationsUrl = $hasOrganizationDashboardAccess && $urusOrganizationTenant !== null
+                    ? $urusUrl->resourceUrl(
+                        $urusOrganizationTenant,
+                        \App\Features\Organizations\EntryPoints\Filament\Urus\Resources\Organizations\OrganizationResource::class,
+                        'index',
+                    ) ?? $urusPanelUrl
+                    : $urusPanelUrl;
                 $authenticatedUserAvatarUrl = $authenticatedUser !== null
                     ? app(\App\Features\Identity\Api\SocialAccounts::class)->avatarUrl((string) $authenticatedUser->getKey())
                     : null;
@@ -374,19 +393,19 @@
                                             {{ $contributionsMenuLabel }}
                                         </a>
                                         @if($hasInstitutionDashboardAccess)
-                                            <a href="{{ route('dashboard.institutions') }}" @if($workspaceAssets ?? true)wire:navigate @endif
+                                            <a href="{{ $urusInstitutionsUrl }}"
                                                 class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                                 {{ $institutionDashboardMenuLabel }}
                                             </a>
                                         @endif
                                         @if($hasOrganizationDashboardAccess)
-                                            <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
+                                            <a href="{{ $urusOrganizationsUrl }}"
                                                 class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                                 {{ $organizationDashboardMenuLabel }}
                                             </a>
                                         @endif
                                         @if($hasManagedWorkspaceAccess && ! $hasOrganizationDashboardAccess)
-                                            <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
+                                            <a href="{{ $urusPanelUrl }}"
                                                 class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                                                 {{ __('Manage Workspaces') }}
                                             </a>
@@ -539,19 +558,19 @@
                                         {{ $contributionsMenuLabel }}
                                     </a>
                                     @if($hasInstitutionDashboardAccess)
-                                        <a href="{{ route('dashboard.institutions') }}" @if($workspaceAssets ?? true)wire:navigate @endif
+                                        <a href="{{ $urusInstitutionsUrl }}"
                                             class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                             {{ $institutionDashboardMenuLabel }}
                                         </a>
                                     @endif
                                     @if($hasOrganizationDashboardAccess)
-                                        <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
+                                        <a href="{{ $urusOrganizationsUrl }}"
                                             class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                             {{ $organizationDashboardMenuLabel }}
                                         </a>
                                     @endif
                                     @if($hasManagedWorkspaceAccess && ! $hasOrganizationDashboardAccess)
-                                        <a href="{{ route('dashboard.organizations.index') }}" @if($workspaceAssets ?? true)wire:navigate @endif
+                                        <a href="{{ $urusPanelUrl }}"
                                             class="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors {{ $mobileMenuRowClass }}">
                                             {{ __('Manage Workspaces') }}
                                         </a>

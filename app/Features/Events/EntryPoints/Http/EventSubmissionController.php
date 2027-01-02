@@ -202,7 +202,17 @@ class EventSubmissionController extends FrontendController
 
         $institution = app(InstitutionLookup::class)->findMemberInstitution($institutionId, (string) $user->getKey());
 
-        abort_unless($institution instanceof InstitutionDirectoryRecord, 403);
+        abort_unless(
+            $institution instanceof InstitutionDirectoryRecord
+                && ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])
+                    || app(\App\Features\Membership\Api\MemberPermissions::class)->canSubject(
+                        $user,
+                        'event.approve',
+                        \App\Features\Membership\Api\MemberSubjectType::Institution,
+                        $institution->id,
+                    )),
+            403,
+        );
 
         return $institution->id;
     }

@@ -2,11 +2,13 @@
 
 namespace App\Features\Events\States\EventStatus\Transitions;
 
+use App\Features\Events\Actions\Submission\SynchronizeSubmissionApprovalStateAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Notifications\EventNotificationService;
+use App\Features\Events\Models\EventChangeNoticeDelivery;
 use App\Features\Events\Persistence\EventStatusWriter;
+use App\Features\Events\Services\EventChangeNoticeOutbox;
 use App\Features\Events\States\EventStatus\Cancelled;
 use App\Features\Moderation\Api\RecordModerationAction;
 use App\Features\ShareTracking\Api\ParticipationOutcomeReversals;
@@ -19,7 +21,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 use Spatie\ModelStates\Transition;
-use Throwable;
 
 class CancelEvent extends Transition implements HasColor, HasIcon, HasLabel
 {
@@ -57,6 +58,7 @@ class CancelEvent extends Transition implements HasColor, HasIcon, HasLabel
                 'cancelled_at' => now(),
                 'last_state_change_at' => now(),
             ]);
+            app(SynchronizeSubmissionApprovalStateAction::class)->cancelForEvent($this->event, $this->note);
             $this->event->resolveEscalations();
             app(ParticipationOutcomeReversals::class)->reverse('event', (string) $this->event->getKey(), (string) $moderator->getKey(), 'event_cancelled');
 
@@ -71,17 +73,17 @@ class CancelEvent extends Transition implements HasColor, HasIcon, HasLabel
 
             $event = $this->event;
             $moderatorId = $moderator->id;
+            $outbox = app(EventChangeNoticeOutbox::class);
+            $cancelledDeliveryId = $outbox->schedule(
+                announcementId: $announcementId,
+                eventId: (string) $event->getKey(),
+                ownerType: $event->owner_type,
+                ownerId: $event->owner_id,
+                kind: EventChangeNoticeDelivery::KIND_SUBMISSION_CANCELLED,
+            );
+            $outbox->dispatchAfterCommit($cancelledDeliveryId);
 
-            DB::afterCommit(function () use ($event, $announcementId, $moderatorId): void {
-                try {
-                    app(EventNotificationService::class)->notifySubmissionCancelled($event, $moderatorId, $announcementId);
-                } catch (Throwable $exception) {
-                    Log::warning('Submission-cancelled notification failed after cancellation.', [
-                        'event_id' => (string) $event->getKey(),
-                        'exception' => $exception,
-                    ]);
-                }
-
+            DB::afterCommit(function () use ($event, $moderatorId): void {
                 Log::info('Event cancelled', [
                     'event_id' => $event->id,
                     'moderator_id' => $moderatorId,

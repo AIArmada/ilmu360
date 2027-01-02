@@ -65,14 +65,18 @@ class ApproveContributionRequestAction
      * @param  ContributionRequest  $request
      * @return ContributionRequest
      */
-    public function handle(Model $request, Model $reviewer, ?string $reviewerNote = null): Model
-    {
+    public function handle(
+        Model $request,
+        Model $reviewer,
+        ?string $reviewerNote = null,
+        ?EventChangeConfirmation $confirmation = null,
+    ): Model {
         if (! $request->isPending()) {
             throw new ContributionRequestNotPendingException('Only pending contribution requests can be approved.');
         }
 
-        $approve = function () use ($request, $reviewer, $reviewerNote): void {
-            DB::transaction(function () use ($request, $reviewer, $reviewerNote): void {
+        $approve = function () use ($request, $reviewer, $reviewerNote, $confirmation): void {
+            DB::transaction(function () use ($request, $reviewer, $reviewerNote, $confirmation): void {
                 ContributionRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
                 $request->refresh();
 
@@ -121,8 +125,8 @@ class ApproveContributionRequestAction
 
                 $entity = $lockedEntity;
 
-                $write = function () use ($request, $entity, $reviewer, $reviewerNote): void {
-                    $this->applyApprovedUpdate($request, $entity, $reviewer);
+                $write = function () use ($request, $entity, $reviewer, $reviewerNote, $confirmation): void {
+                    $this->applyApprovedUpdate($request, $entity, $reviewer, $confirmation);
                     $this->recordApproval($request, $reviewer, $reviewerNote);
                 };
 
@@ -342,8 +346,12 @@ class ApproveContributionRequestAction
     /**
      * @param  ContributionRequest  $request
      */
-    private function applyApprovedUpdate(Model $request, Model $entity, Model $reviewer): void
-    {
+    private function applyApprovedUpdate(
+        Model $request,
+        Model $entity,
+        Model $reviewer,
+        ?EventChangeConfirmation $confirmation = null,
+    ): void {
         $this->validateGalleryCapacity($request, $entity);
 
         /** @var array<string, mixed> $payload */
@@ -353,10 +361,15 @@ class ApproveContributionRequestAction
             $actor = $reviewer instanceof User
                 ? $reviewer
                 : User::query()->findOrFail((string) $reviewer->getKey());
-            $this->eventChangeCoordinator->applyContribution($entity, $payload, $actor, new EventChangeConfirmation(
-                confirmed: true,
-                resolution: 'same_event',
-            ));
+            $this->eventChangeCoordinator->applyContribution(
+                $entity,
+                $payload,
+                $actor,
+                $confirmation ?? new EventChangeConfirmation(
+                    confirmed: true,
+                    resolution: 'same_event',
+                ),
+            );
         } else {
             $this->applyDirectoryUpdate($entity, $payload);
         }

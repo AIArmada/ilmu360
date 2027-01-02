@@ -194,7 +194,7 @@ it('records the share outcome in the submission transaction', function () {
 it('rolls the graph back and suppresses after-commit effects when completion fails', function () {
     Storage::fake('public');
     $moderation = $this->mock(ModerationService::class);
-    $moderation->shouldReceive('approve')->once()->andThrow(new RuntimeException('moderation down'));
+    $moderation->shouldReceive('submitForModeration')->once()->andThrow(new RuntimeException('moderation down'));
 
     $tracker = $this->mock(ShareTrackingContract::class);
     $tracker->shouldNotReceive('recordOutcome');
@@ -206,9 +206,11 @@ it('rolls the graph back and suppresses after-commit effects when completion fai
     $institution->members()->syncWithoutDetaching([$user->id]);
 
     $component = setSubmitEventFormState(
-        Livewire::withQueryParams(['institution' => $institution->id])->actingAs($user)->test(Create::class),
+        Livewire::actingAs($user)->test(Create::class),
         submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'title' => 'Rolled Back Submission',
+            'primary_organizer_id' => $institution->getKey(),
+            'institution_id' => $institution->getKey(),
             'location_same_as_institution' => true,
             'persons' => [$person->getKey()],
             'submission_country_id' => (string) ensureTestMalaysiaCountry()->getKey(),
@@ -276,7 +278,7 @@ it('rejects unavailable references and unknown languages before persistence', fu
     'missing language' => ['languages', 'missing'],
 ]);
 
-it('does not let an ordinary member auto-approve verify pending related records', function () {
+it('does not let an ordinary member auto-approve or verify pending related records', function () {
     $user = User::factory()->create();
     $institution = Institution::factory()->create(['status' => 'verified']);
     $pendingPerson = Person::factory()->create(['status' => 'pending', 'allow_public_event_submission' => true]);
@@ -288,9 +290,11 @@ it('does not let an ordinary member auto-approve verify pending related records'
     $institution->members()->syncWithoutDetaching([$user->id]);
 
     setSubmitEventFormState(
-        Livewire::withQueryParams(['institution' => $institution->id])->actingAs($user)->test(Create::class),
+        Livewire::actingAs($user)->test(Create::class),
         submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'title' => 'Member Auto Approve Submission',
+            'primary_organizer_id' => $institution->getKey(),
+            'institution_id' => $institution->getKey(),
             'location_same_as_institution' => false,
             'location_type' => 'venue',
             'location_venue_id' => $pendingLocation->getKey(),
@@ -304,7 +308,7 @@ it('does not let an ordinary member auto-approve verify pending related records'
 
     $event = Event::query()->where('title', 'Member Auto Approve Submission')->sole();
 
-    expect((string) $event->status)->toBe('approved')
+    expect((string) $event->status)->toBe('pending')
         ->and($pendingPerson->fresh()->status)->toBe('pending')
         ->and($pendingLocation->fresh()->status)->toBe('pending');
 });

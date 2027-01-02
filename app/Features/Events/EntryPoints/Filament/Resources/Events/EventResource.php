@@ -9,6 +9,7 @@ use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\FilamentEvents\Resources\EventResource as PackageEventResource;
+use AIArmada\Organizations\Models\Organization;
 use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventFormatPresenter;
@@ -20,6 +21,9 @@ use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
 use App\Features\Events\EntryPoints\Filament\Support\EventChangeActions;
 use App\Features\Events\EntryPoints\Filament\Support\EventModerationActions;
 use App\Features\Events\Models\Event;
+use App\Features\Membership\Api\MemberPermissions;
+use App\Features\Organizations\Api\OrganizationAccess;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -33,11 +37,56 @@ use Filament\Schemas\Components\Section;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 final class EventResource extends PackageEventResource
 {
     #[\Override]
     protected static ?string $slug = 'events';
+
+    #[\Override]
+    protected static ?string $recordTitleAttribute = 'title';
+
+    #[\Override]
+    public static function canCreate(): bool
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        if (\App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return Gate::forUser($user)->allows('create', Event::class);
+        }
+
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
+            return true;
+        }
+
+        $permissions = app(MemberPermissions::class);
+
+        return $permissions->hasAnyEventPermission($user, 'event.create')
+            || $permissions->hasAnyInstitutionPermission($user, 'event.create')
+            || $permissions->hasAnyPersonPermission($user, 'event.update');
+    }
+
+    /**
+     * @return Builder<Event>
+     */
+    #[\Override]
+    public static function getEloquentQuery(): Builder
+    {
+        /** @var Builder<Event> $query */
+        $query = parent::getEloquentQuery();
+
+        return $query->with([
+            'involvements',
+            'persons',
+            'submissions:id,event_id,submitter_type,submitter_id',
+        ]);
+    }
 
     protected static function getFormSections(): array
     {
@@ -216,12 +265,28 @@ final class EventResource extends PackageEventResource
                 ->label('Moderate')
                 ->icon(Heroicon::OutlinedShieldCheck)
                 ->color('warning')
-                ->visible(static fn (Event $record): bool => auth()->user()?->can('moderate', $record) ?? false),
+                ->visible(static function (Event $record): bool {
+                    $user = auth()->user();
+
+                    return $user !== null
+                        && ($user->can('moderate', $record) || $user->can('approve', $record));
+                }),
             Action::make('clone')
                 ->label('Clone')
                 ->icon('heroicon-o-document-duplicate')
                 ->color('gray')
+                ->visible(static fn (): bool => ! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel())
+                ->authorize(static function (Event $record): bool {
+                    $actor = auth()->user();
+
+                    return ! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel()
+                        && $actor instanceof User
+                        && self::canClone($record, $actor);
+                })
                 ->action(function (Event $record): void {
+                    $actor = auth()->user();
+                    abort_unless($actor instanceof User && self::canClone($record, $actor), 403);
+
                     $cloneId = app(EventCloneService::class)->cloneEvent((string) $record->getKey(), [
                         'clone_occurrences' => false,
                     ]);
@@ -242,6 +307,19 @@ final class EventResource extends PackageEventResource
             'view' => ViewEvent::route('/{record}'),
             'edit' => EditEvent::route('/{record}/edit'),
         ];
+    }
+
+    public static function canClone(Event $record, User $actor): bool
+    {
+        if (! Gate::forUser($actor)->allows('update', $record)) {
+            return false;
+        }
+
+        if ($record->owner_type === (new Organization)->getMorphClass() && filled($record->owner_id)) {
+            return app(OrganizationAccess::class)->canCreateEvent((string) $actor->getKey(), (string) $record->owner_id);
+        }
+
+        return Gate::forUser($actor)->allows('create', Event::class);
     }
 
     /**

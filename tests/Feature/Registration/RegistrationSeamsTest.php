@@ -223,7 +223,7 @@ it('records staff participant attendance through the scalar boundary', function 
         'visibility' => 'public',
         'published_at' => now()->subDay(),
     ]);
-    addTestMember($event, $staff, 'viewer');
+    addTestMember($event, $staff, 'admin');
 
     $registration = Registration::factory()
         ->for($event)

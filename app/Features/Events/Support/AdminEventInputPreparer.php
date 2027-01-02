@@ -12,7 +12,10 @@ use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
 use App\Features\Events\Services\OrganizerResolver;
+use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Places\Api\SpaceEligibility;
+use App\Platform\Admin\Filament\UrusTenant;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use BackedEnum;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,12 +58,40 @@ final readonly class AdminEventInputPreparer
             $state['end_date'] = null;
         }
 
+        $organizerKindOverride = null;
+        $tenant = UrusEventVisibility::isUrusPanel()
+            ? app(UrusTenantContext::class)->tenant()
+            : null;
+
+        if ($tenant instanceof UrusTenant) {
+            $subjectType = $tenant->subjectType();
+
+            if ($creating && in_array($subjectType, [MemberSubjectType::Institution, MemberSubjectType::Person], true)) {
+                $state['primary_organizer_id'] = $tenant->subjectId();
+                $organizerKindOverride = $subjectType->value;
+            }
+
+            if (! $creating && in_array($subjectType, [MemberSubjectType::Institution, MemberSubjectType::Person], true)) {
+                $submittedOrganizerId = $this->normalizeOptionalString($state['primary_organizer_id'] ?? null);
+                $currentOrganizerId = $this->normalizeOptionalString($event->primaryOrganizerInvolvement?->involveable_id);
+
+                if ($submittedOrganizerId !== null
+                    && $currentOrganizerId !== null
+                    && $submittedOrganizerId !== $currentOrganizerId
+                    && $submittedOrganizerId !== $tenant->subjectId()) {
+                    throw ValidationException::withMessages([
+                        'primary_organizer_id' => __('The primary organizer cannot be changed outside the selected workspace.'),
+                    ]);
+                }
+            }
+        }
+
         $this->validateState($state, $creating ? null : $event);
 
         [$institutionId, $venueId, $spaceIds] = $this->resolveLocationState($state);
 
         $organizerId = $this->normalizeOptionalString($state['primary_organizer_id'] ?? $event->primaryOrganizerInvolvement?->involveable_id);
-        $organizerKind = OrganizerResolver::kindForId($organizerId);
+        $organizerKind = $organizerKindOverride ?? OrganizerResolver::kindForId($organizerId);
 
         return [
             'state' => $state,
@@ -120,6 +151,15 @@ final readonly class AdminEventInputPreparer
             'status' => $creating ? 'draft' : (string) $event->status,
             'published_at' => $creating ? null : $event->published_at,
         ];
+
+        if ($creating && UrusEventVisibility::isUrusPanel()) {
+            $tenant = app(UrusTenantContext::class)->tenant();
+
+            if ($tenant instanceof UrusTenant && $tenant->subjectType() === MemberSubjectType::Organization) {
+                $attributes['owner_type'] = (new \AIArmada\Organizations\Models\Organization)->getMorphClass();
+                $attributes['owner_id'] = $tenant->subjectId();
+            }
+        }
 
         $attributes['slug'] = $this->generateEventSlugAction->isFrozen($event)
             ? $event->slug

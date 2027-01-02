@@ -253,7 +253,36 @@ function addTestMember(Model $subject, Model $user, MemberRole|string $role = Me
         } else {
             app(AddMemberAction::class)->handle($subject, $user, $role);
         }
+
+        app(App\Platform\Admin\Filament\UrusTenantContext::class)->clearMemo();
     });
+}
+
+function urusTenantForSubject(Model $subject): App\Platform\Admin\Filament\UrusTenant
+{
+    $type = match (true) {
+        $subject instanceof Institution => App\Features\Membership\Api\MemberSubjectType::Institution,
+        $subject instanceof Person => App\Features\Membership\Api\MemberSubjectType::Person,
+        $subject instanceof App\Features\References\Models\Reference => App\Features\Membership\Api\MemberSubjectType::Reference,
+        $subject instanceof Event => App\Features\Membership\Api\MemberSubjectType::Event,
+        $subject instanceof AIArmada\Organizations\Models\Organization => App\Features\Membership\Api\MemberSubjectType::Organization,
+        default => throw new InvalidArgumentException('Unsupported Urus tenancy subject model.'),
+    };
+
+    $attributes = $subject->getAttributes();
+    $label = (string) ($attributes['name'] ?? $attributes['title'] ?? $attributes['slug'] ?? $subject->getKey());
+
+    return App\Platform\Admin\Filament\UrusTenant::forSubject($type, (string) $subject->getKey(), $label);
+}
+
+function activateUrusTenant(Model $subject): App\Platform\Admin\Filament\UrusTenant
+{
+    $tenant = urusTenantForSubject($subject);
+
+    Filament\Facades\Filament::setCurrentPanel('urus');
+    Filament\Facades\Filament::setTenant($tenant, isQuiet: true);
+
+    return $tenant;
 }
 
 /**

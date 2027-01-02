@@ -33,8 +33,19 @@
                     </svg>
                     {{ __('Add Event') }}
                 </a>
-                @if($viewer['has_any_workspace_access'])
-                    <a href="{{ route('dashboard.events.create-advanced') }}" wire:navigate
+                @if($viewer['can_create_event'])
+                    @php
+                        $urusUrl = app(\App\Platform\Admin\UrusUrl::class);
+                        $createEventTenant = $urusUrl->tenantCanCreateEvent(auth()->user());
+                        $createEventUrl = $createEventTenant !== null
+                            ? ($urusUrl->resourceUrl(
+                                $createEventTenant,
+                                \App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource::class,
+                                'create',
+                            ) ?? $urusUrl->rootOr())
+                            : $urusUrl->rootOr();
+                    @endphp
+                    <a href="{{ $createEventUrl }}"
                         data-signal-event="contribution.hub_launcher_clicked"
                         data-signal-category="contribution"
                         data-signal-component="contributions_hub"

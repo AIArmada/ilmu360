@@ -11,10 +11,6 @@ use App\Features\Organizations\Api\OrganizationAccess;
 use App\Features\Organizations\Api\OrganizationCommands;
 use App\Features\Organizations\Api\OrganizationWorkspace;
 use App\Features\Organizations\EntryPoints\Http\OrganizationController;
-use App\Features\Organizations\EntryPoints\Livewire\Pages\CreateEvent as CreateOrganizationEvent;
-use App\Features\Organizations\EntryPoints\Livewire\Pages\CreateOrganization;
-use App\Features\Organizations\EntryPoints\Livewire\Pages\Index as OrganizationsIndex;
-use App\Features\Organizations\EntryPoints\Livewire\Pages\Workspace as OrganizationWorkspacePage;
 use App\Features\Organizations\Services\OrganizationAccessService;
 use App\Features\Organizations\Services\OrganizationCommandsService;
 use App\Features\Organizations\Services\OrganizationWorkspaceService;
@@ -46,41 +42,33 @@ it('registers organization transport and route names inside the feature', functi
         ->and(Route::getRoutes()->getByName('api.client.organizations.index')?->getActionName())
         ->toBe(OrganizationController::class.'@index')
         ->and(Route::getRoutes()->getByName('api.client.organizations.show')?->getActionName())
-        ->toBe(OrganizationController::class.'@show');
+        ->toBe(OrganizationController::class.'@show')
+        ->and(Route::getRoutes()->getByName('organizations.show')?->uri())
+        ->toBe('organisasi-awam/{organization}');
 
-    $webRoutes = [
-        'dashboard.organizations.index' => ['/organisasi', 'pages.dashboard.organizations.index'],
-        'dashboard.organizations.create' => ['/organisasi/cipta', 'pages.dashboard.organizations.create-organization'],
-        'dashboard.organizations.show' => ['/organisasi/{organization}', 'pages.dashboard.organizations.workspace'],
-        'dashboard.organizations.events.create' => ['/organisasi/{organization}/majlis/cipta', 'pages.dashboard.organizations.create-event'],
-    ];
-
-    foreach ($webRoutes as $name => [$uri, $component]) {
-        $route = Route::getRoutes()->getByName($name);
-
-        expect($route?->uri())->toBe(ltrim($uri, '/'))
-            ->and($route?->getAction('livewire_component'))->toBe($component)
-            ->and($route?->middleware())->toBe(['web', 'auth']);
+    foreach ([
+        'dashboard.organizations.index',
+        'dashboard.organizations.create',
+        'dashboard.organizations.show',
+        'dashboard.organizations.events.create',
+    ] as $removedRouteName) {
+        expect(Route::getRoutes()->getByName($removedRouteName))->toBeNull();
     }
 
-    $finder = app('livewire.finder');
-
-    expect($finder->resolveClassComponentClassName('pages.dashboard.organizations.index'))->toBe(OrganizationsIndex::class)
-        ->and($finder->resolveClassComponentClassName('pages.dashboard.organizations.create-organization'))->toBe(CreateOrganization::class)
-        ->and($finder->resolveClassComponentClassName('pages.dashboard.organizations.workspace'))->toBe(OrganizationWorkspacePage::class)
-        ->and($finder->resolveClassComponentClassName('pages.dashboard.organizations.create-event'))->toBe(CreateOrganizationEvent::class);
+    expect(app('livewire.finder')->resolveClassComponentClassName('pages.organizations.show'))
+        ->toBe(App\Features\Organizations\EntryPoints\Livewire\Pages\Show::class);
 });
 
-it('keeps organization-only members outside ahli and member MCP access', function (): void {
+it('allows organization-only members into urus and member MCP access', function (): void {
     $member = User::factory()->create();
 
     app(OrganizationCommands::class)->create((string) $member->getKey(), [
         'name' => 'Panel Hold Organization',
     ]);
 
-    expect($member->hasAhliPanelAccess())->toBeFalse()
-        ->and($member->hasMemberMcpAccess())->toBeFalse()
-        ->and($member->hasAnyMcpAccess())->toBeFalse();
+    expect($member->hasUrusPanelAccess())->toBeTrue()
+        ->and($member->hasMemberMcpAccess())->toBeTrue()
+        ->and($member->hasAnyMcpAccess())->toBeTrue();
 });
 
 it('creates, reads and transitions organizations through the seam boundaries', function (): void {

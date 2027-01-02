@@ -14,9 +14,11 @@ use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Api\Data\EventSubmissionCard;
 use App\Features\Events\Api\Data\EventSubmissionPage;
 use App\Features\Events\Api\EventSubmissions;
+use App\Features\Events\Models\Event;
 use App\Features\Feedback\Api\AppFeedbackReader;
 use App\Features\Feedback\Api\AppFeedbackSnapshot;
 use App\Features\Institutions\Api\InstitutionLookup;
+use App\Features\Membership\Api\MemberPermissions;
 use App\Features\Membership\Api\MembershipApplicationDetail;
 use App\Features\Membership\Api\MembershipApplicationEvidence;
 use App\Features\Membership\Api\MembershipApplications;
@@ -358,6 +360,7 @@ class Index extends Component
      *     is_feedback_blocked: bool,
      *     feedback_ban_message: string,
      *     has_any_workspace_access: bool,
+     *     can_create_event: bool,
      *     manages_institution: bool
      * }
      */
@@ -371,8 +374,10 @@ class Index extends Component
         return [
             'is_feedback_blocked' => ! $user->canSubmitDirectoryFeedback(),
             'feedback_ban_message' => $user->directoryFeedbackBanMessage(),
-            'has_any_workspace_access' => $user->hasAhliPanelAccess(),
-            'manages_institution' => app(InstitutionLookup::class)->institutionsForMember($accountId) !== [],
+            'has_any_workspace_access' => $user->hasUrusPanelAccess(),
+            'can_create_event' => $user->can('create', Event::class),
+            'manages_institution' => app(InstitutionLookup::class)->institutionsForMember($accountId) !== []
+                && app(MemberPermissions::class)->hasAnyInstitutionPermission($user, 'institution.update'),
         ];
     }
 

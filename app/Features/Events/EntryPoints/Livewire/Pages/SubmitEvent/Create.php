@@ -182,22 +182,17 @@ class Create extends Component implements HasActions, HasForms
         $this->eventId = $this->requestedEventId(request()->query('event'));
         $this->duplicateEventId = $this->requestedEventId(request()->query('duplicate'));
         $this->prefillPersonId = $this->resolvePrefilledPersonId(request()->query('person'));
-        $scopedInstitution = $this->resolveScopedInstitution(request()->query('institution'));
+        $requestedInstitutionId = request()->query('institution');
+
+        if ($requestedInstitutionId !== null && $requestedInstitutionId !== '') {
+            abort_unless(is_string($requestedInstitutionId) && Str::isUuid($requestedInstitutionId), 404);
+        }
+
         $defaultLanguageId = Language::where('code', 'ms')->value('id');
         $mountOptions = app(SubmitEventOptionsProvider::class);
         $defaultCategoryId = $mountOptions->defaultEventTermId(EventCategoryCatalog::TAXONOMY_CODE, 'kuliah_ceramah');
         $defaultDomainId = $mountOptions->defaultEventTermId(EventTaxonomyCode::Domain->value, DomainTermCode::AgamaKerohanian->value);
         $defaultIsReligious = $defaultDomainId !== null;
-
-        if ($scopedInstitution !== null) {
-            $this->scopedInstitutionId = $scopedInstitution;
-            $this->resolvedScopedInstitutionId = $scopedInstitution;
-            $user = $this->submitterUser();
-            $this->resolvedScopedInstitutionKey = $user instanceof User
-                ? $user->getKey().':'.$scopedInstitution
-                : null;
-        }
-
         $this->eventOccurrenceId = $this->resolveRequestedOccurrenceId(request()->query('occurrence'));
 
         $state = [
@@ -254,10 +249,6 @@ class Create extends Component implements HasActions, HasForms
             $state = array_replace($state, $duplicateDefaults);
         }
 
-        if ($scopedInstitution !== null) {
-            $state = array_replace($state, SubmitEventPrefill::scopedDefaults($scopedInstitution));
-        }
-
         if ($this->prefillPersonId !== null) {
             $state['persons'] = collect([
                 ...((array) ($state['persons'] ?? [])),
@@ -274,23 +265,6 @@ class Create extends Component implements HasActions, HasForms
         }
 
         $this->eventForm()->fill($state);
-    }
-
-    protected function resolveScopedInstitution(mixed $institutionId): ?string
-    {
-        if ($institutionId === null || $institutionId === '') {
-            return null;
-        }
-
-        abort_unless(is_string($institutionId) && Str::isUuid($institutionId), 404);
-
-        $user = $this->submitterUser();
-
-        abort_unless($user instanceof User, 403);
-
-        abort_unless(app(SubmissionEntityAccess::class)->canUseMemberInstitution($user, $institutionId), 403);
-
-        return $institutionId;
     }
 
     protected function scopedInstitution(): ?string
@@ -831,8 +805,8 @@ class Create extends Component implements HasActions, HasForms
         $this->assertSubmissionNotRateLimited('event-submission', 'data.captcha_token');
 
         if (
-            is_string($this->scopedInstitutionId) && $this->scopedInstitutionId !== ''
-            && $this->scopedInstitution() === null
+            filled($this->scopedInstitutionId)
+            || (is_string($this->data['scoped_institution_id'] ?? null) && $this->data['scoped_institution_id'] !== '')
         ) {
             throw ValidationException::withMessages([
                 'data.scoped_institution_id' => __('Anda tidak dibenarkan menghantar bagi pihak institusi ini.'),
@@ -914,9 +888,8 @@ class Create extends Component implements HasActions, HasForms
         session()->flash('event_occurrence_slug', $occurrence?->slug);
         session()->flash('event_session_id', $session?->getKey());
         session()->flash('event_session_slug', $session?->slug);
-        session()->flash('event_auto_approved', $result['auto_approved']);
+        session()->flash('event_auto_approved', false);
         session()->flash('event_occurrence_pending_review', $result['occurrence_pending_review']);
-        session()->flash('submission_institution_id', $this->scopedInstitutionId);
         session()->flash('event_visibility', $result['visibility']);
 
         if ($eventContainer instanceof Event) {
@@ -1110,9 +1083,19 @@ class Create extends Component implements HasActions, HasForms
     {
         $event = $this->selectedEventContainer();
 
-        return $event instanceof Event
-            ? EventResource::getUrl('view', ['record' => $event], panel: 'ahli')
-            : null;
+        if (! $event instanceof Event) {
+            return null;
+        }
+
+        $user = auth()->user();
+        $url = app(\App\Platform\Admin\UrusUrl::class);
+        $tenant = $url->forEvent($event, $user instanceof User ? $user : null);
+
+        if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant) {
+            return null;
+        }
+
+        return $url->resourceUrl($tenant, EventResource::class, 'view', ['record' => $event]);
     }
 
     private function firstSelection(mixed $state): mixed

@@ -22,7 +22,7 @@ class MemberListContributionRequestsTool extends AbstractMemberTool
     protected string $name = 'member-list-contribution-requests';
 
     #[\Override]
-    protected string $description = 'Use this when you need to list the authenticated member\'s own contribution requests or view pending approvals available through the Ahli workflow. Each queue is independently paginated; use meta.my_requests.has_more and meta.pending_approvals.has_more to advance page. Do not use for admin-level contribution request management.';
+    protected string $description = 'Use this when you need to list the authenticated member\'s own contribution requests or view pending approvals available through the urus workflow. Each queue is independently paginated; use meta.my_requests.has_more and meta.pending_approvals.has_more to advance page. Do not use for admin-level contribution request management.';
 
     public function __construct(
         private readonly MemberContributionWorkflowService $workflowService,

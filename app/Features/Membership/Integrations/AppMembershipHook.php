@@ -8,6 +8,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Api\PublicSubmissionLockSweeper;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,8 @@ readonly class AppMembershipHook implements MembershipHook
 
     public function onMemberAdded(MembershipIdentity $subject, MembershipIdentity $user, string $role): void
     {
+        app(UrusTenantContext::class)->clearMemo();
+
         $subject = $this->resolve($subject);
         $user = $this->resolve($user);
         if (! $subject instanceof Model || ! $user instanceof Model) {
@@ -35,6 +38,8 @@ readonly class AppMembershipHook implements MembershipHook
 
     public function onMemberRemoved(MembershipIdentity $subject, MembershipIdentity $user, ?string $previousRole): void
     {
+        app(UrusTenantContext::class)->clearMemo();
+
         $subject = $this->resolve($subject);
         if (! $subject instanceof Model) {
             return;
@@ -45,6 +50,8 @@ readonly class AppMembershipHook implements MembershipHook
 
     public function onMemberRoleChanged(MembershipIdentity $subject, MembershipIdentity $user, string $oldRole, string $newRole): void
     {
+        app(UrusTenantContext::class)->clearMemo();
+
         $subject = $this->resolve($subject);
         $user = $this->resolve($user);
         if (! $subject instanceof Model || ! $user instanceof Model) {

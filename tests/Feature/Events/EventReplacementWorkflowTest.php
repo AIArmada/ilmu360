@@ -3,6 +3,7 @@
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
+use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Contributions\Api\ContributionRequestLifecycle;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Actions\Changes\CreateReplacementDraftAction;
@@ -24,6 +25,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\ScopedMemberRolesSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -124,6 +126,32 @@ it('finalizes a replacement atomically while preserving the original record and 
         ->assertOk()
         ->assertSee('Kuliah Asal')
         ->assertSee(route('events.show', $replacement), false);
+});
+
+it('requires approval authority before finalizing a pending replacement event', function (): void {
+    replacementWorkflowAdmin();
+    $organizer = Institution::factory()->create(['status' => 'verified']);
+    $actor = User::factory()->create();
+    addTestMember($organizer, $actor, MemberRole::Admin);
+
+    $source = replacementWorkflowEvent(['title' => 'Kuliah Sumber Skop']);
+    $source->setPrimaryOrganizer($organizer);
+    $replacement = replacementWorkflowEvent([
+        'title' => 'Kuliah Pengganti Skop',
+        'status' => 'pending',
+        'published_at' => null,
+    ]);
+    $replacement->setPrimaryOrganizer($organizer);
+
+    expect(fn () => app(FinalizeEventReplacementAction::class)->handle(
+        source: $source,
+        replacement: $replacement,
+        actor: $actor,
+        disposition: 'cancelled',
+        notify: false,
+    ))->toThrow(AuthorizationException::class)
+        ->and((string) $source->fresh()->status)->toBe('approved')
+        ->and((string) $replacement->fresh()->status)->toBe('pending');
 });
 
 it('exposes only currently eligible public change notices', function (): void {
@@ -351,8 +379,9 @@ it('keeps a finalized outgoing replacement locked when its notice expires', func
     EventChangeAnnouncement::query()->findOrFail($id)->update(['stops_showing_at' => now()->subMinute()]);
 
     expect($source->fresh()->latestPublishedReplacementAnnouncement)->toBeNull()
-        ->and(fn () => $publisher->publish($source->id, $admin->id, EventChangeType::ReplacementLinked, null, replacementEventId: $replacement->id, notify: false))
-        ->toThrow(ValidationException::class)
+        ->and($publisher->publish($source->id, $admin->id, EventChangeType::ReplacementLinked, null, replacementEventId: $replacement->id, notify: false))
+        ->toBe($id)
+        ->and(DB::table('event_updates')->where('event_id', $source->id)->whereNotNull('replacement_event_id')->count())->toBe(1)
         ->and(app(EventChangeCoordinator::class)->preview($source, ['title' => 'Changed'])->decision)->toBe(EventChangeDecision::Blocked);
 });
 
@@ -396,17 +425,41 @@ it('persists a confirmed contribution in UTC and enforces cumulative drift again
         ->and(app(EventExposureProtection::class)->baseline($event)->startsAt->equalTo($start))->toBeTrue();
 });
 
-it('requires moderation permission to publish a replacement draft', function (): void {
+it('allows scoped event owners to publish a replacement draft and denies outsiders', function (): void {
     replacementWorkflowAdmin();
-    $editor = User::factory()->create();
+    $owner = User::factory()->create();
+    $outsider = User::factory()->create();
     $source = replacementWorkflowEvent();
-    addTestMember($source, $editor, AIArmada\Membership\Enums\MemberRole::Owner);
-    $draft = app(CreateReplacementDraftAction::class)->handle($source, $editor);
+    addTestMember($source, $owner, MemberRole::Owner);
+    $draft = app(CreateReplacementDraftAction::class)->handle($source, $owner);
 
-    expect(fn () => app(FinalizeEventReplacementAction::class)->handle($source, $draft, $editor, notify: false))
-        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
+    expect(fn () => app(FinalizeEventReplacementAction::class)->handle($source, $draft, $outsider, notify: false))
+        ->toThrow(AuthorizationException::class)
         ->and((string) $draft->fresh()->status)->toBe('draft')
         ->and((string) $source->fresh()->status)->toBe('approved');
+
+    $announcementId = app(FinalizeEventReplacementAction::class)->handle($source, $draft, $owner, notify: false);
+
+    expect($announcementId)->toBeString()
+        ->and((string) $source->fresh()->status)->toBe('cancelled')
+        ->and((string) $draft->fresh()->status)->toBe('approved');
+});
+
+it('returns the same replacement draft and finalization for identical retries', function (): void {
+    $admin = replacementWorkflowAdmin();
+    $source = replacementWorkflowEvent(['title' => 'Kuliah Idempoten']);
+    $changes = ['title' => 'Kuliah Idempoten Pengganti', 'description' => 'Sama'];
+
+    $first = app(CreateReplacementDraftAction::class)->handle($source, $admin, $changes, 'replacement-retry-1');
+    $second = app(CreateReplacementDraftAction::class)->handle($source->fresh(), $admin, $changes, 'replacement-retry-1');
+
+    expect((string) $second->getKey())->toBe((string) $first->getKey())
+        ->and(Event::query()->where('title', 'Kuliah Idempoten Pengganti')->count())->toBe(1);
+
+    $firstAnnouncement = app(FinalizeEventReplacementAction::class)->handle($source, $first, $admin, disposition: 'cancelled', notify: false);
+    $retryAnnouncement = app(FinalizeEventReplacementAction::class)->handle($source->fresh(), $first->fresh(), $admin, disposition: 'cancelled', notify: false);
+
+    expect($retryAnnouncement)->toBe($firstAnnouncement);
 });
 
 it('prevents direct change announcements from moving the venue of an exposed event', function (): void {
@@ -438,7 +491,7 @@ it('authorizes admin updates before evaluating changes to the locked event', fun
     $actor = User::factory()->create();
 
     expect(fn () => app(App\Features\Events\Api\AdminEventWriter::class)->save(['title' => 'Override'], $actor->id, $event->id))
-        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
+        ->toThrow(AuthorizationException::class)
         ->and($event->fresh()->title)->toBe($event->title);
 });
 

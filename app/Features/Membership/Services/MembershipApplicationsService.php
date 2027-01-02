@@ -222,6 +222,8 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
             $note,
         );
 
+        app(\App\Platform\Admin\Filament\UrusTenantContext::class)->clearMemo();
+
         return $this->find((string) $application->getKey())
             ?? throw new RuntimeException('Reviewed membership application could not be reloaded.');
     }

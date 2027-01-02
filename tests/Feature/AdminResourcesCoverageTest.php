@@ -82,9 +82,9 @@ it('merges feature-registered resources into the admin panel without duplicating
         ->and(array_count_values($resources)[PersonResource::class])->toBe(1);
 });
 
-it('registers and can create commerce event templates in both panels', function () {
+it('registers and can create commerce event templates in the admin panel only', function () {
     expect(Filament::getPanel('admin')->getResources())->toContain(EventTemplateResource::class)
-        ->and(Filament::getPanel('ahli')->getResources())->toContain(EventTemplateResource::class)
+        ->and(Filament::getPanel('urus')->getResources())->not->toContain(EventTemplateResource::class)
         ->and(config('filament-events.resources.enabled.event_template'))->toBeTrue()
         ->and(EventTemplateResource::getPages())->toHaveKeys(['index', 'create', 'view', 'edit']);
 

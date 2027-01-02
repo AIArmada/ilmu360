@@ -40,6 +40,8 @@ final class EventAdminContextFormExtension implements EventFormExtension
                         ->searchable()
                         ->getSearchResultsUsing(fn (string $search): array => $this->organizerOptions($search))
                         ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? $this->organizerLabel($value) : null)
+                        ->default(fn (): ?string => $this->selectedOrganizerId())
+                        ->disabled(fn (string $operation): bool => $this->isTenantControlledOrganizer($operation))
                         ->required(),
                     Select::make('institution_id')
                         ->label('Institution')
@@ -203,6 +205,30 @@ final class EventAdminContextFormExtension implements EventFormExtension
             ...$this->institutionNameOptions($search, 'Institution'),
             ...$this->personNameOptions($search, 'Person'),
         ];
+    }
+
+    private function selectedOrganizerId(): ?string
+    {
+        if (! \App\Features\Events\Support\UrusEventVisibility::isUrusPanel()) {
+            return null;
+        }
+
+        $tenant = app(\App\Platform\Admin\Filament\UrusTenantContext::class)->tenant();
+
+        if (! $tenant instanceof \App\Platform\Admin\Filament\UrusTenant
+            || ! in_array($tenant->subjectType(), [
+                \App\Features\Membership\Api\MemberSubjectType::Institution,
+                \App\Features\Membership\Api\MemberSubjectType::Person,
+            ], true)) {
+            return null;
+        }
+
+        return $tenant->subjectId();
+    }
+
+    private function isTenantControlledOrganizer(string $operation): bool
+    {
+        return $operation === 'create' && $this->selectedOrganizerId() !== null;
     }
 
     private function organizerLabel(string $id): ?string

@@ -1,6 +1,9 @@
 <?php
 
+use AIArmada\Authz\Facades\Authz;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Events\Contracts\EventApprovalWorkflow;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\ScheduleKind;
@@ -12,9 +15,13 @@ use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Governance\Models\EventApprovalRequest;
 use AIArmada\Events\Features\Governance\Models\EventSubmissionLog;
+use AIArmada\Events\Features\Governance\States\EventModerationStatus\Approved as SubmissionApproved;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
@@ -422,7 +429,7 @@ it('does not reuse a private or terminal parent candidate', function (): void {
 
 it('matches an existing ordinary event from its canonical institution category and prayer expression', function (): void {
     $admin = User::factory()->create();
-    $admin->assignRole(AIArmada\Authz\Features\Authorization\Models\Role::findOrCreate('admin', 'web'));
+    $admin->assignRole(Role::findOrCreate('admin', 'web'));
 
     $institution = publicOccurrenceGroupingInstitution();
     $institution->members()->syncWithoutDetaching([$admin->getKey()]);
@@ -987,4 +994,150 @@ it('rejects completion with a submission belonging to another event', function (
         autoApproved: false,
     ))->toThrow(RuntimeException::class, 'does not exist')
         ->and($submission->contactMethods()->count())->toBe($contactCount);
+});
+
+/**
+ * Submits two grouped contributions to one pending parent.
+ *
+ * @return array{event: Event, first_submission: EventSubmission, second_submission: EventSubmission, second_occurrence: EventOccurrence}
+ */
+function publicOccurrenceGroupingPendingParent(): array
+{
+    $institution = publicOccurrenceGroupingInstitution();
+    $first = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution, [
+            'title' => 'Pending Parent First Date',
+            'event_date' => now()->addDays(5)->toDateString(),
+        ]),
+        request: publicOccurrenceGroupingRequest(),
+    );
+    $second = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution, [
+            'title' => 'Pending Parent Second Date',
+            'description' => 'Second grouped contribution.',
+            'event_date' => now()->addDays(9)->toDateString(),
+        ]),
+        request: publicOccurrenceGroupingRequest(),
+        submitter: User::factory()->create(),
+    );
+
+    return [
+        'event' => $first['event'],
+        'first_submission' => $first['submission'],
+        'second_submission' => $second['submission'],
+        'second_occurrence' => $second['occurrence'],
+    ];
+}
+
+function publicOccurrenceGroupingModerator(): User
+{
+    $moderator = User::factory()->create();
+    Authz::withScope(null, function () use ($moderator): void {
+        Role::findOrCreate('moderator', 'web');
+        $moderator->syncRoles(['moderator']);
+    }, $moderator);
+
+    return $moderator;
+}
+
+/**
+ * @return array<string, EventApprovalRequest>
+ */
+function publicOccurrenceGroupingRequests(EventSubmission $first, EventSubmission $second): array
+{
+    $morphType = (new (ModelResolver::submissionClass()))->getMorphClass();
+
+    return [
+        'first' => EventApprovalRequest::query()->where('approvable_type', $morphType)->where('approvable_id', (string) $first->getKey())->sole(),
+        'second' => EventApprovalRequest::query()->where('approvable_type', $morphType)->where('approvable_id', (string) $second->getKey())->sole(),
+    ];
+}
+
+it('classifies grouped appends to a pending parent as initial event submissions and approves the whole parent', function (): void {
+    ['event' => $event, 'first_submission' => $firstSubmission, 'second_submission' => $secondSubmission, 'second_occurrence' => $secondOccurrence] = publicOccurrenceGroupingPendingParent();
+    $requests = publicOccurrenceGroupingRequests($firstSubmission, $secondSubmission);
+
+    expect((string) $secondSubmission->fresh()->event_id)->toBe((string) $event->getKey())
+        ->and((string) $event->fresh()->status)->toBe('pending')
+        ->and((string) $secondOccurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED)
+        ->and(data_get($secondSubmission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+        ->and($requests['first']->status)->toBe('pending')
+        ->and($requests['second']->status)->toBe('pending')
+        ->and($requests['first']->metadata['submission_kind'])->toBe('event')
+        ->and($requests['second']->metadata['submission_kind'])->toBe('event');
+
+    app(EventApprovalWorkflow::class)->approve(
+        (string) $requests['second']->getKey(),
+        publicOccurrenceGroupingModerator(),
+        'Grouped parent verified.',
+    );
+
+    expect((string) $event->fresh()->status)->toBe('approved')
+        ->and((string) $firstSubmission->fresh()->status)->toBe('approved')
+        ->and((string) $secondSubmission->fresh()->status)->toBe('approved')
+        ->and($requests['first']->fresh()->status)->toBe('approved')
+        ->and($requests['second']->fresh()->status)->toBe('approved');
+});
+
+it('rejects the whole pending parent when a grouped append request is rejected', function (): void {
+    ['event' => $event, 'first_submission' => $firstSubmission, 'second_submission' => $secondSubmission] = publicOccurrenceGroupingPendingParent();
+    $requests = publicOccurrenceGroupingRequests($firstSubmission, $secondSubmission);
+
+    app(EventApprovalWorkflow::class)->reject(
+        (string) $requests['first']->getKey(),
+        publicOccurrenceGroupingModerator(),
+        'inaccurate_details',
+        'Grouped details could not be verified.',
+    );
+
+    expect((string) $event->fresh()->status)->toBe('rejected')
+        ->and((string) $firstSubmission->fresh()->status)->toBe('rejected')
+        ->and((string) $secondSubmission->fresh()->status)->toBe('rejected')
+        ->and($requests['first']->fresh()->status)->toBe('rejected')
+        ->and($requests['first']->fresh()->reason)->toBe('inaccurate_details')
+        ->and($requests['second']->fresh()->status)->toBe('rejected');
+});
+
+it('auto-publishes an authorized grouped occurrence append without creating a pending approval request', function (): void {
+    $institution = publicOccurrenceGroupingInstitution();
+    $submitter = User::factory()->create();
+    addTestMember($institution, $submitter, MemberRole::Admin);
+
+    $first = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution, [
+            'title' => 'Authorized Grouped First',
+            'event_date' => now()->addDays(8)->toDateString(),
+        ]),
+        request: publicOccurrenceGroupingRequest(),
+        submitter: $submitter,
+        scopedInstitutionId: (string) $institution->getKey(),
+    );
+
+    expect((string) $first['event']->fresh()->status)->toBe('approved');
+
+    $second = app(SubmitEventRequestHandler::class)->handle(
+        state: publicOccurrenceGroupingPayload($institution, [
+            'title' => 'Authorized Grouped Second',
+            'description' => 'Second authorized grouped occurrence.',
+            'event_date' => now()->addDays(10)->toDateString(),
+        ]),
+        request: publicOccurrenceGroupingRequest(),
+        submitter: $submitter,
+        scopedInstitutionId: (string) $institution->getKey(),
+    );
+
+    $submission = $second['submission']->fresh();
+    $occurrence = $second['occurrence']->fresh();
+    $morphType = (new (ModelResolver::submissionClass()))->getMorphClass();
+
+    expect($second['parent_created'])->toBeFalse()
+        ->and((string) $second['event']->getKey())->toBe((string) $first['event']->getKey())
+        ->and($second['auto_approved'])->toBeTrue()
+        ->and((string) $occurrence?->status)->toBe(EventOccurrence::SCHEDULED)
+        ->and((string) $submission?->status)->toBe(SubmissionApproved::name())
+        ->and(EventApprovalRequest::query()
+            ->where('approvable_type', $morphType)
+            ->where('approvable_id', (string) $submission?->getKey())
+            ->where('status', 'pending')
+            ->exists())->toBeFalse();
 });

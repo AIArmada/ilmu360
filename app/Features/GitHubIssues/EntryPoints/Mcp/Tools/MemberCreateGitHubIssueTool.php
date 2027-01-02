@@ -31,7 +31,7 @@ class MemberCreateGitHubIssueTool extends AbstractMemberTool
     protected string $name = 'member-create-github-issue';
 
     #[\Override]
-    protected string $description = 'Use this when the authenticated Ahli/member wants to report a bug, request a feature, or submit feedback by creating a GitHub issue in the ilmu360 repository.';
+    protected string $description = 'Use this when the authenticated member wants to report a bug, request a feature, or submit feedback by creating a GitHub issue in the ilmu360 repository.';
 
     public function __construct(
         private readonly SubmitGitHubIssueReport $submitGitHubIssueReportAction,

@@ -802,12 +802,12 @@ function packageAssessments(): array
             'classification' => 'Adopted',
             'gap_reason' => 'App-specific layer intentionally retained',
             'priority' => 'Medium',
-            'native_surface' => 'The biggest active package route surface in the app: events, venues, attendances, change logs, and more across admin and ahli panels.',
+            'native_surface' => 'The biggest active package route surface in the app: events, venues, attendances, change logs, and more across admin and urus panels.',
             'app_owned_surface' => 'The app adds relation managers, registries, moderation composition, and member/admin API metadata around package resources.',
             'summary' => 'The plugin is heavily adopted. Local code is mostly orchestration and product-specific panel composition.',
             'evidence' => [
                 'app/Providers/Filament/AdminPanelProvider.php',
-                'app/Providers/Filament/AhliPanelProvider.php',
+                'app/Providers/Filament/UrusPanelProvider.php',
                 'app/Support/Api/Admin/AdminResourceRegistry.php',
             ],
             'next_steps' => [

@@ -10,7 +10,7 @@ use App\Providers\ApiDocumentationServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\BlazeServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
-use App\Providers\Filament\AhliPanelProvider;
+use App\Providers\Filament\UrusPanelProvider;
 use App\Providers\FortifyServiceProvider;
 use App\Providers\HorizonServiceProvider;
 use App\Providers\LivewireComponentAliasServiceProvider;
@@ -29,7 +29,7 @@ return [
     BlazeServiceProvider::class,
     LivewireComponentAliasServiceProvider::class,
     FilamentPhoneInputServiceProvider::class,
-    AhliPanelProvider::class,
+    UrusPanelProvider::class,
     AdminPanelProvider::class,
     RateLimitServiceProvider::class,
     FortifyServiceProvider::class,

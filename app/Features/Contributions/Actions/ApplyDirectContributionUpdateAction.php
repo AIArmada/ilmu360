@@ -50,6 +50,7 @@ final readonly class ApplyDirectContributionUpdateAction implements Contribution
 
         DB::transaction(function () use ($actor, $entityType, $entityId, $changes, $writeMedia, $changeConfirmation): void {
             $entity = ContributionModel::query($entityType)->whereKey($entityId)->lockForUpdate()->firstOrFail();
+            abort_unless($actor->can('update', $entity), 403);
             $this->pendingRequests->ensureNoPending($entityType, $entityId);
 
             if ($entityType === 'event' && $entity instanceof Event && $changes !== []) {

@@ -143,40 +143,29 @@ it('forbids the institution-scoped dashboard submit flow for non-members', funct
     ]);
 
     $this->actingAs($user)
-        ->get(route('dashboard.institutions.submit-event', ['institution' => $institution->id]))
-        ->assertForbidden();
+        ->get('/dashboard/institusi/tambah-majlis?institution='.$institution->id)
+        ->assertNotFound();
 });
 
-it('forbids the institution-scoped dashboard submit flow for non-members even when public submission is enabled', function () {
+it('removes institution-scoped dashboard submission and ignores the legacy institution query parameter', function () {
     $user = User::factory()->create();
     $institution = Institution::factory()->create([
         'allow_public_event_submission' => true,
         'status' => 'verified',
     ]);
 
-    $this->actingAs($user)
-        ->get(route('dashboard.institutions.submit-event', ['institution' => $institution->id]))
-        ->assertForbidden();
+    expect(Route::has('dashboard.institutions.submit-event'))->toBeFalse();
+
+    Livewire::withQueryParams(['institution' => $institution->id])
+        ->actingAs($user)
+        ->test(Create::class)
+        ->assertSet('scopedInstitutionId', null);
 });
 
-it('forbids the institution-scoped dashboard submit flow for members of inactive institutions', function () {
+it('rejects tampered web scoped institution submissions and keeps public submissions under moderation', function () {
     $user = User::factory()->create();
     $institution = Institution::factory()->create([
-        'allow_public_event_submission' => false,
-        'status' => 'inactive',
-    ]);
-
-    $institution->members()->syncWithoutDetaching([$user->id]);
-
-    $this->actingAs($user)
-        ->get(route('dashboard.institutions.submit-event', ['institution' => $institution->id]))
-        ->assertForbidden();
-});
-
-it('auto-approves institution-scoped dashboard submissions and locks the organizer institution', function () {
-    $user = User::factory()->create();
-    $institution = Institution::factory()->create([
-        'allow_public_event_submission' => false,
+        'allow_public_event_submission' => true,
         'status' => 'verified',
     ]);
     $person = Person::factory()->create([
@@ -184,37 +173,15 @@ it('auto-approves institution-scoped dashboard submissions and locks the organiz
         'status' => 'verified',
     ]);
 
-    $institution->members()->syncWithoutDetaching([$user->id]);
-
     setSubmitEventFormState(
-        Livewire::withQueryParams(['institution' => $institution->id])->actingAs($user)->test(Create::class),
+        Livewire::actingAs($user)->test(Create::class),
         submitEventEntityAccessPayload($this->domainTag, $this->disciplineTag, [
-            'title' => 'Institution Dashboard Published Event',
-            'location_same_as_institution' => true,
+            'title' => 'Tampered Scoped Institution Event',
+            'primary_organizer_id' => $person->id,
             'persons' => [$person->id],
         ]),
     )
+        ->set('data.scoped_institution_id', (string) $institution->getKey())
         ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect(route('submit-event.success'));
-
-    $occurrence = submittedOccurrenceByTitle('Institution Dashboard Published Event');
-    $event = $occurrence->event;
-
-    expect($event)->not->toBeNull()
-        ->and((string) $event?->status)->toBe('approved');
-
-    $organizerInvolvement = EventInvolvement::query()
-        ->where('event_occurrence_id', $occurrence->getKey())
-        ->where('role_code', 'organizer')
-        ->first();
-    expect($organizerInvolvement?->involveable)->toBeInstanceOf(Institution::class)
-        ->and($organizerInvolvement?->involveable_id)->toBe((string) $institution->getKey())
-        ->and($event?->institution_id)->toBe($institution->id)
-        ->and($event?->published_at)->not->toBeNull();
-
-    $this->get(route('events.show', $event))
-        ->assertOk()
-        ->assertDontSee('Registration Required')
-        ->assertDontSee('Register for this Event');
+        ->assertHasErrors(['data.scoped_institution_id']);
 });

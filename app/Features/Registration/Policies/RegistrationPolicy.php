@@ -13,7 +13,7 @@ class RegistrationPolicy
 {
     public function viewAny(User $user): bool
     {
-        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -25,7 +25,7 @@ class RegistrationPolicy
 
     public function view(User $user, Registration $registration): bool
     {
-        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -49,7 +49,7 @@ class RegistrationPolicy
 
     public function update(User $user, Registration $registration): bool
     {
-        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 

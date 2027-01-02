@@ -31,10 +31,10 @@ use App\Features\Institutions\EntryPoints\Api\Member\InstitutionResourceDefiniti
 use App\Features\Institutions\EntryPoints\ApiDocumentation\InstitutionWorkspaceRequestExampleContributor;
 use App\Features\Institutions\EntryPoints\Console\Commands\PruneOrphanedEntities;
 use App\Features\Institutions\EntryPoints\Console\FlagStaleInactiveInstitutions;
-use App\Features\Institutions\EntryPoints\Filament\Ahli\Resources\Institutions\InstitutionResource as AhliInstitutionResource;
 use App\Features\Institutions\EntryPoints\Filament\Forms\InstitutionFormSchema;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\InstitutionResource;
 use App\Features\Institutions\EntryPoints\Filament\Stats\PendingInstitutionsStat;
+use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource as UrusInstitutionResource;
 use App\Features\Institutions\EntryPoints\Sitemap\InstitutionSitemapUrls;
 use App\Features\Institutions\Listeners\InstitutionMediaCacheListener;
 use App\Features\Institutions\Models\Institution;
@@ -107,7 +107,7 @@ class FeatureServiceProvider extends FeatureModule
 
         $resources = $this->app->make(FilamentResourceRegistry::class);
         $resources->register(InstitutionResource::class, FilamentResourceRegistry::PANEL_ADMIN);
-        $resources->register(AhliInstitutionResource::class, FilamentResourceRegistry::PANEL_AHLI);
+        $resources->register(UrusInstitutionResource::class, FilamentResourceRegistry::PANEL_URUS);
     }
 
     public function boot(): void

@@ -284,6 +284,7 @@ it('ignores submission recipients of another morph type or without a valid accou
         'submitter_id' => $user->getKey(),
         'status' => 'pending',
         'submitted_at' => now(),
+        'submission_data' => ['submission_kind' => 'event'],
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
 

@@ -69,7 +69,9 @@ final readonly class SyncEventProjectionsAction implements EventProjections
 
     private function resolveEvent(string $eventId): Event
     {
-        $event = EventModel::query('event')->findOrFail($eventId);
+        $event = EventModel::query('event')
+            ->withoutGlobalScope(\App\Features\Events\Support\UrusEventVisibility::EVENT_SCOPE)
+            ->findOrFail($eventId);
 
         if (! $event instanceof Event) {
             throw new RuntimeException('The configured event must extend Event.');

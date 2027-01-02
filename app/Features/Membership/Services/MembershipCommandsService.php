@@ -37,6 +37,8 @@ final readonly class MembershipCommandsService implements MembershipCommands
             $this->subject($subjectType, $subjectId),
             $this->account($accountId),
         );
+
+        $this->flushUrusContext();
     }
 
     public function addMember(
@@ -50,6 +52,8 @@ final readonly class MembershipCommandsService implements MembershipCommands
             $this->account($accountId),
             MemberRole::from($role),
         );
+
+        $this->flushUrusContext();
     }
 
     public function changeMemberRole(
@@ -63,6 +67,8 @@ final readonly class MembershipCommandsService implements MembershipCommands
             $this->account($accountId),
             MemberRole::from($role),
         );
+
+        $this->flushUrusContext();
     }
 
     public function removeMember(
@@ -74,6 +80,8 @@ final readonly class MembershipCommandsService implements MembershipCommands
             $this->subject($subjectType, $subjectId),
             $this->account($accountId),
         );
+
+        $this->flushUrusContext();
     }
 
     public function transferPersonOwnership(
@@ -90,6 +98,13 @@ final readonly class MembershipCommandsService implements MembershipCommands
         }
 
         $this->transferOwnership->handle($person, $actor, $newOwner);
+
+        $this->flushUrusContext();
+    }
+
+    private function flushUrusContext(): void
+    {
+        app(\App\Platform\Admin\Filament\UrusTenantContext::class)->clearMemo();
     }
 
     private function subject(MemberSubjectType $subjectType, string $subjectId): Model

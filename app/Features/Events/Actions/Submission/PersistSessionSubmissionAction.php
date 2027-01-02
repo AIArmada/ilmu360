@@ -50,7 +50,8 @@ final readonly class PersistSessionSubmissionAction
 
         $event = $this->resolvePersistedContainer($submission);
 
-        if (! $submission->submitter instanceof User || ! $submission->submitter->canPublishDirectoryUpdates()) {
+        if (! $submission->submitter instanceof User
+            || ! \Illuminate\Support\Facades\Gate::forUser($submission->submitter)->allows('publishChange', $event)) {
             throw ValidationException::withMessages([
                 SubmissionValues::prefixedKey('event_id', $submission->validationKeyPrefix) => __('Only administrators can add a session to an existing event. Use the event\'s Suggest an Update page to send changes for review.'),
             ]);
@@ -100,7 +101,10 @@ final readonly class PersistSessionSubmissionAction
         $this->authoring->syncEventClassifications($session->getMorphClass(), (string) $session->getKey(), $state);
         $this->relationSync->syncSessionReferences($event, $occurrence, $session, $state['references'] ?? null);
 
-        $submissionData = ['submitter_name' => $state['submitter_name'] ?? $submission->submitter->getAttribute('name')];
+        $submissionData = [
+            'submitter_name' => $state['submitter_name'] ?? $submission->submitter->getAttribute('name'),
+            'submission_kind' => 'session',
+        ];
 
         if (isset($state['notes'])) {
             $submissionData['notes'] = $state['notes'];

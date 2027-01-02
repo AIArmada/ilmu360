@@ -11,9 +11,9 @@ use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Features\Events\Api\Data\EventCommitmentSnapshot;
 use App\Features\Events\Api\Enums\EventChangeDecision;
 use App\Features\Events\Api\EventAuthoring;
-use App\Features\Events\Contracts\EventChangeNoticeNotifier;
 use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Models\EventChangeNoticeDelivery;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -28,7 +28,7 @@ final readonly class EventChangeCoordinator
         private EventChangePolicy $policy,
         private ResolveEventChangeAudience $audience,
         private EventAuthoring $authoring,
-        private EventChangeNoticeNotifier $notifier,
+        private EventChangeNoticeOutbox $noticeOutbox,
     ) {}
 
     /**
@@ -44,30 +44,33 @@ final readonly class EventChangeCoordinator
      */
     public function applyContribution(Event $event, array $changes, User $actor, EventChangeConfirmation $confirmation): void
     {
-        $preview = $this->preview($event, $changes);
-        $this->assertAllowed($preview, $confirmation->confirmed);
+        DB::transaction(function () use ($event, $changes, $actor, $confirmation): void {
+            $lockedEvent = Event::query()->withoutOwnerScope()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+            $preview = $this->preview($lockedEvent, $changes);
+            $this->assertAllowed($preview, $confirmation->confirmed);
 
-        if (($preview->decision === EventChangeDecision::ClarificationRequired && $confirmation->resolution !== 'same_event')
-            || ($confirmation->reviewedDiff !== null && $confirmation->reviewedDiff !== $preview->diff)) {
-            throw new EventChangeReviewRequiredException($preview);
-        }
+            if (($preview->decision === EventChangeDecision::ClarificationRequired && $confirmation->resolution !== 'same_event')
+                || ($confirmation->reviewedDiff !== null && $confirmation->reviewedDiff !== $preview->diff)) {
+                throw new EventChangeReviewRequiredException($preview);
+            }
 
-        if ($preview->requiresReview()) {
-            Gate::forUser($actor)->authorize('publishChange', $event);
-        }
+            if ($preview->requiresReview()) {
+                Gate::forUser($actor)->authorize('publishChange', $lockedEvent);
+            }
 
-        $before = $this->prepare($event, $actor);
-        $this->guard->duringReviewedChange($event, fn () => $this->authoring->applyContributionUpdate((string) $event->getKey(), $changes));
-        $this->complete(
-            $event->refresh(),
-            $before,
-            $actor,
-            publicMessage: $confirmation->publicMessage,
-            internalNote: $confirmation->internalNote,
-            notify: $confirmation->notify,
-            confirmed: $confirmation->confirmed && $preview->requiresReview(),
-            reviewedDecision: $preview->decision,
-        );
+            $before = $this->prepare($lockedEvent, $actor);
+            $this->guard->duringReviewedChange($lockedEvent, fn () => $this->authoring->applyContributionUpdate((string) $lockedEvent->getKey(), $changes));
+            $this->complete(
+                $lockedEvent->refresh(),
+                $before,
+                $actor,
+                publicMessage: $confirmation->publicMessage,
+                internalNote: $confirmation->internalNote,
+                notify: $confirmation->notify,
+                confirmed: $confirmation->confirmed && $preview->requiresReview(),
+                reviewedDecision: $preview->decision,
+            );
+        });
     }
 
     public function prepare(Event $event, ?User $actor = null): EventCommitmentSnapshot
@@ -164,7 +167,14 @@ final readonly class EventChangeCoordinator
         DB::afterCommit(static fn () => app(SyncEventSearchIndexAction::class)->handle($eventId));
 
         if ($notify) {
-            DB::afterCommit(fn () => $this->notifier->notify($announcementId));
+            $deliveryId = $this->noticeOutbox->schedule(
+                announcementId: $announcementId,
+                eventId: $eventId,
+                ownerType: $event->owner_type,
+                ownerId: $event->owner_id,
+                kind: EventChangeNoticeDelivery::KIND_ANNOUNCEMENT,
+            );
+            $this->noticeOutbox->dispatchAfterCommit($deliveryId);
         }
 
         return $announcementId;

@@ -21,6 +21,7 @@ use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Models\User;
+use App\Platform\Admin\Filament\UrusTenantContext;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -139,6 +140,8 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         } catch (InvalidInvitationException $exception) {
             throw ValidationException::withMessages(['invitation' => $exception->getMessage()]);
         }
+
+        app(UrusTenantContext::class)->clearMemo();
 
         return MembershipValueMapper::invitation(MemberInvitation::query()->globalOnly()->findOrFail($invitationId));
     }

@@ -8,13 +8,10 @@ use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Ui\SubmitterContactPresenter;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
-use App\Features\Institutions\Api\InstitutionLookup;
+use App\Features\Events\Support\UrusEventVisibility;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Membership\Api\MembershipDirectory;
-use App\Features\Membership\Api\MemberSubjectType;
-use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Models\Person;
-use App\Shared\Auth\AccountActor;
+use App\Models\User;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -32,6 +29,14 @@ class PendingApprovalEventsWidget extends TableWidget
 
     #[\Override]
     protected int|string|array $columnSpan = 'full';
+
+    #[\Override]
+    public static function canView(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && UrusEventVisibility::hasAnyScopedApprovePermission($user);
+    }
 
     #[\Override]
     protected function getTableHeading(): ?string
@@ -75,11 +80,11 @@ class PendingApprovalEventsWidget extends TableWidget
                 Action::make('review')
                     ->label('Review')
                     ->icon('heroicon-o-pencil-square')
-                    ->url(fn (Event $record): string => EventResource::getUrl('edit', ['record' => $record], panel: 'ahli'))
+                    ->url(fn (Event $record): string => EventResource::getUrl('view', ['record' => $record], panel: 'urus'))
                     ->visible(fn (Event $record): bool => auth()->user()?->can('approve', $record) ?? false),
             ])
             ->emptyStateHeading('No events need approval right now')
-            ->emptyStateDescription('Pending public submissions for your institutions and persons will appear here.');
+            ->emptyStateDescription('Pending public submissions for your selected workspace will appear here.');
     }
 
     /**
@@ -89,50 +94,50 @@ class PendingApprovalEventsWidget extends TableWidget
     {
         $user = auth()->user();
 
+        if (! $user instanceof User || ! UrusEventVisibility::hasAnyScopedApprovePermission($user)) {
+            return Event::query()->whereRaw('1 = 0');
+        }
+
+        if (! UrusEventVisibility::isUrusPanel()) {
+            $authorizedIds = $this->basePendingApprovalQuery()
+                ->get()
+                ->filter(static fn (Event $event): bool => $event->userCanApprovePublicSubmission($user))
+                ->modelKeys();
+
+            $query = $this->basePendingApprovalQuery();
+
+            return $authorizedIds === []
+                ? $query->whereRaw('1 = 0')
+                : $query->whereIn($query->getModel()->getQualifiedKeyName(), $authorizedIds);
+        }
+
+        return $this->basePendingApprovalQuery()
+            ->whereDoesntHave('submissions', static function (Builder $submissions) use ($user): void {
+                $submissions
+                    ->where('submitter_type', $user->getMorphClass())
+                    ->where('submitter_id', (string) $user->getKey());
+            });
+    }
+
+    /**
+     * @return Builder<Event>
+     */
+    private function basePendingApprovalQuery(): Builder
+    {
         /** @var Builder<Event> $query */
         $query = Event::query()
             ->with([
                 'primaryOrganizerInvolvement.involveable',
                 'institution',
+                'persons',
+                'submissions:id,event_id,submitter_type,submitter_id',
                 'latestSubmission.submitter',
                 'latestSubmission.contactMethods',
             ])
             ->where('status', 'pending')
             ->whereHas('submissions');
 
-        if (! $user instanceof AccountActor) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        $memberships = app(MembershipDirectory::class);
-        $institutionIds = $memberships->subjectIdsFor($user->actorId(), MemberSubjectType::Institution);
-        $personIds = $memberships->subjectIdsFor($user->actorId(), MemberSubjectType::Person);
-
-        $institutionMorphType = app(InstitutionLookup::class)->institutionMorphType();
-        $personMorphType = app(PersonLookup::class)->personMorphType();
-
-        return $query->where(function (Builder $eventQuery) use ($institutionIds, $personIds, $institutionMorphType, $personMorphType): void {
-            $eventQuery->orWhere(function (Builder $involvementOrganizerQuery) use ($institutionIds, $personIds, $institutionMorphType, $personMorphType): void {
-                $involvementOrganizerQuery->whereHas('involvements', function (Builder $involvementQuery) use ($institutionIds, $personIds, $institutionMorphType, $personMorphType): void {
-                    $involvementQuery
-                        ->where('role_code', 'organizer')
-                        ->where('is_primary', true)
-                        ->where(function (Builder $q) use ($institutionIds, $personIds, $institutionMorphType, $personMorphType): void {
-                            $q->where(function (Builder $instQuery) use ($institutionIds, $institutionMorphType): void {
-                                $instQuery->where('involveable_type', $institutionMorphType)
-                                    ->whereIn('involveable_id', $institutionIds);
-                            })->orWhere(function (Builder $spkQuery) use ($personIds, $personMorphType): void {
-                                $spkQuery->where('involveable_type', $personMorphType)
-                                    ->whereIn('involveable_id', $personIds);
-                            });
-                        });
-                });
-            });
-
-            $eventQuery->orWhere(function (Builder $institutionLinkedQuery) use ($institutionIds): void {
-                $institutionLinkedQuery->whereIn('institution_id', $institutionIds);
-            });
-        });
+        return $query;
     }
 
     private function getApprovalScopeLabel(Event $record): string

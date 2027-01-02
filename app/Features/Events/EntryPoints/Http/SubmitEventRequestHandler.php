@@ -179,6 +179,7 @@ final readonly class SubmitEventRequestHandler
             sessionSubmission: $sessionSubmission,
             autoApproved: $autoApproved,
             parentCreated: $parentCreated,
+            occurrencePendingReview: $occurrencePendingReview,
         );
 
         if ($sessionSubmission) {

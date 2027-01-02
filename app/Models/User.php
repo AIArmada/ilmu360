@@ -23,11 +23,16 @@ use App\Features\Identity\Notifications\VerifyEmailNotification;
 use App\Features\Identity\Persistence\HasUserRestoration;
 use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
+use App\Platform\Admin\Filament\UrusTenant;
+use App\Platform\Admin\Filament\UrusTenantResolver;
+use App\Platform\Admin\FilamentResourceRegistry;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Auth\ResourceOwner;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasDefaultTenant;
+use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
 use Illuminate\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
@@ -48,7 +53,7 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements AccountActor, AuditableContract, CanInteract, FeedbackActor, FilamentUser, HasLocalePreference, IntegrationFeedbackUser, MustVerifyEmailContract, ResourceOwner
+class User extends Authenticatable implements AccountActor, AuditableContract, CanInteract, FeedbackActor, FilamentUser, HasDefaultTenant, HasLocalePreference, HasTenants, IntegrationFeedbackUser, MustVerifyEmailContract, ResourceOwner
 {
     public function actorId(): string
     {
@@ -347,28 +352,40 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
 
     public function canAccessPanel(Panel $panel): bool
     {
-        if ($panel->getId() === 'ahli') {
-            return $this->hasAhliPanelAccess();
+        if ($panel->getId() === FilamentResourceRegistry::PANEL_URUS) {
+            return $this->hasUrusPanelAccess();
         }
 
-        if ($panel->getId() === 'admin') {
+        if ($panel->getId() === FilamentResourceRegistry::PANEL_ADMIN) {
             return $this->hasApplicationAdminAccess();
         }
 
         return false;
     }
 
-    public function hasAhliPanelAccess(): bool
+    public function getTenants(Panel $panel): array
     {
-        $accountId = (string) $this->getKey();
-        $memberships = app(MembershipDirectory::class);
+        if ($panel->getId() !== FilamentResourceRegistry::PANEL_URUS) {
+            return [];
+        }
 
-        return array_any([
-            MemberSubjectType::Institution,
-            MemberSubjectType::Person,
-            MemberSubjectType::Reference,
-            MemberSubjectType::Event,
-        ], fn ($subjectType) => $memberships->subjectIdsFor($accountId, $subjectType) !== []);
+        return app(UrusTenantResolver::class)->forUser($this);
+    }
+
+    public function canAccessTenant(Model $tenant): bool
+    {
+        return $tenant instanceof UrusTenant
+            && app(UrusTenantResolver::class)->canAccess($this, $tenant);
+    }
+
+    public function getDefaultTenant(Panel $panel): ?Model
+    {
+        return app(UrusTenantResolver::class)->defaultForUser($this, $panel);
+    }
+
+    public function hasUrusPanelAccess(): bool
+    {
+        return app(UrusTenantResolver::class)->forUser($this) !== [];
     }
 
     public function hasApplicationAdminAccess(): bool
@@ -383,7 +400,16 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
 
     public function hasMemberMcpAccess(): bool
     {
-        return $this->hasAhliPanelAccess();
+        $accountId = (string) $this->getKey();
+        $memberships = app(MembershipDirectory::class);
+
+        return array_any([
+            MemberSubjectType::Institution,
+            MemberSubjectType::Person,
+            MemberSubjectType::Reference,
+            MemberSubjectType::Event,
+            MemberSubjectType::Organization,
+        ], fn ($subjectType) => $memberships->subjectIdsFor($accountId, $subjectType) !== []);
     }
 
     public function hasAnyMcpAccess(): bool

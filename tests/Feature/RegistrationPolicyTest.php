@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Authz\Facades\Authz;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -31,6 +33,21 @@ it('allows admins to update and export registrations in their event scope', func
     expect(Gate::forUser($administrator)->allows('update', $registration))->toBeTrue()
         ->and(Gate::forUser($administrator)->allows('export', Registration::class))->toBeTrue()
         ->and(Gate::forUser($administrator)->allows('exportRegistrations', $event))->toBeTrue();
+});
+
+it('allows global admins to view registrations and open the check-in console', function () {
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->for($event)->create();
+    $administrator = User::factory()->create();
+
+    Authz::withScope(null, function () use ($administrator): void {
+        Role::findOrCreate('admin', 'web');
+        $administrator->syncRoles(['admin']);
+    }, $administrator);
+
+    expect(Gate::forUser($administrator)->allows('viewAny', Registration::class))->toBeTrue()
+        ->and(Gate::forUser($administrator)->allows('view', $registration))->toBeTrue()
+        ->and(Gate::forUser($administrator)->allows('update', $registration))->toBeTrue();
 });
 
 it('denies unrelated users access to registrations', function () {

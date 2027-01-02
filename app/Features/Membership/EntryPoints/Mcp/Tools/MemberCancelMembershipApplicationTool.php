@@ -27,7 +27,7 @@ class MemberCancelMembershipApplicationTool extends AbstractMemberTool
     protected string $name = 'member-cancel-membership-application';
 
     #[\Override]
-    protected string $description = 'Use this when the authenticated Ahli/member needs to cancel a pending membership application they own. Do not use for cancelling applications owned by other members.';
+    protected string $description = 'Use this when the authenticated member needs to cancel a pending membership application they own. Do not use for cancelling applications owned by other members.';
 
     public function __construct(
         private readonly MembershipApplications $membershipApplications,

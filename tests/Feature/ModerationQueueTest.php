@@ -123,6 +123,7 @@ it('rebuilds the table when switching between event and occurrence moderation qu
         'event_session_id' => null,
         'status' => 'pending',
         'submitted_at' => now(),
+        'submission_data' => ['submission_kind' => 'occurrence'],
     ]);
 
     Livewire::actingAs($moderator)
@@ -443,6 +444,7 @@ it('reviews occurrence submissions through the moderation queue with notificatio
         'event_session_id' => null,
         'status' => 'pending',
         'submitted_at' => now(),
+        'submission_data' => ['submission_kind' => 'occurrence'],
     ]);
 
     Livewire::actingAs($moderator)
@@ -547,6 +549,7 @@ it('does not count initial pending-event occurrence submissions in the queue bad
         'event_session_id' => null,
         'status' => 'pending',
         'submitted_at' => now(),
+        'submission_data' => ['submission_kind' => 'occurrence'],
     ]);
 
     $reviewableOccurrence = EventOccurrence::factory()->create([
@@ -561,6 +564,7 @@ it('does not count initial pending-event occurrence submissions in the queue bad
         'event_session_id' => null,
         'status' => 'pending',
         'submitted_at' => now(),
+        'submission_data' => ['submission_kind' => 'occurrence'],
     ]);
 
     ModerationQueue::flushNavigationBadgeCache();
@@ -666,6 +670,7 @@ it('reviews a foreign owned occurrence under its actual owner and rejects self r
             'submitter_id' => $owner->getKey(),
             'status' => 'pending',
             'submitted_at' => now(),
+            'submission_data' => ['submission_kind' => 'occurrence'],
         ]);
 
         return [$occurrence, $submission];
@@ -715,6 +720,7 @@ it('does not emit occurrence moderation effects when the outer transaction rolls
         'event_occurrence_id' => $occurrence->getKey(),
         'status' => 'pending',
         'submitted_at' => now(),
+        'submission_data' => ['submission_kind' => 'occurrence'],
     ]);
     $this->mock(OccurrenceReviewNotifier::class)->shouldNotReceive('notify');
     $this->mock(SignalRecorder::class, function (MockInterface $mock): void {

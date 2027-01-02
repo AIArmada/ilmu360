@@ -40,7 +40,7 @@ class MemberResourceService
             'data' => [
                 'version' => '2026-04-21',
                 'audience' => 'member',
-                'panel' => 'ahli',
+                'panel' => 'urus',
                 'docs' => [
                     'ui' => $this->urlResolver->docsUrl(),
                     'openapi' => $this->urlResolver->docsJsonUrl(),
@@ -54,12 +54,12 @@ class MemberResourceService
                 'workflow_tools' => $this->workflowTools->tools(),
                 'rules' => [
                     'Use the returned resource keys to scope follow-up MCP reads to your own memberships and related records.',
-                    'Resource visibility follows the Ahli workspace boundary and live membership relationships, not the full admin panel.',
-                    'Member MCP writes are limited to schema-guided updates for records the current user can already edit through the Ahli surface.',
+                    'Resource visibility follows the urus workspace boundary and live membership relationships, not the full admin panel.',
+                    'Member MCP writes are limited to schema-guided updates for records the current user can already edit through the urus surface.',
                     'Fetch the exact update schema before every member write because required fields remain resource-specific.',
                     'Use validate_only=true to preview and normalize a member write without persisting it.',
                     'Use the relation keys returned by member resource metadata when traversing one-level related records.',
-                    'Use workflow_tools for Ahli queue flows such as contribution approvals and membership applications; resources cover scoped CRUD only.',
+                    'Use workflow_tools for urus queue flows such as contribution approvals and membership applications; resources cover scoped CRUD only.',
                     'Use mcp_tools for MCP clients; panel_routes are browser destinations and are not MCP call surfaces.',
                 ],
                 'resources' => array_map(

@@ -3,6 +3,7 @@
 namespace App\Features\Events\Services;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\Events\Actions\Submission\SynchronizeSubmissionApprovalStateAction;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\States\EventStatus\Approved;
@@ -11,6 +12,8 @@ use App\Features\Events\States\EventStatus\Draft;
 use App\Features\Events\States\EventStatus\NeedsChanges;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\States\EventStatus\Rejected;
+use App\Features\Events\Support\EventModerationWriteContext;
+use App\Features\Events\Support\SubmissionReviewScope;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeReversals;
 use App\Models\User;
@@ -30,6 +33,7 @@ class ModerationService
     public function __construct(
         private readonly ShareOutcomeReversals $reverseShareOutcome,
         private readonly SignalRecorder $signals,
+        private readonly SynchronizeSubmissionApprovalStateAction $approvalState,
     ) {}
 
     public function submitForModeration(Event $event): void
@@ -38,6 +42,7 @@ class ModerationService
 
         $this->transition($event, function (Event $lockedEvent): void {
             $lockedEvent->status->transitionTo(Pending::class);
+            $this->approvalState->reopenForEvent($lockedEvent);
         });
 
         $this->recordModerationSignal($event, 'submitted', previousStatus: $previousStatus);
@@ -50,8 +55,11 @@ class ModerationService
     ): void {
         $previousStatus = (string) $event->status;
 
-        $this->transition($event, function (Event $lockedEvent) use ($moderator, $note): void {
-            $lockedEvent->status->transitionTo(Approved::class, $moderator, $note);
+        $this->runTransition($event, $moderator, function () use ($event, $moderator, $note): void {
+            $this->transition($event, function (Event $lockedEvent) use ($moderator, $note): void {
+                $lockedEvent->status->transitionTo(Approved::class, $moderator, $note);
+                $this->approvalState->approveForEvent($lockedEvent, $note);
+            });
         });
 
         $this->recordModerationSignal($event, 'approved', $moderator, $previousStatus, note: $note);
@@ -65,8 +73,11 @@ class ModerationService
     ): void {
         $previousStatus = (string) $event->status;
 
-        $this->transition($event, function (Event $lockedEvent) use ($moderator, $reasonCode, $note): void {
-            $lockedEvent->status->transitionTo(NeedsChanges::class, $moderator, $reasonCode, $note);
+        $this->runTransition($event, $moderator, function () use ($event, $moderator, $reasonCode, $note): void {
+            $this->transition($event, function (Event $lockedEvent) use ($moderator, $reasonCode, $note): void {
+                $lockedEvent->status->transitionTo(NeedsChanges::class, $moderator, $reasonCode, $note);
+                $this->approvalState->requestChangesForEvent($lockedEvent, $reasonCode, $note);
+            });
         });
 
         $this->recordModerationSignal($event, 'needs_changes_requested', $moderator, $previousStatus, $reasonCode, $note);
@@ -88,21 +99,24 @@ class ModerationService
     ): void {
         $previousStatus = (string) $event->status;
 
-        $this->transition($event, function (Event $lockedEvent) use ($moderator, $reasonCode, $note): void {
-            $lockedEvent->status->transitionTo(Rejected::class, $moderator, $reasonCode, $note);
+        $this->runTransition($event, $moderator, function () use ($event, $moderator, $reasonCode, $note): void {
+            $this->transition($event, function (Event $lockedEvent) use ($moderator, $reasonCode, $note): void {
+                $lockedEvent->status->transitionTo(Rejected::class, $moderator, mb_substr($reasonCode, 0, 255), $note);
+                $this->approvalState->rejectForEvent($lockedEvent, $reasonCode, $note);
 
-            EventSubmission::query()
-                ->where('event_id', $lockedEvent->getKey())
-                ->whereNull('event_session_id')
-                ->lockForUpdate()
-                ->pluck('id')
-                ->each(function (mixed $submissionId) use ($moderator): void {
-                    $this->reverseShareOutcome->reverse(
-                        ShareOutcomeBusinessKey::eventSubmission((string) $submissionId),
-                        'submission_rejected',
-                        (string) $moderator->getKey(),
-                    );
-                });
+                SubmissionReviewScope::constrainToInitialEventSubmissions(
+                    EventSubmission::query()->where('event_id', $lockedEvent->getKey()),
+                )
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->each(function (mixed $submissionId) use ($moderator): void {
+                        $this->reverseShareOutcome->reverse(
+                            ShareOutcomeBusinessKey::eventSubmission((string) $submissionId),
+                            'submission_rejected',
+                            (string) $moderator->getKey(),
+                        );
+                    });
+            });
         });
 
         $this->recordModerationSignal($event, 'rejected', $moderator, $previousStatus, $reasonCode, $note);
@@ -138,8 +152,11 @@ class ModerationService
     ): void {
         $previousStatus = (string) $event->status;
 
-        $this->transition($event, function (Event $lockedEvent) use ($moderator, $note): void {
-            $lockedEvent->status->transitionTo(Pending::class, $moderator, $note);
+        $this->runTransition($event, $moderator, function () use ($event, $moderator, $note): void {
+            $this->transition($event, function (Event $lockedEvent) use ($moderator, $note): void {
+                $lockedEvent->status->transitionTo(Pending::class, $moderator, $note);
+                $this->approvalState->reopenForEvent($lockedEvent);
+            });
         });
 
         $this->recordModerationSignal($event, 'reconsidered', $moderator, $previousStatus, note: $note);
@@ -167,11 +184,28 @@ class ModerationService
     ): void {
         $previousStatus = (string) $event->status;
 
-        $this->transition($event, function (Event $lockedEvent) use ($moderator, $note, $reasonCode): void {
-            $lockedEvent->status->transitionTo(Pending::class, $moderator, $note, $reasonCode);
+        $this->runTransition($event, $moderator, function () use ($event, $moderator, $note, $reasonCode): void {
+            $this->transition($event, function (Event $lockedEvent) use ($moderator, $note, $reasonCode): void {
+                $lockedEvent->status->transitionTo(Pending::class, $moderator, $note, $reasonCode);
+                $this->approvalState->reopenForEvent($lockedEvent);
+            });
         });
 
         $this->recordModerationSignal($event, 'remoderated', $moderator, $previousStatus, $reasonCode, $note);
+    }
+
+    /**
+     * @param  callable(): void  $callback
+     */
+    private function runTransition(Event $event, ?User $actor, callable $callback): void
+    {
+        if ($actor instanceof User) {
+            app(EventModerationWriteContext::class)->run($actor, $event, $callback);
+
+            return;
+        }
+
+        $callback();
     }
 
     /**

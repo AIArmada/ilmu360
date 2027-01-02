@@ -18,7 +18,7 @@ final readonly class PersonMemberResourceHooks implements MemberResourceHooks
 {
     public function resources(): array
     {
-        return [\App\Features\Persons\EntryPoints\Filament\Ahli\Resources\Persons\PersonResource::class];
+        return [\App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\PersonResource::class];
     }
 
     public function supports(string $resourceClass): bool

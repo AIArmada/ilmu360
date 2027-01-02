@@ -33,6 +33,7 @@ use App\Features\Events\Api\EventContributionStateMapper;
 use App\Features\Events\Api\Filament\EventContributionFormContext;
 use App\Features\Events\Api\Filament\EventContributionFormMode;
 use App\Features\Events\Api\Filament\EventContributionFormSchema;
+use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\EventChangeCoordinator;
@@ -41,6 +42,8 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
+use App\Platform\Admin\Filament\UrusTenant;
+use App\Platform\Admin\UrusUrl;
 use App\Platform\Concurrency\MapsIdentityLock;
 use App\Platform\Location\Ui\Concerns\InteractsWithLocationPickerSelection;
 use App\Platform\Media\MediaFileNamer;
@@ -566,11 +569,13 @@ class SuggestUpdate extends Component implements HasActions, HasForms
         );
     }
 
-    public function createReplacementDraft(CreateReplacementDraftAction $createReplacement): void
+    public function createReplacementDraft(CreateReplacementDraftAction $createReplacement, UrusUrl $urusUrl): void
     {
         if (! $this->entity instanceof Event || $this->changeReview === null) {
             return;
         }
+
+        $event = $this->entity;
 
         if (! in_array($this->changeReviewDecision, ['replacement_required', 'clarification_required'], true)) {
             $this->addError('data', __('This change does not require a replacement event.'));
@@ -588,9 +593,28 @@ class SuggestUpdate extends Component implements HasActions, HasForms
 
         abort_unless($user instanceof User, 403);
 
-        $replacement = $createReplacement->handle($this->entity, $user, $this->pendingEventChanges);
+        $replacement = $createReplacement->handle($event, $user, $this->pendingEventChanges);
         $this->resetChangeReview();
-        $this->redirectRoute('dashboard.events.edit', ['event' => $replacement], navigate: true);
+
+        $tenant = $urusUrl->forEventEdit($replacement, $user) ?? $urusUrl->forEventEdit($event, $user);
+
+        if ($tenant instanceof UrusTenant) {
+            $this->redirect(EventResource::getUrl('edit', [
+                'record' => (string) $replacement->getKey(),
+            ], panel: 'urus', tenant: $tenant), navigate: true);
+
+            return;
+        }
+
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
+            $this->redirect(EventResource::getUrl('edit', [
+                'record' => (string) $replacement->getKey(),
+            ], panel: 'admin'), navigate: true);
+
+            return;
+        }
+
+        $this->redirect(route('contributions.index'), navigate: true);
     }
 
     public function dismissChangeReview(): void

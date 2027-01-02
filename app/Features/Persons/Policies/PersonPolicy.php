@@ -6,16 +6,31 @@ use App\Features\Membership\Api\MemberPermissions;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
+use App\Platform\Admin\Filament\UrusTenantContext;
 
 class PersonPolicy
 {
     public function viewAny(?User $user): bool
     {
+        $context = app(UrusTenantContext::class);
+
+        if ($context->isUrusPanel()) {
+            return $user instanceof User
+                && $context->selectedType() === MemberSubjectType::Person
+                && $context->canAccessFor($user);
+        }
+
         return true;
     }
 
     public function view(?User $user, Person $person): bool
     {
+        $context = app(UrusTenantContext::class);
+
+        if ($context->isUrusPanel()) {
+            return $this->urusCan($user, $person, 'person.view');
+        }
+
         if ($person->status === 'verified') {
             return true;
         }
@@ -38,11 +53,13 @@ class PersonPolicy
 
     public function update(User $user, Person $person): bool
     {
-        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
-            return true;
+        $context = app(UrusTenantContext::class);
+
+        if ($context->isUrusPanel()) {
+            return $this->urusCan($user, $person, 'person.update');
         }
 
-        if ($person->members()->whereKey($user->getKey())->wherePivotIn('role', ['owner', 'admin', 'editor'])->exists()) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -51,6 +68,12 @@ class PersonPolicy
 
     public function delete(User $user, Person $person): bool
     {
+        $context = app(UrusTenantContext::class);
+
+        if ($context->isUrusPanel()) {
+            return $this->urusCan($user, $person, 'person.delete');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
@@ -65,6 +88,12 @@ class PersonPolicy
 
     public function manageMembers(User $user, Person $person): bool
     {
+        $context = app(UrusTenantContext::class);
+
+        if ($context->isUrusPanel()) {
+            return $this->urusCan($user, $person, 'person.manageMembers');
+        }
+
         if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
@@ -74,6 +103,22 @@ class PersonPolicy
 
     public function transferOwnership(User $user, Person $person): bool
     {
+        $context = app(UrusTenantContext::class);
+
+        if ($context->isUrusPanel()) {
+            return $this->urusCan($user, $person, 'person.transferOwnership');
+        }
+
         return app(MemberPermissions::class)->canSubject($user, 'person.transferOwnership', MemberSubjectType::Person, (string) $person->getKey());
+    }
+
+    private function urusCan(?User $user, Person $person, string $permission): bool
+    {
+        $context = app(UrusTenantContext::class);
+        $subjectId = (string) $person->getKey();
+
+        return $user instanceof User
+            && $context->isSelected(MemberSubjectType::Person, $subjectId)
+            && $context->canForActor($user, MemberSubjectType::Person, $subjectId, $permission);
     }
 }

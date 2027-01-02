@@ -113,7 +113,7 @@ class ContributionRequestsTable
                 ViewAction::make(),
             ])
             ->recordUrl(fn (ContributionRequest $record): string => ContributionRequestResource::getUrl('view', ['record' => $record]))
-            ->toolbarActions([
+            ->toolbarActions(ContributionRequestResource::isUrusPanel() ? [] : [
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->authorizeIndividualRecords('delete')

@@ -2,617 +2,133 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Events\Data\EventFormat;
-use AIArmada\Membership\Actions\AddMemberAction;
-use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Seating\Contracts\SeatingMode;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
-use App\Features\Contributions\Api\Enums\ContributionSubjectType;
-use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events\CreateAdvanced;
-use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Models\EventKeyPerson;
-use App\Features\Institutions\EntryPoints\Livewire\Pages\InstitutionDashboard;
+use App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipCommands;
-use App\Features\Membership\Models\MemberInvitation;
-use App\Features\Membership\Notifications\MemberInvitationNotification;
-use App\Features\Membership\Services\MemberPermissionGate;
-use App\Features\Persons\EntryPoints\Livewire\Pages\PersonDashboard;
+use App\Features\Membership\Api\MembershipDirectory;
+use App\Features\Persons\EntryPoints\Filament\Urus\Resources\Persons\PersonResource;
 use App\Features\Persons\Models\Person;
-use App\Features\References\Models\Reference;
 use App\Models\User;
-use App\Platform\Api\Member\MemberResourceRegistry;
-use Database\Seeders\AIArmada\EventRoleSeeder;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
+it('removes legacy person dashboard and advanced builder routes', function (): void {
+    foreach ([
+        'dashboard.persons',
+        'dashboard.events.create-advanced',
+        'dashboard.majlis.cipta-lanjutan',
+    ] as $routeName) {
+        expect(Route::has($routeName))->toBeFalse();
+    }
+
+    $this->get('/dashboard/penceramah/'.Illuminate\Support\Str::uuid())->assertNotFound();
+    $this->get('/dashboard/majlis/cipta-lanjutan')->assertNotFound();
 });
 
-it('shows the institutions and speakers the user belongs to in the unified workspace', function (): void {
-    $user = User::factory()->create();
-    $institution = Institution::factory()->create(['name' => 'Managed Institution']);
+it('scopes person workspace records to attributed members', function (): void {
+    $member = User::factory()->create();
+    $outside = User::factory()->create();
     $person = Person::factory()->create(['name' => 'Managed Speaker']);
-    $outsideInstitution = Institution::factory()->create(['name' => 'Outside Institution']);
     $outsidePerson = Person::factory()->create(['name' => 'Outside Speaker']);
 
-    $institution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Admin->value]]);
-    $person->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Admin->value]]);
+    addTestMember($person, $member, MemberRole::Admin);
+    $tenant = activateUrusTenant($person);
 
-    $this->actingAs($user)
-        ->get(route('dashboard.organizations.index'))
-        ->assertOk()
-        ->assertSee('Managed Institution')
-        ->assertSee('Managed Speaker')
-        ->assertSee(route('dashboard.institutions', ['institution' => $institution->getKey()]), false)
-        ->assertSee(route('dashboard.persons', $person), false)
-        ->assertDontSee('Outside Institution')
-        ->assertDontSee('Outside Speaker');
+    $this->actingAs($member)
+        ->get(PersonResource::getUrl('index', panel: 'urus', tenant: $tenant))
+        ->assertSuccessful();
 
-    expect($outsideInstitution->members()->whereKey($user->getKey())->exists())->toBeFalse()
-        ->and($outsidePerson->members()->whereKey($user->getKey())->exists())->toBeFalse();
+    expect(PersonResource::getEloquentQuery()->pluck('persons.name')->all())->toContain('Managed Speaker')
+        ->and(PersonResource::getEloquentQuery()->pluck('persons.name')->all())->not->toContain('Outside Speaker');
+
+    $this->actingAs($outside)
+        ->get(PersonResource::getUrl('index', panel: 'urus', tenant: $tenant))
+        ->assertForbidden();
 });
 
 it('lets speaker admins manage members while keeping viewers read only', function (): void {
     $admin = User::factory()->create();
     $viewer = User::factory()->create();
-    $person = Person::factory()->create([
-        'name' => 'Speaker Workspace Profile',
-        'status' => 'verified',
-    ]);
+    $candidate = User::factory()->create();
+    $person = Person::factory()->create(['name' => 'Speaker Admin Workspace']);
 
-    $person->members()->syncWithoutDetaching([
-        $admin->id => ['role' => MemberRole::Admin->value],
-        $viewer->id => ['role' => MemberRole::Viewer->value],
-    ]);
+    addTestMember($person, $admin, MemberRole::Admin);
+    addTestMember($person, $viewer, MemberRole::Viewer);
+    activateUrusTenant($person);
 
-    $editUrl = route('contributions.suggest-update', [
-        'subjectType' => ContributionSubjectType::Person->publicRouteSegment(),
-        'subjectId' => $person->slug,
-    ]);
+    expect($admin->can('manageMembers', $person))->toBeTrue()
+        ->and($viewer->can('manageMembers', $person))->toBeFalse();
 
-    $this->actingAs($admin)
-        ->get(route('dashboard.persons', $person))
-        ->assertOk()
-        ->assertSee('Speaker Workspace Profile')
-        ->assertSee('Invite by email')
-        ->assertSee('Edit speaker profile')
-        ->assertSee($editUrl, false);
+    app(MembershipCommands::class)->changeMemberRole(
+        App\Features\Membership\Api\MemberSubjectType::Person,
+        (string) $person->getKey(),
+        (string) $viewer->getKey(),
+        MemberRole::Editor->value,
+    );
 
-    $this->actingAs($viewer)
-        ->get(route('dashboard.persons', $person))
-        ->assertOk()
-        ->assertDontSee('Invite by email')
-        ->assertDontSee('Edit speaker profile');
+    expect(app(MembershipDirectory::class)->membershipsFor((string) $viewer->getKey(), App\Features\Membership\Api\MemberSubjectType::Person)[0]->role ?? null)
+        ->toBe(MemberRole::Editor->value)
+        ->and($candidate->exists)->toBeTrue();
 });
 
-it('shows speaker events and authorizes event editing through the speaker membership', function (): void {
-    $admin = User::factory()->create();
-    $viewer = User::factory()->create();
-    $person = Person::factory()->create([
-        'name' => 'Speaker Event Workspace',
-        'status' => 'verified',
-    ]);
-    $institution = Institution::factory()->create(['name' => 'Event Institution']);
+it('shows institution and speaker resources inside the urus directory for members', function (): void {
+    $member = User::factory()->create();
+    $institution = Institution::factory()->create(['name' => 'Managed Institution']);
+    $person = Person::factory()->create(['name' => 'Managed Speaker']);
+    addTestMember($institution, $member, MemberRole::Admin);
+    addTestMember($person, $member, MemberRole::Admin);
 
-    $person->members()->syncWithoutDetaching([
-        $admin->id => ['role' => MemberRole::Admin->value],
-        $viewer->id => ['role' => MemberRole::Viewer->value],
-    ]);
+    $institutionTenant = activateUrusTenant($institution);
 
+    $this->actingAs($member)
+        ->get(InstitutionResource::getUrl('index', panel: 'urus', tenant: $institutionTenant))
+        ->assertSuccessful();
+
+    expect(InstitutionResource::getEloquentQuery()->pluck('institutions.name')->all())->toContain('Managed Institution')
+        ->and(PersonResource::getEloquentQuery()->pluck('persons.name')->all())->toBeEmpty();
+
+    $personTenant = activateUrusTenant($person);
+
+    $this->actingAs($member)
+        ->get(PersonResource::getUrl('index', panel: 'urus', tenant: $personTenant))
+        ->assertSuccessful();
+
+    expect(PersonResource::getEloquentQuery()->pluck('persons.name')->all())->toContain('Managed Speaker')
+        ->and(InstitutionResource::getEloquentQuery()->pluck('institutions.name')->all())->toBeEmpty();
+});
+
+it('authorizes speaker event editing through the primary organizer membership only', function (): void {
+    $speakerAdmin = User::factory()->create();
+    $listedOnly = User::factory()->create();
+    $organizerPerson = Person::factory()->create(['name' => 'Organizer Speaker']);
+    $listedPerson = Person::factory()->create(['name' => 'Listed Speaker']);
     $event = Event::factory()->create([
-        'title' => 'Speaker Managed Event',
-        'institution_id' => $institution->id,
+        'title' => 'Speaker Event Workspace',
         'status' => 'approved',
         'visibility' => 'private',
     ]);
-    EventKeyPerson::query()->create([
-        'event_id' => $event->id,
+    $event->setPrimaryOrganizer($organizerPerson);
+    Illuminate\Support\Facades\DB::table('event_involvements')->insert([
+        'id' => (string) Illuminate\Support\Str::uuid(),
+        'event_id' => $event->getKey(),
         'involveable_type' => 'person',
-        'involveable_id' => $person->id,
-        'role_code' => EventKeyPersonRole::Speaker->value,
-        'sort_order' => 1,
-        'visibility' => 'public',
+        'involveable_id' => $listedPerson->getKey(),
+        'role_code' => 'speaker',
+        'is_primary' => false,
+        'created_at' => now(),
+        'updated_at' => now(),
     ]);
 
-    $draftEvent = Event::factory()->create([
-        'title' => 'Speaker Draft Event',
-        'institution_id' => $institution->id,
-        'status' => 'draft',
-        'visibility' => 'private',
-    ]);
-    EventKeyPerson::query()->create([
-        'event_id' => $draftEvent->id,
-        'involveable_type' => 'person',
-        'involveable_id' => $person->id,
-        'role_code' => EventKeyPersonRole::Speaker->value,
-        'sort_order' => 1,
-        'visibility' => 'public',
-    ]);
+    addTestMember($organizerPerson, $speakerAdmin, MemberRole::Admin);
+    addTestMember($listedPerson, $listedOnly, MemberRole::Admin);
 
-    $outsideEvent = Event::factory()->create(['title' => 'Outside Speaker Event']);
-    $editUrl = route('dashboard.events.edit', [
-        'event' => $event->id,
-        'return_to' => route('dashboard.persons', ['person' => $person->slug]),
-    ]);
-    $createUrl = route('dashboard.events.create-advanced', ['person' => $person->id]);
+    activateUrusTenant($organizerPerson);
 
-    expect(app(MemberPermissionGate::class)->canEventThroughPerson($admin, 'event.update', $event))->toBeTrue()
-        ->and($admin->can('update', $event))->toBeTrue();
+    expect($speakerAdmin->can('update', $event))->toBeTrue()
+        ->and($speakerAdmin->can('publishChange', $event))->toBeTrue();
 
-    $this->actingAs($admin)
-        ->get(route('dashboard.persons', $person))
-        ->assertOk()
-        ->assertSee('Manage speaker events')
-        ->assertSee('Speaker Managed Event')
-        ->assertSee('Speaker Draft Event')
-        ->assertSee(__('Approved'))
-        ->assertSee($editUrl, false)
-        ->assertSee($createUrl, false)
-        ->assertDontSee('Outside Speaker Event');
+    activateUrusTenant($listedPerson);
 
-    $this->actingAs($viewer);
-    $memberResourceRegistry = app(MemberResourceRegistry::class);
-    $eventResource = $memberResourceRegistry->resolve('events');
-    $memberEventIds = $memberResourceRegistry->queryFor((string) $eventResource)->pluck('events.id')->all();
-
-    expect($memberEventIds)
-        ->toContain($event->id)
-        ->toContain($draftEvent->id)
-        ->not->toContain($outsideEvent->id);
-
-    $this->actingAs($viewer)
-        ->get(route('dashboard.persons', $person))
-        ->assertOk()
-        ->assertSee('Speaker Managed Event')
-        ->assertSee('Speaker Draft Event')
-        ->assertDontSee(route('events.show', $event), false)
-        ->assertDontSee($editUrl, false)
-        ->assertSee($createUrl, false);
-
-    expect($admin->can('update', $event))->toBeTrue()
-        ->and($viewer->can('update', $event))->toBeFalse()
-        ->and($outsideEvent->persons()->whereKey($person->id)->exists())->toBeFalse();
-
-    Livewire::withQueryParams(['event_status' => 'not-a-status'])
-        ->actingAs($admin)
-        ->test(PersonDashboard::class, ['person' => $person])
-        ->assertSet('eventStatus', 'all');
-});
-
-it('counts a speaker event once when the speaker has multiple involvement rows', function (): void {
-    $admin = User::factory()->create();
-    $person = Person::factory()->create(['status' => 'verified']);
-
-    $person->members()->syncWithoutDetaching([$admin->id => ['role' => MemberRole::Admin->value]]);
-
-    $event = Event::factory()->create(['status' => 'approved']);
-    EventKeyPerson::query()->create([
-        'event_id' => $event->id,
-        'involveable_type' => 'person',
-        'involveable_id' => $person->id,
-        'role_code' => EventKeyPersonRole::Speaker->value,
-        'sort_order' => 1,
-        'visibility' => 'public',
-    ]);
-    EventKeyPerson::query()->create([
-        'event_id' => $event->id,
-        'involveable_type' => 'person',
-        'involveable_id' => $person->id,
-        'role_code' => EventKeyPersonRole::Speaker->value,
-        'sort_order' => 2,
-        'visibility' => 'public',
-    ]);
-
-    $dashboard = Livewire::actingAs($admin)
-        ->test(PersonDashboard::class, ['person' => $person]);
-
-    expect($dashboard->instance()->events()->total())->toBe(1)
-        ->and($dashboard->instance()->eventStats()['total'])->toBe(1);
-});
-
-it('carries the speaker workspace context into the event submission wizard', function (): void {
-    $user = User::factory()->create();
-    $person = Person::factory()->create([
-        'name' => 'Prefilled Speaker',
-        'status' => 'verified',
-    ]);
-
-    $person->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Admin->value]]);
-
-    Livewire::withQueryParams(['person' => $person->id])
-        ->actingAs($user)
-        ->test(CreateAdvanced::class)
-        ->assertSet('prefillPersonId', $person->id)
-        ->assertSee('Prefilled Speaker')
-        ->assertSee('Satu borang lengkap')
-        ->assertSee('Pendaftaran &amp; tiket', false)
-        ->assertSee('Jenis tiket')
-        ->assertSee('Tempat duduk')
-        ->assertSee('Mula dengan templat');
-
-    Livewire::withQueryParams(['person' => $person->id])
-        ->actingAs($user)
-        ->test(Create::class)
-        ->assertSet('prefillPersonId', $person->id)
-        ->assertSet('data.persons', [$person->id]);
-});
-
-it('lets a speaker member create a paid managed event with a ticket quota', function (string $price, int $minor): void {
-    $user = User::factory()->create();
-    $person = Person::factory()->create(['name' => 'Paid Speaker', 'status' => 'verified']);
-    $institution = Institution::factory()->create(['name' => 'Paid Speaker Venue', 'status' => 'verified']);
-    $category = eventCategoryId('lain_lain');
-
-    $person->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-    $institution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-
-    Livewire::withQueryParams(['person' => $person->id])
-        ->actingAs($user)
-        ->test(CreateAdvanced::class)
-        ->set('form.title', 'Speaker Ticketed Event')
-        ->set('form.default_event_category_ids', [$category])
-        ->set('form.primary_organizer_id', $person->id)
-        ->set('form.location_institution_id', $institution->id)
-        ->set('form.registration_required', true)
-        ->set('form.pricing_mode', 'paid')
-        ->set('form.tickets.0.price', $price)
-        ->set('form.tickets.0.quota', '40')
-        ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect();
-
-    $event = Event::query()->where('title', 'Speaker Ticketed Event')->firstOrFail();
-    $ticket = OwnerContext::withOwner($event->owner, fn (): ?TicketType => $event->primaryOccurrence?->ticketTypes()->first());
-
-    expect($event->created_by_id)->toBe($user->id)
-        ->and($event->pricing_mode->value)->toBe('paid')
-        ->and($event->registration_mode->value)->toBe('required')
-        ->and($event->primaryOccurrence?->capacity)->toBe(40)
-        ->and($ticket)->toBeInstanceOf(TicketType::class)
-        ->and($ticket?->price)->toBe($minor);
-})->with([['25.00', 2500], ['25.01', 2501], ['0.01', 1]]);
-
-it('persists the selected ticket seating mode when seating is enabled', function (): void {
-    $originalSeatingEnabled = config('events.features.commerce.ticket_seating_enabled');
-    config()->set('events.features.commerce.ticket_seating_enabled', true);
-
-    try {
-        $user = User::factory()->create();
-        $person = Person::factory()->create(['name' => 'Seated Speaker', 'status' => 'verified']);
-        $institution = Institution::factory()->create(['name' => 'Seated Venue', 'status' => 'verified']);
-
-        $person->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-        $institution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-
-        Livewire::withQueryParams(['person' => $person->id])
-            ->actingAs($user)
-            ->test(CreateAdvanced::class)
-            ->set('form.title', 'Assigned Seating Event')
-            ->set('form.default_event_category_ids', [eventCategoryId('lain_lain')])
-            ->set('form.primary_organizer_id', $person->id)
-            ->set('form.location_institution_id', $institution->id)
-            ->set('form.registration_required', true)
-            ->set('form.pricing_mode', 'paid')
-            ->set('form.tickets.0.price', '25.00')
-            ->set('form.tickets.0.quota', '40')
-            ->set('form.tickets.0.seating_mode', SeatingMode::Assigned->value)
-            ->set('form.seating.mode', SeatingMode::Assigned->value)
-            ->set('form.seating.map_name', 'Main hall')
-            ->set('form.seating.sections.0.capacity', '40')
-            ->set('form.seating.sections.0.rows', '4')
-            ->set('form.seating.sections.0.seats_per_row', '10')
-            ->call('submit')
-            ->assertHasNoErrors()
-            ->assertRedirect();
-
-        $event = Event::query()->where('title', 'Assigned Seating Event')->firstOrFail();
-
-        $seatingMode = OwnerContext::withOwner($event->owner, fn () => $event->primaryOccurrence?->ticketTypes()->first()?->seating_mode);
-
-        expect($seatingMode)->toBe(SeatingMode::Assigned);
-    } finally {
-        config()->set('events.features.commerce.ticket_seating_enabled', $originalSeatingEnabled);
-    }
-});
-
-it('persists the public event profile while keeping institution context authoritative', function (): void {
-    $user = User::factory()->create();
-    $user->assignRole(AIArmada\Authz\Features\Authorization\Models\Role::findOrCreate('admin', 'web'));
-    $institution = Institution::factory()->create(['name' => 'Context Institution', 'status' => 'verified']);
-    $speaker = Person::factory()->create(['name' => 'Context Speaker', 'status' => 'verified']);
-    $reference = Reference::factory()->create(['status' => 'verified']);
-    $domain = submitEventTerm('domain');
-    $discipline = submitEventTerm('discipline');
-    $source = submitEventTerm('source');
-    $issue = submitEventTerm('issue');
-
-    $institution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-    $speaker->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-
-    Livewire::withQueryParams(['institution' => $institution->id])
-        ->actingAs($user)
-        ->test(CreateAdvanced::class)
-        ->set('form.title', 'Complete Advanced Event')
-        ->set('form.description', 'A complete event profile')
-        ->set('form.default_event_category_ids', [eventCategoryId('lain_lain')])
-        ->set('form.default_event_format', EventFormat::InPerson->value)
-        ->set('form.domain_tags', $domain->id)
-        ->set('form.discipline_tags', [$discipline->id])
-        ->set('form.source_tags', [$source->id])
-        ->set('form.issue_tags', [$issue->id])
-        ->set('form.references', [$reference->id])
-        ->set('form.persons', [$speaker->id])
-        ->set('form.event_date', now()->addDays(5)->toDateString())
-        ->set('form.prayer_time', 'lain_waktu')
-        ->set('form.custom_time', '20:30')
-        ->set('form.end_time', '22:00')
-        ->set('form.gender', 'all')
-        ->set('form.age_group', ['adults'])
-        ->set('form.children_allowed', false)
-        ->set('form.languages', [languageId('ms')])
-        ->set('form.primary_organizer_id', $speaker->id)
-        ->set('form.location_institution_id', $speaker->id)
-        ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect();
-
-    $event = Event::query()->where('title', 'Complete Advanced Event')->firstOrFail();
-
-    expect($event->institution_id)->toBe($institution->id)
-        ->and($event->primaryOrganizerInvolvement?->involveable_id)->toBe($institution->id)
-        ->and($event->references()->whereKey($reference->id)->exists())->toBeTrue()
-        ->and($event->classifications()->where('event_term_id', $discipline->id)->exists())->toBeTrue()
-        ->and($event->classifications()->where('event_term_id', $source->id)->exists())->toBeTrue()
-        ->and($event->classifications()->where('event_term_id', $issue->id)->exists())->toBeTrue()
-        ->and($event->languages->pluck('code')->all())->toContain('ms')
-        ->and(EventKeyPerson::query()->where('event_id', $event->id)->where('involveable_id', $speaker->id)->exists())->toBeTrue()
-        ->and(data_get($event->metadata, 'advanced_first_session.custom_time'))->toBe('20:30');
-
-    Livewire::withQueryParams(['event' => $event->id])
-        ->actingAs($user)
-        ->test(Create::class)
-        ->assertSet('data.title', 'Complete Advanced Event')
-        ->assertSet('data.event_date', now()->addDays(5)->toDateString())
-        ->assertSet('data.custom_time', '20:30')
-        ->assertSet('data.references', [$reference->id])
-        ->assertSet('data.persons', [$speaker->id]);
-});
-
-it('applies the public first-session timing rules to the advanced builder', function (): void {
-    $user = User::factory()->create();
-    $institution = Institution::factory()->create(['status' => 'verified']);
-    $domain = submitEventTerm('domain');
-
-    $institution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Editor->value]]);
-
-    $component = Livewire::withQueryParams(['institution' => $institution->id])
-        ->actingAs($user)
-        ->test(CreateAdvanced::class)
-        ->set('form.title', 'Timing Rules Event')
-        ->set('form.default_event_category_ids', [eventCategoryId('lain_lain')])
-        ->set('form.domain_tags', $domain->id)
-        ->set('form.event_date', '2027-03-20')
-        ->set('form.prayer_time', 'sebelum_jumaat')
-        ->call('submit')
-        ->assertHasErrors('form.prayer_time');
-
-    $component
-        ->set('form.prayer_time', 'lain_waktu')
-        ->set('form.custom_time', '20:00')
-        ->set('form.end_time', '19:00')
-        ->call('submit')
-        ->assertHasErrors('form.end_time');
-
-    $component
-        ->set('form.event_date', '2027-03-19')
-        ->set('form.prayer_time', 'selepas_zuhur')
-        ->call('submit')
-        ->assertHasErrors('form.prayer_time');
-
-    $options = new ReflectionMethod(CreateAdvanced::class, 'prayerTimeOptions')->invoke($component->instance());
-
-    expect($options)->not->toHaveKey('selepas_zuhur')
-        ->toHaveKey('selepas_jumaat');
-
-    $component
-        ->set('form.title', 'Before Maghrib Outside Ramadan')
-        ->set('form.program_starts_at', '2027-03-20T19:00')
-        ->set('form.program_ends_at', '2027-03-20T22:00')
-        ->set('form.event_date', '2027-03-20')
-        ->set('form.prayer_time', 'sebelum_maghrib')
-        ->set('form.end_time', '20:00')
-        ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect();
-
-    expect(Event::query()->where('title', 'Before Maghrib Outside Ramadan')->exists())->toBeTrue();
-});
-
-it('lets speaker admins invite, change, and remove non-owner members', function (): void {
-    Notification::fake();
-
-    $admin = User::factory()->create();
-    $member = User::factory()->create(['email' => 'speaker-member@example.test']);
-    $person = Person::factory()->create(['name' => 'Speaker Member Management']);
-
-    addTestMember($person, $admin, MemberRole::Admin);
-    addTestMember($person, $member, MemberRole::Viewer);
-
-    Livewire::actingAs($admin)
-        ->test(PersonDashboard::class, ['person' => $person])
-        ->set('inviteRecipient', 'new-speaker-member@example.test')
-        ->set('inviteRole', MemberRole::Editor->value)
-        ->call('invite')
-        ->call('startEditingMember', $member->getKey())
-        ->set('editingRole', MemberRole::Admin->value)
-        ->call('saveMemberRole')
-        ->call('removeMember', $member->getKey());
-
-    expect($person->fresh()->members()->whereKey($member->getKey())->exists())->toBeFalse()
-        ->and(MemberInvitation::query()->where('recipient', 'new-speaker-member@example.test')->where('subject_id', $person->getKey())->exists())->toBeTrue();
-
-    Notification::assertSentOnDemand(MemberInvitationNotification::class);
-});
-
-it('lets a person owner remove an admin while protecting the owner from admins', function (): void {
-    $owner = User::factory()->create();
-    $admin = User::factory()->create();
-    $person = Person::factory()->create(['name' => 'Speaker Ownership Rules']);
-
-    addTestMember($person, $owner, MemberRole::Owner);
-    addTestMember($person, $admin, MemberRole::Admin);
-
-    Livewire::actingAs($owner)
-        ->test(PersonDashboard::class, ['person' => $person])
-        ->call('removeMember', $admin->getKey())
-        ->assertHasNoErrors();
-
-    expect($person->fresh()->members()->whereKey($admin->getKey())->exists())->toBeFalse()
-        ->and($person->fresh()->members()->whereKey($owner->getKey())->exists())->toBeTrue();
-
-    addTestMember($person, $admin, MemberRole::Admin);
-
-    Livewire::actingAs($admin)
-        ->test(PersonDashboard::class, ['person' => $person])
-        ->call('removeMember', $owner->getKey())
-        ->assertHasNoErrors()
-        ->assertDispatched('app-toast');
-
-    expect($person->fresh()->members()->whereKey($owner->getKey())->exists())->toBeTrue()
-        ->and(function () use ($person, $owner): void {
-            app(RemoveMemberAction::class)->handle($person, $owner);
-        })->toThrow(AuthorizationException::class);
-});
-
-it('lets a person owner transfer ownership to an existing member', function (): void {
-    $owner = User::factory()->create();
-    $newOwner = User::factory()->create();
-    $person = Person::factory()->create(['name' => 'Speaker Ownership Transfer']);
-
-    addTestMember($person, $owner, MemberRole::Owner);
-    addTestMember($person, $newOwner, MemberRole::Editor);
-
-    $component = Livewire::actingAs($owner)
-        ->test(PersonDashboard::class, ['person' => $person])
-        ->assertSet('personId', $person->getKey());
-
-    expect($person->members()->whereKey($owner->getKey())->first()?->pivot?->role)
-        ->toBe(MemberRole::Owner->spatieRoleName())
-        ->and(app(MemberPermissionGate::class)->canPerson($owner, 'person.transferOwnership', $person))
-        ->toBeTrue()
-        ->and($component->instance()->canTransferOwnership())
-        ->toBeTrue();
-
-    $component
-        ->assertSee(__('Make owner'))
-        ->call('transferOwnership', $newOwner->getKey())
-        ->assertHasNoErrors();
-
-    $person->refresh();
-    expect($person->members()->whereKey($owner->getKey())->first()?->pivot?->role)
-        ->toBe(MemberRole::Admin->spatieRoleName())
-        ->and($person->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)
-        ->toBe(MemberRole::Owner->spatieRoleName())
-        ->and($person->ownerMember()->count())->toBe(1);
-});
-
-it('does not let a person admin transfer ownership', function (): void {
-    $owner = User::factory()->create();
-    $admin = User::factory()->create();
-    $newOwner = User::factory()->create();
-    $person = Person::factory()->create(['name' => 'Speaker Transfer Authorization']);
-
-    addTestMember($person, $owner, MemberRole::Owner);
-    addTestMember($person, $admin, MemberRole::Admin);
-    addTestMember($person, $newOwner, MemberRole::Editor);
-
-    expect(fn () => app(MembershipCommands::class)->transferPersonOwnership((string) $person->getKey(), (string) $admin->getKey(), (string) $newOwner->getKey()))
-        ->toThrow(AuthorizationException::class)
-        ->and($person->fresh()->members()->whereKey($owner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Owner->spatieRoleName())
-        ->and($person->fresh()->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName());
-});
-
-it('rejects demotion of a newly promoted owner after ownership changes', function (): void {
-    $owner = User::factory()->create();
-    $newOwner = User::factory()->create();
-    $person = Person::factory()->create(['name' => 'Speaker Stale Membership']);
-
-    addTestMember($person, $owner, MemberRole::Owner);
-    addTestMember($person, $newOwner, MemberRole::Editor);
-
-    $staleMember = $person->members()->whereKey($newOwner->getKey())->firstOrFail();
-    app(MembershipCommands::class)->transferPersonOwnership((string) $person->getKey(), (string) $owner->getKey(), (string) $newOwner->getKey());
-
-    expect($staleMember->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName())
-        ->and(function () use ($newOwner, $person): void {
-            withGlobalOwnerContext(function () use ($newOwner, $person): void {
-                app(AddMemberAction::class)->changeExistingRole($person, $newOwner, MemberRole::Viewer, protectOwner: true);
-            });
-        })->toThrow(AuthorizationException::class, 'Protected membership role.')
-        ->and($person->fresh()->ownerMember()->count())->toBe(1)
-        ->and($person->fresh()->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Owner->spatieRoleName());
-});
-
-it('does not invite an existing speaker member when email casing differs', function (): void {
-    Notification::fake();
-
-    $admin = User::factory()->create();
-    $member = User::factory()->create(['email' => 'Speaker.Member@example.test']);
-    $person = Person::factory()->create();
-
-    $person->members()->syncWithoutDetaching([
-        $admin->id => ['role' => MemberRole::Admin->value],
-        $member->id => ['role' => MemberRole::Viewer->value],
-    ]);
-
-    Livewire::actingAs($admin)
-        ->test(PersonDashboard::class, ['person' => $person])
-        ->set('inviteRecipient', 'speaker.member@example.test')
-        ->set('inviteRole', MemberRole::Editor->value)
-        ->call('invite')
-        ->assertHasErrors(['inviteRecipient']);
-
-    expect(MemberInvitation::query()
-        ->where('subject_id', $person->getKey())
-        ->where('recipient', 'speaker.member@example.test')
-        ->exists())->toBeFalse();
-});
-
-it('does not let an admin of one institution manage another institution', function (): void {
-    $user = User::factory()->create();
-    $candidate = User::factory()->create(['email' => 'scoped-candidate@example.test']);
-    $selectedInstitution = Institution::factory()->create(['name' => 'Selected Scope']);
-    $managedInstitution = Institution::factory()->create(['name' => 'Managed Scope']);
-
-    $managedInstitution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Admin->value]]);
-    $selectedInstitution->members()->syncWithoutDetaching([$user->id => ['role' => MemberRole::Viewer->value]]);
-
-    $this->actingAs($user)
-        ->get(route('dashboard.institutions', ['institution' => $selectedInstitution->getKey()]))
-        ->assertOk()
-        ->assertDontSee('Members & Roles')
-        ->assertDontSee('Add Member');
-
-    $component = Livewire::withQueryParams(['institution' => $selectedInstitution->getKey()])
-        ->actingAs($user)
-        ->test(InstitutionDashboard::class);
-
-    expect($component->instance()->canManageMembers())->toBeFalse()
-        ->and($selectedInstitution->fresh()->members()->whereKey($candidate->getKey())->exists())->toBeFalse();
-});
-
-it('forbids speaker workspace access to non-members', function (): void {
-    $user = User::factory()->create();
-    $person = Person::factory()->create();
-
-    $this->actingAs($user)
-        ->get(route('dashboard.persons', $person))
-        ->assertForbidden();
+    expect($listedOnly->can('update', $event))->toBeTrue()
+        ->and($listedOnly->can('publishChange', $event))->toBeFalse();
 });

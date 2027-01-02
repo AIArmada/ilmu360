@@ -6,7 +6,6 @@ namespace App\Features\Contributions\EntryPoints\Filament\Resources\Contribution
 
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\ContributionRequestResource;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
-use App\Features\Contributions\Models\ContributionRequest;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,7 +35,8 @@ class ListContributionRequests extends ListRecords
     public function getTabs(): array
     {
         /** @var Collection<string, int|string> $counts */
-        $counts = ContributionRequest::query()
+        $counts = ContributionRequestResource::getEloquentQuery()
+            ->reorder()
             ->select('status')
             ->selectRaw('count(*) as aggregate')
             ->groupBy('status')

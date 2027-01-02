@@ -15,7 +15,7 @@ final readonly class InstitutionMemberResourceHooks implements MemberResourceHoo
 {
     public function resources(): array
     {
-        return [\App\Features\Institutions\EntryPoints\Filament\Ahli\Resources\Institutions\InstitutionResource::class];
+        return [\App\Features\Institutions\EntryPoints\Filament\Urus\Resources\Institutions\InstitutionResource::class];
     }
 
     public function supports(string $resourceClass): bool

@@ -9,3 +9,9 @@ Schedule::command('app:sync-public-submission-locks')
     ->timezone('Asia/Kuala_Lumpur')
     ->name('sync-public-submission-locks')
     ->withoutOverlapping();
+
+Schedule::command('events:dispatch-change-notices')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('events-dispatch-change-notices')
+    ->withoutOverlapping();

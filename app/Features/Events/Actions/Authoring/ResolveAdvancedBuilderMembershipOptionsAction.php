@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Authoring;
 
+use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Api\AdvancedBuilderMembershipOptions;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Membership\Api\MembershipDirectory;
@@ -17,8 +18,15 @@ final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements Ad
 
     public function forAccount(string $accountId): array
     {
-        $institutionIds = $this->memberships->subjectIdsFor($accountId, MemberSubjectType::Institution);
-        $personIds = $this->memberships->subjectIdsFor($accountId, MemberSubjectType::Person);
+        $institutionIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Institution, [
+            MemberRole::Owner,
+            MemberRole::Admin,
+            MemberRole::Editor,
+        ]);
+        $personIds = $this->authoringSubjectIds($accountId, MemberSubjectType::Person, [
+            MemberRole::Owner,
+            MemberRole::Admin,
+        ]);
 
         return [
             'institution_options' => $institutionIds === []
@@ -42,5 +50,27 @@ final readonly class ResolveAdvancedBuilderMembershipOptionsAction implements Ad
                     ->pluck('persons.name', 'persons.id')
                     ->all(),
         ];
+    }
+
+    /**
+     * @param  list<MemberRole>  $roles
+     * @return list<string>
+     */
+    private function authoringSubjectIds(string $accountId, MemberSubjectType $subjectType, array $roles): array
+    {
+        $roleNames = array_values(array_unique(array_merge(
+            array_map(static fn (MemberRole $role): string => $role->spatieRoleName(), $roles),
+            array_map(static fn (MemberRole $role): string => $role->value, $roles),
+        )));
+
+        $ids = [];
+
+        foreach ($this->memberships->membershipsFor($accountId, $subjectType) as $membership) {
+            if (in_array($membership->role, $roleNames, true)) {
+                $ids[] = $membership->subjectId;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 }

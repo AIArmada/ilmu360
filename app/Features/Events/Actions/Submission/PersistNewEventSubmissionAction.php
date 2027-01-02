@@ -38,7 +38,9 @@ final readonly class PersistNewEventSubmissionAction
         $groupIdentity = $this->groupResolver->identity($submission);
         $event = $groupIdentity === null ? null : $this->groupResolver->findExisting($groupIdentity);
         $parentCreated = ! $event instanceof PackageEvent;
-        $canPublishUpdate = $submission->submitter instanceof User && $submission->submitter->canPublishDirectoryUpdates();
+        $canPublishUpdate = $submission->submitter instanceof User
+            && ($submission->submitter->canPublishDirectoryUpdates()
+                || ($event instanceof Event && \Illuminate\Support\Facades\Gate::forUser($submission->submitter)->allows('publishChange', $event)));
         $occurrencePendingReview = ! $parentCreated
             && (! $submission->autoApproved || ! $canPublishUpdate)
             && (string) $event->status === 'approved';
@@ -66,9 +68,12 @@ final readonly class PersistNewEventSubmissionAction
             }
         }
 
+        $joinsPendingParent = ! $parentCreated && (string) $event->status === 'pending';
+
         $submissionData = [
             'submitter_name' => $submission->state['submitter_name'] ?? $submission->submitter?->getAttribute('name'),
             'occurrence_title' => $occurrence->title,
+            'submission_kind' => $parentCreated || $joinsPendingParent ? 'event' : 'occurrence',
         ];
 
         if ($groupIdentity !== null) {

@@ -104,6 +104,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\TransactionCommitting;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -115,6 +116,8 @@ final class PlatformServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(DiscoveryCache::class, ManagedDiscoveryCache::class);
+        $this->app->scoped(Admin\Filament\UrusTenantContext::class);
+        $this->app->scoped(Admin\Filament\UrusTenantResolver::class);
         $this->app->scoped(Search\Typesense\DiscoverySearchOutboxProcessor::class);
         $this->app->bind(DiscoveryTypesenseClient::class, static fn (): DiscoveryTypesenseClient => TypesenseDiscoveryClient::forPurpose('indexing'));
         $this->app->bind(SearchHealthCheck::class, CachedSearchHealthCheck::class);
@@ -188,6 +191,12 @@ final class PlatformServiceProvider extends ServiceProvider
         if (! $this->app->environment('testing')) {
             ManagedDiscoveryCache::assertValidGenerationConfiguration();
         }
+
+        Event::listen(TransactionRolledBack::class, static function (): void {
+            if (app()->resolved(Admin\Filament\UrusTenantResolver::class)) {
+                app(Admin\Filament\UrusTenantContext::class)->clearMemo();
+            }
+        });
 
         Event::listen(TransactionCommitting::class, static function (TransactionCommitting $event): void {
             app(ManagedDiscoveryCache::class)->flushTransactionalGenerations($event->connection);

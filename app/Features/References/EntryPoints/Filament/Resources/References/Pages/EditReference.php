@@ -67,6 +67,12 @@ class EditReference extends EditRecord
     {
         try {
             return OwnerContext::withOwner(null, function () use ($data, $record): Model {
+                $actor = auth()->user();
+
+                if (! $actor instanceof \App\Models\User || ! $actor->canPublishDirectoryUpdates()) {
+                    $data['status'] = $record->getRawOriginal('status') ?? $record->getAttribute('status')?->value;
+                }
+
                 ReferenceFormSchema::validateDirectInput($data);
 
                 $hasSocialProfiles = array_key_exists('socialProfiles', $data);

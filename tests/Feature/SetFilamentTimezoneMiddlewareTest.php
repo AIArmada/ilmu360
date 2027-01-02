@@ -190,7 +190,7 @@ it('sets the filament timezone before a panel serves a fresh session', function 
     expect($captured)->toBe('Asia/Tokyo');
 })->with([
     'admin panel' => 'filament.admin.auth.login',
-    'ahli panel' => 'filament.ahli.auth.login',
+    'yrus panel' => 'filament.urus.auth.login',
 ]);
 
 it('applies the fresh session timezone on the shared livewire update endpoint', function () {
@@ -228,5 +228,5 @@ it('keeps both filament panels on the default guard the timezone middleware reso
     $defaultGuard = config('auth.defaults.guard');
 
     expect(Filament::getPanel('admin')->getAuthGuard())->toBe($defaultGuard)
-        ->and(Filament::getPanel('ahli')->getAuthGuard())->toBe($defaultGuard);
+        ->and(Filament::getPanel('urus')->getAuthGuard())->toBe($defaultGuard);
 });

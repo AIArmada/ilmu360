@@ -15,12 +15,10 @@ use App\Features\DonationChannels\Api\DonationChannelWorkflow;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Organizations\Actions\SaveOrganizationAddressAction;
-use App\Features\Organizations\EntryPoints\Livewire\Pages\Workspace;
 use App\Features\Organizations\Services\OrganizationProfileService;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
 
 function organizationDonationFixture(User $owner, ?string $countryIso2 = 'MY'): Organization
 {
@@ -158,53 +156,41 @@ it('rejects an organization country change that leaves a wrong-country bank behi
         ->and(organizationDonationChannels($organization))->toBeEmpty();
 });
 
-it('lets organization administrators manage the address and channels from the workspace', function () {
+it('lets organization administrators manage the address and channels through the canonical services', function () {
     $owner = User::factory()->create();
     $organization = organizationDonationFixture($owner, null);
     $countryId = testMalaysiaCountryId();
 
-    Livewire::actingAs($owner)
-        ->test(Workspace::class, ['organization' => $organization])
-        ->assertSet('organizationId', (string) $organization->getKey())
-        ->set('addressCountryId', $countryId)
-        ->set('addressLine1', 'Jalan Amal 2')
-        ->call('saveAddress')
-        ->assertHasNoErrors();
+    app(SaveOrganizationAddressAction::class)->handle(
+        (string) $owner->getKey(),
+        (string) $organization->getKey(),
+        ['country_id' => $countryId, 'line1' => 'Jalan Amal 2'],
+    );
 
     $state = app(OrganizationProfileService::class)->addressStateFor((string) $organization->getKey());
 
     expect($state['line1'])->toBe('Jalan Amal 2')
         ->and($state['country_id'])->toBe($countryId);
 
-    Livewire::actingAs($owner)
-        ->test(Workspace::class, ['organization' => $organization])
-        ->call('startChannel')
-        ->set('channelForm.label', 'Tabung Beras')
-        ->set('channelForm.recipient', 'Rumah Amal Ujian')
-        ->set('channelForm.method', 'bank_account')
-        ->set('channelForm.bank_code', 'MB2U0227')
-        ->set('channelForm.account_number', '1234567890')
-        ->call('saveChannel')
-        ->assertHasNoErrors();
+    $channelId = app(DonationChannelWorkflow::class)->saveForOwner('organization', (string) $organization->getKey(), [
+        'label' => 'Tabung Beras',
+        'recipient' => 'Rumah Amal Ujian',
+        'method' => 'bank_account',
+        'bank_code' => 'MB2U0227',
+        'account_number' => '1234567890',
+    ]);
 
-    $channel = DonationChannel::query()
-        ->where('donatable_type', 'organization')
-        ->where('donatable_id', (string) $organization->getKey())
-        ->firstOrFail();
+    $channel = DonationChannel::query()->findOrFail($channelId);
 
     expect($channel->bank_name)->toBe('Malayan Banking Berhad')
         ->and($channel->status)->toBe(DonationChannelStatus::Pending);
 
-    Livewire::actingAs($owner)
-        ->test(Workspace::class, ['organization' => $organization])
-        ->assertSee('Tabung Beras')
-        ->call('removeChannel', (string) $channel->getKey())
-        ->assertHasNoErrors();
+    app(DonationChannelWorkflow::class)->deleteForOwner('organization', (string) $organization->getKey(), (string) $channel->getKey());
 
     expect(organizationDonationChannels($organization))->toBeEmpty();
 });
 
-it('rejects saving a donation channel that belongs to a different organization', function () {
+it('rejects channel operations across organization owners and removes the legacy workspace route', function () {
     $owner = User::factory()->create();
     $organization = organizationDonationFixture($owner);
     $other = organizationDonationFixture(User::factory()->create());
@@ -213,16 +199,13 @@ it('rejects saving a donation channel that belongs to a different organization',
         'donatable_id' => (string) $other->getKey(),
     ]);
 
-    Livewire::actingAs($owner)
-        ->test(Workspace::class, ['organization' => $organization])
-        ->set('editingChannelId', (string) $channel->getKey())
-        ->call('saveChannel')
-        ->assertNotFound();
-
-    expect($channel->fresh()->donatable_id)->toBe($other->getKey());
+    expect(fn () => app(DonationChannelWorkflow::class)->deleteForOwner('organization', (string) $organization->getKey(), (string) $channel->getKey()))
+        ->toThrow(Throwable::class)
+        ->and($channel->fresh()->donatable_id)->toBe($other->getKey())
+        ->and(Route::has('dashboard.organizations.show'))->toBeFalse();
 });
 
-it('keeps viewers read only and forbids non-members on the organization workspace', function () {
+it('keeps viewers read only on organization donations', function () {
     $owner = User::factory()->create();
     $viewer = User::factory()->create();
     $outsider = User::factory()->create();
@@ -231,20 +214,14 @@ it('keeps viewers read only and forbids non-members on the organization workspac
     addTestMember($organization, $viewer, MemberRole::Viewer);
 
     $this->actingAs($outsider)
-        ->get(route('dashboard.organizations.show', $organization))
-        ->assertForbidden();
+        ->get('/organisasi/'.$organization->getKey())
+        ->assertNotFound();
 
-    $component = Livewire::actingAs($viewer)
-        ->test(Workspace::class, ['organization' => $organization])
-        ->assertSee(__('Donation channels'))
-        ->assertDontSee(__('Add channel'));
-
-    expect($component->instance()->canManageDonations())->toBeFalse()
-        ->and(fn () => app(SaveOrganizationAddressAction::class)->handle(
-            (string) $viewer->getKey(),
-            (string) $organization->getKey(),
-            ['country_id' => testMalaysiaCountryId(), 'line1' => 'Jalan Penonton 1'],
-        ))->toThrow(AuthorizationException::class)
+    expect(fn () => app(SaveOrganizationAddressAction::class)->handle(
+        (string) $viewer->getKey(),
+        (string) $organization->getKey(),
+        ['country_id' => testMalaysiaCountryId(), 'line1' => 'Jalan Penonton 1'],
+    ))->toThrow(AuthorizationException::class)
         ->and(app(OrganizationProfileService::class)->addressStateFor((string) $organization->getKey())['line1'] ?? null)->toBe('Jalan Amal 1');
 });
 
@@ -407,11 +384,6 @@ it('renders verified donation channels on the public organization page', functio
         ->assertSee('Rumah Amal Awam')
         ->assertSee('Malayan Banking Berhad')
         ->assertDontSee('Rumah Amal Belum Sah');
-
-    Livewire::actingAs($owner)
-        ->test(Workspace::class, ['organization' => $organization])
-        ->assertSee(__('View public profile'))
-        ->assertSee(route('organizations.show', $organization->slug), false);
 });
 
 it('rejects organization address geography outside the selected country and state', function (): void {

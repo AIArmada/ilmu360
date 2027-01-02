@@ -5,6 +5,7 @@ namespace App\Features\References\EntryPoints\Filament\Resources\References\Sche
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Contacting\Support\SocialProfileConfig;
 use App\Features\References\EntryPoints\Filament\Forms\ReferenceFormSchema;
+use App\Models\User;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -32,6 +33,11 @@ class ReferenceForm
                                 'rejected' => 'Rejected',
                                 'inactive' => 'Inactive',
                             ])
+                            ->disabled(static function (): bool {
+                                $user = auth()->user();
+
+                                return ! $user instanceof User || ! $user->canPublishDirectoryUpdates();
+                            })
                             ->default('verified')
                             ->required(),
                     ])->columns(2),

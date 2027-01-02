@@ -2,6 +2,7 @@
 
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
+use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -14,7 +15,7 @@ it('creates an advanced event with an institution primary organizer', function (
     $user = User::factory()->create();
     $institution = Institution::factory()->create(['name' => 'Masjid Test', 'status' => 'verified']);
 
-    $institution->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($institution, $user, MemberRole::Editor);
 
     Sanctum::actingAs($user);
 
@@ -51,8 +52,8 @@ it('creates an advanced event with a person primary organizer', function () {
     $institution = Institution::factory()->create(['name' => 'Masjekt Test', 'status' => 'verified']);
     $person = Person::factory()->create(['name' => 'Ustaz Test', 'status' => 'verified']);
 
-    $institution->members()->syncWithoutDetaching([$user->id]);
-    $person->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($institution, $user, MemberRole::Editor);
+    addTestMember($person, $user, MemberRole::Admin);
 
     Sanctum::actingAs($user);
 
@@ -86,7 +87,7 @@ it('rejects advanced event creation with invalid primary organizer', function ()
     $user = User::factory()->create();
     $institution = Institution::factory()->create(['name' => 'Masjid Test', 'status' => 'verified']);
 
-    $institution->members()->syncWithoutDetaching([$user->id]);
+    addTestMember($institution, $user, MemberRole::Editor);
 
     Sanctum::actingAs($user);
 

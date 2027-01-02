@@ -113,7 +113,7 @@ final readonly class MemberRecordActionService
                 'key' => 'get_update_schema',
                 'label' => 'Fetch update schema',
                 'category' => 'write',
-                'description' => 'Fetch the exact member update schema before previewing or persisting an Ahli-scoped update.',
+                'description' => 'Fetch the exact member update schema before previewing or persisting a urus-scoped update.',
                 'tool' => 'member-get-write-schema',
                 'arguments' => [
                     'resource_key' => $resourceKey,

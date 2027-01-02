@@ -600,10 +600,8 @@ class ModerationQueue extends Page implements HasTable
             ->where('status', 'pending')
             ->whereNotNull('event_occurrence_id')
             ->whereNull('event_session_id')
-            ->whereHas('event', fn (Builder $query) => self::unscopedEventQuery($query)->whereState('status', Approved::class))
-            ->where(fn (Builder $query) => $query
-                ->whereHas('occurrence', fn (Builder $occurrences) => $occurrences->where('status', 'draft'))
-                ->orWhereNotNull('submission_data->schedule_change'));
+            ->where('submission_data->submission_kind', 'occurrence')
+            ->whereHas('event', fn (Builder $query) => self::unscopedEventQuery($query)->whereState('status', Approved::class));
     }
 
     /**

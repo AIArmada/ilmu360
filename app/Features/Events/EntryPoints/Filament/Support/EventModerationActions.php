@@ -43,8 +43,8 @@ final class EventModerationActions
                     ->label('Note (optional)')
                     ->rows(3),
             ])
-            ->authorize(fn (Event $record): bool => self::canModerate($record))
-            ->visible(fn (Event $record): bool => $record->status instanceof Pending && self::canModerate($record))
+            ->authorize(fn (Event $record): bool => self::canApprove($record))
+            ->visible(fn (Event $record): bool => $record->status instanceof Pending && self::canApprove($record))
             ->action(function (Event $record, array $data, EventModeration $moderation) use ($afterAction): void {
                 self::perform(
                     $record,
@@ -78,8 +78,8 @@ final class EventModerationActions
                     ->required()
                     ->rows(3),
             ])
-            ->authorize(fn (Event $record): bool => self::canModerate($record))
-            ->visible(fn (Event $record): bool => $record->status instanceof Pending && self::canModerate($record))
+            ->authorize(fn (Event $record): bool => self::canApprove($record))
+            ->visible(fn (Event $record): bool => $record->status instanceof Pending && self::canApprove($record))
             ->action(function (Event $record, array $data, EventModeration $moderation) use ($afterAction): void {
                 self::perform(
                     $record,
@@ -118,8 +118,8 @@ final class EventModerationActions
                     ->required()
                     ->rows(3),
             ])
-            ->authorize(fn (Event $record): bool => self::canModerate($record))
-            ->visible(fn (Event $record): bool => $record->status instanceof Pending && self::canModerate($record))
+            ->authorize(fn (Event $record): bool => self::canApprove($record))
+            ->visible(fn (Event $record): bool => $record->status instanceof Pending && self::canApprove($record))
             ->action(function (Event $record, array $data, EventModeration $moderation) use ($afterAction): void {
                 self::perform(
                     $record,
@@ -341,6 +341,11 @@ final class EventModerationActions
     private static function canModerate(Event $record): bool
     {
         return auth()->user()?->can('moderate', $record) ?? false;
+    }
+
+    private static function canApprove(Event $record): bool
+    {
+        return auth()->user()?->can('approve', $record) ?? false;
     }
 
     private static function actorId(): ?string

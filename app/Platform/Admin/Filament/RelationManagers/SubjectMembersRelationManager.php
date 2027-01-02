@@ -36,6 +36,13 @@ abstract class SubjectMembersRelationManager extends MembersRelationManager
         return User::query()->whereRaw('lower(email) = ?', [$normalizedEmail])->first();
     }
 
+    protected function runMutation(\Closure $mutation, string $message = 'Unable to complete the membership operation. Refresh and try again.'): void
+    {
+        parent::runMutation($mutation, $message);
+
+        app(\App\Platform\Admin\Filament\UrusTenantContext::class)->clearMemo();
+    }
+
     public function table(Table $table): Table
     {
         $table = parent::table($table);

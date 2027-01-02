@@ -13,6 +13,7 @@ use App\Features\Contributions\Actions\SubmitContributionUpdateRequestAction;
 use App\Features\Contributions\Api\ContributionRequestLifecycle;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Models\ContributionRequest;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +49,8 @@ final readonly class ContributionRequestLifecycleService implements Contribution
             $this->optionalEntity($entityType, $entityId),
         );
 
+        $this->flushUrusContext();
+
         return (string) $request->getKey();
     }
 
@@ -67,16 +70,25 @@ final readonly class ContributionRequestLifecycleService implements Contribution
             $stageMedia,
         );
 
+        $this->flushUrusContext();
+
         return (string) $request->getKey();
     }
 
-    public function approve(string $requestId, string $reviewerId, ?string $reviewerNote = null): void
-    {
+    public function approve(
+        string $requestId,
+        string $reviewerId,
+        ?string $reviewerNote = null,
+        ?EventChangeConfirmation $confirmation = null,
+    ): void {
         $this->approveRequest->handle(
             $this->request($requestId),
             $this->account($reviewerId),
             $reviewerNote,
+            $confirmation,
         );
+
+        $this->flushUrusContext();
     }
 
     public function reject(string $requestId, string $reviewerId, string $reasonCode, ?string $reviewerNote = null): void
@@ -87,6 +99,8 @@ final readonly class ContributionRequestLifecycleService implements Contribution
             $reasonCode,
             $reviewerNote,
         );
+
+        $this->flushUrusContext();
     }
 
     public function cancel(string $requestId, string $proposerId): void
@@ -95,11 +109,22 @@ final readonly class ContributionRequestLifecycleService implements Contribution
             $this->request($requestId),
             $this->account($proposerId),
         );
+
+        $this->flushUrusContext();
     }
 
     public function delete(array $requestIds): int
     {
-        return $this->deleteRequests->handle($requestIds);
+        $deleted = $this->deleteRequests->handle($requestIds);
+
+        $this->flushUrusContext();
+
+        return $deleted;
+    }
+
+    private function flushUrusContext(): void
+    {
+        app(\App\Platform\Admin\Filament\UrusTenantContext::class)->clearMemo();
     }
 
     private function account(string $accountId): Model

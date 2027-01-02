@@ -11,6 +11,7 @@ use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
+use App\Features\Events\Api\Data\EventChangeConfirmation;
 use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PostgresEventDiscovery;
@@ -311,7 +312,12 @@ it('preserves the provider instant and provenance when a title-only proposal is 
     expect($request->status)->toBe(ContributionRequestStatus::Pending)
         ->and($event->fresh()->title)->toBe('Provider Prayer Event');
 
-    app(ApproveContributionRequestAction::class)->handle($request->fresh(), $reviewer);
+    app(ApproveContributionRequestAction::class)->handle(
+        $request->fresh(),
+        $reviewer,
+        null,
+        new EventChangeConfirmation(confirmed: true, resolution: 'same_event'),
+    );
 
     $event->refresh();
     $expression = contributionPrayerExpression($event);
@@ -320,6 +326,36 @@ it('preserves the provider instant and provenance when a title-only proposal is 
         ->and($event->starts_at->toIso8601String())->toBe($expectedStart)
         ->and($expression?->anchor_code)->toBe('maghrib')
         ->and($expression?->metadata['prayer'] ?? null)->toBe($beforeMeta);
+});
+
+it('rejects a stale reviewed diff without approving the contribution request', function () {
+    $owner = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
+    $institution = contributionPrayerOrganizer();
+    addTestMember($institution, $owner, MemberRole::Owner);
+    $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
+
+    $request = ContributionRequest::factory()->create([
+        'subject_type' => 'event',
+        'entity_type' => $event->getMorphClass(),
+        'entity_id' => (string) $event->getKey(),
+        'proposed_data' => ['title' => 'Stale Confirmation Title'],
+        'original_data' => ['title' => $event->title],
+    ]);
+
+    expect(fn () => app(ApproveContributionRequestAction::class)->handle(
+        $request->fresh(),
+        $reviewer,
+        null,
+        new EventChangeConfirmation(
+            confirmed: true,
+            resolution: 'same_event',
+            reviewedDiff: ['title' => ['before' => 'Wrong', 'after' => 'Stale']],
+        ),
+    ))->toThrow(EventChangeReviewRequiredException::class)
+        ->and($request->fresh()?->isPending())->toBeTrue()
+        ->and($event->fresh()?->title)->toBe('Provider Prayer Event');
 });
 
 it('re-resolves a changed anchor through cached provider data after a title-only edit', function () {
@@ -544,7 +580,12 @@ it('preserves the overnight instant when a title-only proposal is approved', fun
 
     $request = ContributionRequest::query()->where('entity_id', $event->getKey())->latest()->firstOrFail();
 
-    app(ApproveContributionRequestAction::class)->handle($request->fresh(), $reviewer);
+    app(ApproveContributionRequestAction::class)->handle(
+        $request->fresh(),
+        $reviewer,
+        null,
+        new EventChangeConfirmation(confirmed: true, resolution: 'same_event'),
+    );
 
     $event->refresh();
     $expression = contributionPrayerExpression($event);
@@ -582,6 +623,7 @@ it('resolves the intended prayer day on an intentional overnight date change', f
 
 it('shows exact-MY tarawih options for an address-less online event', function () {
     $owner = User::factory()->create();
+    $owner->assignRole('super_admin');
     $event = contributionOnlineMyEvent($owner);
 
     expect(contributionPrayerExpression($event)?->metadata['prayer']['country'] ?? null)->toBe('MY');
@@ -732,7 +774,12 @@ it('preserves non-default prayer offsets when a title-only proposal is approved'
 
     $request = ContributionRequest::query()->where('entity_id', $event->getKey())->latest()->firstOrFail();
 
-    app(ApproveContributionRequestAction::class)->handle($request->fresh(), $reviewer);
+    app(ApproveContributionRequestAction::class)->handle(
+        $request->fresh(),
+        $reviewer,
+        null,
+        new EventChangeConfirmation(confirmed: true, resolution: 'same_event'),
+    );
 
     $event = $event->fresh();
     $expression = contributionPrayerExpression($event);
