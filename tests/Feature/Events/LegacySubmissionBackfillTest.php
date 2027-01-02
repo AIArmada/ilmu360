@@ -16,7 +16,9 @@ use App\Features\Events\Actions\Submission\SynchronizeSubmissionApprovalStateAct
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Services\ModerationService;
+use App\Features\Moderation\Models\ModerationReview;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
 function legacySubmissionMorphType(): string
@@ -64,6 +66,36 @@ function runLegacySubmissionBackfillMigration(): void
 {
     $migration = require database_path('migrations/2027_01_01_000001_backfill_legacy_event_submission_kinds.php');
     $migration->up();
+}
+
+function createLegacyModerationRecord(Event $event, string $type, CarbonInterface $createdAt): ModerationReview
+{
+    $actor = User::factory()->create();
+    $review = ModerationReview::query()->create([
+        'actionable_type' => $event->getMorphClass(),
+        'actionable_id' => (string) $event->getKey(),
+        'actioned_by_type' => (new User)->getMorphClass(),
+        'actioned_by_id' => (string) $actor->getKey(),
+        'type' => $type,
+        'reason' => $type === 'approve' ? 'approved' : $type,
+        'notes' => null,
+    ]);
+    $review->forceFill([
+        'created_at' => $createdAt,
+        'updated_at' => $createdAt,
+    ])->saveQuietly();
+
+    return $review->fresh();
+}
+
+function timestampLegacySubmission(EventSubmission $submission, CarbonInterface $createdAt): EventSubmission
+{
+    $submission->forceFill([
+        'created_at' => $createdAt,
+        'updated_at' => $createdAt,
+    ])->saveQuietly();
+
+    return $submission->fresh();
 }
 
 it('backfills legacy submission kinds and reconciles outstanding approval requests', function (): void {
@@ -143,7 +175,7 @@ it('backfills legacy submission kinds and reconciles outstanding approval reques
         ->and(data_get($scheduleChangeSubmission->fresh()->submission_data, 'submission_kind'))->toBe('occurrence')
         ->and(data_get($sessionSubmission->fresh()->submission_data, 'submission_kind'))->toBe('session');
 
-    $requests = EventApprovalRequest::query()
+    $pendingRequests = EventApprovalRequest::query()
         ->where('approvable_type', $morphType)
         ->whereIn('approvable_id', [
             (string) $initialSubmission->getKey(),
@@ -152,10 +184,11 @@ it('backfills legacy submission kinds and reconciles outstanding approval reques
             (string) $sessionSubmission->getKey(),
         ])
         ->where('status', 'pending')
-        ->get()
-        ->keyBy(static fn (EventApprovalRequest $request): string => (string) $request->approvable_id);
+        ->get();
+    $requests = $pendingRequests->keyBy(static fn (EventApprovalRequest $request): string => (string) $request->approvable_id);
 
-    expect($requests)->toHaveCount(3)
+    expect($pendingRequests)->toHaveCount(3)
+        ->and($requests)->toHaveCount(3)
         ->and($existingRequest->fresh()->status)->toBe('pending')
         ->and($existingRequest->fresh()->metadata['submission_kind'] ?? null)->toBe('event')
         ->and($existingRequest->fresh()->metadata['event_id'] ?? null)->toBe((string) $pendingEvent->getKey())
@@ -303,6 +336,7 @@ it('classifies and finalizes unkinded historical grouped auto-published submissi
         'status' => 'scheduled',
         'visibility' => 'public',
     ]);
+    createLegacyModerationRecord($event, 'approve', now()->subMinutes(5));
     $submission = createLegacySubmission(
         $event,
         [
@@ -330,6 +364,90 @@ it('classifies and finalizes unkinded historical grouped auto-published submissi
         ->and($request->fresh()->approved_at)->not->toBeNull()
         ->and($request->fresh()->metadata['submission_kind'] ?? null)->toBe('occurrence')
         ->and($request->fresh()->metadata['event_id'] ?? null)->toBe((string) $event->getKey());
+});
+
+it('uses moderation history to classify grouped occurrences across remoderation and reapproval', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Remoderated Reapproved Grouped Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subHour(),
+        'metadata' => ['public_submission_group' => ['key' => 'reapproved-group-key']],
+    ]);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $event->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    createLegacyModerationRecord($event, 'approve', now()->subHours(5));
+    $submission = createLegacySubmission(
+        $event,
+        [
+            'submitter_name' => 'Reapproved Grouped Submitter',
+            'submission_group_key' => 'reapproved-group-key',
+        ],
+        (string) $occurrence->getKey(),
+    );
+    timestampLegacySubmission($submission, now()->subHours(4));
+    createLegacyModerationRecord($event, 'remoderated', now()->subHours(3));
+    createLegacyModerationRecord($event, 'approve', now()->subHour());
+    $request = EventApprovalRequest::query()->create([
+        'approvable_type' => legacySubmissionMorphType(),
+        'approvable_id' => (string) $submission->getKey(),
+        'requested_by_type' => $submission->submitter_type,
+        'requested_by_id' => $submission->submitter_id,
+        'status' => 'pending',
+        'metadata' => ['legacy' => true],
+    ]);
+
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('occurrence')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
+        ->and($request->fresh()->status)->toBe('approved')
+        ->and((string) $occurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED);
+});
+
+it('does not classify grouped submissions made during remoderation after a later rejection', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Remoderated Rejected Grouped Parent',
+        'status' => 'rejected',
+        'visibility' => 'public',
+        'published_at' => now()->subDays(2),
+        'last_state_change_at' => now()->subHour(),
+        'metadata' => ['public_submission_group' => ['key' => 'rejected-group-key']],
+    ]);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $event->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    createLegacyModerationRecord($event, 'approve', now()->subDays(2));
+    createLegacyModerationRecord($event, 'remoderated', now()->subHours(3));
+    $submission = createLegacySubmission(
+        $event,
+        [
+            'submitter_name' => 'Rejected Grouped Submitter',
+            'submission_group_key' => 'rejected-group-key',
+        ],
+        (string) $occurrence->getKey(),
+    );
+    timestampLegacySubmission($submission, now()->subHours(2));
+    createLegacyModerationRecord($event, 'reject', now()->subHour());
+    $request = EventApprovalRequest::query()->create([
+        'approvable_type' => legacySubmissionMorphType(),
+        'approvable_id' => (string) $submission->getKey(),
+        'requested_by_type' => $submission->submitter_type,
+        'requested_by_id' => $submission->submitter_id,
+        'status' => 'pending',
+        'metadata' => ['legacy' => true],
+    ]);
+
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('event')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionPending::name())
+        ->and($request->fresh()->status)->toBe('cancelled');
 });
 
 it('does not create requests for non-array legacy schedule changes', function (): void {

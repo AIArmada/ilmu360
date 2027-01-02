@@ -15,12 +15,15 @@ return new class extends Migration
         $occurrencesTable = (new (ModelResolver::occurrenceClass()))->getTable();
         $approvalRequestsTable = (new (ModelResolver::approvalRequestClass()))->getTable();
         $submissionMorph = (new (ModelResolver::submissionClass()))->getMorphClass();
+        $eventMorph = (new (ModelResolver::eventClass()))->getMorphClass();
+        $moderationActionsTable = (string) config('moderation.database.tables.moderation_actions', 'moderation_actions');
 
         $grammar = DB::getQueryGrammar();
         $submissions = $grammar->wrapTable($submissionsTable);
         $events = $grammar->wrapTable($eventsTable);
         $occurrences = $grammar->wrapTable($occurrencesTable);
         $approvalRequests = $grammar->wrapTable($approvalRequestsTable);
+        $moderationActions = $grammar->wrapTable($moderationActionsTable);
 
         $normalizedSubmissionData = <<<'SQL'
             CASE
@@ -52,12 +55,15 @@ return new class extends Migration
                 AND EXISTS (
                     SELECT 1 FROM {$events} AS e
                     WHERE e.id = es.event_id
-                        AND e.published_at IS NOT NULL
-                        AND es.created_at > e.published_at
                         AND (
-                            e.status = 'approved'
-                            OR (e.last_state_change_at IS NOT NULL AND es.created_at < e.last_state_change_at)
-                        )
+                            SELECT latest.type
+                            FROM {$moderationActions} AS latest
+                            WHERE latest.actionable_type = ?
+                                AND latest.actionable_id = e.id
+                                AND latest.created_at < es.created_at
+                            ORDER BY latest.created_at DESC, latest.id DESC
+                            LIMIT 1
+                        ) = 'approve'
                 )
             )
             SQL;
@@ -78,7 +84,7 @@ return new class extends Migration
                 OR jsonb_typeof(es.submission_data) <> 'object'
                 OR NOT jsonb_exists(es.submission_data, 'submission_kind')
                 OR NULLIF(es.submission_data ->> 'submission_kind', '') IS NULL
-            SQL);
+            SQL, [$eventMorph]);
 
         DB::statement(<<<SQL
             UPDATE {$submissions} AS es
