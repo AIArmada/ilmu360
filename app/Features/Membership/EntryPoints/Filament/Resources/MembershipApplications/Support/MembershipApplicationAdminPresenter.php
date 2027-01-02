@@ -139,22 +139,20 @@ final class MembershipApplicationAdminPresenter
         return self::subject($application)?->adminUrl;
     }
 
-    public static function evidenceLinks(MembershipApplication $application): HtmlString
+    public static function evidenceFilesHtml(MembershipApplication $application): HtmlString
     {
-        $links = $application->getMedia('evidence')
+        $files = $application->getMedia('evidence')
             ->map(static function (Media $media): string {
-                $url = e($media->getUrl());
                 $name = e($media->name !== '' ? $media->name : $media->file_name);
 
                 return sprintf(
-                    '<a href="%s" target="_blank" rel="noreferrer" class="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-700">%s</a>',
-                    $url,
+                    '<span class="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">%s</span>',
                     $name,
                 );
             })
             ->implode(' ');
 
-        return new HtmlString($links !== '' ? $links : '<span class="text-sm text-slate-500">-</span>');
+        return new HtmlString($files !== '' ? $files : '<span class="text-sm text-slate-500">-</span>');
     }
 
     public static function evidencePreviewHtml(MembershipApplication $application, int $size = 14): HtmlString
@@ -174,17 +172,16 @@ final class MembershipApplicationAdminPresenter
                 $thumb = $media->getAvailableUrl(['thumb']) ?: $url;
 
                 return sprintf(
-                    '<a href="%s" target="_blank" rel="noreferrer"><img src="%s" alt="%s" style="%s" class="rounded-lg object-cover"></a>',
-                    e($url),
+                    '<img src="%s" alt="%s" title="%s" style="%s" class="rounded-lg object-cover">',
                     e($thumb),
+                    $name,
                     $name,
                     $style,
                 );
             }
 
             return sprintf(
-                '<a href="%s" target="_blank" rel="noreferrer" title="%s" style="%s" class="flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-500">%s</a>',
-                e($url),
+                '<span title="%s" style="%s" class="flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-500">%s</span>',
                 $name,
                 $style,
                 self::fileIconSvg(),

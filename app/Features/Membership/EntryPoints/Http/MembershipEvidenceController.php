@@ -28,9 +28,11 @@ final class MembershipEvidenceController
 
         $disk = Storage::disk(MediaEvidence::PRIVATE_DISK);
         $path = $media->getPathRelativeToRoot();
-        $preview = $request->boolean('preview') && str_starts_with((string) $media->mime_type, 'image/');
+        $isImage = str_starts_with((string) $media->mime_type, 'image/');
+        $isPdf = $media->mime_type === 'application/pdf';
+        $preview = $request->boolean('preview') && ($isImage || $isPdf);
 
-        if ($preview && $media->conversions_disk === MediaEvidence::PRIVATE_DISK && $media->hasGeneratedConversion(MediaEvidence::THUMB_CONVERSION)) {
+        if ($preview && $isImage && (! $request->boolean('full')) && $media->conversions_disk === MediaEvidence::PRIVATE_DISK && $media->hasGeneratedConversion(MediaEvidence::THUMB_CONVERSION)) {
             $path = $media->getPathRelativeToRoot(MediaEvidence::THUMB_CONVERSION);
         }
 

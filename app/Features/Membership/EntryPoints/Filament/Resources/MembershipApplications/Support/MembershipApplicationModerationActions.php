@@ -14,7 +14,9 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -146,5 +148,21 @@ final class MembershipApplicationModerationActions
             ->url(fn (MembershipApplication $record): ?string => MembershipApplicationAdminPresenter::subjectAdminUrl($record))
             ->openUrlInNewTab()
             ->visible(fn (MembershipApplication $record): bool => filled(MembershipApplicationAdminPresenter::subjectAdminUrl($record)));
+    }
+
+    public static function viewEvidenceAction(): Action
+    {
+        return Action::make('view_evidence')
+            ->label('View Evidence')
+            ->icon(Heroicon::OutlinedPaperClip)
+            ->modalHeading('Evidence')
+            ->modalIcon(Heroicon::OutlinedPaperClip)
+            ->modalWidth(Width::FiveExtraLarge)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(__('filament::components/modal.actions.close.label'))
+            ->authorize(fn (): bool => MembershipApplicationResource::canAccess())
+            ->modalContent(fn (MembershipApplication $record): View => view('filament.resources.membership-applications.evidence-modal', [
+                'application' => $record,
+            ]));
     }
 }

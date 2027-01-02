@@ -36,7 +36,9 @@ class MembershipApplicationsTable
                 TextColumn::make('evidence')
                     ->label('Evidence')
                     ->html()
-                    ->state(fn (MembershipApplication $record): HtmlString => MembershipApplicationAdminPresenter::evidencePreviewHtml($record, 12)),
+                    ->state(fn (MembershipApplication $record): HtmlString => MembershipApplicationAdminPresenter::evidencePreviewHtml($record, 12))
+                    ->action(MembershipApplicationModerationActions::viewEvidenceAction())
+                    ->disabledClick(fn (MembershipApplication $record): bool => $record->getMedia('evidence')->isEmpty()),
                 TextColumn::make('subject_type')
                     ->label('Subject')
                     ->badge()
