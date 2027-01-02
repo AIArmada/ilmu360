@@ -225,18 +225,19 @@ final class UrusEventVisibility
         string $permission,
         bool $includeEventScope = true,
         bool $includePersonSubject = true,
+        ?UrusTenant $tenant = null,
     ): bool {
         if (! $user instanceof User) {
             return false;
         }
 
-        $tenant = self::tenant();
+        $tenant ??= self::tenant();
 
         if (! $tenant instanceof UrusTenant) {
             return false;
         }
 
-        if (! self::selectedPermission($user, $permission) || ! self::eventIsInSelectedWorkspace($event, $tenant)) {
+        if (! self::selectedPermission($user, $permission, $tenant) || ! self::eventIsInSelectedWorkspace($event, $tenant)) {
             return false;
         }
 
@@ -293,9 +294,9 @@ final class UrusEventVisibility
         return $event->persons()->where('persons.id', $subjectId)->exists();
     }
 
-    private static function selectedPermission(User $user, string $permission): bool
+    private static function selectedPermission(User $user, string $permission, ?UrusTenant $tenant = null): bool
     {
-        $tenant = self::tenant();
+        $tenant ??= self::tenant();
 
         if (! $tenant instanceof UrusTenant) {
             return false;

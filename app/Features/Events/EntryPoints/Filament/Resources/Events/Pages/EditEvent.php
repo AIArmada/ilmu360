@@ -13,6 +13,7 @@ use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Support\EventChangeActions;
 use App\Features\Events\Exceptions\EventChangeReviewRequiredException;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Support\UrusEventVisibility;
 use App\Models\User;
 use App\Shared\Contributions\Support\RedirectsDirectoryEditsForReview;
 use Filament\Actions\Action;
@@ -99,6 +100,12 @@ final class EditEvent extends EditRecord
     #[\Override]
     protected function getHeaderActions(): array
     {
+        $deleteAction = DeleteAction::make();
+
+        if (UrusEventVisibility::isDirectEventWorkspace()) {
+            $deleteAction->successRedirectUrl(static fn (): string => route('home'));
+        }
+
         return [
             Action::make('confirmEventChange')
                 ->label(__('Review and save'))
@@ -118,7 +125,7 @@ final class EditEvent extends EditRecord
                     $this->saveReviewedEventChange($data);
                 }),
             EventChangeActions::group(),
-            DeleteAction::make(),
+            $deleteAction,
         ];
     }
 

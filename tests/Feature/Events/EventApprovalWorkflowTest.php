@@ -19,7 +19,9 @@ use App\Features\Communications\Api\NotificationDispatch;
 use App\Features\Events\Actions\Submission\EnsureSubmissionApprovalRequestAction;
 use App\Features\Events\Api\AdminEventModeration;
 use App\Features\Events\Api\Enums\EventAgeGroup;
+use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
+use App\Features\Events\Api\EventChangePublisher;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
 use App\Features\Events\EntryPoints\Http\SubmitEventRequestHandler;
 use App\Features\Events\Models\Event;
@@ -974,4 +976,101 @@ it('closes pending approval requests on cancellation and creates a fresh request
 
     expect((string) $event->fresh()->status)->toBe('approved')
         ->and((string) $submission->fresh()->status)->toBe(SubmissionApproved::name());
+});
+
+it('closes pending approval requests when a direct event owner cancels in the urus workspace', function (): void {
+    $owner = User::factory()->create();
+    $event = Event::factory()->create([
+        'title' => 'Direct Cancel Event Workspace',
+        'status' => 'pending',
+        'visibility' => 'public',
+    ]);
+    addTestMember($event, $owner, MemberRole::Owner);
+
+    $submission = EventSubmission::query()->create([
+        'event_id' => (string) $event->getKey(),
+        'event_occurrence_id' => (string) $event->primaryOccurrence()->value('id'),
+        'event_session_id' => null,
+        'status' => SubmissionPending::class,
+        'submitted_at' => now(),
+        'submission_data' => ['submitter_name' => 'Direct Cancel Submitter', 'submission_kind' => 'event'],
+        'submitter_type' => (new User)->getMorphClass(),
+        'submitter_id' => (string) User::factory()->create()->getKey(),
+    ]);
+    $request = app(EnsureSubmissionApprovalRequestAction::class)->handle((string) $submission->getKey());
+    expect($request)->not->toBeNull();
+
+    activateUrusTenant($event);
+    $this->actingAs($owner);
+
+    Livewire::actingAs($owner)
+        ->test(ViewEvent::class, ['record' => $event->getRouteKey()])
+        ->callAction('cancel', ['note' => 'Cancelled by direct owner'])
+        ->assertHasNoActionErrors();
+
+    expect((string) $event->fresh()->status)->toBe('cancelled')
+        ->and($request->fresh()->status)->toBe('cancelled')
+        ->and(EventApprovalRequest::query()
+            ->withoutGlobalScopes()
+            ->where('approvable_type', (new (ModelResolver::submissionClass()))->getMorphClass())
+            ->where('approvable_id', (string) $submission->getKey())
+            ->where('status', 'pending')
+            ->exists())->toBeFalse();
+});
+
+it('closes pending approval requests when replacement linking cancels the source event', function (): void {
+    $admin = User::factory()->create();
+    grantApprovalWorkflowGlobalRole($admin, 'super_admin');
+
+    $source = Event::factory()->create([
+        'title' => 'Replacement Cancellation Source',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(2)->addHour(),
+    ]);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $source->getKey(),
+        'status' => 'draft',
+        'visibility' => 'private',
+    ]);
+    $submission = EventSubmission::query()->create([
+        'event_id' => (string) $source->getKey(),
+        'event_occurrence_id' => (string) $occurrence->getKey(),
+        'event_session_id' => null,
+        'status' => SubmissionPending::class,
+        'submitted_at' => now(),
+        'submission_data' => ['submitter_name' => 'Replacement Source Submitter', 'submission_kind' => 'occurrence'],
+        'submitter_type' => (new User)->getMorphClass(),
+        'submitter_id' => (string) User::factory()->create()->getKey(),
+    ]);
+    $request = app(EnsureSubmissionApprovalRequestAction::class)->handle((string) $submission->getKey());
+    expect($request)->not->toBeNull();
+
+    $replacement = Event::factory()->create([
+        'title' => 'Replacement Cancellation Target',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(5),
+        'ends_at' => now()->addDays(5)->addHour(),
+    ]);
+
+    app(EventChangePublisher::class)->publish(
+        eventId: (string) $source->getKey(),
+        actorId: (string) $admin->getKey(),
+        type: EventChangeType::ReplacementLinked,
+        publicMessage: 'Replacement event linked.',
+        replacementEventId: (string) $replacement->getKey(),
+        notify: false,
+    );
+
+    expect((string) $source->fresh()->status)->toBe('cancelled')
+        ->and($request->fresh()->status)->toBe('cancelled')
+        ->and(EventApprovalRequest::query()
+            ->where('approvable_type', (new (ModelResolver::submissionClass()))->getMorphClass())
+            ->where('approvable_id', (string) $submission->getKey())
+            ->where('status', 'pending')
+            ->exists())->toBeFalse();
 });

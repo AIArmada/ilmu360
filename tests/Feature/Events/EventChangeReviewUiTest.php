@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Models\Organization;
@@ -286,40 +287,82 @@ it('creates organization events using the event timezone without double conversi
     'America/New_York',
 ]);
 
-it('sorts organization workspace events by their primary occurrence start', function (): void {
+it('rejects invalid event timezone input without a datetime cast failure', function (): void {
     $owner = User::factory()->create();
-    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Sorted Organization Workspace']);
-    $later = Event::factory()->create([
-        'title' => 'Later Organization Event',
-        'status' => 'approved',
-        'visibility' => 'public',
-        'published_at' => now()->subDay(),
-        'owner_type' => $organization->getMorphClass(),
-        'owner_id' => (string) $organization->getKey(),
-    ]);
-    $earlier = Event::factory()->create([
-        'title' => 'Earlier Organization Event',
-        'status' => 'approved',
-        'visibility' => 'public',
-        'published_at' => now()->subDay(),
-        'owner_type' => $organization->getMorphClass(),
-        'owner_id' => (string) $organization->getKey(),
-    ]);
-
-    $later->primaryOccurrence()->firstOrFail()->forceFill([
-        'starts_at' => now()->addDays(10),
-        'ends_at' => now()->addDays(10)->addHour(),
-    ])->save();
-    $earlier->primaryOccurrence()->firstOrFail()->forceFill([
-        'starts_at' => now()->addDays(5),
-        'ends_at' => now()->addDays(5)->addHour(),
-    ])->save();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Invalid Timezone Org']);
+    $title = 'Invalid Timezone Organization Event';
+    $date = now('Asia/Kuala_Lumpur')->addDays(5)->toDateString();
 
     activateUrusTenant($organization);
     $this->actingAs($owner);
 
     Livewire::actingAs($owner)
         ->test(OrganizationWorkspace::class)
+        ->callAction(TestAction::make('createOrganizationEvent')->table(), data: [
+            'title' => $title,
+            'description' => 'Invalid timezone regression event.',
+            'timezone' => 'Asia/Kuala_',
+            'starts_at' => $date.' 20:00',
+            'ends_at' => $date.' 22:00',
+            'delivery_mode' => 'in_person',
+            'visibility' => 'public',
+            'registration_mode' => 'required',
+            'pricing_mode' => 'free',
+            'price' => 0,
+            'event_category_ids' => [eventCategoryId('lain_lain')],
+        ])
+        ->assertHasActionErrors(['timezone']);
+
+    expect(OwnerContext::withOwner(
+        $organization,
+        fn (): bool => Event::query()->withoutOwnerScope()->where('title', $title)->exists(),
+    ))->toBeFalse();
+});
+
+it('sorts organization workspace events using the same occurrence selection as displayed dates', function (): void {
+    $owner = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Sorted Organization Workspace']);
+
+    $createEvent = static function (string $title, CarbonImmutable $startsAt) use ($organization): Event {
+        return Event::factory()->create([
+            'title' => $title,
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->addHour(),
+            'owner_type' => $organization->getMorphClass(),
+            'owner_id' => (string) $organization->getKey(),
+        ]);
+    };
+
+    $withPast = $createEvent('Ten Day Organization Event', now()->addDays(10)->toImmutable());
+    EventOccurrence::factory()->create([
+        'event_id' => (string) $withPast->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->subDay()->addHour(),
+    ]);
+    $oneDay = $createEvent('One Day Organization Event', now()->addDays(1)->toImmutable());
+    $withHiddenDraft = $createEvent('Fifteen Day Organization Event', now()->addDays(15)->toImmutable());
+    EventOccurrence::factory()->create([
+        'event_id' => (string) $withHiddenDraft->getKey(),
+        'status' => 'draft',
+        'visibility' => 'public',
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDays(2)->addHour(),
+    ]);
+
+    activateUrusTenant($organization);
+    $this->actingAs($owner);
+
+    $component = Livewire::actingAs($owner)
+        ->test(OrganizationWorkspace::class)
         ->sortTable('starts_at', 'asc')
-        ->assertCanSeeTableRecords([$earlier, $later], inOrder: true);
+        ->assertCanSeeTableRecords([$oneDay, $withPast, $withHiddenDraft], inOrder: true);
+
+    $component
+        ->sortTable('starts_at', 'desc')
+        ->assertCanSeeTableRecords([$withHiddenDraft, $withPast, $oneDay], inOrder: true);
 });

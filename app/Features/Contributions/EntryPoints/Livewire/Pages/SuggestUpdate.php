@@ -596,7 +596,7 @@ class SuggestUpdate extends Component implements HasActions, HasForms
         $replacement = $createReplacement->handle($event, $user, $this->pendingEventChanges);
         $this->resetChangeReview();
 
-        $tenant = $urusUrl->forEvent($replacement, $user, 'event.update') ?? $urusUrl->forEvent($event, $user, 'event.update');
+        $tenant = $urusUrl->forEventEdit($replacement, $user) ?? $urusUrl->forEventEdit($event, $user);
 
         if ($tenant instanceof UrusTenant) {
             $this->redirect(EventResource::getUrl('edit', [

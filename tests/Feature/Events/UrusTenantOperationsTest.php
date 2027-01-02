@@ -244,7 +244,8 @@ it('allows direct event owners to delete only draft events through the urus edit
         ->test(EditEvent::class, ['record' => $events['draft']->getRouteKey()])
         ->assertActionVisible('delete')
         ->callAction('delete')
-        ->assertRedirect();
+        ->assertRedirect(route('home'));
 
     expect($events['draft']->fresh())->toBeNull();
+    $this->get(route('home'))->assertSuccessful();
 });

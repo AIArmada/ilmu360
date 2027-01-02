@@ -243,6 +243,29 @@ final readonly class UrusUrl
         return null;
     }
 
+    public function forEventEdit(Event $event, ?User $user = null): ?UrusTenant
+    {
+        $user ??= auth()->user();
+
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        foreach ($this->tenants->forUser($user) as $tenant) {
+            if (UrusEventVisibility::eventAllowsUser(
+                $event,
+                $user,
+                'event.update',
+                includePersonSubject: false,
+                tenant: $tenant,
+            )) {
+                return $tenant;
+            }
+        }
+
+        return null;
+    }
+
     public function forEventId(string $eventId, ?User $user = null): ?UrusTenant
     {
         if (! Str::isUuid($eventId)) {

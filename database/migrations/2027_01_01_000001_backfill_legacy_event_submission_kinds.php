@@ -22,32 +22,76 @@ return new class extends Migration
         $occurrences = $grammar->wrapTable($occurrencesTable);
         $approvalRequests = $grammar->wrapTable($approvalRequestsTable);
 
+        $normalizedSubmissionData = <<<'SQL'
+            CASE
+                WHEN es.submission_data IS NULL OR jsonb_typeof(es.submission_data) <> 'object' THEN
+                    CASE
+                        WHEN es.submission_data IS NULL OR es.submission_data = '[]'::jsonb THEN '{}'::jsonb
+                        ELSE jsonb_build_object('legacy_submission_data', es.submission_data)
+                    END
+                ELSE es.submission_data
+            END
+            SQL;
+        $normalizedMetadata = <<<'SQL'
+            CASE
+                WHEN ar.metadata IS NULL OR jsonb_typeof(ar.metadata) <> 'object' THEN
+                    CASE
+                        WHEN ar.metadata IS NULL OR ar.metadata = '[]'::jsonb THEN '{}'::jsonb
+                        ELSE jsonb_build_object('legacy_metadata', ar.metadata)
+                    END
+                ELSE ar.metadata
+            END
+            SQL;
+        $hasScheduleChange = "(jsonb_typeof(es.submission_data) = 'object' AND jsonb_exists(es.submission_data, 'schedule_change'))";
+        $hasDraftOccurrence = "EXISTS (SELECT 1 FROM {$occurrences} AS eo WHERE eo.id = es.event_occurrence_id AND eo.status = 'draft')";
+        $hasNonDraftOccurrence = "EXISTS (SELECT 1 FROM {$occurrences} AS eo WHERE eo.id = es.event_occurrence_id AND eo.status <> 'draft')";
+
         DB::statement(<<<SQL
             UPDATE {$submissions} AS es
-            SET submission_data = COALESCE(es.submission_data, '{}'::jsonb) || jsonb_build_object(
+            SET submission_data = ({$normalizedSubmissionData}) || jsonb_build_object(
                 'submission_kind',
                 CASE
                     WHEN es.event_session_id IS NOT NULL THEN 'session'
                     WHEN es.event_occurrence_id IS NOT NULL
-                        AND EXISTS (
-                            SELECT 1 FROM {$events} AS e
-                            WHERE e.id = es.event_id AND e.status = 'approved'
-                        )
-                        AND (
-                            jsonb_exists(COALESCE(es.submission_data, '{}'::jsonb), 'schedule_change')
-                            OR EXISTS (
-                                SELECT 1 FROM {$occurrences} AS eo
-                                WHERE eo.id = es.event_occurrence_id AND eo.status = 'draft'
-                            )
-                        )
+                        AND ({$hasScheduleChange} OR {$hasDraftOccurrence})
                     THEN 'occurrence'
                     ELSE 'event'
                 END
             )
             WHERE es.submission_data IS NULL
+                OR jsonb_typeof(es.submission_data) <> 'object'
                 OR NOT jsonb_exists(es.submission_data, 'submission_kind')
                 OR NULLIF(es.submission_data ->> 'submission_kind', '') IS NULL
             SQL);
+
+        DB::statement(<<<SQL
+            UPDATE {$submissions} AS es
+            SET status = 'approved',
+                reviewed_at = COALESCE(es.reviewed_at, now()),
+                updated_at = now()
+            WHERE es.status = 'pending'
+                AND es.submission_data ->> 'submission_kind' = 'occurrence'
+                AND es.event_occurrence_id IS NOT NULL
+                AND NOT {$hasScheduleChange}
+                AND {$hasNonDraftOccurrence}
+            SQL);
+
+        DB::statement(<<<SQL
+            UPDATE {$approvalRequests} AS ar
+            SET status = 'approved',
+                approved_at = COALESCE(ar.approved_at, now()),
+                reason = NULL,
+                updated_at = now()
+            FROM {$submissions} AS es
+            WHERE ar.approvable_type = ?
+                AND ar.approvable_id = es.id
+                AND ar.status = 'pending'
+                AND es.status = 'approved'
+                AND es.submission_data ->> 'submission_kind' = 'occurrence'
+                AND es.event_occurrence_id IS NOT NULL
+                AND NOT {$hasScheduleChange}
+                AND {$hasNonDraftOccurrence}
+            SQL, [$submissionMorph]);
 
         DB::statement(<<<SQL
             UPDATE {$approvalRequests} AS ar
@@ -57,19 +101,32 @@ return new class extends Migration
                 AND NOT EXISTS (
                     SELECT 1
                     FROM {$submissions} AS es
-                    INNER JOIN {$events} AS e ON e.id = es.event_id
                     WHERE es.id = ar.approvable_id
                         AND es.status = 'pending'
                         AND (
-                            (es.submission_data ->> 'submission_kind' = 'event' AND e.status = 'pending')
-                            OR (es.submission_data ->> 'submission_kind' = 'occurrence' AND e.status = 'approved')
+                            es.submission_data ->> 'submission_kind' = 'session'
+                            OR (
+                                es.submission_data ->> 'submission_kind' = 'event'
+                                AND EXISTS (
+                                    SELECT 1 FROM {$events} AS e
+                                    WHERE e.id = es.event_id AND e.status = 'pending'
+                                )
+                            )
+                            OR (
+                                es.submission_data ->> 'submission_kind' = 'occurrence'
+                                AND EXISTS (
+                                    SELECT 1 FROM {$events} AS e
+                                    WHERE e.id = es.event_id AND e.status = 'approved'
+                                )
+                                AND ({$hasScheduleChange} OR {$hasDraftOccurrence})
+                            )
                         )
                 )
             SQL, [$submissionMorph]);
 
         DB::statement(<<<SQL
             UPDATE {$approvalRequests} AS ar
-            SET metadata = COALESCE(ar.metadata, '{}'::jsonb) || jsonb_build_object(
+            SET metadata = ({$normalizedMetadata}) || jsonb_build_object(
                     'event_id', es.event_id,
                     'submission_kind', es.submission_data ->> 'submission_kind'
                 ),
@@ -108,9 +165,14 @@ return new class extends Migration
             FROM {$submissions} AS es
             INNER JOIN {$events} AS e ON e.id = es.event_id
             WHERE es.status = 'pending'
+                AND es.submission_data ->> 'submission_kind' <> 'session'
                 AND (
                     (es.submission_data ->> 'submission_kind' = 'event' AND e.status = 'pending')
-                    OR (es.submission_data ->> 'submission_kind' = 'occurrence' AND e.status = 'approved')
+                    OR (
+                        es.submission_data ->> 'submission_kind' = 'occurrence'
+                        AND e.status = 'approved'
+                        AND ({$hasScheduleChange} OR {$hasDraftOccurrence})
+                    )
                 )
                 AND NOT EXISTS (
                     SELECT 1

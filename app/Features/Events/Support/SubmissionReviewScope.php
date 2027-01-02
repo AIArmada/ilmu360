@@ -35,6 +35,13 @@ final class SubmissionReviewScope
             ->where('submission_data->submission_kind', 'event');
     }
 
+    public static function constrainToOccurrenceSubmissions(Builder $query): Builder
+    {
+        return $query
+            ->whereNull('event_session_id')
+            ->where('submission_data->submission_kind', 'occurrence');
+    }
+
     public static function submissionKind(PackageEventSubmission $submission): ?string
     {
         $kind = data_get($submission->submission_data, 'submission_kind');

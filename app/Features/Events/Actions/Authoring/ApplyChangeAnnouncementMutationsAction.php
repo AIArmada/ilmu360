@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use App\Features\Events\Actions\Submission\SynchronizeSubmissionApprovalStateAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
@@ -22,6 +23,7 @@ final readonly class ApplyChangeAnnouncementMutationsAction
     public function __construct(
         private EventLifecycleWorkflow $eventLifecycleWorkflow,
         private SpaceEligibility $spaceEligibilityResolver,
+        private SynchronizeSubmissionApprovalStateAction $approvalState,
     ) {}
 
     /**
@@ -113,6 +115,10 @@ final readonly class ApplyChangeAnnouncementMutationsAction
 
             if (! $event->save()) {
                 throw new \RuntimeException('Event change announcement save was vetoed.');
+            }
+
+            if ($eventType === EventChangeType::Cancelled) {
+                $this->approvalState->cancelForEvent($event);
             }
 
             return $changedFields;

@@ -460,6 +460,51 @@ it('resolves the public event edit link to a workspace where the viewer can edit
         ->assertDontSee(e($wrongUrl), false);
 });
 
+it('resolves public edit links to the direct event workspace for speaker admins who also own the event', function (): void {
+    $viewer = User::factory()->create();
+    $person = Person::factory()->create(['name' => 'Speaker Admin Owner', 'status' => 'verified']);
+    addTestMember($person, $viewer, MemberRole::Admin);
+
+    $event = Event::factory()->create([
+        'title' => 'Speaker Admin Direct Event Owner',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    OwnerContext::withOwner(null, fn () => $event->persons()->attach((string) $person->getKey(), ['sort_order' => 1]));
+    addTestMember($event, $viewer, MemberRole::Owner);
+
+    $eventTenant = urusTenantForSubject($event);
+    $personTenant = urusTenantForSubject($person);
+    $expectedUrl = app(UrusUrl::class)->resourceUrl(
+        $eventTenant,
+        EventResource::class,
+        'edit',
+        ['record' => $event->getKey()],
+    );
+    $wrongUrl = app(UrusUrl::class)->resourceUrl(
+        $personTenant,
+        EventResource::class,
+        'edit',
+        ['record' => $event->getKey()],
+    );
+
+    expect($expectedUrl)->toBeString()
+        ->and($wrongUrl)->toBeString();
+
+    $this->actingAs($viewer)
+        ->get(route('events.show', $event))
+        ->assertSuccessful()
+        ->assertSee(e($expectedUrl), false)
+        ->assertDontSee(e($wrongUrl), false);
+
+    $this->actingAs($viewer)
+        ->get($expectedUrl)
+        ->assertSuccessful();
+});
+
 it('renders occurrence sessions with session timing expressions and roles', function (): void {
     $event = Event::factory()->create([
         'title' => 'Program Berlapis Ujian',

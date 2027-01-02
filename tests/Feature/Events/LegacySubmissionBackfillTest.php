@@ -2,13 +2,21 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Facades\Authz;
+use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Events\Contracts\EventApprovalWorkflow;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Governance\Models\EventApprovalRequest;
+use AIArmada\Events\Features\Governance\States\EventModerationStatus\Approved as SubmissionApproved;
+use AIArmada\Events\Features\Governance\States\EventModerationStatus\Pending as SubmissionPending;
 use AIArmada\Events\Features\Governance\States\EventModerationStatus\Rejected as SubmissionRejected;
 use AIArmada\Events\Platform\ModelResolver;
 use App\Features\Events\Actions\Submission\SynchronizeSubmissionApprovalStateAction;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
+use App\Features\Events\Services\ModerationService;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 function legacySubmissionMorphType(): string
@@ -17,26 +25,45 @@ function legacySubmissionMorphType(): string
 }
 
 /**
- * @param  array<string, mixed>  $submissionData
+ * @param  array<array-key, mixed>  $submissionData
  */
 function createLegacySubmission(
     Event $event,
     array $submissionData,
     ?string $occurrenceId = null,
     ?string $sessionId = null,
+    string $status = 'pending',
 ): EventSubmission {
-    $submitter = App\Models\User::factory()->create();
+    $submitter = User::factory()->create();
 
     return EventSubmission::query()->create([
         'event_id' => (string) $event->getKey(),
         'event_occurrence_id' => $occurrenceId,
         'event_session_id' => $sessionId,
-        'status' => 'pending',
+        'status' => $status,
         'submitted_at' => now(),
         'submission_data' => $submissionData,
         'submitter_type' => $submitter->getMorphClass(),
         'submitter_id' => (string) $submitter->getKey(),
     ]);
+}
+
+function legacyApprovalModerator(): User
+{
+    $moderator = User::factory()->create();
+
+    Authz::withScope(null, function () use ($moderator): void {
+        Role::findOrCreate('moderator', 'web');
+        $moderator->syncRoles(['moderator']);
+    }, $moderator);
+
+    return $moderator;
+}
+
+function runLegacySubmissionBackfillMigration(): void
+{
+    $migration = require database_path('migrations/2027_01_01_000001_backfill_legacy_event_submission_kinds.php');
+    $migration->up();
 }
 
 it('backfills legacy submission kinds and reconciles outstanding approval requests', function (): void {
@@ -108,9 +135,8 @@ it('backfills legacy submission kinds and reconciles outstanding approval reques
         (string) Str::uuid(),
     );
 
-    $migration = require database_path('migrations/2027_01_01_000001_backfill_legacy_event_submission_kinds.php');
-    $migration->up();
-    $migration->up();
+    runLegacySubmissionBackfillMigration();
+    runLegacySubmissionBackfillMigration();
 
     expect(data_get($initialSubmission->fresh()->submission_data, 'submission_kind'))->toBe('event')
         ->and(data_get($occurrenceSubmission->fresh()->submission_data, 'submission_kind'))->toBe('occurrence')
@@ -141,4 +167,210 @@ it('backfills legacy submission kinds and reconciles outstanding approval reques
 
     expect((string) $initialSubmission->fresh()->status)->toBe(SubmissionRejected::name())
         ->and($existingRequest->fresh()->status)->toBe('rejected');
+});
+
+it('classifies legacy occurrence submissions independently of parent moderation status', function (string $mode): void {
+    $moderator = legacyApprovalModerator();
+    $event = Event::factory()->create([
+        'title' => 'Remoderated Legacy Parent '.$mode,
+        'status' => 'pending',
+        'visibility' => 'public',
+    ]);
+
+    if ($mode === 'draft') {
+        $occurrence = EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'status' => 'draft',
+            'visibility' => 'private',
+        ]);
+        $submission = createLegacySubmission(
+            $event,
+            ['submitter_name' => 'Remoderated Draft Submitter'],
+            (string) $occurrence->getKey(),
+        );
+    } else {
+        $occurrence = EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'status' => 'scheduled',
+            'visibility' => 'public',
+        ]);
+        $submission = createLegacySubmission(
+            $event,
+            [
+                'submitter_name' => 'Remoderated Schedule Submitter',
+                'schedule_change' => [
+                    'kind' => 'occurrence',
+                    'values' => ['title' => 'Updated Legacy Schedule Title'],
+                    'original' => ['title' => (string) $occurrence->getAttribute('title')],
+                ],
+            ],
+            (string) $occurrence->getKey(),
+        );
+    }
+
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('occurrence')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionPending::name());
+
+    app(ModerationService::class)->approve($event->fresh(), $moderator, 'Parent approved.');
+
+    expect((string) $event->fresh()->status)->toBe('approved')
+        ->and((string) $submission->fresh()->status)->toBe(SubmissionPending::name())
+        ->and((string) $occurrence->fresh()->status)->toBe($mode === 'draft' ? 'draft' : 'scheduled');
+
+    $request = EventApprovalRequest::query()
+        ->where('approvable_type', legacySubmissionMorphType())
+        ->where('approvable_id', (string) $submission->getKey())
+        ->where('status', 'pending')
+        ->sole();
+
+    expect($request->metadata['submission_kind'] ?? null)->toBe('occurrence')
+        ->and($request->metadata['event_id'] ?? null)->toBe((string) $event->getKey());
+
+    if ($mode === 'draft') {
+        app(EventApprovalWorkflow::class)->approve((string) $request->getKey(), $moderator, 'Occurrence approved.');
+
+        expect((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
+            ->and((string) $occurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED)
+            ->and($request->fresh()->status)->toBe('approved');
+    }
+})->with(['draft', 'schedule_change']);
+
+it('preserves and approves pending legacy session approval requests', function (): void {
+    $moderator = legacyApprovalModerator();
+    $event = Event::factory()->create([
+        'title' => 'Legacy Session Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(2)->addHour(),
+    ]);
+    $occurrence = $event->primaryOccurrence()->firstOrFail();
+    $session = app(CreateEventSessionAction::class)->handle($occurrence, [
+        'title' => 'Legacy Session Target',
+        'starts_at' => now()->addDays(2)->addHour(),
+        'ends_at' => now()->addDays(2)->addHours(2),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    $submission = createLegacySubmission(
+        $event,
+        ['submitter_name' => 'Legacy Session Submitter'],
+        (string) $occurrence->getKey(),
+        (string) $session->getKey(),
+    );
+    $request = EventApprovalRequest::query()->create([
+        'approvable_type' => legacySubmissionMorphType(),
+        'approvable_id' => (string) $submission->getKey(),
+        'requested_by_type' => $submission->submitter_type,
+        'requested_by_id' => $submission->submitter_id,
+        'status' => 'pending',
+        'metadata' => [],
+    ]);
+
+    runLegacySubmissionBackfillMigration();
+    runLegacySubmissionBackfillMigration();
+
+    expect(data_get($submission->fresh()->submission_data, 'submission_kind'))->toBe('session')
+        ->and($request->fresh()->status)->toBe('pending')
+        ->and($request->fresh()->metadata['submission_kind'] ?? null)->toBe('session')
+        ->and(EventApprovalRequest::query()
+            ->where('approvable_type', legacySubmissionMorphType())
+            ->where('approvable_id', (string) $submission->getKey())
+            ->where('status', 'pending')
+            ->count())->toBe(1);
+
+    app(EventApprovalWorkflow::class)->approve((string) $request->getKey(), $moderator, 'Session approved.');
+
+    expect((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
+        ->and($request->fresh()->status)->toBe('approved');
+});
+
+it('finalizes historical auto-published occurrence submissions and requests', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Historical Auto Published Parent',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+    ]);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => (string) $event->getKey(),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+    $submission = EventSubmission::query()->create([
+        'event_id' => (string) $event->getKey(),
+        'event_occurrence_id' => (string) $occurrence->getKey(),
+        'event_session_id' => null,
+        'status' => SubmissionPending::class,
+        'submitted_at' => now(),
+        'submission_data' => ['submitter_name' => 'Auto Published Submitter', 'submission_kind' => 'occurrence'],
+        'submitter_type' => (new User)->getMorphClass(),
+        'submitter_id' => (string) User::factory()->create()->getKey(),
+    ]);
+    $request = EventApprovalRequest::query()->create([
+        'approvable_type' => legacySubmissionMorphType(),
+        'approvable_id' => (string) $submission->getKey(),
+        'requested_by_type' => $submission->submitter_type,
+        'requested_by_id' => $submission->submitter_id,
+        'status' => 'pending',
+        'metadata' => ['submission_kind' => 'occurrence'],
+    ]);
+
+    runLegacySubmissionBackfillMigration();
+
+    expect((string) $submission->fresh()->status)->toBe(SubmissionApproved::name())
+        ->and($submission->fresh()->reviewed_at)->not->toBeNull()
+        ->and((string) $occurrence->fresh()->status)->toBe(EventOccurrence::SCHEDULED)
+        ->and($request->fresh()->status)->toBe('approved')
+        ->and($request->fresh()->approved_at)->not->toBeNull();
+});
+
+it('normalizes non-object legacy payloads idempotently during backfill', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Legacy Array Payload Parent',
+        'status' => 'pending',
+        'visibility' => 'public',
+    ]);
+    $emptyPayload = createLegacySubmission($event, []);
+    $listPayload = createLegacySubmission($event, ['legacy_payload']);
+    $emptyMetadataRequest = EventApprovalRequest::query()->create([
+        'approvable_type' => legacySubmissionMorphType(),
+        'approvable_id' => (string) $emptyPayload->getKey(),
+        'requested_by_type' => $emptyPayload->submitter_type,
+        'requested_by_id' => $emptyPayload->submitter_id,
+        'status' => 'pending',
+        'metadata' => [],
+    ]);
+    $listMetadataRequest = EventApprovalRequest::query()->create([
+        'approvable_type' => legacySubmissionMorphType(),
+        'approvable_id' => (string) $listPayload->getKey(),
+        'requested_by_type' => $listPayload->submitter_type,
+        'requested_by_id' => $listPayload->submitter_id,
+        'status' => 'pending',
+        'metadata' => ['legacy_meta'],
+    ]);
+
+    runLegacySubmissionBackfillMigration();
+
+    $firstEmptyData = $emptyPayload->fresh()->submission_data;
+    $firstListData = $listPayload->fresh()->submission_data;
+    $firstEmptyMetadata = $emptyMetadataRequest->fresh()->metadata;
+    $firstListMetadata = $listMetadataRequest->fresh()->metadata;
+
+    expect($firstEmptyData)->toBe(['submission_kind' => 'event'])
+        ->and($firstListData['legacy_submission_data'] ?? null)->toBe(['legacy_payload'])
+        ->and($firstListData['submission_kind'] ?? null)->toBe('event')
+        ->and($firstEmptyMetadata['submission_kind'] ?? null)->toBe('event')
+        ->and($firstListMetadata['submission_kind'] ?? null)->toBe('event')
+        ->and($firstListMetadata['legacy_metadata'] ?? null)->toBe(['legacy_meta']);
+
+    runLegacySubmissionBackfillMigration();
+
+    expect($emptyPayload->fresh()->submission_data)->toBe($firstEmptyData)
+        ->and($listPayload->fresh()->submission_data)->toBe($firstListData)
+        ->and($emptyMetadataRequest->fresh()->metadata)->toBe($firstEmptyMetadata)
+        ->and($listMetadataRequest->fresh()->metadata)->toBe($firstListMetadata);
 });

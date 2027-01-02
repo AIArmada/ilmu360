@@ -14,6 +14,7 @@ use AIArmada\Events\Features\Governance\States\EventModerationStatus\Rejected;
 use AIArmada\Events\Platform\ModelResolver;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\SubmissionReviewScope;
+use App\Features\Events\Support\UrusEventVisibility;
 use InvalidArgumentException;
 
 final readonly class SynchronizeSubmissionApprovalStateAction
@@ -142,6 +143,22 @@ final readonly class SynchronizeSubmissionApprovalStateAction
                     $reason,
                 );
             }
+
+            if ($status === 'approved') {
+                $occurrenceSubmissions = SubmissionReviewScope::constrainToOccurrenceSubmissions(
+                    $submissionClass::query()
+                        ->where('event_id', (string) $event->getKey())
+                        ->where('status', 'pending'),
+                )
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($occurrenceSubmissions as $submission) {
+                    if ($submission instanceof PackageEventSubmission) {
+                        $this->ensureApprovalRequest->handle((string) $submission->getKey());
+                    }
+                }
+            }
         });
     }
 
@@ -230,6 +247,7 @@ final readonly class SynchronizeSubmissionApprovalStateAction
         }
 
         $requests = EventApprovalRequest::query()
+            ->withoutGlobalScope(UrusEventVisibility::APPROVAL_REQUEST_SCOPE)
             ->where('approvable_type', $morphType)
             ->whereIn('approvable_id', $submissionIds)
             ->where('status', 'pending')

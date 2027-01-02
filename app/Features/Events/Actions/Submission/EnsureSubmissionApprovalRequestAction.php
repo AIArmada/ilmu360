@@ -11,6 +11,7 @@ use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSu
 use AIArmada\Events\Platform\ModelResolver;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\SubmissionReviewScope;
+use App\Features\Events\Support\UrusEventVisibility;
 
 final readonly class EnsureSubmissionApprovalRequestAction
 {
@@ -40,6 +41,7 @@ final readonly class EnsureSubmissionApprovalRequestAction
         return OwnerContext::withOwner($event->owner, function () use ($submission, $event, $submissionClass): EventApprovalRequest {
             $morphType = (new $submissionClass)->getMorphClass();
             $existing = EventApprovalRequest::query()
+                ->withoutGlobalScope(UrusEventVisibility::APPROVAL_REQUEST_SCOPE)
                 ->where('approvable_type', $morphType)
                 ->where('approvable_id', (string) $submission->getKey())
                 ->where('status', 'pending')

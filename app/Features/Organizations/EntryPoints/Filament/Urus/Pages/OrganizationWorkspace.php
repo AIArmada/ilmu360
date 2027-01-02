@@ -106,21 +106,58 @@ final class OrganizationWorkspace extends Page implements HasTable
                 TextColumn::make('starts_at')
                     ->dateTime()
                     ->sortable(query: static function (Builder $query, string $direction): Builder {
-                        $occurrenceTable = (new EventOccurrence)->getTable();
                         $eventTable = (new Event)->getTable();
+                        $occurrenceTable = (new EventOccurrence)->getTable();
                         $sortDirection = $direction === 'desc' ? 'desc' : 'asc';
 
-                        return $query->orderBy(
-                            EventOccurrence::query()
-                                ->withoutGlobalScopes()
-                                ->select("{$occurrenceTable}.starts_at")
-                                ->whereColumn("{$occurrenceTable}.event_id", "{$eventTable}.id")
-                                ->orderBy("{$occurrenceTable}.starts_at")
-                                ->orderBy("{$occurrenceTable}.created_at")
-                                ->orderBy("{$occurrenceTable}.id")
-                                ->limit(1),
-                            $sortDirection,
-                        );
+                        $subquery = EventOccurrence::query()
+                            ->withoutGlobalScopes()
+                            ->select("{$occurrenceTable}.starts_at")
+                            ->whereColumn("{$occurrenceTable}.event_id", "{$eventTable}.id")
+                            ->whereRaw(<<<'SQL'
+                                (
+                                    (
+                                        events.status = 'approved'
+                                        AND events.visibility IN ('public', 'unlisted')
+                                        AND event_occurrences.status IN ('scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled', 'cancelled', 'completed')
+                                        AND event_occurrences.visibility IN ('public', 'unlisted')
+                                    )
+                                    OR (
+                                        NOT (events.status = 'approved' AND events.visibility IN ('public', 'unlisted'))
+                                        AND event_occurrences.status NOT IN ('draft', 'archived')
+                                    )
+                                )
+                                SQL)
+                            ->orderByRaw(<<<'SQL'
+                                CASE
+                                    WHEN event_occurrences.starts_at >= ?
+                                        AND (
+                                            (
+                                                (
+                                                    ((events.metadata -> 'public_submission_group' ->> 'key') IS NOT NULL)
+                                                    OR (events.status = 'approved' AND events.visibility IN ('public', 'unlisted'))
+                                                )
+                                                AND event_occurrences.status IN ('scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled')
+                                            )
+                                            OR (
+                                                NOT (
+                                                    ((events.metadata -> 'public_submission_group' ->> 'key') IS NOT NULL)
+                                                    OR (events.status = 'approved' AND events.visibility IN ('public', 'unlisted'))
+                                                )
+                                                AND event_occurrences.status IN ('scheduled', 'published', 'live', 'delayed', 'postponed', 'rescheduled', 'cancelled', 'completed')
+                                            )
+                                        )
+                                    THEN 0
+                                    WHEN ((events.metadata -> 'public_submission_group' ->> 'key') IS NOT NULL) THEN 2
+                                    ELSE 1
+                                END,
+                                event_occurrences.starts_at ASC,
+                                event_occurrences.created_at ASC,
+                                event_occurrences.id ASC
+                                SQL, [now()])
+                            ->limit(1);
+
+                        return $query->orderBy($subquery, $sortDirection);
                     }),
             ])
             ->defaultSort('created_at', 'desc')
@@ -276,7 +313,9 @@ final class OrganizationWorkspace extends Page implements HasTable
         $pickerTimezone = static function (Get $get) use ($timezone): string {
             $selected = $get('timezone');
 
-            return is_string($selected) && trim($selected) !== '' ? $selected : $timezone;
+            return is_string($selected) && in_array($selected, \DateTimeZone::listIdentifiers(), true)
+                ? $selected
+                : $timezone;
         };
 
         return [
@@ -294,6 +333,7 @@ final class OrganizationWorkspace extends Page implements HasTable
             TextInput::make('timezone')
                 ->required()
                 ->live()
+                ->rule('timezone')
                 ->default($timezone)
                 ->maxLength(64),
             Select::make('delivery_mode')
